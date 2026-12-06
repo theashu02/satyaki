@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@repo/ui/button";
+import { Loader } from "@repo/ui/loader";
 import { healthQueryOptions } from "@/hooks/queries/health";
 
 export default function Home() {
@@ -16,7 +17,7 @@ export default function Home() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-foreground">
-      <section className="w-full max-w-lg space-y-8 rounded-2xl border bg-card p-8 shadow-sm sm:p-10">
+      {/* <section className="w-full max-w-lg space-y-8 rounded-2xl border bg-card p-8 shadow-sm sm:p-10">
         <div className="space-y-3">
           <p className="text-sm font-medium tracking-wide text-muted-foreground uppercase">
             Satyaki API
@@ -35,7 +36,11 @@ export default function Home() {
           disabled={healthQuery.isFetching}
           onClick={checkHealth}
         >
-          {healthQuery.isFetching ? "Checking..." : "Hello shadcn"}
+          {healthQuery.isFetching ? (
+            <Loader className="text-primary-foreground" label="Checking..." />
+          ) : (
+            "Hello shadcn"
+          )}
         </Button>
 
         {healthQuery.isSuccess && (
@@ -57,7 +62,8 @@ export default function Home() {
             Health check failed: {healthQuery.error.message}
           </p>
         )}
-      </section>
+      </section> */}
+      <Loader size="lg" color="muted" label="Evaluating responses..." />
     </main>
   );
 }
