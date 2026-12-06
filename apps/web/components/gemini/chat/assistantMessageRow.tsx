@@ -28,9 +28,9 @@ import { cn } from "@repo/ui/utils";
 import { useTransientFlag } from "@/hooks/useTransientState";
 import type { ResponseRewriteStyle } from "@/lib/gemini/response-engine";
 import type { GeminiCanvasArtifact, GeminiMessage } from "@/types/gemini";
-import { GeminiSparkleIcon } from "../gemini-icons";
-import { MarkdownRenderer } from "../markdown-renderer";
-import { GeneratedVisualCard } from "./generated-visual-card";
+import { GeminiSparkleIcon } from "../geminiIcons";
+import { MarkdownRenderer } from "../markdownRenderer";
+import { GeneratedVisualCard } from "./generatedVisualCard";
 
 interface AssistantMessageRowProps {
   message: GeminiMessage;

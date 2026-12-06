@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useGeminiWorkspace } from "@/hooks/useGeminiWorkspace";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
-import { CanvasPanel } from "./canvas-panel";
-import { ChatThread } from "./chat-thread";
-import { GeminiHeader } from "./gemini-header";
-import { GeminiSidebar } from "./gemini-sidebar";
-import { HomeWelcome } from "./home-welcome";
-import { SearchChatsDialog } from "./modals/search-chats-dialog";
-import { SettingsDialog, type SettingsTab } from "./modals/settings-dialog";
-import { PromptComposer } from "./prompt-composer";
-import { GemsView } from "./views/gems-view";
-import { LibraryView } from "./views/library-view";
+import { CanvasPanel } from "./canvasPanel";
+import { ChatThread } from "./chatThread";
+import { GeminiHeader } from "./geminiHeader";
+import { GeminiSidebar } from "./geminiSidebar";
+import { HomeWelcome } from "./homeWelcome";
+import { SearchChatsDialog } from "./modals/searchChatsDialog";
+import { SettingsDialog, type SettingsTab } from "./modals/settingsDialog";
+import { PromptComposer } from "./promptComposer";
+import { GemsView } from "./views/gemsView";
+import { LibraryView } from "./views/libraryView";
 
 export function GeminiWorkspace() {
   const workspace = useGeminiWorkspace();

@@ -18,9 +18,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GOOGLE_APPS_SHORTCUTS } from "@/lib/gemini/constants";
 import type { GeminiConversation } from "@/types/gemini";
-import { GeminiSparkleIcon } from "./gemini-icons";
-import { ChatActionsMenuContent } from "./shared/chat-actions-menu";
-import { ThemeSwitcher } from "./shared/theme-switcher";
+import { GeminiSparkleIcon } from "./geminiIcons";
+import { ChatActionsMenuContent } from "./shared/chatActionsMenu";
+import { ThemeSwitcher } from "./shared/themeSwitcher";
 
 interface GeminiHeaderProps {
   activeConversation: GeminiConversation | null;

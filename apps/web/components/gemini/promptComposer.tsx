@@ -25,12 +25,12 @@ import type {
   GeminiModelId,
   GeminiToolId,
 } from "@/types/gemini";
-import { MentionsPopover } from "./composer/mentions-popover";
-import { ModelPickerMenu } from "./composer/model-picker-menu";
+import { MentionsPopover } from "./composer/mentionsPopover";
+import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
   renderGeminiToolIcon,
   UploadToolsMenu,
-} from "./composer/upload-tools-menu";
+} from "./composer/uploadToolsMenu";
 
 interface PromptComposerProps {
   value: string;

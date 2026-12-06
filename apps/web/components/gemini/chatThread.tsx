@@ -5,8 +5,8 @@ import { ArrowDown } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import type { ResponseRewriteStyle } from "@/lib/gemini/response-engine";
 import type { GeminiCanvasArtifact, GeminiMessage } from "@/types/gemini";
-import { AssistantMessageRow } from "./chat/assistant-message-row";
-import { UserMessageRow } from "./chat/user-message-row";
+import { AssistantMessageRow } from "./chat/assistantMessageRow";
+import { UserMessageRow } from "./chat/userMessageRow";
 
 interface ChatThreadProps {
   messages: GeminiMessage[];

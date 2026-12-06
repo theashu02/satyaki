@@ -20,9 +20,9 @@ import type {
   GeminiToolId,
   ZeroStateSuggestion,
 } from "@/types/gemini";
-import { ChatSparkToggle } from "./chat-spark-toggle";
-import { GeminiSparkleIcon } from "./gemini-icons";
-import { PromptComposer } from "./prompt-composer";
+import { ChatSparkToggle } from "./chatSparkToggle";
+import { GeminiSparkleIcon } from "./geminiIcons";
+import { PromptComposer } from "./promptComposer";
 
 interface HomeWelcomeProps {
   draft: string;

@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { useTransientFlag } from "@/hooks/useTransientState";
 import { downloadTextFile } from "@/lib/gemini/download";
 import type { GeminiCanvasArtifact } from "@/types/gemini";
-import { MarkdownRenderer } from "./markdown-renderer";
+import { MarkdownRenderer } from "./markdownRenderer";
 
 interface CanvasPanelProps {
   artifact: GeminiCanvasArtifact;

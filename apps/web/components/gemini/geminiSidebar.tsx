@@ -39,9 +39,9 @@ import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import type { GeminiConversation, GeminiViewMode } from "@/types/gemini";
-import { GeminiSparkleIcon, GemIcon } from "./gemini-icons";
-import { ChatActionsMenuContent } from "./shared/chat-actions-menu";
-import { ThemeSwitcher } from "./shared/theme-switcher";
+import { GeminiSparkleIcon, GemIcon } from "./geminiIcons";
+import { ChatActionsMenuContent } from "./shared/chatActionsMenu";
+import { ThemeSwitcher } from "./shared/themeSwitcher";
 
 interface GeminiSidebarProps {
   conversations: GeminiConversation[];
