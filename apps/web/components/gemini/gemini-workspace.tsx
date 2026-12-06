@@ -1,0 +1,230 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useGeminiWorkspace } from "@/hooks/useGeminiWorkspace";
+import {
+  GemsView,
+  MyStuffView,
+  SearchChatsModal,
+  SettingsModal,
+  UpgradeModal,
+} from "./auxiliary-views";
+import { CanvasPanel } from "./canvas-panel";
+import { ChatThread } from "./chat-thread";
+import { GeminiHeader } from "./gemini-header";
+import { GeminiSidebar } from "./gemini-sidebar";
+import { HomeWelcome } from "./home-welcome";
+import { PromptComposer } from "./prompt-composer";
+
+export function GeminiWorkspace() {
+  const workspace = useGeminiWorkspace();
+  const [isDesktopSidebarExpanded, setIsDesktopSidebarExpanded] =
+    useState(true);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<
+    "instructions" | "apps" | "shortcuts" | null
+  >(null);
+  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
+
+  const { startNewChat } = workspace;
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      const isModifier = event.metaKey || event.ctrlKey;
+      if (isModifier && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setIsSearchOpen(true);
+      } else if (
+        isModifier &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "o"
+      ) {
+        event.preventDefault();
+        startNewChat();
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [startNewChat]);
+
+  const showActiveChat =
+    workspace.activeView === "chat" &&
+    workspace.activeConversation !== null &&
+    workspace.activeConversation.messages.length > 0;
+
+  return (
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-[var(--gemini-bg)] text-[var(--gemini-text)]">
+      {/* Left Navigation Sidebar */}
+      <GeminiSidebar
+        conversations={workspace.conversations}
+        activeConversationId={workspace.activeConversationId}
+        activeView={workspace.activeView}
+        activeGemId={workspace.activeGemId}
+        gems={workspace.gems}
+        isDesktopExpanded={isDesktopSidebarExpanded}
+        isMobileOpen={isMobileSidebarOpen}
+        isTemporaryMode={workspace.isTemporaryMode}
+        onToggleDesktop={() =>
+          setIsDesktopSidebarExpanded((prev) => !prev)
+        }
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        onNewChat={workspace.startNewChat}
+        onToggleTemporary={workspace.toggleTemporaryMode}
+        onSelectConversation={workspace.selectConversation}
+        onSelectView={(view) => workspace.setActiveView(view)}
+        onSelectGem={workspace.selectGem}
+        onPinConversation={workspace.pinConversation}
+        onRenameConversation={workspace.renameConversation}
+        onDeleteConversation={workspace.deleteConversation}
+        onOpenSearch={() => setIsSearchOpen(true)}
+        onOpenSettings={(tab) => setSettingsTab(tab)}
+      />
+
+      {/* Main Content + Optional Split Canvas */}
+      <div className="flex min-w-0 flex-1 overflow-hidden">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+          <GeminiHeader
+            activeConversation={workspace.activeConversation}
+            selectedModel={workspace.selectedModel}
+            isTemporaryMode={workspace.isTemporaryMode}
+            hasCanvasArtifact={workspace.hasCanvasInActiveConversation}
+            isCanvasOpen={workspace.isCanvasOpen}
+            onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+            onNewChat={workspace.startNewChat}
+            onToggleCanvas={() =>
+              workspace.setIsCanvasOpen((prev) => !prev)
+            }
+            onPinConversation={workspace.pinConversation}
+            onRenameConversation={workspace.renameConversation}
+            onDeleteConversation={workspace.deleteConversation}
+            onOpenUpgradeModal={() => setIsUpgradeOpen(true)}
+            onOpenSettings={(tab) => setSettingsTab(tab)}
+          />
+
+          {workspace.activeView === "my-stuff" ? (
+            <MyStuffView
+              conversations={workspace.conversations}
+              onOpenArtifact={(conversationId, artifact) => {
+                workspace.selectConversation(conversationId);
+                workspace.openCanvasArtifact(artifact);
+              }}
+              onOpenConversation={workspace.selectConversation}
+            />
+          ) : workspace.activeView === "gems" ? (
+            <GemsView
+              gems={workspace.gems}
+              onSelectGem={workspace.selectGem}
+              onCreateGem={(gemInput) => {
+                const created = workspace.createGem(gemInput);
+                workspace.selectGem(created.id);
+              }}
+            />
+          ) : showActiveChat && workspace.activeConversation ? (
+            <>
+              <ChatThread
+                messages={workspace.activeConversation.messages}
+                activeCanvasId={
+                  workspace.isCanvasOpen
+                    ? (workspace.activeCanvas?.id ?? null)
+                    : null
+                }
+                onEditUserMessage={workspace.editUserMessage}
+                onRegenerate={workspace.regenerateAssistantMessage}
+                onRewriteResponse={workspace.rewriteAssistantMessage}
+                onFeedback={workspace.setMessageFeedback}
+                onOpenCanvas={workspace.openCanvasArtifact}
+                onOpenCodeInCanvas={workspace.openCodeInCanvas}
+              />
+
+              {/* Bottom Docked Prompt Composer */}
+              <div className="shrink-0 bg-gradient-to-t from-[var(--gemini-bg)] via-[var(--gemini-bg)] to-transparent px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
+                <div className="mx-auto max-w-[760px]">
+                  <PromptComposer
+                    value={workspace.draft}
+                    onChange={workspace.setDraft}
+                    selectedModel={workspace.selectedModel}
+                    onSelectModel={workspace.setSelectedModel}
+                    activeTool={workspace.activeTool}
+                    onSelectTool={workspace.setActiveTool}
+                    activeGem={workspace.activeGem}
+                    onClearGem={() => workspace.startNewChat()}
+                    attachments={workspace.attachments}
+                    onAddAttachments={workspace.addAttachments}
+                    onRemoveAttachment={workspace.removeAttachment}
+                    isStreaming={workspace.isStreaming}
+                    onSubmit={() => workspace.sendPrompt()}
+                    onStop={workspace.stopStreaming}
+                    menuPlacement="up"
+                  />
+                  <p className="mt-2 text-center text-[11px] text-[var(--gemini-text-subtle)]">
+                    Gemini can make mistakes, so double-check it.
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <HomeWelcome
+              draft={workspace.draft}
+              onDraftChange={workspace.setDraft}
+              selectedModel={workspace.selectedModel}
+              onSelectModel={workspace.setSelectedModel}
+              activeTool={workspace.activeTool}
+              onSelectTool={workspace.setActiveTool}
+              activeGem={workspace.activeGem}
+              onClearGem={workspace.startNewChat}
+              attachments={workspace.attachments}
+              onAddAttachments={workspace.addAttachments}
+              onRemoveAttachment={workspace.removeAttachment}
+              isTemporaryMode={workspace.isTemporaryMode}
+              isStreaming={workspace.isStreaming}
+              onSubmit={workspace.sendPrompt}
+              onStop={workspace.stopStreaming}
+            />
+          )}
+        </main>
+
+        {/* Split-screen Canvas Workspace */}
+        {workspace.isCanvasOpen && workspace.activeCanvas ? (
+          <CanvasPanel
+            key={workspace.activeCanvas.id}
+            artifact={workspace.activeCanvas}
+            onUpdateContent={workspace.updateActiveCanvasContent}
+            onClose={() => workspace.setIsCanvasOpen(false)}
+          />
+        ) : null}
+      </div>
+
+      {/* Modals */}
+      {isSearchOpen ? (
+        <SearchChatsModal
+          isOpen={isSearchOpen}
+          conversations={workspace.conversations}
+          onSelectConversation={workspace.selectConversation}
+          onClose={() => setIsSearchOpen(false)}
+        />
+      ) : null}
+
+      {settingsTab ? (
+        <SettingsModal
+          activeTab={settingsTab}
+          settings={workspace.settings}
+          onChangeTab={setSettingsTab}
+          onSaveInstructions={workspace.updateCustomInstructions}
+          onToggleApp={workspace.toggleConnectedApp}
+          onClearHistory={workspace.clearAllHistory}
+          onClose={() => setSettingsTab(null)}
+        />
+      ) : null}
+
+      {isUpgradeOpen ? (
+        <UpgradeModal
+          isOpen={isUpgradeOpen}
+          onSelectPro={() => workspace.setSelectedModel("pro")}
+          onClose={() => setIsUpgradeOpen(false)}
+        />
+      ) : null}
+    </div>
+  );
+}

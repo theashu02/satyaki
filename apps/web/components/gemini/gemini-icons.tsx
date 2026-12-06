@@ -1,0 +1,78 @@
+"use client";
+
+import { useId } from "react";
+import { cn } from "@repo/ui/utils";
+
+interface GeminiSparkleIconProps {
+  className?: string;
+  variant?: "gradient" | "blue" | "mono";
+  isStreaming?: boolean;
+}
+
+export function GeminiSparkleIcon({
+  className,
+  variant = "gradient",
+  isStreaming = false,
+}: GeminiSparkleIconProps) {
+  const gradientId = useId();
+  const fill =
+    variant === "gradient"
+      ? `url(#${gradientId})`
+      : variant === "blue"
+        ? "#4285F4"
+        : "currentColor";
+
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={cn(
+        "shrink-0",
+        isStreaming && "animate-gemini-sparkle",
+        className,
+      )}
+    >
+      {variant === "gradient" ? (
+        <defs>
+          <linearGradient
+            id={gradientId}
+            x1="2"
+            y1="2"
+            x2="22"
+            y2="22"
+            gradientUnits="userSpaceOnUse"
+          >
+            <stop offset="0%" stopColor="#1BA1E3" />
+            <stop offset="45%" stopColor="#4285F4" />
+            <stop offset="75%" stopColor="#9B72CB" />
+            <stop offset="100%" stopColor="#D96570" />
+          </linearGradient>
+        </defs>
+      ) : null}
+      <path
+        d="M12 1.5C12.48 7.22 16.78 11.52 22.5 12C16.78 12.48 12.48 16.78 12 22.5C11.52 16.78 7.22 12.48 1.5 12C7.22 11.52 11.52 7.22 12 1.5Z"
+        fill={fill}
+      />
+    </svg>
+  );
+}
+
+export function GemIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={cn("shrink-0", className)}
+    >
+      <path d="M6 3h12l4 6-10 12L2 9z" />
+      <path d="M11 3 8 9l4 12 4-12-3-6" />
+      <path d="M2 9h20" />
+    </svg>
+  );
+}
