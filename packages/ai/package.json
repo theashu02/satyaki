@@ -1,0 +1,22 @@
+{
+  "name": "@satyaki/ai",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./registry": "./src/registry.ts",
+    "./prompts": "./src/prompts.ts",
+    "./schemas": "./src/schemas.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "*",
+    "typescript": "7.0.2"
+  }
+}

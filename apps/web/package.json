@@ -11,6 +11,8 @@
     "check-types": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@elysiajs/eden": "1.4.9",
+    "@satyaki/api": "*",
     "@repo/ui": "*",
     "next": "16.3.8",
     "react": "19.2.8",
