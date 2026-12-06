@@ -148,15 +148,15 @@ export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
 ];
 
 export const GOOGLE_APPS_SHORTCUTS = [
-  { id: "search", label: "Search", color: "#4285f4" },
-  { id: "gemini", label: "Gemini", color: "#9b72cb" },
-  { id: "drive", label: "Drive", color: "#34a853" },
-  { id: "gmail", label: "Gmail", color: "#ea4335" },
-  { id: "docs", label: "Docs", color: "#4285f4" },
-  { id: "calendar", label: "Calendar", color: "#4285f4" },
-  { id: "maps", label: "Maps", color: "#34a853" },
-  { id: "youtube", label: "YouTube", color: "#ea4335" },
-  { id: "photos", label: "Photos", color: "#fbbc04" },
+  { id: "search", label: "Search", color: "var(--gemini-brand-blue)" },
+  { id: "gemini", label: "Gemini", color: "var(--gemini-brand-purple)" },
+  { id: "drive", label: "Drive", color: "var(--gemini-brand-green)" },
+  { id: "gmail", label: "Gmail", color: "var(--gemini-brand-red)" },
+  { id: "docs", label: "Docs", color: "var(--gemini-brand-blue)" },
+  { id: "calendar", label: "Calendar", color: "var(--gemini-brand-blue)" },
+  { id: "maps", label: "Maps", color: "var(--gemini-brand-green)" },
+  { id: "youtube", label: "YouTube", color: "var(--gemini-brand-red)" },
+  { id: "photos", label: "Photos", color: "var(--gemini-brand-yellow)" },
 ] as const;
 
 export const DEFAULT_GEMS: readonly GeminiGem[] = [
@@ -165,7 +165,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Coding partner",
     description: "Helps level up your coding skills with clean patterns, debugging, and architecture.",
     instruction: "Focus on modular architecture, edge cases, type safety, and practical code examples.",
-    accentColor: "#4285f4",
+    accentColor: "var(--gemini-brand-blue)",
     icon: "code",
   },
   {
@@ -173,7 +173,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Writing editor",
     description: "Refines clarity, tone, structure, and flow for essays, emails, and docs.",
     instruction: "Provide crisp editorial feedback, tighter phrasing, and clear structural suggestions.",
-    accentColor: "#34a853",
+    accentColor: "var(--gemini-brand-green)",
     icon: "pen",
   },
   {
@@ -181,7 +181,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Learning coach",
     description: "Breaks down complex topics into intuitive steps and checks understanding.",
     instruction: "Teach progressively with concrete analogies and thoughtful follow-up questions.",
-    accentColor: "#9b72cb",
+    accentColor: "var(--gemini-brand-purple)",
     icon: "graduation",
   },
   {
@@ -189,7 +189,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Brainstormer",
     description: "Explores creative angles, product concepts, naming, and rapid ideation.",
     instruction: "Offer diverse, structured options spanning practical and ambitious directions.",
-    accentColor: "#fbbc04",
+    accentColor: "var(--gemini-brand-yellow)",
     icon: "sparkles",
   },
   {
@@ -197,7 +197,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Career guide",
     description: "Assists with interview prep, resume framing, and technical leadership growth.",
     instruction: "Give actionable, honest advice grounded in concrete examples and impact framing.",
-    accentColor: "#ea4335",
+    accentColor: "var(--gemini-brand-red)",
     icon: "compass",
   },
 ];

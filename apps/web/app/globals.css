@@ -57,6 +57,20 @@
   --color-gemini-composer-border: var(--gemini-composer-border);
   --color-gemini-accent: var(--gemini-accent);
   --color-gemini-accent-fg: var(--gemini-accent-fg);
+  --color-gemini-success: var(--gemini-success);
+  --color-gemini-on-brand: var(--gemini-on-brand);
+  --color-gemini-preview: var(--gemini-preview);
+  --color-gemini-scrim: var(--gemini-scrim);
+  --color-gemini-overlay-btn: var(--gemini-overlay-btn);
+  --color-gemini-overlay-btn-hover: var(--gemini-overlay-btn-hover);
+  --color-gemini-brand-blue: var(--gemini-brand-blue);
+  --color-gemini-brand-cyan: var(--gemini-brand-cyan);
+  --color-gemini-brand-purple: var(--gemini-brand-purple);
+  --color-gemini-brand-rose: var(--gemini-brand-rose);
+  --color-gemini-brand-green: var(--gemini-brand-green);
+  --color-gemini-brand-yellow: var(--gemini-brand-yellow);
+  --color-gemini-brand-red: var(--gemini-brand-red);
+  --shadow-gemini-composer: var(--gemini-composer-shadow);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -117,6 +131,29 @@
   --gemini-composer-border: #d7dce3;
   --gemini-accent: #0b57d0;
   --gemini-accent-fg: #ffffff;
+  --gemini-success: #188038;
+  --gemini-on-brand: #ffffff;
+  --gemini-preview: #ffffff;
+  --gemini-scrim: rgba(0, 0, 0, 0.45);
+  --gemini-overlay-btn: rgba(0, 0, 0, 0.45);
+  --gemini-overlay-btn-hover: rgba(0, 0, 0, 0.65);
+  --gemini-brand-blue: #4285f4;
+  --gemini-brand-cyan: #1ba1e3;
+  --gemini-brand-purple: #9b72cb;
+  --gemini-brand-rose: #d96570;
+  --gemini-brand-green: #34a853;
+  --gemini-brand-yellow: #fbbc04;
+  --gemini-brand-red: #ea4335;
+  --gemini-composer-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  --gemini-glow-a: rgba(66, 133, 244, 0.08);
+  --gemini-glow-b: rgba(155, 114, 203, 0.04);
+  --gemini-glow-c: transparent;
+  --gemini-scrollbar-thumb: rgba(142, 145, 143, 0.35);
+  --gemini-scrollbar-thumb-hover: rgba(142, 145, 143, 0.55);
+  --gemini-art-highlight: rgba(255, 255, 255, 0.32);
+  --gemini-art-glow: rgba(255, 255, 255, 0.12);
+  --gemini-art-hill-a: rgba(15, 23, 42, 0.22);
+  --gemini-art-hill-b: rgba(15, 23, 42, 0.26);
 }
 
 .dark {
@@ -169,6 +206,29 @@
   --gemini-composer-border: #333538;
   --gemini-accent: #a8c7fa;
   --gemini-accent-fg: #062e6f;
+  --gemini-success: #81c995;
+  --gemini-on-brand: #ffffff;
+  --gemini-preview: #ffffff;
+  --gemini-scrim: rgba(0, 0, 0, 0.55);
+  --gemini-overlay-btn: rgba(0, 0, 0, 0.45);
+  --gemini-overlay-btn-hover: rgba(0, 0, 0, 0.65);
+  --gemini-brand-blue: #4285f4;
+  --gemini-brand-cyan: #1ba1e3;
+  --gemini-brand-purple: #9b72cb;
+  --gemini-brand-rose: #d96570;
+  --gemini-brand-green: #34a853;
+  --gemini-brand-yellow: #fbbc04;
+  --gemini-brand-red: #ea4335;
+  --gemini-composer-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  --gemini-glow-a: rgba(66, 133, 244, 0.14);
+  --gemini-glow-b: rgba(155, 114, 203, 0.08);
+  --gemini-glow-c: rgba(27, 161, 227, 0.03);
+  --gemini-scrollbar-thumb: rgba(142, 145, 143, 0.35);
+  --gemini-scrollbar-thumb-hover: rgba(142, 145, 143, 0.55);
+  --gemini-art-highlight: rgba(255, 255, 255, 0.32);
+  --gemini-art-glow: rgba(255, 255, 255, 0.12);
+  --gemini-art-hill-a: rgba(15, 23, 42, 0.22);
+  --gemini-art-hill-b: rgba(15, 23, 42, 0.26);
 }
 
 @layer base {
@@ -223,7 +283,7 @@
 
 .gemini-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(142, 145, 143, 0.35) transparent;
+  scrollbar-color: var(--gemini-scrollbar-thumb) transparent;
 }
 
 .gemini-scrollbar::-webkit-scrollbar {
@@ -236,12 +296,12 @@
 }
 
 .gemini-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(142, 145, 143, 0.35);
+  background: var(--gemini-scrollbar-thumb);
   border-radius: 9999px;
 }
 
 .gemini-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(142, 145, 143, 0.55);
+  background: var(--gemini-scrollbar-thumb-hover);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -254,11 +314,19 @@
 }
 
 .lm-glow-backdrop {
-  background:
-    radial-gradient(62% 45% at 50% 34%, rgba(66, 133, 244, 0.08) 0%, rgba(155, 114, 203, 0.04) 45%, transparent 78%);
+  background: radial-gradient(
+    62% 45% at 50% 34%,
+    var(--gemini-glow-a) 0%,
+    var(--gemini-glow-b) 45%,
+    var(--gemini-glow-c) 78%
+  );
 }
 
-.dark .lm-glow-backdrop {
-  background:
-    radial-gradient(58% 42% at 50% 34%, rgba(66, 133, 244, 0.14) 0%, rgba(155, 114, 203, 0.08) 42%, rgba(27, 161, 227, 0.03) 64%, transparent 80%);
+.gemini-avatar-ring {
+  background: conic-gradient(
+    var(--gemini-brand-red) 0deg 90deg,
+    var(--gemini-brand-blue) 90deg 210deg,
+    var(--gemini-brand-green) 210deg 300deg,
+    var(--gemini-brand-yellow) 300deg 360deg
+  );
 }

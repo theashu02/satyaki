@@ -58,7 +58,7 @@ export function ChatThread({
         onScroll={handleScroll}
         className="gemini-scrollbar h-full overflow-y-auto px-4 pb-8 pt-4 sm:px-6"
       >
-        <div className="mx-auto max-w-[760px] space-y-7">
+        <div className="mx-auto max-w-190 space-y-7">
           {messages.map((message) =>
             message.role === "user" ? (
               <UserMessageRow
@@ -92,7 +92,7 @@ export function ChatThread({
             bottomAnchorRef.current?.scrollIntoView({ behavior: "smooth" })
           }
           aria-label="Scroll to bottom"
-          className="absolute bottom-4 left-1/2 size-9 -translate-x-1/2 rounded-full border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] text-[var(--gemini-text)] shadow-md hover:scale-105"
+          className="absolute bottom-4 left-1/2 size-9 -translate-x-1/2 rounded-full border-gemini-border bg-gemini-surface-elevated text-gemini-text shadow-md hover:scale-105"
         >
           <ArrowDown className="size-4" />
         </Button>

@@ -25,15 +25,31 @@ export type ResponseRewriteStyle =
 function pickPalette(prompt: string): [string, string, string] {
   const lower = prompt.toLowerCase();
   if (lower.includes("forest") || lower.includes("garden") || lower.includes("lake")) {
-    return ["#0f766e", "#34d399", "#bae6fd"];
+    return [
+      "var(--gemini-brand-green)",
+      "var(--gemini-brand-cyan)",
+      "var(--gemini-brand-blue)",
+    ];
   }
   if (lower.includes("sunset") || lower.includes("sunrise") || lower.includes("amber")) {
-    return ["#ea580c", "#fbbf24", "#fde68a"];
+    return [
+      "var(--gemini-brand-red)",
+      "var(--gemini-brand-yellow)",
+      "var(--gemini-brand-rose)",
+    ];
   }
   if (lower.includes("ceramic") || lower.includes("kyoto") || lower.includes("minimal")) {
-    return ["#9a3412", "#d6d3d1", "#fef3c7"];
+    return [
+      "var(--gemini-brand-rose)",
+      "var(--gemini-brand-yellow)",
+      "var(--gemini-brand-purple)",
+    ];
   }
-  return ["#1d4ed8", "#8b5cf6", "#ec4899"];
+  return [
+    "var(--gemini-brand-blue)",
+    "var(--gemini-brand-purple)",
+    "var(--gemini-brand-rose)",
+  ];
 }
 
 function buildHtmlPreviewSnippet(prompt: string): GeminiCanvasArtifact {

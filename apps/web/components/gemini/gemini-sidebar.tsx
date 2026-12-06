@@ -139,8 +139,8 @@ export function GeminiSidebar({
             ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
             : "size-10 justify-center rounded-full p-0",
           options.active
-            ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)] hover:bg-[var(--gemini-surface-active)]"
-            : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+            ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
+            : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
         )}
       >
         {options.icon}
@@ -163,7 +163,7 @@ export function GeminiSidebar({
   };
 
   const renderSidebarInner = (expanded: boolean, isMobile: boolean) => (
-    <div className="flex h-full flex-col bg-[var(--gemini-sidebar)] text-[var(--gemini-text)] select-none">
+    <div className="flex h-full flex-col bg-gemini-sidebar text-gemini-text select-none">
       {/* Top Sparkle / Expand-Collapse Row (lr26) */}
       <div
         className={cn(
@@ -180,10 +180,10 @@ export function GeminiSidebar({
                 if (isMobile) onCloseMobile();
               }}
               aria-label="Gemini – new chat"
-              className="flex items-center gap-2.5 rounded-full px-2 py-1.5 transition-colors hover:bg-[var(--gemini-surface-hover)]"
+              className="flex items-center gap-2.5 rounded-full px-2 py-1.5 transition-colors hover:bg-gemini-surface-hover"
             >
               <GeminiSparkleIcon className="size-6" />
-              <span className="text-[19px] font-medium tracking-[-0.02em] text-[var(--gemini-text)]">
+              <span className="text-[19px] font-medium tracking-[-0.02em] text-gemini-text">
                 Gemini
               </span>
             </button>
@@ -194,9 +194,9 @@ export function GeminiSidebar({
               size="icon"
               onClick={isMobile ? onCloseMobile : onToggleDesktop}
               aria-label="Collapse sidebar"
-              className="size-9 rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+              className="size-9 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
             >
-              <PanelLeftClose className="size-[19px]" />
+              <PanelLeftClose className="size-4.75" />
             </Button>
           </>
         ) : (
@@ -209,10 +209,10 @@ export function GeminiSidebar({
                   size="icon"
                   onClick={onToggleDesktop}
                   aria-label="Open sidebar"
-                  className="group relative size-10 rounded-full hover:bg-[var(--gemini-surface-hover)]"
+                  className="group relative size-10 rounded-full hover:bg-gemini-surface-hover"
                 >
                   <GeminiSparkleIcon className="size-6 transition-opacity duration-150 group-hover:opacity-0" />
-                  <PanelLeft className="absolute size-5 text-[var(--gemini-text-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+                  <PanelLeft className="absolute size-5 text-gemini-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
                 </Button>
               }
             />
@@ -242,11 +242,11 @@ export function GeminiSidebar({
             className={cn(
               "mb-1 h-10 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-medium",
               isZeroStateActive
-                ? "bg-[var(--gemini-surface-hover)] text-[var(--gemini-text)]"
-                : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                ? "bg-gemini-surface-hover text-gemini-text"
+                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
             )}
           >
-            <SquarePen className="size-[18px] shrink-0" />
+            <SquarePen className="size-4.5 shrink-0" />
             <span className="truncate">New chat</span>
           </Button>
         ) : (
@@ -262,11 +262,11 @@ export function GeminiSidebar({
                   className={cn(
                     "size-10 rounded-full",
                     isZeroStateActive
-                      ? "bg-[var(--gemini-surface-hover)] text-[var(--gemini-text)]"
-                      : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                      ? "bg-gemini-surface-hover text-gemini-text"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                   )}
                 >
-                  <SquarePen className="size-[18px]" />
+                  <SquarePen className="size-4.5" />
                 </Button>
               }
             />
@@ -284,7 +284,7 @@ export function GeminiSidebar({
             onOpenSearch();
             if (isMobile) onCloseMobile();
           },
-          icon: <Search className="size-[18px] shrink-0" />,
+          icon: <Search className="size-4.5 shrink-0" />,
         })}
 
         {/* Library, Images, Scheduled, Students */}
@@ -297,7 +297,7 @@ export function GeminiSidebar({
               onSelectView(id);
               if (isMobile) onCloseMobile();
             },
-            icon: <Icon className="size-[18px] shrink-0" />,
+            icon: <Icon className="size-4.5 shrink-0" />,
           }),
         )}
 
@@ -315,11 +315,11 @@ export function GeminiSidebar({
                     ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
                     : "size-10 justify-center rounded-full p-0",
                   activeView === "gems"
-                    ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)]"
-                    : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                    ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                    : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                 )}
               >
-                <MoreHorizontal className="size-[18px] shrink-0" />
+                <MoreHorizontal className="size-4.5 shrink-0" />
                 {expanded ? <span className="truncate">More</span> : null}
               </Button>
             }
@@ -327,16 +327,16 @@ export function GeminiSidebar({
           <DropdownMenuContent
             side={expanded ? "bottom" : "right"}
             align="start"
-            className="w-52 rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-1.5 shadow-xl ring-0"
+            className="w-52 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
           >
             <DropdownMenuItem
               onClick={() => {
                 onSelectView("gems");
                 if (isMobile) onCloseMobile();
               }}
-              className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]"
+              className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
             >
-              <GemIcon className="size-4 text-[var(--gemini-text-muted)]" />
+              <GemIcon className="size-4 text-gemini-text-muted" />
               <span>Gems</span>
             </DropdownMenuItem>
             <DropdownMenuItem
@@ -344,9 +344,9 @@ export function GeminiSidebar({
                 onOpenSettings("apps");
                 if (isMobile) onCloseMobile();
               }}
-              className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]"
+              className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
             >
-              <Sparkles className="size-4 text-[var(--gemini-text-muted)]" />
+              <Sparkles className="size-4 text-gemini-text-muted" />
               <span>Connected apps</span>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -361,7 +361,7 @@ export function GeminiSidebar({
             onSelectView("notebooks");
             if (isMobile) onCloseMobile();
           },
-          icon: <BookMarked className="size-[18px] shrink-0" />,
+          icon: <BookMarked className="size-4.5 shrink-0" />,
         })}
 
         {/* Expandable "All" Chats Section */}
@@ -372,7 +372,7 @@ export function GeminiSidebar({
                 type="button"
                 onClick={() => setChatsExpanded((prev) => !prev)}
                 aria-expanded={chatsExpanded}
-                className="flex items-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                className="flex items-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text"
               >
                 <span>All</span>
                 {chatsExpanded ? (
@@ -393,8 +393,8 @@ export function GeminiSidebar({
                       className={cn(
                         "size-7 rounded-full",
                         chatFilter !== "all"
-                          ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)]"
-                          : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                          ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                          : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                       )}
                     >
                       <ListFilter className="size-3.5" />
@@ -403,7 +403,7 @@ export function GeminiSidebar({
                 />
                 <DropdownMenuContent
                   align="end"
-                  className="w-36 rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-1.5 shadow-xl ring-0"
+                  className="w-36 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
                 >
                   <DropdownMenuRadioGroup
                     value={chatFilter}
@@ -421,7 +421,7 @@ export function GeminiSidebar({
                       <DropdownMenuRadioItem
                         key={opt.id}
                         value={opt.id}
-                        className="rounded-xl py-1.5 pl-3 text-xs text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]"
+                        className="rounded-xl py-1.5 pl-3 text-xs text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
                       >
                         {opt.label}
                       </DropdownMenuRadioItem>
@@ -433,7 +433,7 @@ export function GeminiSidebar({
 
             {chatsExpanded ? (
               visibleConversations.length === 0 ? (
-                <p className="px-3.5 py-2 text-xs text-[var(--gemini-text-subtle)]">
+                <p className="px-3.5 py-2 text-xs text-gemini-text-subtle">
                   No chats match this filter.
                 </p>
               ) : (
@@ -466,7 +466,7 @@ export function GeminiSidebar({
                                 }
                               }}
                               aria-label="Rename conversation"
-                              className="h-8 rounded-full border-[var(--gemini-accent)] bg-[var(--gemini-bg)] px-3 text-[13px] focus-visible:ring-0"
+                              className="h-8 rounded-full border-gemini-accent bg-gemini-bg px-3 text-[13px] focus-visible:ring-0"
                             />
                           </form>
                         ) : (
@@ -474,8 +474,8 @@ export function GeminiSidebar({
                             className={cn(
                               "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
                               isActive
-                                ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)]"
-                                : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                                ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                             )}
                           >
                             <button
@@ -501,7 +501,7 @@ export function GeminiSidebar({
                                     size="icon-xs"
                                     aria-label={`Options for ${conv.title}`}
                                     className={cn(
-                                      "size-7 shrink-0 rounded-full transition-opacity hover:bg-black/10 dark:hover:bg-white/10",
+                                      "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
                                       isActive
                                         ? "opacity-100"
                                         : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
@@ -550,29 +550,23 @@ export function GeminiSidebar({
                 title="Workspace Account"
                 aria-label="Workspace Account"
                 className={cn(
-                  "flex items-center gap-2.5 rounded-full transition-colors hover:bg-[var(--gemini-surface-hover)]",
+                  "flex items-center gap-2.5 rounded-full transition-colors hover:bg-gemini-surface-hover",
                   expanded ? "min-w-0 flex-1 p-1 pr-3" : "p-0.5",
                 )}
               >
-                <span
-                  className="flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]"
-                  style={{
-                    background:
-                      "conic-gradient(#ea4335 0deg 90deg, #4285f4 90deg 210deg, #34a853 210deg 300deg, #fbbc05 300deg 360deg)",
-                  }}
-                >
+                <span className="gemini-avatar-ring flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]">
                   <Avatar className="size-full after:border-0">
-                    <AvatarFallback className="bg-[var(--gemini-sidebar)] text-xs font-semibold text-[var(--gemini-text)]">
+                    <AvatarFallback className="bg-gemini-sidebar text-xs font-semibold text-gemini-text">
                       A
                     </AvatarFallback>
                   </Avatar>
                 </span>
                 {expanded ? (
                   <span className="min-w-0 text-left">
-                    <span className="block truncate text-xs font-medium text-[var(--gemini-text)]">
+                    <span className="block truncate text-xs font-medium text-gemini-text">
                       Workspace
                     </span>
-                    <span className="block truncate text-[11px] text-[var(--gemini-text-subtle)]">
+                    <span className="block truncate text-[11px] text-gemini-text-subtle">
                       Gemini Neon
                     </span>
                   </span>
@@ -590,9 +584,9 @@ export function GeminiSidebar({
                   size="icon"
                   aria-label="Settings"
                   onClick={() => setSettingsOpen((prev) => !prev)}
-                  className="size-9 shrink-0 rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                  className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
                 >
-                  <Settings className="size-[19px]" />
+                  <Settings className="size-4.75" />
                 </Button>
               }
             />
@@ -606,20 +600,20 @@ export function GeminiSidebar({
           side={expanded ? "top" : "right"}
           align="start"
           sideOffset={8}
-          className="w-64 gap-1 rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-2 shadow-2xl ring-0"
+          className="w-64 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
         >
           <ThemeSwitcher />
-          <Separator className="my-1 bg-[var(--gemini-border)]/70" />
+          <Separator className="my-1 bg-gemini-border/70" />
           <button
             type="button"
             onClick={() => {
               setSettingsOpen(false);
               onOpenSettings("instructions");
             }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]"
+            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
           >
             <span>Saved info</span>
-            <ChevronRight className="size-4 text-[var(--gemini-text-subtle)]" />
+            <ChevronRight className="size-4 text-gemini-text-subtle" />
           </button>
           <button
             type="button"
@@ -627,10 +621,10 @@ export function GeminiSidebar({
               setSettingsOpen(false);
               onOpenSettings("apps");
             }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]"
+            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
           >
             <span>Connected apps</span>
-            <Check className="size-4 text-[var(--gemini-accent)]" />
+            <Check className="size-4 text-gemini-accent" />
           </button>
           <button
             type="button"
@@ -638,9 +632,9 @@ export function GeminiSidebar({
               setSettingsOpen(false);
               onOpenSettings("shortcuts");
             }}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
           >
-            <HelpCircle className="size-4 text-[var(--gemini-text-muted)]" />
+            <HelpCircle className="size-4 text-gemini-text-muted" />
             <span>Help & shortcuts</span>
           </button>
         </PopoverContent>
@@ -655,7 +649,7 @@ export function GeminiSidebar({
         aria-label="Side navigation"
         className={cn(
           "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] md:block",
-          isDesktopExpanded ? "w-[280px]" : "w-[68px]",
+          isDesktopExpanded ? "w-70" : "w-17",
         )}
       >
         {renderSidebarInner(isDesktopExpanded, false)}
@@ -671,7 +665,7 @@ export function GeminiSidebar({
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="w-[284px] max-w-[85vw] border-r border-[var(--gemini-border)] bg-[var(--gemini-sidebar)] p-0 md:hidden"
+          className="w-71 max-w-[85vw] border-r border-gemini-border bg-gemini-sidebar p-0 md:hidden"
         >
           <SheetTitle className="sr-only">Navigation menu</SheetTitle>
           {renderSidebarInner(true, true)}

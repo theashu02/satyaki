@@ -72,8 +72,8 @@ export function UploadToolsMenu({
                   className={cn(
                     "size-10 shrink-0 rounded-full",
                     activeTool
-                      ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)] hover:bg-[var(--gemini-surface-active)]"
-                      : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                      ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                   )}
                 >
                   <Plus className="size-5" />
@@ -91,32 +91,32 @@ export function UploadToolsMenu({
         side={menuPlacement === "up" ? "top" : "bottom"}
         align="start"
         sideOffset={8}
-        className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-1.5 shadow-2xl ring-0"
+        className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-2xl ring-0"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-[var(--gemini-text-subtle)]">
+          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
             Add context
           </DropdownMenuLabel>
           <DropdownMenuItem
             onClick={onTriggerUpload}
-            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]"
+            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
           >
-            <Upload className="size-4 text-[var(--gemini-text-muted)]" />
+            <Upload className="size-4 text-gemini-text-muted" />
             <span>Upload files</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             onClick={onDriveHint}
-            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]"
+            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
           >
-            <HardDrive className="size-4 text-[var(--gemini-text-muted)]" />
+            <HardDrive className="size-4 text-gemini-text-muted" />
             <span>Add from Drive</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 
-        <DropdownMenuSeparator className="my-1.5 bg-[var(--gemini-border)]/70" />
+        <DropdownMenuSeparator className="my-1.5 bg-gemini-border/70" />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-[var(--gemini-text-subtle)]">
+          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
             Tools
           </DropdownMenuLabel>
           {GEMINI_TOOLS.map((tool) => {
@@ -128,19 +128,19 @@ export function UploadToolsMenu({
                 className={cn(
                   "justify-between gap-3 rounded-xl px-3 py-2",
                   selected
-                    ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)] focus:bg-[var(--gemini-surface-active)]"
-                    : "text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]",
+                    ? "bg-gemini-surface-active text-gemini-surface-active-fg focus:bg-gemini-surface-active"
+                    : "text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text",
                 )}
               >
                 <span className="flex items-center gap-3">
-                  <span className="text-[var(--gemini-text-muted)]">
+                  <span className="text-gemini-text-muted">
                     {renderGeminiToolIcon(tool.id)}
                   </span>
                   <span>
                     <span className="block text-[13.5px] font-medium">
                       {tool.label}
                     </span>
-                    <span className="block text-[11px] text-[var(--gemini-text-subtle)]">
+                    <span className="block text-[11px] text-gemini-text-subtle">
                       {tool.description}
                     </span>
                   </span>

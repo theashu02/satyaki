@@ -68,7 +68,7 @@ export function GeminiWorkspace() {
     workspace.activeConversation.messages.length > 0;
 
   return (
-    <div className="flex h-[100dvh] w-full overflow-hidden bg-[var(--gemini-bg)] text-[var(--gemini-text)]">
+    <div className="flex h-dvh w-full overflow-hidden bg-gemini-bg text-gemini-text">
       <GeminiSidebar
         conversations={workspace.conversations}
         activeConversationId={workspace.activeConversationId}
@@ -152,8 +152,8 @@ export function GeminiWorkspace() {
                 onOpenCodeInCanvas={workspace.openCodeInCanvas}
               />
 
-              <div className="shrink-0 bg-gradient-to-t from-[var(--gemini-bg)] via-[var(--gemini-bg)] to-transparent px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
-                <div className="mx-auto max-w-[740px]">
+              <div className="shrink-0 bg-linear-to-t from-gemini-bg via-gemini-bg to-transparent px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
+                <div className="mx-auto max-w-185">
                   <PromptComposer
                     value={workspace.draft}
                     onChange={workspace.setDraft}
@@ -172,7 +172,7 @@ export function GeminiWorkspace() {
                     onStop={workspace.stopStreaming}
                     menuPlacement="up"
                   />
-                  <p className="mt-2 text-center text-[11px] text-[var(--gemini-text-subtle)]">
+                  <p className="mt-2 text-center text-[11px] text-gemini-text-subtle">
                     Gemini can make mistakes, so double-check it.
                   </p>
                 </div>

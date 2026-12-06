@@ -41,14 +41,14 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
       <div className="flex justify-end">
         <form
           onSubmit={handleSubmit}
-          className="w-full max-w-[85%] space-y-2 rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)] p-3 sm:max-w-[75%]"
+          className="w-full max-w-[85%] space-y-2 rounded-3xl border border-gemini-border bg-gemini-surface p-3 sm:max-w-[75%]"
         >
           <Textarea
             autoFocus
             rows={3}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="resize-none border-0 bg-transparent text-[15px] leading-6 text-[var(--gemini-text)] shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className="resize-none border-0 bg-transparent text-[15px] leading-6 text-gemini-text shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
           <div className="flex justify-end gap-2">
             <Button
@@ -66,7 +66,7 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
             <Button
               type="submit"
               size="sm"
-              className="rounded-full bg-[var(--gemini-accent)] px-4 text-xs text-[var(--gemini-accent-fg)] hover:bg-[var(--gemini-accent)]/90"
+              className="rounded-full bg-gemini-accent px-4 text-xs text-gemini-accent-fg hover:bg-gemini-accent/90"
             >
               Update
             </Button>
@@ -84,7 +84,7 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
             <Badge
               key={file.id}
               variant="outline"
-              className="h-8 gap-2 border-[var(--gemini-border)] bg-[var(--gemini-surface)] px-3 text-xs font-normal text-[var(--gemini-text)]"
+              className="h-8 gap-2 border-gemini-border bg-gemini-surface px-3 text-xs font-normal text-gemini-text"
             >
               {file.previewUrl ? (
                 <img
@@ -93,7 +93,7 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
                   className="size-5 rounded object-cover"
                 />
               ) : (
-                <Paperclip className="size-3.5 text-[var(--gemini-text-muted)]" />
+                <Paperclip className="size-3.5 text-gemini-text-muted" />
               )}
               <span className="max-w-[160px] truncate">{file.name}</span>
             </Badge>
@@ -112,10 +112,10 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
                   size="icon-xs"
                   onClick={() => void handleCopy()}
                   aria-label="Copy prompt"
-                  className="size-7 rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)]"
+                  className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
                 >
                   {copied ? (
-                    <Check className="size-3.5 text-emerald-500" />
+                    <Check className="size-3.5 text-gemini-success" />
                   ) : (
                     <Copy className="size-3.5" />
                   )}
@@ -137,7 +137,7 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
                     setEditing(true);
                   }}
                   aria-label="Edit prompt"
-                  className="size-7 rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)]"
+                  className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
                 >
                   <Pencil className="size-3.5" />
                 </Button>
@@ -147,7 +147,7 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
           </Tooltip>
         </div>
 
-        <div className="max-w-[85vw] rounded-[24px] rounded-tr-[6px] bg-[var(--gemini-user-bubble)] px-4.5 py-3 text-[15.5px] leading-[1.6] text-[var(--gemini-text)] sm:max-w-[540px]">
+        <div className="max-w-[85vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-3 text-[15.5px] leading-[1.6] text-gemini-text sm:max-w-[540px]">
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
         </div>
       </div>

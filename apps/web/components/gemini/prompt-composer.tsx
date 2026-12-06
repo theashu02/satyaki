@@ -294,11 +294,11 @@ export function PromptComposer({
               className={cn(
                 "size-9 rounded-full",
                 isListening
-                  ? "animate-pulse bg-[var(--gemini-surface-active)] text-[var(--gemini-accent)]"
-                  : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                  ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
+                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
               )}
             >
-              <Mic className="size-[19px]" />
+              <Mic className="size-4.75" />
             </Button>
           }
         />
@@ -314,7 +314,7 @@ export function PromptComposer({
           size="icon"
           onClick={onStop}
           aria-label="Stop generating"
-          className="size-9 rounded-full bg-[var(--gemini-surface-hover)] text-[var(--gemini-text)] hover:opacity-90"
+          className="size-9 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
         >
           <Square className="size-3.5 fill-current" />
         </Button>
@@ -324,9 +324,9 @@ export function PromptComposer({
           size="icon"
           onClick={onSubmit}
           aria-label="Send message"
-          className="size-9 rounded-full bg-[var(--gemini-accent)] text-[var(--gemini-accent-fg)] hover:bg-[var(--gemini-accent)]/90"
+          className="size-9 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
         >
-          <ArrowUp className="size-[18px]" />
+          <ArrowUp className="size-4.5" />
         </Button>
       ) : null}
     </div>
@@ -345,7 +345,7 @@ export function PromptComposer({
       onPaste={handlePaste}
       placeholder={placeholderText}
       aria-label="Enter a prompt for Gemini"
-      className="gemini-scrollbar block max-h-[184px] min-h-[28px] w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-6 text-[var(--gemini-text)] placeholder:text-[var(--gemini-text-subtle)] focus:outline-none sm:text-[15.5px]"
+      className="gemini-scrollbar block max-h-46 min-h-7 w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-6 text-gemini-text placeholder:text-gemini-text-subtle focus:outline-none sm:text-[15.5px]"
     />
   );
 
@@ -373,13 +373,13 @@ export function PromptComposer({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       className={cn(
-        "relative w-full border bg-[var(--gemini-composer)] transition-[border-color,border-radius,box-shadow] duration-150",
-        "border-[var(--gemini-composer-border)]/80 shadow-[0_2px_12px_rgba(0,0,0,0.06)] focus-within:border-[var(--gemini-text-subtle)]/70 dark:shadow-[0_4px_20px_rgba(0,0,0,0.45)]",
+        "relative w-full border bg-gemini-composer transition-[border-color,border-radius,box-shadow] duration-150",
+        "border-gemini-composer-border/80 shadow-gemini-composer focus-within:border-gemini-text-subtle/70",
         useStackedLayout
           ? "rounded-[28px] px-3 pb-2.5 pt-3"
           : "rounded-[32px] px-2.5 py-2",
         isDragging &&
-          "border-[var(--gemini-accent)] ring-2 ring-[var(--gemini-accent)]/25",
+          "border-gemini-accent ring-2 ring-gemini-accent/25",
       )}
     >
       <input
@@ -407,7 +407,7 @@ export function PromptComposer({
           {activeGem ? (
             <Badge
               variant="secondary"
-              className="h-7 gap-1.5 bg-[var(--gemini-surface)] px-3 text-xs font-medium text-[var(--gemini-text)]"
+              className="h-7 gap-1.5 bg-gemini-surface px-3 text-xs font-medium text-gemini-text"
             >
               <Sparkles
                 className="size-3.5"
@@ -418,7 +418,7 @@ export function PromptComposer({
                 type="button"
                 onClick={onClearGem}
                 aria-label="Clear active Gem"
-                className="rounded-full p-0.5 text-[var(--gemini-text-subtle)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
               >
                 <X className="size-3" />
               </button>
@@ -426,14 +426,14 @@ export function PromptComposer({
           ) : null}
 
           {activeToolMeta ? (
-            <Badge className="h-7 gap-1.5 bg-[var(--gemini-surface-active)] px-3 text-xs font-medium text-[var(--gemini-surface-active-fg)]">
+            <Badge className="h-7 gap-1.5 bg-gemini-surface-active px-3 text-xs font-medium text-gemini-surface-active-fg">
               {renderGeminiToolIcon(activeToolMeta.id)}
               <span>{activeToolMeta.label}</span>
               <button
                 type="button"
                 onClick={() => onSelectTool(null)}
                 aria-label={`Remove ${activeToolMeta.label}`}
-                className="rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10"
+                className="rounded-full p-0.5 hover:bg-foreground/10"
               >
                 <X className="size-3" />
               </button>
@@ -444,7 +444,7 @@ export function PromptComposer({
             <Badge
               key={file.id}
               variant="outline"
-              className="h-7 max-w-[200px] gap-2 border-[var(--gemini-border)] bg-[var(--gemini-surface)] px-2.5 text-xs font-normal text-[var(--gemini-text)]"
+              className="h-7 max-w-50 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
             >
               {file.previewUrl ? (
                 <img
@@ -453,14 +453,14 @@ export function PromptComposer({
                   className="size-4 rounded object-cover"
                 />
               ) : (
-                <Paperclip className="size-3.5 shrink-0 text-[var(--gemini-text-muted)]" />
+                <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
               )}
               <span className="truncate">{file.name}</span>
               <button
                 type="button"
                 onClick={() => onRemoveAttachment(file.id)}
                 aria-label={`Remove ${file.name}`}
-                className="shrink-0 rounded-full p-0.5 text-[var(--gemini-text-subtle)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
               >
                 <X className="size-3" />
               </button>
@@ -486,7 +486,7 @@ export function PromptComposer({
       )}
 
       {notice ? (
-        <div className="mx-2 mt-1.5 rounded-xl bg-[var(--gemini-surface)] px-3 py-1.5 text-xs text-[var(--gemini-text-muted)]">
+        <div className="mx-2 mt-1.5 rounded-xl bg-gemini-surface px-3 py-1.5 text-xs text-gemini-text-muted">
           {notice}
         </div>
       ) : null}

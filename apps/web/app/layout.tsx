@@ -45,7 +45,7 @@ export default function RootLayout({
       )}
       suppressHydrationWarning
     >
-      <body className="bg-background text-foreground selection:bg-[#d3e3fd] selection:text-[#041e49] dark:selection:bg-[#004a77] dark:selection:text-[#c2e7ff]">
+      <body className="bg-background text-foreground selection:bg-gemini-surface-active selection:text-gemini-surface-active-fg">
         <Providers>{children}</Providers>
       </body>
     </html>

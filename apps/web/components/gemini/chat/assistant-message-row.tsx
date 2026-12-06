@@ -127,7 +127,7 @@ export function AssistantMessageRow({
             <button
               type="button"
               onClick={() => setThinkingExpanded((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-full py-1 text-xs font-medium text-[var(--gemini-text-muted)] transition-colors hover:text-[var(--gemini-text)]"
+              className="inline-flex items-center gap-1.5 rounded-full py-1 text-xs font-medium text-gemini-text-muted transition-colors hover:text-gemini-text"
             >
               <span>
                 {thinkingExpanded ? "Hide thinking" : "Show thinking"}
@@ -144,7 +144,7 @@ export function AssistantMessageRow({
             </button>
 
             {thinkingExpanded ? (
-              <div className="mt-1.5 rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/70 px-4 py-3 text-[13px] leading-relaxed text-[var(--gemini-text-muted)]">
+              <div className="mt-1.5 rounded-2xl border border-gemini-border bg-gemini-surface/70 px-4 py-3 text-[13px] leading-relaxed text-gemini-text-muted">
                 {message.thinkingSummary}
               </div>
             ) : null}
@@ -161,7 +161,7 @@ export function AssistantMessageRow({
             onOpenCodeInCanvas={onOpenCodeInCanvas}
           />
         ) : message.isStreaming ? (
-          <div className="flex items-center gap-2 py-1.5 text-sm text-[var(--gemini-text-muted)]">
+          <div className="flex items-center gap-2 py-1.5 text-sm text-gemini-text-muted">
             <span>Thinking...</span>
           </div>
         ) : null}
@@ -174,26 +174,26 @@ export function AssistantMessageRow({
               className={cn(
                 "flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors",
                 activeCanvasId === message.canvasArtifact.id
-                  ? "border-[var(--gemini-accent)] bg-[var(--gemini-surface-active)]/40"
-                  : "border-[var(--gemini-border)] bg-[var(--gemini-surface)] hover:bg-[var(--gemini-surface-hover)]",
+                  ? "border-gemini-accent bg-gemini-surface-active/40"
+                  : "border-gemini-border bg-gemini-surface hover:bg-gemini-surface-hover",
               )}
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--gemini-surface-elevated)] text-[var(--gemini-accent)]">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gemini-surface-elevated text-gemini-accent">
                   <Code2 className="size-5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-[var(--gemini-text)]">
+                  <p className="truncate text-sm font-medium text-gemini-text">
                     {message.canvasArtifact.title}
                   </p>
-                  <p className="text-xs text-[var(--gemini-text-subtle)]">
+                  <p className="text-xs text-gemini-text-subtle">
                     Click to open in Canvas · {message.canvasArtifact.language}
                   </p>
                 </div>
               </div>
               <Badge
                 variant="secondary"
-                className="shrink-0 bg-[var(--gemini-surface-elevated)] px-3 py-1 text-xs font-medium text-[var(--gemini-text)]"
+                className="shrink-0 bg-gemini-surface-elevated px-3 py-1 text-xs font-medium text-gemini-text"
               >
                 Open
               </Badge>
@@ -202,7 +202,7 @@ export function AssistantMessageRow({
         ) : null}
 
         {!message.isStreaming && message.content ? (
-          <div className="mt-2.5 flex items-center gap-0.5 text-[var(--gemini-text-muted)]">
+          <div className="mt-2.5 flex items-center gap-0.5 text-gemini-text-muted">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -213,8 +213,8 @@ export function AssistantMessageRow({
                     onClick={() => onFeedback(message.id, "up")}
                     aria-label="Good response"
                     className={cn(
-                      "rounded-full hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
-                      message.feedback === "up" && "text-[var(--gemini-accent)]",
+                      "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
+                      message.feedback === "up" && "text-gemini-accent",
                     )}
                   >
                     <ThumbsUp className="size-4" />
@@ -234,8 +234,8 @@ export function AssistantMessageRow({
                     onClick={() => onFeedback(message.id, "down")}
                     aria-label="Bad response"
                     className={cn(
-                      "rounded-full hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
-                      message.feedback === "down" && "text-[var(--destructive)]",
+                      "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
+                      message.feedback === "down" && "text-destructive",
                     )}
                   >
                     <ThumbsDown className="size-4" />
@@ -254,7 +254,7 @@ export function AssistantMessageRow({
                     size="icon-sm"
                     onClick={() => onRegenerate(message.id)}
                     aria-label="Redo response"
-                    className="rounded-full hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                    className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
                   >
                     <RotateCw className="size-4" />
                   </Button>
@@ -272,10 +272,10 @@ export function AssistantMessageRow({
                     size="icon-sm"
                     onClick={() => void handleCopy()}
                     aria-label="Copy response"
-                    className="rounded-full hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                    className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
                   >
                     {copied ? (
-                      <Check className="size-4 text-emerald-500" />
+                      <Check className="size-4 text-gemini-success" />
                     ) : (
                       <Copy className="size-4" />
                     )}
@@ -295,8 +295,8 @@ export function AssistantMessageRow({
                     onClick={handleToggleSpeak}
                     aria-label={isSpeaking ? "Stop listening" : "Listen"}
                     className={cn(
-                      "rounded-full hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
-                      isSpeaking && "text-[var(--gemini-accent)]",
+                      "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
+                      isSpeaking && "text-gemini-accent",
                     )}
                   >
                     {isSpeaking ? (
@@ -318,7 +318,7 @@ export function AssistantMessageRow({
                     variant="ghost"
                     size="icon-sm"
                     aria-label="More response actions"
-                    className="rounded-full hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                    className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
                   >
                     <MoreVertical className="size-4" />
                   </Button>
@@ -327,17 +327,17 @@ export function AssistantMessageRow({
               <DropdownMenuContent
                 side="top"
                 align="start"
-                className="w-48 rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-1.5 shadow-xl ring-0"
+                className="w-48 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
               >
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-[var(--gemini-text-subtle)]">
+                  <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
                     Modify response
                   </DropdownMenuLabel>
                   {REWRITE_OPTIONS.map(({ style, label }) => (
                     <DropdownMenuItem
                       key={style}
                       onClick={() => onRewriteResponse(message.id, style)}
-                      className="rounded-xl px-3 py-2 text-[13px] text-[var(--gemini-text)] focus:bg-[var(--gemini-surface-hover)] focus:text-[var(--gemini-text)]"
+                      className="rounded-xl px-3 py-2 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
                     >
                       {label}
                     </DropdownMenuItem>

@@ -173,14 +173,14 @@ function renderInline(text: string): ReactNode[] {
       parts.push(
         <code
           key={`c-${key++}`}
-          className="rounded-md bg-[var(--gemini-surface)] px-1.5 py-0.5 font-mono text-[0.875em] text-[var(--gemini-text)] border border-[var(--gemini-border)]/70"
+          className="rounded-md border border-gemini-border/70 bg-gemini-surface px-1.5 py-0.5 font-mono text-[0.875em] text-gemini-text"
         >
           {token.slice(1, -1)}
         </code>,
       );
     } else if (token.startsWith("**") && token.endsWith("**")) {
       parts.push(
-        <strong key={`b-${key++}`} className="font-semibold text-[var(--gemini-text)]">
+        <strong key={`b-${key++}`} className="font-semibold text-gemini-text">
           {renderInline(token.slice(2, -2))}
         </strong>,
       );
@@ -201,7 +201,7 @@ function renderInline(text: string): ReactNode[] {
             href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[var(--gemini-accent)] underline decoration-[var(--gemini-accent)]/40 underline-offset-2 hover:decoration-[var(--gemini-accent)]"
+            className="text-gemini-accent underline decoration-gemini-accent/40 underline-offset-2 hover:decoration-gemini-accent"
           >
             {linkMatch[1]}
           </a>,
@@ -242,8 +242,8 @@ function CodeBlockCard({
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]">
-      <div className="flex items-center justify-between border-b border-[var(--gemini-border)]/70 px-4 py-2 text-xs text-[var(--gemini-text-muted)]">
+    <div className="my-3 overflow-hidden rounded-2xl border border-gemini-border bg-gemini-surface">
+      <div className="flex items-center justify-between border-b border-gemini-border/70 px-4 py-2 text-xs text-gemini-text-muted">
         <span className="font-medium lowercase tracking-wide">{language}</span>
         <div className="flex items-center gap-1">
           {onOpenInCanvas ? (
@@ -252,7 +252,7 @@ function CodeBlockCard({
               variant="ghost"
               size="xs"
               onClick={() => onOpenInCanvas(code, language)}
-              className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+              className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
             >
               <Code2 className="size-3.5" />
               <span>Canvas</span>
@@ -264,11 +264,11 @@ function CodeBlockCard({
             size="xs"
             onClick={() => void handleCopy()}
             aria-label="Copy code"
-            className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+            className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
           >
             {copied ? (
               <>
-                <Check className="size-3.5 text-emerald-500" />
+                <Check className="size-3.5 text-gemini-success" />
                 <span>Copied</span>
               </>
             ) : (
@@ -280,7 +280,7 @@ function CodeBlockCard({
           </Button>
         </div>
       </div>
-      <pre className="gemini-scrollbar overflow-x-auto p-4 font-mono text-[13px] leading-6 text-[var(--gemini-text)]">
+      <pre className="gemini-scrollbar overflow-x-auto p-4 font-mono text-[13px] leading-6 text-gemini-text">
         <code>{code}</code>
       </pre>
     </div>
@@ -294,7 +294,7 @@ export function MarkdownRenderer({
   const blocks = parseBlocks(content);
 
   return (
-    <div className="space-y-3 text-[15.5px] leading-[1.68] text-[var(--gemini-text)]">
+    <div className="space-y-3 text-[15.5px] leading-[1.68] text-gemini-text">
       {blocks.map((block, idx) => {
         switch (block.type) {
           case "heading": {
@@ -303,7 +303,7 @@ export function MarkdownRenderer({
               <Tag
                 key={idx}
                 className={cn(
-                  "font-medium tracking-tight text-[var(--gemini-text)]",
+                  "font-medium tracking-tight text-gemini-text",
                   block.level === 1 && "mt-4 text-xl",
                   block.level === 2 && "mt-4 text-lg",
                   block.level === 3 && "mt-3 text-base font-semibold",
@@ -323,7 +323,7 @@ export function MarkdownRenderer({
             return (
               <blockquote
                 key={idx}
-                className="rounded-r-xl border-l-3 border-[var(--gemini-accent)] bg-[var(--gemini-surface)]/70 px-4 py-2.5 text-[14.5px] text-[var(--gemini-text-muted)]"
+                className="rounded-r-xl border-l-3 border-gemini-accent bg-gemini-surface/70 px-4 py-2.5 text-[14.5px] text-gemini-text-muted"
               >
                 {block.lines.map((line, lineIdx) => (
                   <p key={lineIdx}>{renderInline(line)}</p>
@@ -331,7 +331,7 @@ export function MarkdownRenderer({
               </blockquote>
             );
           case "hr":
-            return <hr key={idx} className="my-4 border-[var(--gemini-border)]" />;
+            return <hr key={idx} className="my-4 border-gemini-border" />;
           case "ul":
             return (
               <ul key={idx} className="list-disc space-y-1.5 pl-6">
@@ -356,15 +356,15 @@ export function MarkdownRenderer({
             return (
               <div
                 key={idx}
-                className="gemini-scrollbar my-3 overflow-x-auto rounded-2xl border border-[var(--gemini-border)]"
+                className="gemini-scrollbar my-3 overflow-x-auto rounded-2xl border border-gemini-border"
               >
                 <table className="w-full min-w-[440px] border-collapse text-left text-sm">
                   <thead>
-                    <tr className="border-b border-[var(--gemini-border)] bg-[var(--gemini-surface)]">
+                    <tr className="border-b border-gemini-border bg-gemini-surface">
                       {block.headers.map((header, hIdx) => (
                         <th
                           key={hIdx}
-                          className="px-4 py-2.5 font-medium text-[var(--gemini-text)]"
+                          className="px-4 py-2.5 font-medium text-gemini-text"
                         >
                           {renderInline(header)}
                         </th>
@@ -375,12 +375,12 @@ export function MarkdownRenderer({
                     {block.rows.map((row, rIdx) => (
                       <tr
                         key={rIdx}
-                        className="border-b border-[var(--gemini-border)]/70 last:border-b-0"
+                        className="border-b border-gemini-border/70 last:border-b-0"
                       >
                         {row.map((cell, cIdx) => (
                           <td
                             key={cIdx}
-                            className="px-4 py-2.5 text-[var(--gemini-text-muted)]"
+                            className="px-4 py-2.5 text-gemini-text-muted"
                           >
                             {renderInline(cell)}
                           </td>

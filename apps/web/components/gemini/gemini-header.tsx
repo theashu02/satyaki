@@ -73,7 +73,7 @@ export function GeminiHeader({
           size="icon"
           onClick={onOpenMobileSidebar}
           aria-label="Open sidebar"
-          className="size-10 rounded-full hover:bg-[var(--gemini-surface-hover)] md:hidden"
+          className="size-10 rounded-full hover:bg-gemini-surface-hover md:hidden"
         >
           <GeminiSparkleIcon className="size-6" />
         </Button>
@@ -82,7 +82,7 @@ export function GeminiHeader({
           <button
             type="button"
             onClick={onNewChat}
-            className="rounded-xl px-2 py-1 text-[18px] font-medium tracking-[-0.02em] text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)] md:hidden"
+            className="rounded-xl px-2 py-1 text-[18px] font-medium tracking-[-0.02em] text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden"
           >
             Gemini
           </button>
@@ -91,7 +91,7 @@ export function GeminiHeader({
         {isTemporaryMode ? (
           <Badge
             variant="outline"
-            className="h-7 gap-1.5 border-[var(--gemini-border)] bg-[var(--gemini-surface)] px-3 text-xs font-medium text-[var(--gemini-text-muted)]"
+            className="h-7 gap-1.5 border-gemini-border bg-gemini-surface px-3 text-xs font-medium text-gemini-text-muted"
           >
             <MessageCircleDashed className="size-3.5" />
             <span>Temporary chat</span>
@@ -101,7 +101,7 @@ export function GeminiHeader({
 
       {/* Center section: active chat title dropdown */}
       {activeConversation && !activeConversation.isTemporary ? (
-        <div className="hidden min-w-0 max-w-[340px] md:block">
+        <div className="hidden min-w-0 max-w-85 md:block">
           {isRenaming ? (
             <form
               onSubmit={(event) => {
@@ -118,7 +118,7 @@ export function GeminiHeader({
                   if (event.key === "Escape") setIsRenaming(false);
                 }}
                 aria-label="Rename active chat"
-                className="h-8 w-60 rounded-full border-[var(--gemini-accent)] bg-[var(--gemini-bg)] px-3.5 text-center text-sm focus-visible:ring-0"
+                className="h-8 w-60 rounded-full border-gemini-accent bg-gemini-bg px-3.5 text-center text-sm focus-visible:ring-0"
               />
             </form>
           ) : (
@@ -128,10 +128,10 @@ export function GeminiHeader({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-9 max-w-full gap-1.5 rounded-full px-3 text-sm font-medium text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]"
+                    className="h-9 max-w-full gap-1.5 rounded-full px-3 text-sm font-medium text-gemini-text hover:bg-gemini-surface-hover"
                   >
                     <span className="truncate">{activeConversation.title}</span>
-                    <ChevronDown className="size-4 shrink-0 text-[var(--gemini-text-subtle)]" />
+                    <ChevronDown className="size-4 shrink-0 text-gemini-text-subtle" />
                   </Button>
                 }
               />
@@ -160,8 +160,8 @@ export function GeminiHeader({
             className={cn(
               "h-9 gap-1.5 rounded-full px-3 text-xs font-medium",
               isCanvasOpen
-                ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)] hover:bg-[var(--gemini-surface-active)]"
-                : "bg-[var(--gemini-surface)] text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]",
+                ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
+                : "bg-gemini-surface text-gemini-text hover:bg-gemini-surface-hover",
             )}
           >
             <Code2 className="size-4" />
@@ -182,11 +182,11 @@ export function GeminiHeader({
                 className={cn(
                   "size-10 rounded-full",
                   isTemporaryMode
-                    ? "bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)]"
-                    : "text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]",
+                    ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                    : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                 )}
               >
-                <MessageCircleDashed className="size-[19px]" />
+                <MessageCircleDashed className="size-4.75" />
               </Button>
             }
           />
@@ -209,7 +209,7 @@ export function GeminiHeader({
                       variant="ghost"
                       size="icon"
                       aria-label="Google apps"
-                      className="size-10 rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                      className="size-10 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
                     >
                       <Grip className="size-5" />
                     </Button>
@@ -224,7 +224,7 @@ export function GeminiHeader({
           <PopoverContent
             align="end"
             sideOffset={8}
-            className="w-72 rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-3 shadow-2xl ring-0"
+            className="w-72 rounded-3xl border border-gemini-border bg-gemini-surface-elevated p-3 shadow-2xl ring-0"
           >
             <div className="grid grid-cols-3 gap-1.5">
               {GOOGLE_APPS_SHORTCUTS.map((app) => (
@@ -235,15 +235,15 @@ export function GeminiHeader({
                     setAppsOpen(false);
                     onOpenSettings("apps");
                   }}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition-colors hover:bg-[var(--gemini-surface-hover)]"
+                  className="flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition-colors hover:bg-gemini-surface-hover"
                 >
                   <span
-                    className="flex size-9 items-center justify-center rounded-full text-xs font-semibold text-white"
+                    className="flex size-9 items-center justify-center rounded-full text-xs font-semibold text-gemini-on-brand"
                     style={{ backgroundColor: app.color }}
                   >
                     {app.label.slice(0, 1)}
                   </span>
-                  <span className="text-xs text-[var(--gemini-text)]">
+                  <span className="text-xs text-gemini-text">
                     {app.label}
                   </span>
                 </button>
@@ -259,14 +259,10 @@ export function GeminiHeader({
               <button
                 type="button"
                 aria-label="Google Account"
-                className="flex size-9 items-center justify-center rounded-full p-[1.5px] md:hidden"
-                style={{
-                  background:
-                    "conic-gradient(#ea4335 0deg 90deg, #4285f4 90deg 210deg, #34a853 210deg 300deg, #fbbc05 300deg 360deg)",
-                }}
+                className="gemini-avatar-ring flex size-9 items-center justify-center rounded-full p-[1.5px] md:hidden"
               >
                 <Avatar className="size-full after:border-0">
-                  <AvatarFallback className="bg-[var(--gemini-bg)] text-xs font-semibold text-[var(--gemini-text)]">
+                  <AvatarFallback className="bg-gemini-bg text-xs font-semibold text-gemini-text">
                     A
                   </AvatarFallback>
                 </Avatar>
@@ -276,17 +272,17 @@ export function GeminiHeader({
           <PopoverContent
             align="end"
             sideOffset={8}
-            className="w-60 gap-1 rounded-2xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-2 shadow-2xl ring-0"
+            className="w-60 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
           >
             <ThemeSwitcher />
-            <Separator className="my-1 bg-[var(--gemini-border)]/70" />
+            <Separator className="my-1 bg-gemini-border/70" />
             <button
               type="button"
               onClick={() => {
                 setAccountOpen(false);
                 onOpenSettings("instructions");
               }}
-              className="flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]"
+              className="flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
             >
               Saved info & shortcuts
             </button>

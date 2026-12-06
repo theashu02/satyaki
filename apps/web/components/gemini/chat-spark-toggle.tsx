@@ -16,17 +16,17 @@ export function ChatSparkToggle({ mode, onChange }: ChatSparkToggleProps) {
     >
       <TabsList
         aria-label="Workspace mode"
-        className="h-10 rounded-full border border-[var(--gemini-border)]/80 bg-[var(--gemini-surface)]/80 p-1 backdrop-blur-sm"
+        className="h-10 rounded-full border border-gemini-border/80 bg-gemini-surface/80 p-1 backdrop-blur-sm"
       >
         <TabsTrigger
           value="chat"
-          className="min-w-[76px] rounded-full px-4 text-[13.5px] font-medium text-[var(--gemini-text-muted)] data-active:bg-[var(--gemini-surface-elevated)] data-active:text-[var(--gemini-text)] data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-[var(--gemini-surface-elevated)]"
+          className="min-w-19 rounded-full px-4 text-[13.5px] font-medium text-gemini-text-muted data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
         >
           Chat
         </TabsTrigger>
         <TabsTrigger
           value="task"
-          className="min-w-[76px] rounded-full px-4 text-[13.5px] font-medium text-[var(--gemini-text-muted)] data-active:bg-[var(--gemini-surface-elevated)] data-active:text-[var(--gemini-text)] data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-[var(--gemini-surface-elevated)]"
+          className="min-w-19 rounded-full px-4 text-[13.5px] font-medium text-gemini-text-muted data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
         >
           Task
         </TabsTrigger>
