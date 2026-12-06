@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { app, eventHub } from "./app.js";
+import { app, eventHub } from "./index.js";
 
 describe("API routes", () => {
   it("reports health", async () => {
@@ -41,5 +41,24 @@ describe("API routes", () => {
       await reader?.cancel();
       server.stop(true);
     }
+  });
+
+  it("reports unconfigured comparison providers as SSE model errors", async () => {
+    const response = await app.fetch(
+      new Request("http://localhost/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: "Compare these answers",
+          modelIds: ["one", "two", "three"],
+          judgeModel: "judge",
+        }),
+      }),
+    );
+
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const body = await response.text();
+    expect(body.match(/event: model_error/g)).toHaveLength(3);
+    expect(body).toContain("Comparison model providers are not configured");
   });
 });

@@ -4,9 +4,8 @@ Satyaki is a Bun workspace managed with Turborepo.
 
 ## Workspace
 
-- `apps/web` — Next.js web application.
-- `apps/api` — Bun/Elysia API with a health route, SSE fan-out, and an Eden Treaty app type.
-- `apps/docs` — the existing Next.js documentation starter.
+- `apps/web` — Next.js web application with an Eden Treaty client, TanStack Query server-state cache, and SSR-safe Redux Toolkit client state.
+- `apps/api` — Bun/Elysia API with health, SSE, and typed compare routes, plus an Eden Treaty app type. Compare requests currently report model-provider configuration errors.
 - `packages/db` — Drizzle ORM, Neon client, schema, and migration commands.
 - `packages/ai` — model registry, Judge prompts, and Zod input/output schemas.
 - `packages/cache` — Valkey client factory, prompt cache helpers, and fixed-window rate limiter.
