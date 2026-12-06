@@ -21,7 +21,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("font-sans", ubuntu.variable)}>
+    <html
+      lang="en"
+      className={cn("font-sans", ubuntu.variable)}
+      suppressHydrationWarning
+    >
       <body>
         <Providers>{children}</Providers>
       </body>
