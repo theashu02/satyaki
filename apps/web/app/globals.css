@@ -105,7 +105,7 @@
   --gemini-sidebar: #f0f4f9;
   --gemini-surface: #f0f4f9;
   --gemini-surface-elevated: #ffffff;
-  --gemini-surface-hover: #e4e8ee;
+  --gemini-surface-hover: #e3e8ef;
   --gemini-surface-active: #d3e3fd;
   --gemini-surface-active-fg: #041e49;
   --gemini-user-bubble: #e9eef6;
@@ -114,7 +114,7 @@
   --gemini-text-subtle: #5f6368;
   --gemini-border: #dde3ea;
   --gemini-composer: #ffffff;
-  --gemini-composer-border: #c4c7c5;
+  --gemini-composer-border: #d7dce3;
   --gemini-accent: #0b57d0;
   --gemini-accent-fg: #ffffff;
 }
@@ -123,9 +123,9 @@
   color-scheme: dark;
   --background: #131314;
   --foreground: #e3e3e3;
-  --card: #1e1f20;
+  --card: #1b1c1d;
   --card-foreground: #e3e3e3;
-  --popover: #282a2c;
+  --popover: #202124;
   --popover-foreground: #e3e3e3;
   --primary: #a8c7fa;
   --primary-foreground: #062e6f;
@@ -136,7 +136,7 @@
   --accent: #004a77;
   --accent-foreground: #c2e7ff;
   --destructive: #f2b8b5;
-  --border: #333537;
+  --border: #2e3032;
   --input: #3c4043;
   --ring: #a8c7fa;
   --chart-1: #8ab4f8;
@@ -144,29 +144,29 @@
   --chart-3: #fdd663;
   --chart-4: #f28b82;
   --chart-5: #c58af9;
-  --sidebar: #1e1f20;
+  --sidebar: #1b1c1d;
   --sidebar-foreground: #e3e3e3;
   --sidebar-primary: #a8c7fa;
   --sidebar-primary-foreground: #062e6f;
   --sidebar-accent: #282a2c;
   --sidebar-accent-foreground: #e3e3e3;
-  --sidebar-border: #2f3133;
+  --sidebar-border: #2b2c2e;
   --sidebar-ring: #a8c7fa;
 
   --gemini-bg: #131314;
-  --gemini-sidebar: #1e1f20;
+  --gemini-sidebar: #1b1c1d;
   --gemini-surface: #1e1f20;
-  --gemini-surface-elevated: #282a2c;
-  --gemini-surface-hover: #282a2c;
+  --gemini-surface-elevated: #262729;
+  --gemini-surface-hover: #2a2b2d;
   --gemini-surface-active: #004a77;
   --gemini-surface-active-fg: #c2e7ff;
   --gemini-user-bubble: #282a2c;
   --gemini-text: #e3e3e3;
   --gemini-text-muted: #c4c7c5;
   --gemini-text-subtle: #8e918f;
-  --gemini-border: #333537;
+  --gemini-border: #2e3033;
   --gemini-composer: #1e1f20;
-  --gemini-composer-border: #3c4043;
+  --gemini-composer-border: #333538;
   --gemini-accent: #a8c7fa;
   --gemini-accent-fg: #062e6f;
 }
@@ -251,4 +251,14 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.lm-glow-backdrop {
+  background:
+    radial-gradient(62% 45% at 50% 34%, rgba(66, 133, 244, 0.08) 0%, rgba(155, 114, 203, 0.04) 45%, transparent 78%);
+}
+
+.dark .lm-glow-backdrop {
+  background:
+    radial-gradient(58% 42% at 50% 34%, rgba(66, 133, 244, 0.14) 0%, rgba(155, 114, 203, 0.08) 42%, rgba(27, 161, 227, 0.03) 64%, transparent 80%);
 }

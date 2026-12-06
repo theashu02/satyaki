@@ -2,11 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  CheckCircle2,
+  BookMarked,
+  Clock,
   Code2,
   Compass,
   GraduationCap,
-  Layers,
+  ImagePlus,
+  LayoutGrid,
   Pencil,
   Plus,
   Search,
@@ -20,8 +22,8 @@ import type {
   GeminiConversation,
   GeminiGem,
   GeminiSettings,
+  GeminiViewMode,
 } from "@/types/gemini";
-import { GeminiSparkleIcon } from "./gemini-icons";
 
 function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
   switch (icon) {
@@ -38,17 +40,24 @@ function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
   }
 }
 
-export function MyStuffView({
+export function LibraryView({
+  mode,
   conversations,
   onOpenArtifact,
   onOpenConversation,
+  onStartPrompt,
 }: {
+  mode: Extract<
+    GeminiViewMode,
+    "library" | "images" | "scheduled" | "students" | "notebooks"
+  >;
   conversations: GeminiConversation[];
   onOpenArtifact: (
     conversationId: string,
     artifact: GeminiCanvasArtifact,
   ) => void;
   onOpenConversation: (conversationId: string) => void;
+  onStartPrompt: (prompt: string) => void;
 }) {
   const items: Array<{
     conversationId: string;
@@ -80,86 +89,192 @@ export function MyStuffView({
     }
   }
 
+  const scheduledConvs = conversations.filter((c) => c.isTask);
+
+  const meta = {
+    library: {
+      title: "Library",
+      subtitle: "Canvas documents, code prototypes, and generated visuals",
+      Icon: LayoutGrid,
+    },
+    images: {
+      title: "Images",
+      subtitle: "Visual concepts and artwork generated with Imagen",
+      Icon: ImagePlus,
+    },
+    scheduled: {
+      title: "Scheduled",
+      subtitle: "Automated tasks and recurring workflow digests",
+      Icon: Clock,
+    },
+    students: {
+      title: "Students",
+      subtitle: "Guided Learning sessions, study guides, and exam prep",
+      Icon: GraduationCap,
+    },
+    notebooks: {
+      title: "Notebooks",
+      subtitle: "Structured research notebooks and multi-source notes",
+      Icon: BookMarked,
+    },
+  }[mode];
+
+  const HeaderIcon = meta.Icon;
+
   return (
     <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
       <div className="mx-auto max-w-[920px] space-y-6">
         <div className="flex items-center gap-3">
           <span className="flex size-10 items-center justify-center rounded-2xl bg-[var(--gemini-surface)] text-[var(--gemini-accent)]">
-            <Layers className="size-5" />
+            <HeaderIcon className="size-5" />
           </span>
           <div>
             <h1 className="text-2xl font-normal text-[var(--gemini-text)]">
-              My stuff
+              {meta.title}
             </h1>
             <p className="text-sm text-[var(--gemini-text-muted)]">
-              Canvas documents, code prototypes, and generated visuals from your chats
+              {meta.subtitle}
             </p>
           </div>
         </div>
 
-        {items.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[var(--gemini-border)] p-10 text-center">
-            <p className="text-sm text-[var(--gemini-text-muted)]">
-              Create something using Canvas or Create images to see it collected here.
-            </p>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item, idx) =>
-              item.artifact ? (
+        {mode === "scheduled" ? (
+          scheduledConvs.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-[var(--gemini-border)] p-10 text-center">
+              <p className="text-sm text-[var(--gemini-text-muted)]">
+                Switch to the <strong>Task</strong> toggle below the prompt bar to create a scheduled workflow.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {scheduledConvs.map((conv) => (
                 <button
-                  key={`${item.artifact.id}-${idx}`}
+                  key={conv.id}
                   type="button"
-                  onClick={() =>
-                    onOpenArtifact(item.conversationId, item.artifact!)
-                  }
+                  onClick={() => onOpenConversation(conv.id)}
                   className="flex flex-col justify-between rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/70 p-5 text-left transition-colors hover:bg-[var(--gemini-surface-hover)]"
                 >
                   <div>
-                    <div className="mb-3 flex items-center justify-between">
-                      <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--gemini-surface-elevated)] text-[var(--gemini-accent)]">
-                        <Code2 className="size-4" />
-                      </span>
-                      <span className="rounded-full bg-[var(--gemini-surface-elevated)] px-2.5 py-0.5 text-[11px] uppercase text-[var(--gemini-text-subtle)]">
-                        {item.artifact.language}
-                      </span>
-                    </div>
-                    <h2 className="line-clamp-1 text-base font-medium text-[var(--gemini-text)]">
-                      {item.artifact.title}
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--gemini-surface-active)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--gemini-surface-active-fg)]">
+                      <Clock className="size-3" />
+                      Active Task
+                    </span>
+                    <h2 className="mt-3 text-base font-medium text-[var(--gemini-text)]">
+                      {conv.title}
                     </h2>
-                    <p className="mt-1 line-clamp-2 text-xs text-[var(--gemini-text-muted)]">
-                      From: {item.conversationTitle}
-                    </p>
                   </div>
                   <span className="mt-4 text-xs font-medium text-[var(--gemini-accent)]">
-                    Open in Canvas →
+                    View task details →
                   </span>
                 </button>
-              ) : (
-                <button
-                  key={`visual-${idx}`}
-                  type="button"
-                  onClick={() => onOpenConversation(item.conversationId)}
-                  className="overflow-hidden rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/70 text-left transition-colors hover:bg-[var(--gemini-surface-hover)]"
-                >
-                  <div
-                    className="h-28 w-full"
-                    style={{
-                      background: `linear-gradient(135deg, ${item.palette?.[0] ?? "#4285f4"}, ${item.palette?.[1] ?? "#9b72cb"}, ${item.palette?.[2] ?? "#d96570"})`,
-                    }}
-                  />
-                  <div className="p-4">
-                    <h2 className="line-clamp-1 text-sm font-medium text-[var(--gemini-text)]">
-                      {item.visualTitle}
-                    </h2>
-                    <p className="mt-1 line-clamp-2 text-xs text-[var(--gemini-text-muted)]">
-                      {item.visualPrompt}
-                    </p>
-                  </div>
-                </button>
-              ),
-            )}
+              ))}
+            </div>
+          )
+        ) : mode === "students" || mode === "notebooks" ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(mode === "students"
+              ? [
+                  "Create an interactive flashcard study guide for distributed systems",
+                  "Walk me through dynamic programming step by step",
+                  "Quiz me on TypeScript generics and conditional types",
+                ]
+              : [
+                  "Start a notebook comparing React Server Components vs Islands",
+                  "Synthesize architecture notes for an SSE streaming gateway",
+                  "Organize research sources for edge caching strategies",
+                ]
+            ).map((starter) => (
+              <button
+                key={starter}
+                type="button"
+                onClick={() => onStartPrompt(starter)}
+                className="flex flex-col justify-between rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/70 p-5 text-left transition-colors hover:bg-[var(--gemini-surface-hover)]"
+              >
+                <p className="text-sm leading-relaxed text-[var(--gemini-text)]">
+                  {starter}
+                </p>
+                <span className="mt-4 text-xs font-medium text-[var(--gemini-accent)]">
+                  Launch session →
+                </span>
+              </button>
+            ))}
           </div>
+        ) : (
+          (() => {
+            const filtered =
+              mode === "images"
+                ? items.filter((item) => Boolean(item.visualTitle))
+                : items;
+
+            if (filtered.length === 0) {
+              return (
+                <div className="rounded-3xl border border-dashed border-[var(--gemini-border)] p-10 text-center">
+                  <p className="text-sm text-[var(--gemini-text-muted)]">
+                    Create something using Canvas or Create images to see it collected here.
+                  </p>
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {filtered.map((item, idx) =>
+                  item.artifact ? (
+                    <button
+                      key={`${item.artifact.id}-${idx}`}
+                      type="button"
+                      onClick={() =>
+                        onOpenArtifact(item.conversationId, item.artifact!)
+                      }
+                      className="flex flex-col justify-between rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/70 p-5 text-left transition-colors hover:bg-[var(--gemini-surface-hover)]"
+                    >
+                      <div>
+                        <div className="mb-3 flex items-center justify-between">
+                          <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--gemini-surface-elevated)] text-[var(--gemini-accent)]">
+                            <Code2 className="size-4" />
+                          </span>
+                          <span className="rounded-full bg-[var(--gemini-surface-elevated)] px-2.5 py-0.5 text-[11px] uppercase text-[var(--gemini-text-subtle)]">
+                            {item.artifact.language}
+                          </span>
+                        </div>
+                        <h2 className="line-clamp-1 text-base font-medium text-[var(--gemini-text)]">
+                          {item.artifact.title}
+                        </h2>
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--gemini-text-muted)]">
+                          From: {item.conversationTitle}
+                        </p>
+                      </div>
+                      <span className="mt-4 text-xs font-medium text-[var(--gemini-accent)]">
+                        Open in Canvas →
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      key={`visual-${idx}`}
+                      type="button"
+                      onClick={() => onOpenConversation(item.conversationId)}
+                      className="overflow-hidden rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/70 text-left transition-colors hover:bg-[var(--gemini-surface-hover)]"
+                    >
+                      <div
+                        className="h-28 w-full"
+                        style={{
+                          background: `linear-gradient(135deg, ${item.palette?.[0] ?? "#4285f4"}, ${item.palette?.[1] ?? "#9b72cb"}, ${item.palette?.[2] ?? "#d96570"})`,
+                        }}
+                      />
+                      <div className="p-4">
+                        <h2 className="line-clamp-1 text-sm font-medium text-[var(--gemini-text)]">
+                          {item.visualTitle}
+                        </h2>
+                        <p className="mt-1 line-clamp-2 text-xs text-[var(--gemini-text-muted)]">
+                          {item.visualPrompt}
+                        </p>
+                      </div>
+                    </button>
+                  ),
+                )}
+              </div>
+            );
+          })()
         )}
       </div>
     </div>
@@ -342,7 +457,7 @@ export function SearchChatsModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-16 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-16 backdrop-blur-[1px]"
     >
       <div className="w-full max-w-xl overflow-hidden rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] shadow-2xl">
         <div className="flex items-center gap-3 border-b border-[var(--gemini-border)] px-4 py-3">
@@ -354,7 +469,7 @@ export function SearchChatsModal({
             onKeyDown={(event) => {
               if (event.key === "Escape") onClose();
             }}
-            placeholder="Search for chats"
+            placeholder="Search chats"
             className="flex-1 bg-transparent text-[15px] text-[var(--gemini-text)] placeholder:text-[var(--gemini-text-subtle)] outline-none"
           />
           <button
@@ -437,7 +552,7 @@ export function SettingsModal({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[1px]"
     >
       <div className="w-full max-w-lg overflow-hidden rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--gemini-border)] px-5 py-4">
@@ -561,6 +676,7 @@ export function SettingsModal({
               {[
                 { keys: "Ctrl / Cmd + K", action: "Search chats" },
                 { keys: "Ctrl / Cmd + Shift + O", action: "Start new chat" },
+                { keys: "Ctrl / Cmd + Shift + M", action: "Cycle model" },
                 { keys: "Enter", action: "Send prompt" },
                 { keys: "Shift + Enter", action: "Insert new line" },
                 { keys: "Escape", action: "Close open menus or panels" },
@@ -577,92 +693,6 @@ export function SettingsModal({
               ))}
             </div>
           ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function UpgradeModal({
-  isOpen,
-  onSelectPro,
-  onClose,
-}: {
-  isOpen: boolean;
-  onSelectPro: () => void;
-  onClose: () => void;
-}) {
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
-  return (
-    <div
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
-    >
-      <div className="w-full max-w-md rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface-elevated)] p-6 shadow-2xl">
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-2.5">
-            <GeminiSparkleIcon className="size-7" />
-            <h2 className="text-xl font-medium text-[var(--gemini-text)]">
-              Google AI Pro
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close upgrade dialog"
-            className="rounded-full p-1 text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)]"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <p className="mt-2 text-sm text-[var(--gemini-text-muted)]">
-          Unlock Gemini&apos;s highest-capability reasoning, Deep Research, and expanded Canvas workflows.
-        </p>
-
-        <ul className="mt-4 space-y-2.5 text-sm text-[var(--gemini-text)]">
-          {[
-            "Pro model for complex coding, math, and multi-step reasoning",
-            "Deep Research reports synthesized across complex topics",
-            "Side-by-side Canvas prototyping with live previews",
-          ].map((item) => (
-            <li key={item} className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[var(--gemini-accent)]" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-6 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full px-4 py-2 text-sm font-medium text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)]"
-          >
-            Maybe later
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onSelectPro();
-              onClose();
-            }}
-            className="rounded-full bg-[var(--gemini-accent)] px-5 py-2 text-sm font-medium text-[var(--gemini-accent-fg)]"
-          >
-            Try Pro mode
-          </button>
         </div>
       </div>
     </div>

@@ -15,6 +15,7 @@ import {
 import type {
   GeminiAttachment,
   GeminiCanvasArtifact,
+  GeminiComposerMode,
   GeminiConversation,
   GeminiGem,
   GeminiMessage,
@@ -60,7 +61,8 @@ export function useGeminiWorkspace() {
   const [activeGemId, setActiveGemId] = useState<string | null>(null);
   const [isTemporaryMode, setIsTemporaryMode] = useState(false);
 
-  const [selectedModel, setSelectedModel] = useState<GeminiModelId>("fast");
+  const [selectedModel, setSelectedModel] = useState<GeminiModelId>("neon");
+  const [composerMode, setComposerMode] = useState<GeminiComposerMode>("chat");
   const [activeTool, setActiveTool] = useState<GeminiToolId | null>(null);
   const [draft, setDraft] = useState("");
   const [attachments, setAttachments] = useState<GeminiAttachment[]>([]);
@@ -170,6 +172,7 @@ export function useGeminiWorkspace() {
       assistantMessageId: string;
       prompt: string;
       modelId: GeminiModelId;
+      composerMode?: GeminiComposerMode;
       toolId: GeminiToolId | null;
       attachments?: GeminiAttachment[];
       gem?: GeminiGem | null;
@@ -182,6 +185,7 @@ export function useGeminiWorkspace() {
       const generated = buildGeminiResponse({
         prompt: params.prompt,
         modelId: params.modelId,
+        composerMode: params.composerMode,
         toolId: params.toolId,
         attachments: params.attachments,
         gem: params.gem,
@@ -308,6 +312,7 @@ export function useGeminiWorkspace() {
         content: promptText || `Attached ${attachments.length} file(s)`,
         createdAt: Date.now(),
         modelId: selectedModel,
+        composerMode,
         toolId: toolUsed,
         attachments: attachments.length > 0 ? [...attachments] : undefined,
       };
@@ -318,6 +323,7 @@ export function useGeminiWorkspace() {
         content: "",
         createdAt: Date.now() + 1,
         modelId: selectedModel,
+        composerMode,
         toolId: toolUsed,
         isStreaming: true,
       };
@@ -334,6 +340,7 @@ export function useGeminiWorkspace() {
           updatedAt: Date.now(),
           pinned: false,
           isTemporary: isTemporaryMode,
+          isTask: composerMode === "task",
           gemId: activeGemId,
           messages: [userMessage, assistantMessage],
         };
@@ -364,6 +371,7 @@ export function useGeminiWorkspace() {
         assistantMessageId: assistantMessage.id,
         prompt: userMessage.content,
         modelId: selectedModel,
+        composerMode,
         toolId: toolUsed,
         attachments: userMessage.attachments,
         gem: activeGem,
@@ -375,6 +383,7 @@ export function useGeminiWorkspace() {
       activeGemId,
       activeTool,
       attachments,
+      composerMode,
       draft,
       isTemporaryMode,
       selectedModel,
@@ -730,6 +739,8 @@ export function useGeminiWorkspace() {
     isTemporaryMode,
     selectedModel,
     setSelectedModel,
+    composerMode,
+    setComposerMode,
     activeTool,
     setActiveTool,
     draft,

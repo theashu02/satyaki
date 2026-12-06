@@ -1,4 +1,6 @@
-export type GeminiModelId = "fast" | "thinking" | "pro";
+export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
+
+export type GeminiComposerMode = "chat" | "task";
 
 export type GeminiToolId =
   | "create-images"
@@ -7,7 +9,14 @@ export type GeminiToolId =
   | "guided-learning"
   | "create-videos";
 
-export type GeminiViewMode = "chat" | "my-stuff" | "gems";
+export type GeminiViewMode =
+  | "chat"
+  | "library"
+  | "images"
+  | "scheduled"
+  | "students"
+  | "notebooks"
+  | "gems";
 
 export interface GeminiAttachment {
   id: string;
@@ -39,6 +48,7 @@ export interface GeminiMessage {
   content: string;
   createdAt: number;
   modelId?: GeminiModelId;
+  composerMode?: GeminiComposerMode;
   toolId?: GeminiToolId | null;
   attachments?: GeminiAttachment[];
   thinkingSummary?: string;
@@ -55,6 +65,7 @@ export interface GeminiConversation {
   updatedAt: number;
   pinned: boolean;
   isTemporary: boolean;
+  isTask?: boolean;
   gemId: string | null;
   messages: GeminiMessage[];
 }
@@ -81,11 +92,18 @@ export interface GeminiSettings {
   connectedApps: GeminiConnectedApp[];
 }
 
-export interface GeminiSuggestionChip {
+export interface ZeroStateSuggestion {
+  id: string;
+  text: string;
+  icon: "dynamic" | "person" | "journal";
+  toolId?: GeminiToolId;
+}
+
+export interface GeminiMentionOption {
   id: string;
   label: string;
+  token: string;
+  category: "Connector" | "Skill";
+  description: string;
   toolId?: GeminiToolId;
-  icon: "image" | "pen" | "code" | "research" | "learn" | "video";
-  accentClass: string;
-  starters: string[];
 }

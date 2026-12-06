@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useGeminiWorkspace } from "@/hooks/useGeminiWorkspace";
+import { GEMINI_MODELS } from "@/lib/gemini/constants";
 import {
   GemsView,
-  MyStuffView,
+  LibraryView,
   SearchChatsModal,
   SettingsModal,
-  UpgradeModal,
 } from "./auxiliary-views";
 import { CanvasPanel } from "./canvas-panel";
 import { ChatThread } from "./chat-thread";
@@ -18,16 +18,16 @@ import { PromptComposer } from "./prompt-composer";
 
 export function GeminiWorkspace() {
   const workspace = useGeminiWorkspace();
+  // Collapsed icon rail by default on desktop, matching lr26 DOM
   const [isDesktopSidebarExpanded, setIsDesktopSidebarExpanded] =
-    useState(true);
+    useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<
     "instructions" | "apps" | "shortcuts" | null
   >(null);
-  const [isUpgradeOpen, setIsUpgradeOpen] = useState(false);
 
-  const { startNewChat } = workspace;
+  const { startNewChat, selectedModel, setSelectedModel } = workspace;
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -42,12 +42,21 @@ export function GeminiWorkspace() {
       ) {
         event.preventDefault();
         startNewChat();
+      } else if (
+        isModifier &&
+        event.shiftKey &&
+        event.key.toLowerCase() === "m"
+      ) {
+        event.preventDefault();
+        const idx = GEMINI_MODELS.findIndex((m) => m.id === selectedModel);
+        const next = GEMINI_MODELS[(idx + 1) % GEMINI_MODELS.length];
+        if (next) setSelectedModel(next.id);
       }
     };
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [startNewChat]);
+  }, [selectedModel, setSelectedModel, startNewChat]);
 
   const showActiveChat =
     workspace.activeView === "chat" &&
@@ -56,25 +65,20 @@ export function GeminiWorkspace() {
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[var(--gemini-bg)] text-[var(--gemini-text)]">
-      {/* Left Navigation Sidebar */}
+      {/* Left Collapsible Navigation Rail (lr26) */}
       <GeminiSidebar
         conversations={workspace.conversations}
         activeConversationId={workspace.activeConversationId}
         activeView={workspace.activeView}
-        activeGemId={workspace.activeGemId}
-        gems={workspace.gems}
         isDesktopExpanded={isDesktopSidebarExpanded}
         isMobileOpen={isMobileSidebarOpen}
-        isTemporaryMode={workspace.isTemporaryMode}
         onToggleDesktop={() =>
           setIsDesktopSidebarExpanded((prev) => !prev)
         }
         onCloseMobile={() => setIsMobileSidebarOpen(false)}
         onNewChat={workspace.startNewChat}
-        onToggleTemporary={workspace.toggleTemporaryMode}
         onSelectConversation={workspace.selectConversation}
         onSelectView={(view) => workspace.setActiveView(view)}
-        onSelectGem={workspace.selectGem}
         onPinConversation={workspace.pinConversation}
         onRenameConversation={workspace.renameConversation}
         onDeleteConversation={workspace.deleteConversation}
@@ -87,30 +91,38 @@ export function GeminiWorkspace() {
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <GeminiHeader
             activeConversation={workspace.activeConversation}
-            selectedModel={workspace.selectedModel}
             isTemporaryMode={workspace.isTemporaryMode}
             hasCanvasArtifact={workspace.hasCanvasInActiveConversation}
             isCanvasOpen={workspace.isCanvasOpen}
             onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
             onNewChat={workspace.startNewChat}
+            onToggleTemporary={workspace.toggleTemporaryMode}
             onToggleCanvas={() =>
               workspace.setIsCanvasOpen((prev) => !prev)
             }
             onPinConversation={workspace.pinConversation}
             onRenameConversation={workspace.renameConversation}
             onDeleteConversation={workspace.deleteConversation}
-            onOpenUpgradeModal={() => setIsUpgradeOpen(true)}
             onOpenSettings={(tab) => setSettingsTab(tab)}
           />
 
-          {workspace.activeView === "my-stuff" ? (
-            <MyStuffView
+          {workspace.activeView === "library" ||
+          workspace.activeView === "images" ||
+          workspace.activeView === "scheduled" ||
+          workspace.activeView === "students" ||
+          workspace.activeView === "notebooks" ? (
+            <LibraryView
+              mode={workspace.activeView}
               conversations={workspace.conversations}
               onOpenArtifact={(conversationId, artifact) => {
                 workspace.selectConversation(conversationId);
                 workspace.openCanvasArtifact(artifact);
               }}
               onOpenConversation={workspace.selectConversation}
+              onStartPrompt={(prompt) => {
+                workspace.startNewChat();
+                workspace.sendPrompt(prompt);
+              }}
             />
           ) : workspace.activeView === "gems" ? (
             <GemsView
@@ -138,14 +150,15 @@ export function GeminiWorkspace() {
                 onOpenCodeInCanvas={workspace.openCodeInCanvas}
               />
 
-              {/* Bottom Docked Prompt Composer */}
+              {/* Bottom Docked Single-Line/Auto-Growing Pill Composer */}
               <div className="shrink-0 bg-gradient-to-t from-[var(--gemini-bg)] via-[var(--gemini-bg)] to-transparent px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
-                <div className="mx-auto max-w-[760px]">
+                <div className="mx-auto max-w-[740px]">
                   <PromptComposer
                     value={workspace.draft}
                     onChange={workspace.setDraft}
                     selectedModel={workspace.selectedModel}
                     onSelectModel={workspace.setSelectedModel}
+                    composerMode={workspace.composerMode}
                     activeTool={workspace.activeTool}
                     onSelectTool={workspace.setActiveTool}
                     activeGem={workspace.activeGem}
@@ -170,6 +183,8 @@ export function GeminiWorkspace() {
               onDraftChange={workspace.setDraft}
               selectedModel={workspace.selectedModel}
               onSelectModel={workspace.setSelectedModel}
+              composerMode={workspace.composerMode}
+              onChangeComposerMode={workspace.setComposerMode}
               activeTool={workspace.activeTool}
               onSelectTool={workspace.setActiveTool}
               activeGem={workspace.activeGem}
@@ -215,14 +230,6 @@ export function GeminiWorkspace() {
           onToggleApp={workspace.toggleConnectedApp}
           onClearHistory={workspace.clearAllHistory}
           onClose={() => setSettingsTab(null)}
-        />
-      ) : null}
-
-      {isUpgradeOpen ? (
-        <UpgradeModal
-          isOpen={isUpgradeOpen}
-          onSelectPro={() => workspace.setSelectedModel("pro")}
-          onClose={() => setIsUpgradeOpen(false)}
         />
       ) : null}
     </div>

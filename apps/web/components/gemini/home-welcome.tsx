@@ -2,26 +2,23 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  ArrowRight,
   BookOpen,
-  Code2,
-  Compass,
-  Image as ImageIcon,
+  LayoutGrid,
   MessageCircleDashed,
-  Pencil,
   Sparkles,
-  Video,
+  User,
   X,
 } from "lucide-react";
-import { cn } from "@repo/ui/utils";
-import { HOME_SUGGESTION_CHIPS } from "@/lib/gemini/constants";
+import { ZERO_STATE_SUGGESTIONS } from "@/lib/gemini/constants";
 import type {
   GeminiAttachment,
+  GeminiComposerMode,
   GeminiGem,
   GeminiModelId,
-  GeminiSuggestionChip,
   GeminiToolId,
+  ZeroStateSuggestion,
 } from "@/types/gemini";
+import { ChatSparkToggle } from "./chat-spark-toggle";
 import { GeminiSparkleIcon } from "./gemini-icons";
 import { PromptComposer } from "./prompt-composer";
 
@@ -30,6 +27,8 @@ interface HomeWelcomeProps {
   onDraftChange: (value: string) => void;
   selectedModel: GeminiModelId;
   onSelectModel: (model: GeminiModelId) => void;
+  composerMode: GeminiComposerMode;
+  onChangeComposerMode: (mode: GeminiComposerMode) => void;
   activeTool: GeminiToolId | null;
   onSelectTool: (tool: GeminiToolId | null) => void;
   activeGem: GeminiGem | null;
@@ -43,24 +42,15 @@ interface HomeWelcomeProps {
   onStop: () => void;
 }
 
-function renderChipIcon(
-  icon: GeminiSuggestionChip["icon"],
-  accentClass: string,
-): ReactNode {
-  const cls = cn("size-4 shrink-0", accentClass);
+function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
+  const cls = "size-[18px] shrink-0 text-[var(--gemini-text-muted)]";
   switch (icon) {
-    case "image":
-      return <ImageIcon className={cls} />;
-    case "pen":
-      return <Pencil className={cls} />;
-    case "code":
-      return <Code2 className={cls} />;
-    case "research":
-      return <Compass className={cls} />;
-    case "learn":
+    case "dynamic":
+      return <LayoutGrid className={cls} />;
+    case "person":
+      return <User className={cls} />;
+    case "journal":
       return <BookOpen className={cls} />;
-    case "video":
-      return <Video className={cls} />;
   }
 }
 
@@ -69,6 +59,8 @@ export function HomeWelcome({
   onDraftChange,
   selectedModel,
   onSelectModel,
+  composerMode,
+  onChangeComposerMode,
   activeTool,
   onSelectTool,
   activeGem,
@@ -81,83 +73,67 @@ export function HomeWelcome({
   onSubmit,
   onStop,
 }: HomeWelcomeProps) {
-  const [expandedChipId, setExpandedChipId] = useState<string | null>(null);
+  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
 
-  const expandedChip = expandedChipId
-    ? HOME_SUGGESTION_CHIPS.find((chip) => chip.id === expandedChipId) ?? null
-    : null;
-
-  const handleChipClick = (chip: GeminiSuggestionChip) => {
-    if (expandedChipId === chip.id) {
-      setExpandedChipId(null);
-      return;
-    }
-    setExpandedChipId(chip.id);
-    if (chip.toolId) {
-      onSelectTool(chip.toolId);
-    }
-  };
+  const visibleSuggestions = ZERO_STATE_SUGGESTIONS.filter(
+    (item) => !dismissedIds.includes(item.id),
+  );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-between px-4 pb-3 pt-4 sm:justify-center sm:px-6 sm:pb-12">
-      {/* Greeting + Desktop Composer */}
-      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center sm:flex-initial">
-        {/* Greeting Header */}
-        <div className="animate-gemini-enter mb-6 px-1 sm:mb-7">
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pb-3 pt-4 sm:justify-center sm:px-6 sm:pb-10">
+      {/* Luminous ambient background glow (lm-glow) */}
+      <div
+        aria-hidden="true"
+        className="lm-glow-backdrop pointer-events-none absolute inset-0"
+      />
+
+      {/* Centered Hero Stack */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[740px] flex-1 flex-col items-center justify-center sm:flex-initial">
+        {/* Centered Heading */}
+        <div className="animate-gemini-enter mb-7 text-center sm:mb-8">
           {activeGem ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
-                <span
-                  className="flex size-8 items-center justify-center rounded-full text-white"
-                  style={{ backgroundColor: activeGem.accentColor }}
-                >
-                  <Sparkles className="size-4" />
-                </span>
-                <span className="text-lg font-medium text-[var(--gemini-text)]">
-                  {activeGem.name}
-                </span>
-              </div>
+            <div className="flex flex-col items-center gap-3">
+              <span
+                className="flex size-10 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: activeGem.accentColor }}
+              >
+                <Sparkles className="size-5" />
+              </span>
               <h1 className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-[var(--gemini-text)] sm:text-[36px]">
-                {activeGem.description}
+                {activeGem.name}
               </h1>
+              <p className="max-w-md text-sm text-[var(--gemini-text-muted)]">
+                {activeGem.description}
+              </p>
             </div>
           ) : isTemporaryMode ? (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5 text-[var(--gemini-text-muted)]">
-                <MessageCircleDashed className="size-6" />
-                <span className="text-xl font-normal sm:text-[22px]">
-                  Temporary chat
-                </span>
-              </div>
-              <h1 className="text-[28px] font-normal leading-[1.18] tracking-[-0.02em] text-[var(--gemini-text)] sm:text-[38px]">
-                What&apos;s on your mind?
+            <div className="flex flex-col items-center gap-2">
+              <MessageCircleDashed className="size-7 text-[var(--gemini-text-muted)]" />
+              <h1 className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-[var(--gemini-text)] sm:text-[38px]">
+                Temporary chat
               </h1>
               <p className="text-sm text-[var(--gemini-text-subtle)]">
-                Temporary chats won&apos;t appear in your history or recent chats list.
+                This chat won&apos;t appear in your recent history.
               </p>
             </div>
           ) : (
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
-                <GeminiSparkleIcon className="size-7 sm:size-8" />
-                <span className="text-[20px] font-normal text-[var(--gemini-text-muted)] sm:text-[23px]">
-                  Hi there
-                </span>
-              </div>
-              <h1 className="text-[30px] font-normal leading-[1.16] tracking-[-0.025em] text-[var(--gemini-text)] sm:text-[40px] md:text-[44px]">
+            <div className="flex flex-col items-center gap-2">
+              <GeminiSparkleIcon className="size-8 sm:hidden" />
+              <h1 className="text-[30px] font-normal leading-[1.2] tracking-[-0.025em] text-[var(--gemini-text)] sm:text-[38px] md:text-[42px]">
                 Where should we start?
               </h1>
             </div>
           )}
         </div>
 
-        {/* Desktop & Tablet inline centered composer */}
-        <div className="hidden sm:block">
+        {/* Desktop & Tablet Centered Pill Composer + Chat/Task Segmented Toggle */}
+        <div className="hidden w-full flex-col items-center sm:flex">
           <PromptComposer
             value={draft}
             onChange={onDraftChange}
             selectedModel={selectedModel}
             onSelectModel={onSelectModel}
+            composerMode={composerMode}
             activeTool={activeTool}
             onSelectTool={onSelectTool}
             activeGem={activeGem}
@@ -168,81 +144,73 @@ export function HomeWelcome({
             isStreaming={isStreaming}
             onSubmit={() => onSubmit()}
             onStop={onStop}
-            menuPlacement="up"
+            menuPlacement="down"
             autoFocus
+          />
+
+          <div className="mt-4">
+            <ChatSparkToggle
+              mode={composerMode}
+              onChange={onChangeComposerMode}
+            />
+          </div>
+        </div>
+
+        {/* Mobile Chat / Task Toggle */}
+        <div className="mb-5 sm:hidden">
+          <ChatSparkToggle
+            mode={composerMode}
+            onChange={onChangeComposerMode}
           />
         </div>
 
-        {/* Quick-action suggestion chips */}
-        {!activeGem ? (
-          <div className="mt-4 sm:mt-5">
-            <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
-              {HOME_SUGGESTION_CHIPS.map((chip) => {
-                const isSelected = expandedChipId === chip.id;
-                return (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    onClick={() => handleChipClick(chip)}
-                    className={cn(
-                      "inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-4 text-[13.5px] font-medium transition-colors",
-                      isSelected
-                        ? "border-[var(--gemini-accent)]/50 bg-[var(--gemini-surface-active)] text-[var(--gemini-surface-active-fg)]"
-                        : "border-transparent bg-[var(--gemini-surface)] text-[var(--gemini-text)] hover:bg-[var(--gemini-surface-hover)]",
-                    )}
-                  >
-                    {renderChipIcon(chip.icon, chip.accentClass)}
-                    <span>{chip.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Contextual starter suggestions when a chip is tapped */}
-            {expandedChip ? (
-              <div className="animate-gemini-enter mt-3 rounded-3xl border border-[var(--gemini-border)] bg-[var(--gemini-surface)]/65 p-2">
-                <div className="flex items-center justify-between px-3 py-1.5">
-                  <span className="text-xs font-medium text-[var(--gemini-text-muted)]">
-                    {expandedChip.label} ideas
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedChipId(null)}
-                    aria-label="Dismiss suggestions"
-                    className="rounded-full p-1 text-[var(--gemini-text-subtle)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </div>
-                <div className="space-y-1">
-                  {expandedChip.starters.map((starter) => (
-                    <button
-                      key={starter}
-                      type="button"
-                      onClick={() => {
-                        setExpandedChipId(null);
-                        onSubmit(starter, expandedChip.toolId ?? null);
-                      }}
-                      className="group flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2.5 text-left text-[13.5px] text-[var(--gemini-text)] transition-colors hover:bg-[var(--gemini-surface-hover)]"
-                    >
-                      <span className="line-clamp-1">{starter}</span>
-                      <ArrowRight className="size-4 shrink-0 text-[var(--gemini-text-subtle)] opacity-0 transition-opacity group-hover:opacity-100" />
-                    </button>
-                  ))}
-                </div>
+        {/* Dismissible Suggested Prompts (<suggestion-block>) */}
+        {!activeGem && visibleSuggestions.length > 0 ? (
+          <div
+            role="group"
+            aria-label="Suggested prompts"
+            className="animate-gemini-enter mt-2 w-full max-w-[540px] space-y-2 sm:mt-7"
+          >
+            {visibleSuggestions.map((suggestion) => (
+              <div
+                key={suggestion.id}
+                className="group flex items-center justify-between gap-2 rounded-full border border-[var(--gemini-border)]/70 bg-[var(--gemini-surface)]/85 pl-4 pr-2 transition-colors hover:bg-[var(--gemini-surface-hover)]"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSubmit(suggestion.text, suggestion.toolId ?? null)
+                  }
+                  className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left text-[14px] text-[var(--gemini-text)]"
+                >
+                  {renderSuggestionIcon(suggestion.icon)}
+                  <span className="truncate">{suggestion.text}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDismissedIds((prev) => [...prev, suggestion.id])
+                  }
+                  aria-label="Dismiss suggestion"
+                  title="Dismiss"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--gemini-text-subtle)] opacity-75 transition-opacity hover:bg-black/10 hover:text-[var(--gemini-text)] group-hover:opacity-100 dark:hover:bg-white/10"
+                >
+                  <X className="size-4" />
+                </button>
               </div>
-            ) : null}
+            ))}
           </div>
         ) : null}
       </div>
 
-      {/* Mobile bottom-anchored composer + disclaimer */}
-      <div className="mx-auto w-full max-w-[760px] pt-3 sm:hidden">
+      {/* Mobile bottom-anchored pill composer */}
+      <div className="relative z-10 mx-auto w-full max-w-[740px] pt-3 sm:hidden">
         <PromptComposer
           value={draft}
           onChange={onDraftChange}
           selectedModel={selectedModel}
           onSelectModel={onSelectModel}
+          composerMode={composerMode}
           activeTool={activeTool}
           onSelectTool={onSelectTool}
           activeGem={activeGem}
@@ -255,9 +223,6 @@ export function HomeWelcome({
           onStop={onStop}
           menuPlacement="up"
         />
-        <p className="mt-2 text-center text-[11px] text-[var(--gemini-text-subtle)]">
-          Gemini can make mistakes, so double-check it.
-        </p>
       </div>
     </div>
   );

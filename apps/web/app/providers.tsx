@@ -13,7 +13,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(getQueryClient);
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <ReduxProvider store={store}>
         <QueryClientProvider client={queryClient}>
           {children}
