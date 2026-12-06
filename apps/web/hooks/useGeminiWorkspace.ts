@@ -43,6 +43,57 @@ function readStoredJson<T>(key: string): T | null {
   }
 }
 
+/**
+ * Cancels cleanly on abort without leaving lingering listeners on AbortSignal.
+ */
+function waitCancelable(ms: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise<boolean>((resolve) => {
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(true);
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function scheduleIdleWrite(task: () => void): () => void {
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  if (typeof win.requestIdleCallback === "function") {
+    const idleId = win.requestIdleCallback(task, { timeout: 600 });
+    return () => win.cancelIdleCallback?.(idleId);
+  }
+  const timerId = window.setTimeout(task, 180);
+  return () => window.clearTimeout(timerId);
+}
+
+function serializeConversationsForStorage(
+  conversations: GeminiConversation[],
+): GeminiConversation[] {
+  return conversations
+    .filter((conv) => !conv.isTemporary)
+    .map((conv) => ({
+      ...conv,
+      messages: conv.messages.map((msg) => ({
+        ...msg,
+        isStreaming: false,
+        attachments: msg.attachments?.map((att) => ({
+          id: att.id,
+          name: att.name,
+          size: att.size,
+          mimeType: att.mimeType,
+        })),
+      })),
+    }));
+}
+
 export function useGeminiWorkspace() {
   const [conversations, setConversations] = useState<GeminiConversation[]>(
     INITIAL_DEMO_CONVERSATIONS,
@@ -74,9 +125,11 @@ export function useGeminiWorkspace() {
   const [isStreaming, setIsStreaming] = useState(false);
 
   const streamAbortRef = useRef<AbortController | null>(null);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
 
+  // Non-blocking hydration from localStorage after mount
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const cancel = scheduleIdleWrite(() => {
       const savedConvs = readStoredJson<GeminiConversation[]>(
         STORAGE_KEY_CONVERSATIONS,
       );
@@ -94,48 +147,63 @@ export function useGeminiWorkspace() {
         setSettings(savedSettings);
       }
       setHydrated(true);
-    }, 0);
+    });
 
-    return () => window.clearTimeout(timer);
+    return cancel;
   }, []);
 
+  // Debounced non-blocking persistence (skipped mid-stream to avoid main-thread JSON churn)
   useEffect(() => {
-    if (!hydrated) return;
-    try {
-      const persistable = conversations.filter((conv) => !conv.isTemporary);
-      window.localStorage.setItem(
-        STORAGE_KEY_CONVERSATIONS,
-        JSON.stringify(persistable),
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [conversations, hydrated]);
+    if (!hydrated || isStreaming) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY_CONVERSATIONS,
+          JSON.stringify(serializeConversationsForStorage(conversations)),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    }, 220);
+
+    return () => window.clearTimeout(timer);
+  }, [conversations, hydrated, isStreaming]);
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY_GEMS, JSON.stringify(gems));
-    } catch {
-      // Ignore storage quota errors
-    }
+    return scheduleIdleWrite(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY_GEMS, JSON.stringify(gems));
+      } catch {
+        // Ignore storage quota errors
+      }
+    });
   }, [gems, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY_SETTINGS,
-        JSON.stringify(settings),
-      );
-    } catch {
-      // Ignore storage quota errors
-    }
+    return scheduleIdleWrite(() => {
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY_SETTINGS,
+          JSON.stringify(settings),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+    });
   }, [settings, hydrated]);
 
+  // Guaranteed cleanup of active streams & object URLs on unmount
   useEffect(() => {
+    const trackedUrls = objectUrlsRef.current;
     return () => {
       streamAbortRef.current?.abort();
+      streamAbortRef.current = null;
+      for (const url of trackedUrls) {
+        URL.revokeObjectURL(url);
+      }
+      trackedUrls.clear();
     };
   }, []);
 
@@ -157,12 +225,16 @@ export function useGeminiWorkspace() {
     streamAbortRef.current = null;
     setIsStreaming(false);
     setConversations((prev) =>
-      prev.map((conv) => ({
-        ...conv,
-        messages: conv.messages.map((msg) =>
-          msg.isStreaming ? { ...msg, isStreaming: false } : msg,
-        ),
-      })),
+      prev.map((conv) =>
+        conv.messages.some((msg) => msg.isStreaming)
+          ? {
+              ...conv,
+              messages: conv.messages.map((msg) =>
+                msg.isStreaming ? { ...msg, isStreaming: false } : msg,
+              ),
+            }
+          : conv,
+      ),
     );
   }, []);
 
@@ -194,20 +266,12 @@ export function useGeminiWorkspace() {
 
       const initialDelay =
         params.modelId === "pro"
-          ? 320
+          ? 280
           : params.modelId === "thinking"
-            ? 240
-            : 120;
+            ? 220
+            : 110;
 
-      await new Promise<void>((resolve) => {
-        const timer = window.setTimeout(resolve, initialDelay);
-        controller.signal.addEventListener("abort", () => {
-          window.clearTimeout(timer);
-          resolve();
-        });
-      });
-
-      if (controller.signal.aborted) {
+      if (!(await waitCancelable(initialDelay, controller.signal))) {
         return;
       }
 
@@ -241,7 +305,7 @@ export function useGeminiWorkspace() {
       let cursor = 0;
 
       while (cursor < tokens.length && !controller.signal.aborted) {
-        const step = Math.min(cursor + 3, tokens.length);
+        const step = Math.min(cursor + 4, tokens.length);
         const partial = tokens.slice(0, step).join("");
         cursor = step;
 
@@ -261,13 +325,9 @@ export function useGeminiWorkspace() {
           ),
         );
 
-        await new Promise<void>((resolve) => {
-          const timer = window.setTimeout(resolve, 22);
-          controller.signal.addEventListener("abort", () => {
-            window.clearTimeout(timer);
-            resolve();
-          });
-        });
+        if (!(await waitCancelable(24, controller.signal))) {
+          break;
+        }
       }
 
       setConversations((prev) =>
@@ -443,30 +503,32 @@ export function useGeminiWorkspace() {
 
   const addAttachments = useCallback((files: FileList | File[]) => {
     const incoming = Array.from(files);
-    for (const file of incoming) {
-      const id = createId("att");
-      const base: GeminiAttachment = {
-        id,
+    const created: GeminiAttachment[] = incoming.map((file) => {
+      let previewUrl: string | undefined;
+      if (file.type.startsWith("image/")) {
+        previewUrl = URL.createObjectURL(file);
+        objectUrlsRef.current.add(previewUrl);
+      }
+      return {
+        id: createId("att"),
         name: file.name,
         size: file.size,
         mimeType: file.type || "application/octet-stream",
+        previewUrl,
       };
-      if (file.type.startsWith("image/")) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const result =
-            typeof reader.result === "string" ? reader.result : undefined;
-          setAttachments((prev) => [...prev, { ...base, previewUrl: result }]);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        setAttachments((prev) => [...prev, base]);
-      }
-    }
+    });
+    setAttachments((prev) => [...prev, ...created]);
   }, []);
 
   const removeAttachment = useCallback((id: string) => {
-    setAttachments((prev) => prev.filter((item) => item.id !== id));
+    setAttachments((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target?.previewUrl) {
+        URL.revokeObjectURL(target.previewUrl);
+        objectUrlsRef.current.delete(target.previewUrl);
+      }
+      return prev.filter((item) => item.id !== id);
+    });
   }, []);
 
   const pinConversation = useCallback((id: string) => {
@@ -516,6 +578,7 @@ export function useGeminiWorkspace() {
         content: "",
         createdAt: Date.now() + 1,
         modelId: selectedModel,
+        composerMode,
         toolId: originalMsg.toolId ?? activeTool,
         isStreaming: true,
       };
@@ -538,6 +601,7 @@ export function useGeminiWorkspace() {
         assistantMessageId: assistantMsg.id,
         prompt: newContent,
         modelId: selectedModel,
+        composerMode,
         toolId: originalMsg.toolId ?? activeTool,
         attachments: originalMsg.attachments,
         gem: activeGem,
@@ -547,6 +611,7 @@ export function useGeminiWorkspace() {
       activeConversation,
       activeGem,
       activeTool,
+      composerMode,
       selectedModel,
       streamAssistantIntoConversation,
     ],
@@ -585,6 +650,7 @@ export function useGeminiWorkspace() {
         assistantMessageId,
         prompt: userPromptMsg.content,
         modelId: selectedModel,
+        composerMode,
         toolId: userPromptMsg.toolId ?? null,
         attachments: userPromptMsg.attachments,
         gem: activeGem,
@@ -593,6 +659,7 @@ export function useGeminiWorkspace() {
     [
       activeConversation,
       activeGem,
+      composerMode,
       selectedModel,
       streamAssistantIntoConversation,
     ],
@@ -715,6 +782,10 @@ export function useGeminiWorkspace() {
 
   const clearAllHistory = useCallback(() => {
     stopStreaming();
+    for (const url of objectUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    objectUrlsRef.current.clear();
     setConversations([]);
     setActiveConversationId(null);
     setActiveCanvas(null);

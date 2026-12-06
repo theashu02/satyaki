@@ -10,7 +10,12 @@ import {
   FileText,
   X,
 } from "lucide-react";
-import { cn } from "@repo/ui/utils";
+import { Button } from "@repo/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { Textarea } from "@repo/ui/textarea";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { useTransientFlag } from "@/hooks/useTransientState";
+import { downloadTextFile } from "@/lib/gemini/download";
 import type { GeminiCanvasArtifact } from "@/types/gemini";
 import { MarkdownRenderer } from "./markdown-renderer";
 
@@ -29,15 +34,14 @@ export function CanvasPanel({
   const [tab, setTab] = useState<"preview" | "code">(
     canPreview ? "preview" : "code",
   );
-  const [copied, setCopied] = useState(false);
+  const { active: copied, trigger: triggerCopied } = useTransientFlag(1800);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(artifact.content);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      triggerCopied();
     } catch {
-      setCopied(false);
+      // Clipboard write unavailable in restricted context
     }
   };
 
@@ -52,13 +56,9 @@ export function CanvasPanel({
             : artifact.kind === "document"
               ? "md"
               : "txt";
-    const blob = new Blob([artifact.content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.${ext}`;
-    link.click();
-    URL.revokeObjectURL(url);
+    const safeName =
+      artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
+    downloadTextFile(`${safeName}.${ext}`, artifact.content);
   };
 
   return (
@@ -87,66 +87,79 @@ export function CanvasPanel({
 
         <div className="flex items-center gap-1.5">
           {canPreview ? (
-            <div className="flex items-center rounded-full bg-[var(--gemini-surface)] p-0.5">
-              <button
-                type="button"
-                onClick={() => setTab("preview")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  tab === "preview"
-                    ? "bg-[var(--gemini-surface-elevated)] text-[var(--gemini-text)] shadow-xs"
-                    : "text-[var(--gemini-text-muted)] hover:text-[var(--gemini-text)]",
-                )}
-              >
-                <Eye className="size-3.5" />
-                <span>Preview</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab("code")}
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                  tab === "code"
-                    ? "bg-[var(--gemini-surface-elevated)] text-[var(--gemini-text)] shadow-xs"
-                    : "text-[var(--gemini-text-muted)] hover:text-[var(--gemini-text)]",
-                )}
-              >
-                <Code2 className="size-3.5" />
-                <span>Code</span>
-              </button>
-            </div>
+            <Tabs
+              value={tab}
+              onValueChange={(next) => setTab(next as "preview" | "code")}
+            >
+              <TabsList className="h-8 rounded-full bg-[var(--gemini-surface)] p-0.5">
+                <TabsTrigger
+                  value="preview"
+                  className="rounded-full px-3 text-xs data-active:bg-[var(--gemini-surface-elevated)] data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-[var(--gemini-surface-elevated)]"
+                >
+                  <Eye className="size-3.5" />
+                  <span>Preview</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="code"
+                  className="rounded-full px-3 text-xs data-active:bg-[var(--gemini-surface-elevated)] data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-[var(--gemini-surface-elevated)]"
+                >
+                  <Code2 className="size-3.5" />
+                  <span>Code</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            title="Copy content"
-            className="flex size-8 items-center justify-center rounded-full text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
-          >
-            {copied ? (
-              <Check className="size-4 text-emerald-500" />
-            ) : (
-              <Copy className="size-4" />
-            )}
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => void handleCopy()}
+                  aria-label="Copy content"
+                  className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                >
+                  {copied ? (
+                    <Check className="size-4 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-4" />
+                  )}
+                </Button>
+              }
+            />
+            <TooltipContent>{copied ? "Copied" : "Copy content"}</TooltipContent>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={handleDownload}
-            title="Download file"
-            className="flex size-8 items-center justify-center rounded-full text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
-          >
-            <Download className="size-4" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={handleDownload}
+                  aria-label="Download file"
+                  className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+                >
+                  <Download className="size-4" />
+                </Button>
+              }
+            />
+            <TooltipContent>Download file</TooltipContent>
+          </Tooltip>
 
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             onClick={onClose}
             aria-label="Close Canvas"
-            className="flex size-8 items-center justify-center rounded-full text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+            className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
           >
             <X className="size-4" />
-          </button>
+          </Button>
         </div>
       </header>
 
@@ -165,12 +178,12 @@ export function CanvasPanel({
             </div>
           </div>
         ) : (
-          <textarea
+          <Textarea
             value={artifact.content}
             onChange={(event) => onUpdateContent(event.target.value)}
             spellCheck={false}
             aria-label="Canvas source editor"
-            className="gemini-scrollbar h-full w-full resize-none border-0 bg-transparent p-5 font-mono text-[13px] leading-6 text-[var(--gemini-text)] outline-none"
+            className="gemini-scrollbar h-full w-full resize-none rounded-none border-0 bg-transparent p-5 font-mono text-[13px] leading-6 text-[var(--gemini-text)] shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
         )}
       </div>

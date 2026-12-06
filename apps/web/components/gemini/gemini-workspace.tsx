@@ -1,53 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useGeminiWorkspace } from "@/hooks/useGeminiWorkspace";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
-import {
-  GemsView,
-  LibraryView,
-  SearchChatsModal,
-  SettingsModal,
-} from "./auxiliary-views";
 import { CanvasPanel } from "./canvas-panel";
 import { ChatThread } from "./chat-thread";
 import { GeminiHeader } from "./gemini-header";
 import { GeminiSidebar } from "./gemini-sidebar";
 import { HomeWelcome } from "./home-welcome";
+import { SearchChatsDialog } from "./modals/search-chats-dialog";
+import { SettingsDialog, type SettingsTab } from "./modals/settings-dialog";
 import { PromptComposer } from "./prompt-composer";
+import { GemsView } from "./views/gems-view";
+import { LibraryView } from "./views/library-view";
 
 export function GeminiWorkspace() {
   const workspace = useGeminiWorkspace();
-  // Collapsed icon rail by default on desktop, matching lr26 DOM
   const [isDesktopSidebarExpanded, setIsDesktopSidebarExpanded] =
     useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<
-    "instructions" | "apps" | "shortcuts" | null
-  >(null);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
 
-  const { startNewChat, selectedModel, setSelectedModel } = workspace;
+  // Keep a single long-lived global shortcut listener without re-binding on state changes
+  const shortcutStateRef = useRef({
+    startNewChat: workspace.startNewChat,
+    selectedModel: workspace.selectedModel,
+    setSelectedModel: workspace.setSelectedModel,
+  });
+
+  useEffect(() => {
+    shortcutStateRef.current = {
+      startNewChat: workspace.startNewChat,
+      selectedModel: workspace.selectedModel,
+      setSelectedModel: workspace.setSelectedModel,
+    };
+  });
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
       const isModifier = event.metaKey || event.ctrlKey;
-      if (isModifier && event.key.toLowerCase() === "k") {
+      if (!isModifier) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "k") {
         event.preventDefault();
         setIsSearchOpen(true);
-      } else if (
-        isModifier &&
-        event.shiftKey &&
-        event.key.toLowerCase() === "o"
-      ) {
+      } else if (event.shiftKey && key === "o") {
         event.preventDefault();
-        startNewChat();
-      } else if (
-        isModifier &&
-        event.shiftKey &&
-        event.key.toLowerCase() === "m"
-      ) {
+        shortcutStateRef.current.startNewChat();
+      } else if (event.shiftKey && key === "m") {
         event.preventDefault();
+        const { selectedModel, setSelectedModel } = shortcutStateRef.current;
         const idx = GEMINI_MODELS.findIndex((m) => m.id === selectedModel);
         const next = GEMINI_MODELS[(idx + 1) % GEMINI_MODELS.length];
         if (next) setSelectedModel(next.id);
@@ -56,7 +60,7 @@ export function GeminiWorkspace() {
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [selectedModel, setSelectedModel, startNewChat]);
+  }, []);
 
   const showActiveChat =
     workspace.activeView === "chat" &&
@@ -65,7 +69,6 @@ export function GeminiWorkspace() {
 
   return (
     <div className="flex h-[100dvh] w-full overflow-hidden bg-[var(--gemini-bg)] text-[var(--gemini-text)]">
-      {/* Left Collapsible Navigation Rail (lr26) */}
       <GeminiSidebar
         conversations={workspace.conversations}
         activeConversationId={workspace.activeConversationId}
@@ -86,7 +89,6 @@ export function GeminiWorkspace() {
         onOpenSettings={(tab) => setSettingsTab(tab)}
       />
 
-      {/* Main Content + Optional Split Canvas */}
       <div className="flex min-w-0 flex-1 overflow-hidden">
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <GeminiHeader
@@ -150,7 +152,6 @@ export function GeminiWorkspace() {
                 onOpenCodeInCanvas={workspace.openCodeInCanvas}
               />
 
-              {/* Bottom Docked Single-Line/Auto-Growing Pill Composer */}
               <div className="shrink-0 bg-gradient-to-t from-[var(--gemini-bg)] via-[var(--gemini-bg)] to-transparent px-4 pb-3 pt-2 sm:px-6 sm:pb-4">
                 <div className="mx-auto max-w-[740px]">
                   <PromptComposer
@@ -200,7 +201,6 @@ export function GeminiWorkspace() {
           )}
         </main>
 
-        {/* Split-screen Canvas Workspace */}
         {workspace.isCanvasOpen && workspace.activeCanvas ? (
           <CanvasPanel
             key={workspace.activeCanvas.id}
@@ -211,10 +211,9 @@ export function GeminiWorkspace() {
         ) : null}
       </div>
 
-      {/* Modals */}
       {isSearchOpen ? (
-        <SearchChatsModal
-          isOpen={isSearchOpen}
+        <SearchChatsDialog
+          open={isSearchOpen}
           conversations={workspace.conversations}
           onSelectConversation={workspace.selectConversation}
           onClose={() => setIsSearchOpen(false)}
@@ -222,7 +221,7 @@ export function GeminiWorkspace() {
       ) : null}
 
       {settingsTab ? (
-        <SettingsModal
+        <SettingsDialog
           activeTab={settingsTab}
           settings={workspace.settings}
           onChangeTab={setSettingsTab}

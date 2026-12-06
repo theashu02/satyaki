@@ -9,6 +9,8 @@ import {
   User,
   X,
 } from "lucide-react";
+import { Button } from "@repo/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { ZERO_STATE_SUGGESTIONS } from "@/lib/gemini/constants";
 import type {
   GeminiAttachment,
@@ -186,17 +188,25 @@ export function HomeWelcome({
                   {renderSuggestionIcon(suggestion.icon)}
                   <span className="truncate">{suggestion.text}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDismissedIds((prev) => [...prev, suggestion.id])
-                  }
-                  aria-label="Dismiss suggestion"
-                  title="Dismiss"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full text-[var(--gemini-text-subtle)] opacity-75 transition-opacity hover:bg-black/10 hover:text-[var(--gemini-text)] group-hover:opacity-100 dark:hover:bg-white/10"
-                >
-                  <X className="size-4" />
-                </button>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        onClick={() =>
+                          setDismissedIds((prev) => [...prev, suggestion.id])
+                        }
+                        aria-label="Dismiss suggestion"
+                        className="size-7 shrink-0 rounded-full text-[var(--gemini-text-subtle)] opacity-75 transition-opacity hover:bg-black/10 hover:text-[var(--gemini-text)] group-hover:opacity-100 dark:hover:bg-white/10"
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    }
+                  />
+                  <TooltipContent>Dismiss</TooltipContent>
+                </Tooltip>
               </div>
             ))}
           </div>

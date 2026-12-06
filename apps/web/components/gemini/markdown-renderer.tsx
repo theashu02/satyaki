@@ -1,8 +1,10 @@
 "use client";
 
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Check, Code2, Copy } from "lucide-react";
+import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
+import { useTransientFlag } from "@/hooks/useTransientState";
 
 interface MarkdownRendererProps {
   content: string;
@@ -228,15 +230,14 @@ function CodeBlockCard({
   code: string;
   onOpenInCanvas?: (code: string, language: string) => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const { active: copied, trigger: triggerCopied } = useTransientFlag(1800);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      triggerCopied();
     } catch {
-      setCopied(false);
+      // Clipboard write unavailable
     }
   };
 
@@ -246,20 +247,24 @@ function CodeBlockCard({
         <span className="font-medium lowercase tracking-wide">{language}</span>
         <div className="flex items-center gap-1">
           {onOpenInCanvas ? (
-            <button
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={() => onOpenInCanvas(code, language)}
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
+              className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
             >
               <Code2 className="size-3.5" />
               <span>Canvas</span>
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="xs"
             onClick={() => void handleCopy()}
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-[var(--gemini-text-muted)] transition-colors hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
             aria-label="Copy code"
+            className="rounded-full text-[var(--gemini-text-muted)] hover:bg-[var(--gemini-surface-hover)] hover:text-[var(--gemini-text)]"
           >
             {copied ? (
               <>
@@ -272,7 +277,7 @@ function CodeBlockCard({
                 <span>Copy code</span>
               </>
             )}
-          </button>
+          </Button>
         </div>
       </div>
       <pre className="gemini-scrollbar overflow-x-auto p-4 font-mono text-[13px] leading-6 text-[var(--gemini-text)]">
