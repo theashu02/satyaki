@@ -14,6 +14,7 @@
       "name": "@satyaki/api",
       "version": "0.1.0",
       "dependencies": {
+        "@elysiajs/cors": "^1.4.3",
         "@satyaki/types": "*",
         "elysia": "1.4.32",
       },
@@ -32,14 +33,11 @@
       "name": "web",
       "version": "0.1.0",
       "dependencies": {
-        "@base-ui/react": "^1.9.0",
         "@elysiajs/eden": "^1.4.9",
         "@reduxjs/toolkit": "^2.16.0",
         "@repo/ui": "*",
         "@satyaki/types": "*",
         "@tanstack/react-query": "^5.108.6",
-        "class-variance-authority": "^0.7.1",
-        "cn": "^0.5.2",
         "lucide-react": "^1.88.0",
         "next": "16.3.8",
         "react": "19.2.8",
@@ -134,10 +132,14 @@
       "name": "@repo/ui",
       "version": "0.0.0",
       "dependencies": {
+        "@base-ui/react": "^1.9.0",
+        "class-variance-authority": "^0.7.1",
+        "cn": "^0.5.2",
         "react": "19.2.8",
         "react-dom": "19.2.8",
       },
       "devDependencies": {
+        "@babel/preset-typescript": "8.0.1",
         "@repo/eslint-config": "*",
         "@repo/typescript-config": "*",
         "@types/node": "26.4.1",
@@ -222,6 +224,8 @@
     "@dotenvx/primitives": ["@dotenvx/primitives@0.8.0", "", {}, "sha512-VYJy0uhFm9zTJ1TxBaW/pA8bjbOM/OttaNMwZ1RHG4JKyRG7DhSdiqD1ipQoAyoD22olUtxbP78W9xY3Wd11bg=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
+
+    "@elysiajs/cors": ["@elysiajs/cors@1.4.3", "", { "peerDependencies": { "elysia": ">= 1.4.0" } }, "sha512-UgsFfmR50A46QBa4WumJuLNA5yTTrNTyfegpI1BjA+i/PlrkWd15QWqeOzlvqD2P4AZdIty9zUTuRDSSs0XJNA=="],
 
     "@elysiajs/eden": ["@elysiajs/eden@1.4.9", "", { "peerDependencies": { "elysia": ">=1.4.19" } }, "sha512-3CKVD4ycVjB8nCNssfmhnUuq3SzSHkUES3v5PNCFr9LxIrx39/HVRAZ8z2sLxrFqzUs48dCBZaxoZzJ5UUVHDA=="],
 

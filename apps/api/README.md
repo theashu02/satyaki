@@ -1,6 +1,10 @@
 # API
 
 The Bun/Elysia API starts on port `4000` by default. Set `PORT` to change it.
+Browser requests are allowed from `http://localhost:3000` and
+`http://127.0.0.1:3000` by default. Set `CORS_ORIGIN` to a comma-separated
+list of exact frontend origins in other environments, for example
+`https://app.example.com`.
 
 - `GET /health` reports API availability.
 - `GET /events` opens an SSE connection.

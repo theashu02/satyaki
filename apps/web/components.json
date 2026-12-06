@@ -1,5 +1,4 @@
 {
-  "$schema": "https://ui.shadcn.com/schema.json",
   "style": "base-vega",
   "rsc": true,
   "tsx": true,
@@ -13,10 +12,10 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
+    "components": "@repo/ui",
+    "utils": "@repo/ui/utils",
+    "ui": "@repo/ui",
+    "lib": "@repo/ui",
     "hooks": "@/hooks"
   },
   "menuColor": "default",

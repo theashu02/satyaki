@@ -11,14 +11,11 @@
     "check-types": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
     "@elysiajs/eden": "^1.4.9",
     "@reduxjs/toolkit": "^2.16.0",
     "@repo/ui": "*",
     "@satyaki/types": "*",
     "@tanstack/react-query": "^5.108.6",
-    "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.2",
     "lucide-react": "^1.88.0",
     "next": "16.3.8",
     "react": "19.2.8",

@@ -15,6 +15,21 @@ describe("API routes", () => {
     }
   });
 
+  it("allows the local web app to make credentialed requests", async () => {
+    for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000"]) {
+      const response = await app.fetch(
+        new Request("http://localhost/health", {
+          headers: { Origin: origin },
+        }),
+      );
+
+      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(response.headers.get("access-control-allow-credentials")).toBe(
+        "true",
+      );
+    }
+  });
+
   it("streams events to SSE clients", async () => {
     const server = Bun.serve({ port: 0, fetch: app.fetch });
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;

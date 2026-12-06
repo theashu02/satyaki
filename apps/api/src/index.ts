@@ -1,9 +1,25 @@
 import { Elysia, sse, t } from "elysia";
+import { cors } from "@elysiajs/cors";
 import { createSseHub } from "./sse/hub.js";
 
 export const eventHub = createSseHub();
 
+const allowedOrigins = (
+  process.env.CORS_ORIGIN ?? "http://localhost:3000,http://127.0.0.1:3000"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 export const app = new Elysia()
+  .use(
+    cors({
+      origin: allowedOrigins,
+      credentials: true,
+      methods: ["GET", "POST", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization"],
+    }),
+  )
   .get("/health", () => ({ status: "ok" }))
   .get(
     "/events",

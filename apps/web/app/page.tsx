@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
+import { Button } from "@repo/ui/button";
 import { healthQueryOptions } from "@/hooks/queries/health";
 
 export default function Home() {
