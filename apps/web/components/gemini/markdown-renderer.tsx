@@ -315,7 +315,7 @@ export function MarkdownRenderer({
           }
           case "paragraph":
             return (
-              <p key={idx} className="whitespace-pre-wrap break-words">
+              <p key={idx} className="whitespace-pre-wrap wrap-break-word">
                 {renderInline(block.text)}
               </p>
             );
@@ -358,7 +358,7 @@ export function MarkdownRenderer({
                 key={idx}
                 className="gemini-scrollbar my-3 overflow-x-auto rounded-2xl border border-gemini-border"
               >
-                <table className="w-full min-w-[440px] border-collapse text-left text-sm">
+                <table className="w-full min-w-110 border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-gemini-border bg-gemini-surface">
                       {block.headers.map((header, hIdx) => (

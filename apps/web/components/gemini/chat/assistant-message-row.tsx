@@ -116,7 +116,7 @@ export function AssistantMessageRow({
     <article className="animate-gemini-enter flex items-start gap-3.5 sm:gap-4">
       <div className="mt-1 shrink-0">
         <GeminiSparkleIcon
-          className="size-6 sm:size-[26px]"
+          className="size-6 sm:size-6.5"
           isStreaming={Boolean(message.isStreaming)}
         />
       </div>

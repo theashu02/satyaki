@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import { Check, Copy, Paperclip, Pencil } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
@@ -87,15 +88,18 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
               className="h-8 gap-2 border-gemini-border bg-gemini-surface px-3 text-xs font-normal text-gemini-text"
             >
               {file.previewUrl ? (
-                <img
+                <Image
                   src={file.previewUrl}
                   alt={file.name}
+                  width={20}
+                  height={20}
+                  unoptimized
                   className="size-5 rounded object-cover"
                 />
               ) : (
                 <Paperclip className="size-3.5 text-gemini-text-muted" />
               )}
-              <span className="max-w-[160px] truncate">{file.name}</span>
+              <span className="max-w-40 truncate">{file.name}</span>
             </Badge>
           ))}
         </div>
@@ -147,8 +151,8 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
           </Tooltip>
         </div>
 
-        <div className="max-w-[85vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-3 text-[15.5px] leading-[1.6] text-gemini-text sm:max-w-[540px]">
-          <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        <div className="max-w-[85vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-3 text-[15.5px] leading-[1.6] text-gemini-text sm:max-w-135">
+          <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
         </div>
       </div>
     </div>

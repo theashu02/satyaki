@@ -9,6 +9,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react";
+import Image from "next/image";
 import { ArrowUp, Mic, Paperclip, Sparkles, Square, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
@@ -118,7 +119,7 @@ export function PromptComposer({
         )
       : [];
 
-  useEffect(() => {
+  const scheduleTextareaMeasure = useCallback((nextValue: string) => {
     if (rafMeasureRef.current !== null) {
       window.cancelAnimationFrame(rafMeasureRef.current);
     }
@@ -130,15 +131,16 @@ export function PromptComposer({
       const scrollH = el.scrollHeight;
       el.style.height = `${Math.min(Math.max(scrollH, 28), 184)}px`;
       const threshold = window.innerWidth <= 768 ? 50 : 38;
-      setIsMultiline(Boolean(value) && (/\n/.test(value) || scrollH > threshold));
+      setIsMultiline(
+        Boolean(nextValue) && (/\n/.test(nextValue) || scrollH > threshold),
+      );
     });
+  }, []);
 
-    return () => {
-      if (rafMeasureRef.current !== null) {
-        window.cancelAnimationFrame(rafMeasureRef.current);
-        rafMeasureRef.current = null;
-      }
-    };
+  useEffect(() => {
+    if (!value && textareaRef.current) {
+      textareaRef.current.style.height = "";
+    }
   }, [value]);
 
   useEffect(() => {
@@ -146,6 +148,15 @@ export function PromptComposer({
       textareaRef.current?.focus();
     }
   }, [autoFocus]);
+
+  useEffect(() => {
+    return () => {
+      if (rafMeasureRef.current !== null) {
+        window.cancelAnimationFrame(rafMeasureRef.current);
+        rafMeasureRef.current = null;
+      }
+    };
+  }, []);
 
   const teardownRecognition = useCallback(() => {
     const rec = recognitionRef.current;
@@ -169,20 +180,28 @@ export function PromptComposer({
 
   const hasChips =
     attachments.length > 0 || Boolean(activeToolMeta) || Boolean(activeGem);
-  const useStackedLayout = isMultiline || hasChips;
+  const useStackedLayout = (Boolean(value) && isMultiline) || hasChips;
   const canSend =
     (value.trim().length > 0 || attachments.length > 0) && !isStreaming;
+
+  const handleTextChange = (nextValue: string) => {
+    setMentionsDismissed(false);
+    onChange(nextValue);
+    if (!nextValue) {
+      setIsMultiline(false);
+    }
+    scheduleTextareaMeasure(nextValue);
+  };
 
   const insertMention = (mention: GeminiMentionOption) => {
     const replaced = value.replace(
       /(?:^|\s)@[a-zA-Z0-9 _-]{0,24}$/,
       (full) => `${full.startsWith(" ") ? " " : ""}${mention.token} `,
     );
-    onChange(replaced);
+    handleTextChange(replaced);
     if (mention.toolId) {
       onSelectTool(mention.toolId);
     }
-    setMentionsDismissed(false);
     textareaRef.current?.focus();
   };
 
@@ -216,7 +235,9 @@ export function PromptComposer({
       for (let i = 0; i < event.results.length; i += 1) {
         transcript += event.results[i]?.[0]?.transcript ?? "";
       }
-      onChange(`${baseText}${transcript}`);
+      const next = `${baseText}${transcript}`;
+      onChange(next);
+      scheduleTextareaMeasure(next);
     };
     recognition.onerror = () => {
       teardownRecognition();
@@ -230,7 +251,14 @@ export function PromptComposer({
     recognitionRef.current = recognition;
     setIsListening(true);
     recognition.start();
-  }, [isListening, onChange, showNotice, teardownRecognition, value]);
+  }, [
+    isListening,
+    onChange,
+    scheduleTextareaMeasure,
+    showNotice,
+    teardownRecognition,
+    value,
+  ]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -273,97 +301,6 @@ export function PromptComposer({
         ? "Describe a task, trigger, or scheduled workflow..."
         : "Type @ for connectors, skills and more");
 
-  const trailingActions = (
-    <div className="flex shrink-0 items-center gap-1">
-      <ModelPickerMenu
-        selectedModel={selectedModel}
-        menuPlacement={menuPlacement}
-        onSelectModel={onSelectModel}
-      />
-
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={handleToggleMic}
-              aria-label="Dictate (^⇧D)"
-              aria-pressed={isListening}
-              className={cn(
-                "size-9 rounded-full",
-                isListening
-                  ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
-                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-              )}
-            >
-              <Mic className="size-4.75" />
-            </Button>
-          }
-        />
-        <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
-          {isListening ? "Listening..." : "Dictate (^⇧D)"}
-        </TooltipContent>
-      </Tooltip>
-
-      {isStreaming ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onStop}
-          aria-label="Stop generating"
-          className="size-9 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
-        >
-          <Square className="size-3.5 fill-current" />
-        </Button>
-      ) : canSend ? (
-        <Button
-          type="button"
-          size="icon"
-          onClick={onSubmit}
-          aria-label="Send message"
-          className="size-9 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
-        >
-          <ArrowUp className="size-4.5" />
-        </Button>
-      ) : null}
-    </div>
-  );
-
-  const textareaNode = (
-    <textarea
-      ref={textareaRef}
-      rows={1}
-      value={value}
-      onChange={(event) => {
-        setMentionsDismissed(false);
-        onChange(event.target.value);
-      }}
-      onKeyDown={handleKeyDown}
-      onPaste={handlePaste}
-      placeholder={placeholderText}
-      aria-label="Enter a prompt for Gemini"
-      className="gemini-scrollbar block max-h-46 min-h-7 w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-6 text-gemini-text placeholder:text-gemini-text-subtle focus:outline-none sm:text-[15.5px]"
-    />
-  );
-
-  const plusButton = (
-    <UploadToolsMenu
-      activeTool={activeTool}
-      menuPlacement={menuPlacement}
-      onTriggerUpload={() => fileInputRef.current?.click()}
-      onDriveHint={() =>
-        showNotice("Tip: Type @ to reference Drive, Gmail, YouTube, or Canvas.")
-      }
-      onSelectTool={(tool) => {
-        onSelectTool(tool);
-        textareaRef.current?.focus();
-      }}
-    />
-  );
-
   return (
     <div
       onDragOver={(event) => {
@@ -402,88 +339,195 @@ export function PromptComposer({
         onDismiss={() => setMentionsDismissed(true)}
       />
 
-      {hasChips ? (
-        <div className="mb-2 flex flex-wrap items-center gap-2 px-2">
-          {activeGem ? (
-            <Badge
-              variant="secondary"
-              className="h-7 gap-1.5 bg-gemini-surface px-3 text-xs font-medium text-gemini-text"
-            >
-              <Sparkles
-                className="size-3.5"
-                style={{ color: activeGem.accentColor }}
-              />
-              <span>Gem: {activeGem.name}</span>
-              <button
-                type="button"
-                onClick={onClearGem}
-                aria-label="Clear active Gem"
-                className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+      {/* Stable single-tree flex layout prevents textarea unmount/focus loss on line wrap */}
+      <div
+        className={cn(
+          "flex items-center gap-x-1.5",
+          useStackedLayout ? "flex-wrap" : "flex-nowrap",
+        )}
+      >
+        {hasChips ? (
+          <div
+            key="chips"
+            className="order-1 mb-2 flex w-full flex-wrap items-center gap-2 px-2"
+          >
+            {activeGem ? (
+              <Badge
+                variant="secondary"
+                className="h-7 gap-1.5 bg-gemini-surface px-3 text-xs font-medium text-gemini-text"
               >
-                <X className="size-3" />
-              </button>
-            </Badge>
-          ) : null}
-
-          {activeToolMeta ? (
-            <Badge className="h-7 gap-1.5 bg-gemini-surface-active px-3 text-xs font-medium text-gemini-surface-active-fg">
-              {renderGeminiToolIcon(activeToolMeta.id)}
-              <span>{activeToolMeta.label}</span>
-              <button
-                type="button"
-                onClick={() => onSelectTool(null)}
-                aria-label={`Remove ${activeToolMeta.label}`}
-                className="rounded-full p-0.5 hover:bg-foreground/10"
-              >
-                <X className="size-3" />
-              </button>
-            </Badge>
-          ) : null}
-
-          {attachments.map((file) => (
-            <Badge
-              key={file.id}
-              variant="outline"
-              className="h-7 max-w-50 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
-            >
-              {file.previewUrl ? (
-                <img
-                  src={file.previewUrl}
-                  alt={file.name}
-                  className="size-4 rounded object-cover"
+                <Sparkles
+                  className="size-3.5"
+                  style={{ color: activeGem.accentColor }}
                 />
-              ) : (
-                <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
-              )}
-              <span className="truncate">{file.name}</span>
-              <button
-                type="button"
-                onClick={() => onRemoveAttachment(file.id)}
-                aria-label={`Remove ${file.name}`}
-                className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
-              >
-                <X className="size-3" />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      ) : null}
+                <span>Gem: {activeGem.name}</span>
+                <button
+                  type="button"
+                  onClick={onClearGem}
+                  aria-label="Clear active Gem"
+                  className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+                >
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            ) : null}
 
-      {useStackedLayout ? (
-        <>
-          <div className="px-2.5">{textareaNode}</div>
-          <div className="mt-1.5 flex items-center justify-between gap-2">
-            {plusButton}
-            {trailingActions}
+            {activeToolMeta ? (
+              <Badge className="h-7 gap-1.5 bg-gemini-surface-active px-3 text-xs font-medium text-gemini-surface-active-fg">
+                {renderGeminiToolIcon(activeToolMeta.id)}
+                <span>{activeToolMeta.label}</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectTool(null)}
+                  aria-label={`Remove ${activeToolMeta.label}`}
+                  className="rounded-full p-0.5 hover:bg-foreground/10"
+                >
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            ) : null}
+
+            {attachments.map((file) => (
+              <Badge
+                key={file.id}
+                variant="outline"
+                className="h-7 max-w-50 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
+              >
+                {file.previewUrl ? (
+                  <Image
+                    src={file.previewUrl}
+                    alt={file.name}
+                    width={16}
+                    height={16}
+                    unoptimized
+                    className="size-4 rounded object-cover"
+                  />
+                ) : (
+                  <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
+                )}
+                <span className="truncate">{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveAttachment(file.id)}
+                  aria-label={`Remove ${file.name}`}
+                  className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+                >
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            ))}
           </div>
-        </>
-      ) : (
-        <div className="flex items-center gap-1.5">
-          {plusButton}
-          <div className="min-w-0 flex-1 px-1">{textareaNode}</div>
-          {trailingActions}
+        ) : null}
+
+        <div
+          key="plus"
+          className={cn(useStackedLayout ? "order-3" : "order-1")}
+        >
+          <UploadToolsMenu
+            activeTool={activeTool}
+            menuPlacement={menuPlacement}
+            onTriggerUpload={() => fileInputRef.current?.click()}
+            onDriveHint={() =>
+              showNotice(
+                "Tip: Type @ to reference Drive, Gmail, YouTube, or Canvas.",
+              )
+            }
+            onSelectTool={(tool) => {
+              onSelectTool(tool);
+              textareaRef.current?.focus();
+            }}
+          />
         </div>
-      )}
+
+        <div
+          key="editor"
+          className={cn(
+            "order-2",
+            useStackedLayout
+              ? "mb-1.5 w-full px-2.5"
+              : "min-w-0 flex-1 px-1",
+          )}
+        >
+          <textarea
+            ref={textareaRef}
+            rows={1}
+            value={value}
+            onChange={(event) => handleTextChange(event.target.value)}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            placeholder={placeholderText}
+            aria-label="Enter a prompt for Gemini"
+            className="gemini-scrollbar block max-h-46 min-h-7 w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-6 text-gemini-text placeholder:text-gemini-text-subtle focus:outline-none sm:text-[15.5px]"
+          />
+        </div>
+
+        {useStackedLayout ? (
+          <div key="spacer" className="order-4 flex-1" />
+        ) : null}
+
+        <div
+          key="actions"
+          className={cn(
+            "flex shrink-0 items-center gap-1",
+            useStackedLayout ? "order-5" : "order-3",
+          )}
+        >
+          <ModelPickerMenu
+            selectedModel={selectedModel}
+            menuPlacement={menuPlacement}
+            onSelectModel={onSelectModel}
+          />
+
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={handleToggleMic}
+                  aria-label="Dictate (^⇧D)"
+                  aria-pressed={isListening}
+                  className={cn(
+                    "size-9 rounded-full",
+                    isListening
+                      ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                  )}
+                >
+                  <Mic className="size-4.75" />
+                </Button>
+              }
+            />
+            <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
+              {isListening ? "Listening..." : "Dictate (^⇧D)"}
+            </TooltipContent>
+          </Tooltip>
+
+          {isStreaming ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={onStop}
+              aria-label="Stop generating"
+              className="size-9 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
+            >
+              <Square className="size-3.5 fill-current" />
+            </Button>
+          ) : canSend ? (
+            <Button
+              type="button"
+              size="icon"
+              onClick={onSubmit}
+              aria-label="Send message"
+              className="size-9 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
+            >
+              <ArrowUp className="size-4.5" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
 
       {notice ? (
         <div className="mx-2 mt-1.5 rounded-xl bg-gemini-surface px-3 py-1.5 text-xs text-gemini-text-muted">
