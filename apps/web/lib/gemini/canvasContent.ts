@@ -10,12 +10,6 @@ export function isMarkdownLanguage(language?: string): boolean {
   return MARKDOWN_LANGUAGES.has(language.trim().toLowerCase());
 }
 
-/**
- * Normalizes raw LLM output into readable text for Canvas preview and Textarea editing.
- * - Unwraps JSON-encoded string literals when passed as serialized strings.
- * - Converts single-line literal `\n` / `\t` escape sequences into real whitespace.
- * - Strips a single outer Markdown triple-backtick fence for non-Markdown code/HTML snippets.
- */
 export function parseCanvasInput(raw: string, language?: string): string {
   if (!raw) return "";
 

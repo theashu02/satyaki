@@ -1,10 +1,6 @@
 import { revokePendingDownloads } from "@/lib/gemini/download";
 import type { GeminiMessage } from "@/types/gemini";
 
-/**
- * Per-store mutable side-effect registry for non-serializable resources
- * (AbortController and blob object URLs), keeping Redux state strictly JSON-serializable.
- */
 export interface WorkspaceRuntime {
   createStreamController: () => AbortController;
   isCurrentController: (controller: AbortController) => boolean;

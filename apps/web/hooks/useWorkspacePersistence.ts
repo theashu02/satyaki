@@ -17,10 +17,6 @@ import {
   selectWorkspaceHydrated,
 } from "@/store/selectors";
 
-/**
- * Hydrates saved workspace data from localStorage on idle time and
- * schedules non-blocking persistence writes without stalling UI interactions.
- */
 export function useWorkspacePersistence(): void {
   const dispatch = useAppDispatch();
   const conversations = useAppSelector(selectConversations);

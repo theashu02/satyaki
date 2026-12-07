@@ -88,7 +88,6 @@ export function estimateStreamProgress(stream: ModelStream): number {
   if (stream.status === "done") return 1;
   if (stream.status === "error") return 1;
   if (stream.status === "idle") return 0.04;
-  // Smooth asymptotic progress curve during streaming without layout shifts
   const chars = stream.text.length;
   return Math.min(0.92, Math.max(0.1, chars / (chars + 900)));
 }
