@@ -1,18 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type {
   CompareEvent,
   JudgeRanking,
   JudgeVerdict,
   ModelUsage,
 } from "@satyaki/types";
-import { api } from "../lib/api";
-import { queryKeys } from "./queries/keys";
+import { createEntityId } from "@/lib/gemini/asyncUtils";
+import { deriveConversationTitle } from "@/lib/gemini/response-engine";
+import { clearAttachments, setDraft } from "@/store/composerSlice";
 import {
+  appendConversationTurn,
+  prependConversation,
+  replaceHistoryFromIndex,
+  resetAssistantMessageForRegenerate,
+  saveArenaTurnSnapshot,
+} from "@/store/conversationsSlice";
+import { selectActiveConversation, selectActiveGem } from "@/store/selectors";
+import { registerStoreAbortHandler } from "@/store";
+import {
+  setActiveConversationId,
+  setActiveView,
+} from "@/store/workspaceUiSlice";
+import type {
+  GeminiConversation,
+  GeminiMessage,
+  GeminiToolId,
+} from "@/types/gemini";
+import { api } from "../lib/api";
+import {
+  finishStream,
   flushDeltas,
-  resetStream,
   setJudgeError,
   setJudgeEvaluating,
   setJudgeVerdict,
@@ -21,7 +40,9 @@ import {
   setModelFirstToken,
   startStream,
 } from "../store/arenaStreamSlice";
-import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "../store/hooks";
+
+const DELTA_FLUSH_INTERVAL_MS = 45;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -159,13 +180,18 @@ function parseCompareEvent(value: unknown): CompareEvent {
   );
 }
 
+function isAbortError(error: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) return true;
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The compare request failed";
 }
 
-export function useCompareStream(conversationId?: string) {
+export function useCompareStream() {
   const dispatch = useAppDispatch();
-  const queryClient = useQueryClient();
+  const store = useAppStore();
   const selectedModels = useAppSelector(
     (state) => state.arenaConfig.selectedModels,
   );
@@ -174,41 +200,74 @@ export function useCompareStream(conversationId?: string) {
 
   const stop = useCallback(() => {
     controllerRef.current?.abort();
+    dispatch(finishStream());
+  }, [dispatch]);
+
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.abort();
+      controllerRef.current = null;
+    };
   }, []);
 
-  useEffect(() => stop, [stop]);
+  const streamIntoMessage = useCallback(
+    async (params: {
+      prompt: string;
+      conversationId: string;
+      assistantMessageId: string;
+      fullPromptForLlm: string;
+    }) => {
+      const { prompt, conversationId, assistantMessageId, fullPromptForLlm } =
+        params;
 
-  const sendPrompt = useCallback(
-    async (prompt: string) => {
-      if (controllerRef.current) {
-        controllerRef.current.abort();
-      }
+      controllerRef.current?.abort();
 
       const controller = new AbortController();
       controllerRef.current = controller;
-      const pendingDeltas: Record<string, string> = {};
-      const startedAt = performance.now();
-      const firstTokenModels = new Set<string>();
-      let receivedJudgeVerdict = false;
+      const unregisterAbort = registerStoreAbortHandler(store, () => {
+        controller.abort();
+      });
 
-      const flushPending = () => {
+      const pendingDeltas: Record<string, string> = {};
+      const settledModels = new Set<string>();
+      const firstTokenModels = new Set<string>();
+      const startedAt = performance.now();
+
+      const flushPendingAll = () => {
         const batch = { ...pendingDeltas };
         for (const modelId of Object.keys(pendingDeltas)) {
           delete pendingDeltas[modelId];
         }
-
         if (Object.keys(batch).length > 0) {
           dispatch(flushDeltas(batch));
         }
       };
 
-      dispatch(startStream({ prompt, modelIds: selectedModels }));
-      const flushTimer = window.setInterval(flushPending, 45);
+      const flushSingleModel = (modelId: string) => {
+        const delta = pendingDeltas[modelId];
+        if (!delta) return;
+        delete pendingDeltas[modelId];
+        dispatch(flushDeltas({ [modelId]: delta }));
+      };
+
+      dispatch(
+        startStream({
+          prompt,
+          models: selectedModels,
+          conversationId,
+          messageId: assistantMessageId,
+        }),
+      );
+
+      const flushTimer = window.setInterval(
+        flushPendingAll,
+        DELTA_FLUSH_INTERVAL_MS,
+      );
 
       try {
         const response = await api.api.compare.post(
           {
-            prompt,
+            prompt: fullPromptForLlm,
             models: selectedModels,
             judgeModel,
           },
@@ -220,6 +279,8 @@ export function useCompareStream(conversationId?: string) {
         }
 
         for await (const rawEvent of response.data) {
+          if (controller.signal.aborted) break;
+
           const event = parseCompareEvent(rawEvent);
 
           switch (event.event) {
@@ -237,70 +298,264 @@ export function useCompareStream(conversationId?: string) {
               pendingDeltas[modelId] = (pendingDeltas[modelId] ?? "") + delta;
               break;
             }
-            case "model_done":
-              dispatch(
-                setModelDone({
-                  modelId: event.data.modelId,
-                  totalMs: event.data.totalMs,
-                }),
-              );
+            case "model_done": {
+              const { modelId, ttftMs, totalMs, usage } = event.data;
+              settledModels.add(modelId);
+              flushSingleModel(modelId);
+              dispatch(setModelDone({ modelId, ttftMs, totalMs, usage }));
               break;
+            }
             case "model_error":
+              settledModels.add(event.data.modelId);
+              flushSingleModel(event.data.modelId);
               dispatch(setModelError(event.data));
               break;
             case "judge_start":
               dispatch(setJudgeEvaluating());
               break;
             case "judge_result":
-              receivedJudgeVerdict = true;
               dispatch(setJudgeVerdict(event.data));
               break;
             case "judge_error":
-              dispatch(setJudgeError());
+              dispatch(setJudgeError(event.data.error));
               break;
             case "done":
+              dispatch(finishStream());
               break;
           }
         }
-
-        if (!receivedJudgeVerdict) {
-          dispatch(setJudgeError());
-        }
       } catch (error) {
-        if (!controller.signal.aborted) {
+        if (!isAbortError(error, controller.signal)) {
           const message = getErrorMessage(error);
+          flushPendingAll();
           for (const modelId of selectedModels) {
-            dispatch(setModelError({ modelId, error: message }));
+            if (!settledModels.has(modelId)) {
+              dispatch(setModelError({ modelId, error: message }));
+            }
           }
-          dispatch(setJudgeError());
-          throw error;
+          dispatch(setJudgeError(message));
         }
       } finally {
+        unregisterAbort();
         window.clearInterval(flushTimer);
 
         if (controllerRef.current === controller) {
-          flushPending();
+          flushPendingAll();
           controllerRef.current = null;
-          if (conversationId) {
-            await Promise.all([
-              queryClient.invalidateQueries({
-                queryKey: queryKeys.conversation(conversationId),
-              }),
-              queryClient.invalidateQueries({
-                queryKey: queryKeys.conversationHistory(conversationId),
-              }),
-            ]);
-          } else {
-            await queryClient.invalidateQueries({
-              queryKey: ["conversation"],
-            });
-          }
-          dispatch(resetStream());
+          dispatch(finishStream());
+
+          const latestState = store.getState();
+          const arenaState = latestState.arenaStream;
+          const winnerId = arenaState.judge.verdict?.winnerModel;
+          const winningContent =
+            (winnerId ? arenaState.byModel[winnerId]?.text : undefined) ||
+            selectedModels
+              .map((id) => arenaState.byModel[id]?.text)
+              .find((text) => Boolean(text && text.trim())) ||
+            "Stream stopped before a response completed.";
+
+          dispatch(
+            saveArenaTurnSnapshot({
+              conversationId,
+              messageId: assistantMessageId,
+              snapshot: {
+                models: [...selectedModels],
+                judgeModel,
+                blindMode: latestState.arenaConfig.blindMode,
+                byModel: arenaState.byModel,
+                judge: arenaState.judge,
+              },
+              winningContent,
+            }),
+          );
         }
       }
     },
-    [conversationId, dispatch, judgeModel, queryClient, selectedModels],
+    [dispatch, judgeModel, selectedModels, store],
   );
 
-  return { sendPrompt, stop };
+  const sendPrompt = useCallback(
+    async (overridePrompt?: string, overrideTool?: GeminiToolId | null) => {
+      const state = store.getState();
+      const { selectedModel, composerMode, activeTool, draft, attachments } =
+        state.composer;
+      const { activeConversationId, isTemporaryMode, activeGemId } =
+        state.workspaceUi;
+      const activeGem = selectActiveGem(state);
+
+      const promptText = (overridePrompt ?? draft).trim();
+      const toolUsed = overrideTool !== undefined ? overrideTool : activeTool;
+
+      if (!promptText && attachments.length === 0) return;
+
+      const userContent =
+        promptText || `Attached ${attachments.length} file(s)`;
+      const now = Date.now();
+      const userMessage: GeminiMessage = {
+        id: createEntityId("msg"),
+        role: "user",
+        content: userContent,
+        createdAt: now,
+        modelId: selectedModel,
+        composerMode,
+        toolId: toolUsed,
+        attachments: attachments.length > 0 ? [...attachments] : undefined,
+      };
+
+      const assistantMessage: GeminiMessage = {
+        id: createEntityId("msg"),
+        role: "assistant",
+        content: "",
+        createdAt: now + 1,
+        modelId: selectedModel,
+        composerMode,
+        toolId: toolUsed,
+        isStreaming: true,
+        isArena: true,
+      };
+
+      let targetConversationId = activeConversationId;
+
+      if (!targetConversationId) {
+        targetConversationId = createEntityId("conv");
+        const newConversation: GeminiConversation = {
+          id: targetConversationId,
+          title: isTemporaryMode
+            ? "Temporary chat"
+            : deriveConversationTitle(userContent),
+          updatedAt: now,
+          pinned: false,
+          isTemporary: isTemporaryMode,
+          isTask: composerMode === "task",
+          gemId: activeGemId,
+          messages: [userMessage, assistantMessage],
+        };
+        dispatch(prependConversation(newConversation));
+        dispatch(setActiveConversationId(targetConversationId));
+      } else {
+        dispatch(
+          appendConversationTurn({
+            conversationId: targetConversationId,
+            messages: [userMessage, assistantMessage],
+            updatedAt: now,
+          }),
+        );
+      }
+
+      dispatch(setActiveView("chat"));
+      if (overridePrompt === undefined) {
+        dispatch(setDraft(""));
+      }
+      dispatch(clearAttachments());
+
+      const customInstructions =
+        state.conversations.settings.customInstructions.trim();
+      const fullPromptForLlm = [
+        activeGem ? `[Persona: ${activeGem.name}] ${activeGem.instruction}` : "",
+        customInstructions ? `[User instructions]: ${customInstructions}` : "",
+        toolUsed ? `[Preferred tool focus: ${toolUsed}]` : "",
+        userContent,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      await streamIntoMessage({
+        prompt: userContent,
+        conversationId: targetConversationId,
+        assistantMessageId: assistantMessage.id,
+        fullPromptForLlm,
+      });
+    },
+    [dispatch, store, streamIntoMessage],
+  );
+
+  const editUserMessage = useCallback(
+    async (messageId: string, newContent: string) => {
+      const state = store.getState();
+      const activeConversation = selectActiveConversation(state);
+      if (!activeConversation) return;
+
+      const msgIndex = activeConversation.messages.findIndex(
+        (m) => m.id === messageId,
+      );
+      if (msgIndex === -1) return;
+
+      const originalMsg = activeConversation.messages[msgIndex]!;
+      const { selectedModel, composerMode, activeTool } = state.composer;
+      const now = Date.now();
+      const updatedUserMsg: GeminiMessage = {
+        ...originalMsg,
+        content: newContent,
+        createdAt: now,
+      };
+      const assistantMsg: GeminiMessage = {
+        id: createEntityId("msg"),
+        role: "assistant",
+        content: "",
+        createdAt: now + 1,
+        modelId: selectedModel,
+        composerMode,
+        toolId: originalMsg.toolId ?? activeTool,
+        isStreaming: true,
+        isArena: true,
+      };
+
+      dispatch(
+        replaceHistoryFromIndex({
+          conversationId: activeConversation.id,
+          truncateFromIndex: msgIndex,
+          replacementMessages: [updatedUserMsg, assistantMsg],
+          updatedAt: now,
+        }),
+      );
+
+      await streamIntoMessage({
+        prompt: newContent,
+        conversationId: activeConversation.id,
+        assistantMessageId: assistantMsg.id,
+        fullPromptForLlm: newContent,
+      });
+    },
+    [dispatch, store, streamIntoMessage],
+  );
+
+  const regenerateAssistantMessage = useCallback(
+    async (assistantMessageId: string) => {
+      const state = store.getState();
+      const activeConversation = selectActiveConversation(state);
+      if (!activeConversation) return;
+
+      const idx = activeConversation.messages.findIndex(
+        (m) => m.id === assistantMessageId,
+      );
+      if (idx <= 0) return;
+
+      const userPromptMsg = [...activeConversation.messages.slice(0, idx)]
+        .reverse()
+        .find((m) => m.role === "user");
+      if (!userPromptMsg) return;
+
+      dispatch(
+        resetAssistantMessageForRegenerate({
+          conversationId: activeConversation.id,
+          messageId: assistantMessageId,
+        }),
+      );
+
+      await streamIntoMessage({
+        prompt: userPromptMsg.content,
+        conversationId: activeConversation.id,
+        assistantMessageId,
+        fullPromptForLlm: userPromptMsg.content,
+      });
+    },
+    [dispatch, store, streamIntoMessage],
+  );
+
+  return {
+    sendPrompt,
+    stop,
+    editUserMessage,
+    regenerateAssistantMessage,
+  };
 }

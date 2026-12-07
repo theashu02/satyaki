@@ -12,12 +12,13 @@ import {
 import { ZERO_STATE_SUGGESTIONS } from "@/lib/gemini/constants";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectActiveGem } from "@/store/selectors";
-import { sendPromptThunk } from "@/store/workspaceThunks";
 import { dismissSuggestion } from "@/store/workspaceUiSlice";
 import type { ZeroStateSuggestion } from "@/types/gemini";
+import { useCompareStreamActions } from "./arena/compareStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { PromptComposer } from "./promptComposer";
+import { ArenaMatchupStrip } from "./arena/arenaMatchupStrip";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
@@ -34,6 +35,7 @@ function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
 
 export function HomeWelcome() {
   const dispatch = useAppDispatch();
+  const { sendPrompt } = useCompareStreamActions();
   const activeGem = useAppSelector(selectActiveGem);
   const isTemporaryMode = useAppSelector(
     (state) => state.workspaceUi.isTemporaryMode,
@@ -114,11 +116,9 @@ export function HomeWelcome() {
                   <button
                     type="button"
                     onClick={() =>
-                      dispatch(
-                        sendPromptThunk(
-                          suggestion.text,
-                          suggestion.toolId ?? null,
-                        ),
+                      void sendPrompt(
+                        suggestion.text,
+                        suggestion.toolId ?? null,
                       )
                     }
                     className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left text-sm text-gemini-text"
@@ -139,6 +139,8 @@ export function HomeWelcome() {
               ))}
             </div>
           ) : null}
+
+          <ArenaMatchupStrip />
         </div>
 
         {/* Single mounted PromptComposer: bottom-anchored on mobile, centered below heading on sm+ */}

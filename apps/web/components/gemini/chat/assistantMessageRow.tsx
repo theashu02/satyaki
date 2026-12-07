@@ -38,8 +38,10 @@ import {
   regenerateAssistantThunk,
 } from "@/store/workspaceThunks";
 import { openCanvasArtifact } from "@/store/workspaceUiSlice";
+import { ArenaTurnView } from "../arena/arenaTurnView";
+import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { GeminiSparkleIcon } from "../geminiIcons";
-import { MarkdownRenderer } from "../markdownRenderer";
+import { MarkdownContent } from "@/components/arena/MarkdownContent";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import { GeneratedVisualCard } from "./generatedVisualCard";
 
@@ -56,6 +58,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   messageId: string;
 }) {
   const dispatch = useAppDispatch();
+  const { regenerateAssistantMessage } = useCompareStreamActions();
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
@@ -128,8 +131,14 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           <GeneratedVisualCard visual={message.generatedVisual} />
         ) : null}
 
-        {message.content ? (
-          <MarkdownRenderer
+        {message.isArena ? (
+          <ArenaTurnView
+            messageId={message.id}
+            snapshot={message.arenaSnapshot}
+            onOpenCodeInCanvas={handleOpenCodeInCanvas}
+          />
+        ) : message.content ? (
+          <MarkdownContent
             content={message.content}
             onOpenCodeInCanvas={handleOpenCodeInCanvas}
           />
@@ -227,7 +236,13 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             <TooltipIconButton
               tooltip="Redo"
               size="icon-sm"
-              onClick={() => dispatch(regenerateAssistantThunk(message.id))}
+              onClick={() => {
+                if (message.isArena) {
+                  void regenerateAssistantMessage(message.id);
+                } else {
+                  dispatch(regenerateAssistantThunk(message.id));
+                }
+              }}
               aria-label="Redo response"
               className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
             >

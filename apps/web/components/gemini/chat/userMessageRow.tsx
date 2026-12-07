@@ -7,9 +7,9 @@ import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppSelector } from "@/store/hooks";
 import { selectMessageById } from "@/store/selectors";
-import { editUserMessageThunk } from "@/store/workspaceThunks";
+import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 export const UserMessageRow = memo(function UserMessageRow({
@@ -17,7 +17,7 @@ export const UserMessageRow = memo(function UserMessageRow({
 }: {
   messageId: string;
 }) {
-  const dispatch = useAppDispatch();
+  const { editUserMessage } = useCompareStreamActions();
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
@@ -32,7 +32,7 @@ export const UserMessageRow = memo(function UserMessageRow({
     const handleSubmit = (event: FormEvent) => {
       event.preventDefault();
       if (draft.trim()) {
-        dispatch(editUserMessageThunk(message.id, draft.trim()));
+        void editUserMessage(message.id, draft.trim());
       }
       setEditing(false);
     };

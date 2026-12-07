@@ -18,9 +18,10 @@ import {
 import {
   openArtifactFromLibraryThunk,
   selectConversationThunk,
-  startStarterPromptThunk,
+  startNewChatThunk,
 } from "@/store/workspaceThunks";
 import type { GeminiViewMode } from "@/types/gemini";
+import { useCompareStreamActions } from "../arena/compareStreamContext";
 
 type LibraryMode = Extract<
   GeminiViewMode,
@@ -69,6 +70,7 @@ const NOTEBOOK_STARTERS = [
 
 export function LibraryView({ mode }: { mode: LibraryMode }) {
   const dispatch = useAppDispatch();
+  const { sendPrompt } = useCompareStreamActions();
   const allItems = useAppSelector(selectLibraryAssets);
   const scheduledConvs = useAppSelector(selectScheduledConversations);
 
@@ -134,7 +136,10 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                 <button
                   key={starter}
                   type="button"
-                  onClick={() => dispatch(startStarterPromptThunk(starter))}
+                  onClick={() => {
+                    dispatch(startNewChatThunk());
+                    void sendPrompt(starter);
+                  }}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <p className="text-sm leading-relaxed text-gemini-text">

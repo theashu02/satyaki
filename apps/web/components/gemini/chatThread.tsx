@@ -31,11 +31,17 @@ export function ChatThread() {
     selectActiveConversationMessageIds,
     shallowEqual,
   );
-  const isStreaming = useAppSelector((state) => state.composer.isStreaming);
+  const isStreaming = useAppSelector(
+    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
+  );
+  const judgeStatus = useAppSelector(
+    (state) => state.arenaStream.judge.status,
+  );
   const lastContentLength = useAppSelector((state) => {
     const conv = selectActiveConversation(state);
     const last = conv?.messages[conv.messages.length - 1];
-    return last ? last.content.length : 0;
+    if (!last || last.isArena) return 0;
+    return last.content.length;
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -47,7 +53,7 @@ export function ChatThread() {
     bottomAnchorRef.current?.scrollIntoView({
       behavior: isStreaming ? "auto" : "smooth",
     });
-  }, [isStreaming, messageIds.length, lastContentLength]);
+  }, [isStreaming, judgeStatus, messageIds.length, lastContentLength]);
 
   useEffect(() => {
     return () => {
@@ -77,7 +83,7 @@ export function ChatThread() {
         onScroll={handleScroll}
         className="gemini-scrollbar h-full overflow-y-auto px-4 pb-8 pt-4 sm:px-6"
       >
-        <div className="mx-auto max-w-190 space-y-7">
+        <div className="mx-auto max-w-272 space-y-7">
           {messageIds.map((messageId) => (
             <ChatMessageRow key={messageId} messageId={messageId} />
           ))}

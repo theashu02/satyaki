@@ -4,31 +4,45 @@ import type { JudgeVerdict } from "@satyaki/types";
 export type ModelStreamStatus = "idle" | "streaming" | "done" | "error";
 export type JudgeStatus = "idle" | "evaluating" | "done" | "error";
 
+export interface ModelUsageMetrics {
+  inputTokens: number | null;
+  outputTokens: number | null;
+}
+
 export interface ModelStream {
   text: string;
   status: ModelStreamStatus;
   ttftMs: number | null;
   totalMs: number | null;
+  usage?: ModelUsageMetrics;
   error?: string;
 }
 
 export interface ArenaStreamState {
   isStreaming: boolean;
   activePrompt: string | null;
+  activeConversationId: string | null;
+  activeMessageId: string | null;
+  models: string[];
   byModel: Record<string, ModelStream>;
   judge: {
     status: JudgeStatus;
     verdict: JudgeVerdict | null;
+    error?: string;
   };
 }
 
 const initialState: ArenaStreamState = {
   isStreaming: false,
   activePrompt: null,
+  activeConversationId: null,
+  activeMessageId: null,
+  models: [],
   byModel: {},
   judge: {
     status: "idle",
     verdict: null,
+    error: undefined,
   },
 };
 
@@ -38,22 +52,36 @@ const arenaStreamSlice = createSlice({
   reducers: {
     startStream(
       state,
-      action: PayloadAction<{ prompt: string; modelIds: string[] }>,
+      action: PayloadAction<{
+        prompt: string;
+        models: readonly string[];
+        conversationId?: string | null;
+        messageId?: string | null;
+      }>,
     ) {
       state.isStreaming = true;
       state.activePrompt = action.payload.prompt;
+      state.activeConversationId = action.payload.conversationId ?? null;
+      state.activeMessageId = action.payload.messageId ?? null;
+      state.models = [...action.payload.models];
       state.byModel = Object.fromEntries(
-        action.payload.modelIds.map((modelId) => [
+        action.payload.models.map((modelId) => [
           modelId,
           {
             text: "",
             status: "streaming" as const,
             ttftMs: null,
             totalMs: null,
+            usage: undefined,
+            error: undefined,
           },
         ]),
       );
-      state.judge = { status: "idle", verdict: null };
+      state.judge = {
+        status: "idle",
+        verdict: null,
+        error: undefined,
+      };
     },
     flushDeltas(state, action: PayloadAction<Record<string, string>>) {
       for (const [modelId, delta] of Object.entries(action.payload)) {
@@ -69,22 +97,29 @@ const arenaStreamSlice = createSlice({
     ) {
       const model = state.byModel[action.payload.modelId];
       if (model && model.ttftMs === null) {
-        model.ttftMs = action.payload.ttftMs;
+        model.ttftMs = Math.round(action.payload.ttftMs);
       }
     },
     setModelDone(
       state,
-      action: PayloadAction<{ modelId: string; totalMs: number }>,
+      action: PayloadAction<{
+        modelId: string;
+        ttftMs?: number;
+        totalMs: number;
+        usage?: ModelUsageMetrics;
+      }>,
     ) {
       const model = state.byModel[action.payload.modelId];
       if (model) {
         model.status = "done";
         model.totalMs = action.payload.totalMs;
+        if (typeof action.payload.ttftMs === "number") {
+          model.ttftMs = action.payload.ttftMs;
+        }
+        if (action.payload.usage) {
+          model.usage = action.payload.usage;
+        }
       }
-      state.isStreaming =
-        Object.values(state.byModel).some(
-          ({ status }) => status === "streaming",
-        ) || state.judge.status === "evaluating";
     },
     setModelError(
       state,
@@ -95,24 +130,29 @@ const arenaStreamSlice = createSlice({
         model.status = "error";
         model.error = action.payload.error;
       }
-      state.isStreaming =
-        Object.values(state.byModel).some(
-          ({ status }) => status === "streaming",
-        ) || state.judge.status === "evaluating";
     },
     setJudgeEvaluating(state) {
       state.isStreaming = true;
       state.judge.status = "evaluating";
       state.judge.verdict = null;
+      state.judge.error = undefined;
     },
     setJudgeVerdict(state, action: PayloadAction<JudgeVerdict>) {
-      state.isStreaming = false;
       state.judge.status = "done";
       state.judge.verdict = action.payload;
+      state.judge.error = undefined;
     },
-    setJudgeError(state) {
-      state.isStreaming = false;
+    setJudgeError(state, action: PayloadAction<string | undefined>) {
       state.judge.status = "error";
+      state.judge.error = action.payload ?? "Judge evaluation failed.";
+    },
+    finishStream(state) {
+      state.isStreaming = false;
+      for (const model of Object.values(state.byModel)) {
+        if (model.status === "streaming") {
+          model.status = model.text.length > 0 ? "done" : "idle";
+        }
+      }
     },
     resetStream() {
       return initialState;
@@ -121,6 +161,7 @@ const arenaStreamSlice = createSlice({
 });
 
 export const {
+  finishStream,
   flushDeltas,
   resetStream,
   setJudgeError,

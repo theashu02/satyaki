@@ -1,6 +1,10 @@
 import type { ThunkAction, UnknownAction } from "@reduxjs/toolkit";
 import { createEntityId, waitCancelable } from "@/lib/gemini/asyncUtils";
 import {
+  isMarkdownLanguage,
+  parseCanvasInput,
+} from "@/lib/gemini/canvasContent";
+import {
   buildGeminiResponse,
   deriveConversationTitle,
 } from "@/lib/gemini/response-engine";
@@ -14,6 +18,7 @@ import type {
   GeminiModelId,
   GeminiToolId,
 } from "@/types/gemini";
+import { resetStream } from "./arenaStreamSlice";
 import {
   addAttachments,
   clearAttachments,
@@ -266,6 +271,7 @@ export const sendPromptThunk =
 
 export const startNewChatThunk = (): AppThunk => (dispatch) => {
   dispatch(stopStreamingThunk());
+  dispatch(resetStream());
   dispatch(resetForNewChat());
   dispatch(resetComposerInput());
 };
@@ -273,6 +279,7 @@ export const startNewChatThunk = (): AppThunk => (dispatch) => {
 export const toggleTemporaryModeThunk =
   (): AppThunk => (dispatch, getState) => {
     dispatch(stopStreamingThunk());
+    dispatch(resetStream());
     const nextTemporary = !getState().workspaceUi.isTemporaryMode;
     dispatch(resetForNewChat());
     dispatch(setIsTemporaryMode(nextTemporary));
@@ -282,6 +289,7 @@ export const selectConversationThunk =
   (id: string): AppThunk =>
   (dispatch, getState) => {
     dispatch(stopStreamingThunk());
+    dispatch(resetStream());
     dispatch(setActiveConversationId(id));
     dispatch(setActiveView("chat"));
     dispatch(setIsTemporaryMode(false));
@@ -296,6 +304,7 @@ export const selectConversationThunk =
 
 export const selectGemThunk = (gemId: string): AppThunk => (dispatch) => {
   dispatch(stopStreamingThunk());
+  dispatch(resetStream());
   dispatch(setActiveConversationId(null));
   dispatch(setActiveGemId(gemId));
   dispatch(setActiveView("chat"));
@@ -473,13 +482,21 @@ export const startStarterPromptThunk =
 export const openCodeInCanvasThunk =
   (code: string, language: string): AppThunk =>
   (dispatch) => {
-    const isHtml = language.toLowerCase() === "html";
+    const normalizedLang = language.trim().toLowerCase();
+    const isHtml = normalizedLang === "html";
+    const isDocument = isMarkdownLanguage(normalizedLang);
+    const parsedContent = parseCanvasInput(code, normalizedLang);
+
     const artifact: GeminiCanvasArtifact = {
       id: createEntityId("canvas"),
-      title: isHtml ? "HTML Preview" : `${language.toUpperCase()} Snippet`,
+      title: isHtml
+        ? "HTML Preview"
+        : isDocument
+          ? "Response Preview"
+          : `${language.toUpperCase()} Snippet`,
       language,
-      kind: isHtml ? "html" : "code",
-      content: code,
+      kind: isHtml ? "html" : isDocument ? "document" : "code",
+      content: parsedContent,
       updatedAt: Date.now(),
     };
     dispatch(openCanvasArtifact(artifact));
@@ -509,6 +526,7 @@ export const updateActiveCanvasContentThunk =
 export const clearAllHistoryThunk =
   (): AppThunk => (dispatch, _getState, runtime) => {
     dispatch(stopStreamingThunk());
+    dispatch(resetStream());
     runtime.revokeAllObjectUrls();
     dispatch(clearAllConversations());
     dispatch(setActiveConversationId(null));

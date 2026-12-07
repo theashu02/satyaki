@@ -9,6 +9,7 @@ export interface WorkspaceRuntime {
   createStreamController: () => AbortController;
   isCurrentController: (controller: AbortController) => boolean;
   clearControllerIfCurrent: (controller: AbortController) => void;
+  registerExternalAbort: (handler: () => void) => () => void;
   abortStream: () => void;
   trackObjectUrl: (url: string) => string;
   revokeObjectUrl: (url?: string) => void;
@@ -19,6 +20,7 @@ export interface WorkspaceRuntime {
 
 export function createWorkspaceRuntime(): WorkspaceRuntime {
   let activeStreamController: AbortController | null = null;
+  const externalAbortHandlers = new Set<() => void>();
   const objectUrls = new Set<string>();
 
   const revokeObjectUrl = (url?: string) => {
@@ -41,6 +43,9 @@ export function createWorkspaceRuntime(): WorkspaceRuntime {
       activeStreamController.abort();
       activeStreamController = null;
     }
+    for (const handler of [...externalAbortHandlers]) {
+      handler();
+    }
   };
 
   return {
@@ -57,6 +62,12 @@ export function createWorkspaceRuntime(): WorkspaceRuntime {
       if (activeStreamController === controller) {
         activeStreamController = null;
       }
+    },
+    registerExternalAbort(handler) {
+      externalAbortHandlers.add(handler);
+      return () => {
+        externalAbortHandlers.delete(handler);
+      };
     },
     abortStream,
     trackObjectUrl(url) {
@@ -75,6 +86,7 @@ export function createWorkspaceRuntime(): WorkspaceRuntime {
     revokeAllObjectUrls,
     dispose() {
       abortStream();
+      externalAbortHandlers.clear();
       revokeAllObjectUrls();
       revokePendingDownloads();
     },

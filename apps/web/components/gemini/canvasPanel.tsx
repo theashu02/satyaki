@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Check,
   Code2,
@@ -13,17 +13,22 @@ import {
 import { Button } from "@repo/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
+import { MarkdownContent } from "@/components/arena/MarkdownContent";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
+import {
+  formatCodeAsMarkdownFence,
+  isMarkdownLanguage,
+  parseCanvasInput,
+} from "@/lib/gemini/canvasContent";
 import { downloadTextFile } from "@/lib/gemini/download";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { updateActiveCanvasContentThunk } from "@/store/workspaceThunks";
 import { setCanvasOpen } from "@/store/workspaceUiSlice";
 import type { GeminiCanvasArtifact } from "@/types/gemini";
-import { MarkdownRenderer } from "./markdownRenderer";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 function resolveArtifactExtension(artifact: GeminiCanvasArtifact): string {
-  switch (artifact.language) {
+  switch (artifact.language.toLowerCase()) {
     case "html":
       return "html";
     case "typescript":
@@ -31,6 +36,9 @@ function resolveArtifactExtension(artifact: GeminiCanvasArtifact): string {
       return "ts";
     case "tsx":
       return "tsx";
+    case "markdown":
+    case "md":
+      return "md";
     default:
       return artifact.kind === "document" ? "md" : "txt";
   }
@@ -38,17 +46,26 @@ function resolveArtifactExtension(artifact: GeminiCanvasArtifact): string {
 
 function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
   const dispatch = useAppDispatch();
-  const canPreview = artifact.kind === "html" || artifact.kind === "document";
-  const [tab, setTab] = useState<"preview" | "code">(
-    canPreview ? "preview" : "code",
-  );
+  const isDocument =
+    artifact.kind === "document" || isMarkdownLanguage(artifact.language);
+  const [tab, setTab] = useState<"preview" | "code">("preview");
   const { copied, copyText } = useClipboardCopy(1800);
+
+  const parsedContent = useMemo(
+    () => parseCanvasInput(artifact.content, artifact.language),
+    [artifact.content, artifact.language],
+  );
+
+  const previewMarkdown = useMemo(() => {
+    if (isDocument) return parsedContent;
+    return formatCodeAsMarkdownFence(parsedContent, artifact.language);
+  }, [artifact.language, isDocument, parsedContent]);
 
   const handleDownload = () => {
     const ext = resolveArtifactExtension(artifact);
     const safeName =
       artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
-    downloadTextFile(`${safeName}.${ext}`, artifact.content);
+    downloadTextFile(`${safeName}.${ext}`, parsedContent);
   };
 
   return (
@@ -59,7 +76,7 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-gemini-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gemini-surface text-gemini-accent">
-            {artifact.kind === "document" ? (
+            {isDocument ? (
               <FileText className="size-4" />
             ) : (
               <Code2 className="size-4" />
@@ -69,41 +86,39 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
             <h2 className="truncate text-sm font-medium text-gemini-text">
               {artifact.title}
             </h2>
-            <p className="text-[11px] uppercase tracking-wider text-gemini-text-subtle">
+            <p className="text-xs uppercase tracking-wider text-gemini-text-subtle">
               Canvas · {artifact.language}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {canPreview ? (
-            <Tabs
-              value={tab}
-              onValueChange={(next) => setTab(next as "preview" | "code")}
-            >
-              <TabsList className="h-8 rounded-full bg-gemini-surface p-0.5">
-                <TabsTrigger
-                  value="preview"
-                  className="rounded-full px-3 text-xs data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
-                >
-                  <Eye className="size-3.5" />
-                  <span>Preview</span>
-                </TabsTrigger>
-                <TabsTrigger
-                  value="code"
-                  className="rounded-full px-3 text-xs data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
-                >
-                  <Code2 className="size-3.5" />
-                  <span>Code</span>
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          ) : null}
+          <Tabs
+            value={tab}
+            onValueChange={(next) => setTab(next as "preview" | "code")}
+          >
+            <TabsList className="h-8 rounded-full bg-gemini-surface p-0.5">
+              <TabsTrigger
+                value="preview"
+                className="rounded-full px-3 text-xs data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
+              >
+                <Eye className="size-3.5" />
+                <span>Preview</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="code"
+                className="rounded-full px-3 text-xs data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
+              >
+                <Code2 className="size-3.5" />
+                <span>Code</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           <TooltipIconButton
             tooltip={copied ? "Copied" : "Copy content"}
             size="icon-sm"
-            onClick={() => void copyText(artifact.content)}
+            onClick={() => void copyText(parsedContent)}
             aria-label="Copy content"
             className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
           >
@@ -142,24 +157,24 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
           <iframe
             title={artifact.title}
             sandbox="allow-scripts"
-            srcDoc={artifact.content}
+            srcDoc={parsedContent}
             className="h-full w-full border-0 bg-gemini-preview"
           />
-        ) : tab === "preview" && artifact.kind === "document" ? (
-          <div className="gemini-scrollbar h-full overflow-y-auto p-6">
-            <div className="mx-auto max-w-2xl rounded-3xl bg-gemini-surface-elevated p-6 shadow-xs sm:p-8">
-              <MarkdownRenderer content={artifact.content} />
+        ) : tab === "preview" ? (
+          <div className="gemini-scrollbar h-full overflow-y-auto p-4 sm:p-6">
+            <div className="mx-auto max-w-2xl rounded-3xl bg-gemini-surface-elevated p-5 shadow-xs sm:p-7">
+              <MarkdownContent content={previewMarkdown} />
             </div>
           </div>
         ) : (
           <Textarea
-            value={artifact.content}
+            value={parsedContent}
             onChange={(event) =>
               dispatch(updateActiveCanvasContentThunk(event.target.value))
             }
             spellCheck={false}
             aria-label="Canvas source editor"
-            className="gemini-scrollbar h-full w-full resize-none rounded-none border-0 bg-transparent p-5 font-mono text-[13px] leading-6 text-gemini-text shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className="gemini-scrollbar h-full w-full resize-none rounded-none border-0 bg-transparent p-5 font-mono text-xs leading-6 text-gemini-text shadow-none focus-visible:ring-0 dark:bg-transparent"
           />
         )}
       </div>
@@ -175,5 +190,10 @@ export function CanvasPanel() {
 
   if (!isOpen || !activeCanvas) return null;
 
-  return <CanvasPanelBody key={activeCanvas.id} artifact={activeCanvas} />;
+  return (
+    <CanvasPanelBody
+      key={`${activeCanvas.id}:${activeCanvas.kind}:${activeCanvas.language}`}
+      artifact={activeCanvas}
+    />
+  );
 }

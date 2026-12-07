@@ -23,6 +23,9 @@ export function ModelPickerMenu({
 }) {
   const dispatch = useAppDispatch();
   const selectedModel = useAppSelector((state) => state.composer.selectedModel);
+  const isStreaming = useAppSelector(
+    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
+  );
 
   const activeModelMeta =
     GEMINI_MODELS.find((model) => model.id === selectedModel) ??
@@ -31,12 +34,14 @@ export function ModelPickerMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
+        disabled={isStreaming}
         render={
           <Button
             type="button"
             variant="ghost"
+            disabled={isStreaming}
             aria-label={`Open mode picker, currently ${activeModelMeta?.label ?? "Neon"}`}
-            className="h-9 gap-1 rounded-full px-3 text-[13.5px] font-medium text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+            className="h-9 gap-1 rounded-full px-3 text-[13.5px] font-medium text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text disabled:opacity-55"
           >
             <span>{activeModelMeta?.label ?? "Neon"}</span>
             <ChevronDown className="size-4 opacity-80" />

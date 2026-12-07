@@ -1,3 +1,5 @@
+import type { JudgeVerdict } from "@satyaki/types";
+
 export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
 
 export type GeminiComposerMode = "chat" | "task";
@@ -42,6 +44,30 @@ export interface GeminiGeneratedVisual {
   aspectRatio: "16:9" | "1:1" | "4:3";
 }
 
+export interface ArenaModelSnapshot {
+  text: string;
+  status: "idle" | "streaming" | "done" | "error";
+  ttftMs: number | null;
+  totalMs: number | null;
+  usage?: {
+    inputTokens: number | null;
+    outputTokens: number | null;
+  };
+  error?: string;
+}
+
+export interface ArenaTurnSnapshot {
+  models: [string, string, string];
+  judgeModel: string;
+  blindMode: boolean;
+  byModel: Record<string, ArenaModelSnapshot>;
+  judge: {
+    status: "idle" | "evaluating" | "done" | "error";
+    verdict: JudgeVerdict | null;
+    error?: string;
+  };
+}
+
 export interface GeminiMessage {
   id: string;
   role: "user" | "assistant";
@@ -57,6 +83,8 @@ export interface GeminiMessage {
   generatedVisual?: GeminiGeneratedVisual;
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
+  isArena?: boolean;
+  arenaSnapshot?: ArenaTurnSnapshot;
 }
 
 export interface GeminiConversation {

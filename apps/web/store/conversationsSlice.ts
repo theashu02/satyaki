@@ -9,6 +9,7 @@ import {
   type ResponseRewriteStyle,
 } from "@/lib/gemini/response-engine";
 import type {
+  ArenaTurnSnapshot,
   GeminiCanvasArtifact,
   GeminiConversation,
   GeminiGem,
@@ -187,6 +188,27 @@ const conversationsSlice = createSlice({
       msg.content = "";
       msg.isStreaming = true;
       msg.feedback = null;
+      msg.arenaSnapshot = undefined;
+    },
+    saveArenaTurnSnapshot(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        snapshot: ArenaTurnSnapshot;
+        winningContent: string;
+      }>,
+    ) {
+      const conv = findConversation(state, action.payload.conversationId);
+      const msg = conv?.messages.find(
+        (m) => m.id === action.payload.messageId,
+      );
+      if (!conv || !msg) return;
+      msg.isArena = true;
+      msg.arenaSnapshot = action.payload.snapshot;
+      msg.content = action.payload.winningContent;
+      msg.isStreaming = false;
+      conv.updatedAt = Date.now();
     },
     rewriteAssistantMessageContent(
       state,
@@ -289,6 +311,7 @@ export const {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
+  saveArenaTurnSnapshot,
   setAssistantMetadata,
   setCustomInstructions,
   stopAllStreamingMessages,

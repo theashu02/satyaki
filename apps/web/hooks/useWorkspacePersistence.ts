@@ -27,7 +27,9 @@ export function useWorkspacePersistence(): void {
   const gems = useAppSelector(selectGems);
   const settings = useAppSelector(selectSettings);
   const hydrated = useAppSelector(selectWorkspaceHydrated);
-  const isStreaming = useAppSelector((state) => state.composer.isStreaming);
+  const isStreaming = useAppSelector(
+    (state) => state.composer.isStreaming || state.arenaStream.isStreaming,
+  );
 
   useEffect(() => {
     return scheduleIdleTask(() => {

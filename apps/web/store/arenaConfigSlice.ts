@@ -1,4 +1,8 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import {
+  DEFAULT_ARENA_JUDGE_MODEL,
+  DEFAULT_ARENA_SELECTED_MODELS,
+} from "@/lib/arena/constants";
 
 export interface ArenaConfigState {
   selectedModels: [string, string, string];
@@ -8,8 +12,8 @@ export interface ArenaConfigState {
 }
 
 const initialState: ArenaConfigState = {
-  selectedModels: ["model-1", "model-2", "model-3"],
-  judgeModel: "judge-default",
+  selectedModels: [...DEFAULT_ARENA_SELECTED_MODELS],
+  judgeModel: DEFAULT_ARENA_JUDGE_MODEL,
   blindMode: false,
   pinnedResponseId: null,
 };
@@ -18,6 +22,18 @@ const arenaConfigSlice = createSlice({
   name: "arenaConfig",
   initialState,
   reducers: {
+    setSelectedModel(
+      state,
+      action: PayloadAction<{ index: 0 | 1 | 2; modelId: string }>,
+    ) {
+      const { index, modelId } = action.payload;
+      const existingIndex = state.selectedModels.indexOf(modelId);
+      if (existingIndex !== -1 && existingIndex !== index) {
+        const previous = state.selectedModels[index];
+        state.selectedModels[existingIndex] = previous;
+      }
+      state.selectedModels[index] = modelId;
+    },
     setSelectedModels(state, action: PayloadAction<[string, string, string]>) {
       state.selectedModels = action.payload;
     },
@@ -31,7 +47,8 @@ const arenaConfigSlice = createSlice({
       state.blindMode = action.payload;
     },
     pinResponse(state, action: PayloadAction<string>) {
-      state.pinnedResponseId = action.payload;
+      state.pinnedResponseId =
+        state.pinnedResponseId === action.payload ? null : action.payload;
     },
     clearPinnedResponse(state) {
       state.pinnedResponseId = null;
@@ -44,6 +61,7 @@ export const {
   pinResponse,
   setBlindMode,
   setJudgeModel,
+  setSelectedModel,
   setSelectedModels,
   toggleBlindMode,
 } = arenaConfigSlice.actions;

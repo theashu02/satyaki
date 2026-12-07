@@ -23,11 +23,11 @@ import { selectActiveGem } from "@/store/selectors";
 import {
   addAttachmentsThunk,
   removeAttachmentThunk,
-  sendPromptThunk,
   startNewChatThunk,
   stopStreamingThunk,
 } from "@/store/workspaceThunks";
 import type { GeminiMentionOption } from "@/types/gemini";
+import { useCompareStreamActions } from "./arena/compareStreamContext";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 import { MentionsPopover } from "./composer/mentionsPopover";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
@@ -46,11 +46,14 @@ export function PromptComposer({
   autoFocus = false,
 }: PromptComposerProps) {
   const dispatch = useAppDispatch();
+  const { sendPrompt, stop } = useCompareStreamActions();
   const value = useAppSelector((state) => state.composer.draft);
   const composerMode = useAppSelector((state) => state.composer.composerMode);
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const attachments = useAppSelector((state) => state.composer.attachments);
-  const isStreaming = useAppSelector((state) => state.composer.isStreaming);
+  const isStreaming = useAppSelector(
+    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
+  );
   const activeGem = useAppSelector(selectActiveGem);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -128,7 +131,7 @@ export function PromptComposer({
       }
       event.preventDefault();
       if (canSend) {
-        dispatch(sendPromptThunk());
+        void sendPrompt();
       }
     }
   };
@@ -346,7 +349,10 @@ export function PromptComposer({
               type="button"
               variant="ghost"
               size="icon"
-              onClick={() => dispatch(stopStreamingThunk())}
+              onClick={() => {
+                stop();
+                dispatch(stopStreamingThunk());
+              }}
               aria-label="Stop generating"
               className="size-9 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
             >
@@ -356,7 +362,7 @@ export function PromptComposer({
             <Button
               type="button"
               size="icon"
-              onClick={() => dispatch(sendPromptThunk())}
+              onClick={() => void sendPrompt()}
               aria-label="Send message"
               className="size-9 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
             >

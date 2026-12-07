@@ -25,6 +25,7 @@ import {
   setSettingsTab,
   toggleCanvasOpen,
 } from "@/store/workspaceUiSlice";
+import { ArenaControlsPopover } from "./arena/arenaControlsPopover";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { ChatActionsMenuContent } from "./shared/chatActionsMenu";
 import { InlineRenameForm } from "./shared/inlineRenameForm";
@@ -124,8 +125,10 @@ export function GeminiHeader() {
         </div>
       ) : null}
 
-      {/* Right section: Canvas toggle, Temporary chat, Google Apps 9-dots, Mobile Avatar */}
+      {/* Right section: Arena Controls, Canvas toggle, Temporary chat, Google Apps 9-dots, Mobile Avatar */}
       <div className="flex shrink-0 items-center gap-1.5">
+        <ArenaControlsPopover />
+
         {hasCanvasArtifact ? (
           <Button
             type="button"
