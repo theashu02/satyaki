@@ -2,11 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { app, eventHub } from "./index.js";
 
 describe("API routes", () => {
-  it("reports health", async () => {
+  it("reports health on /api/health", async () => {
     const server = Bun.serve({ port: 0, fetch: app.fetch });
 
     try {
-      const response = await fetch(new URL("/health", server.url));
+      const response = await fetch(new URL("/api/health", server.url));
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ status: "ok" });
@@ -18,7 +18,7 @@ describe("API routes", () => {
   it("allows the local web app to make credentialed requests", async () => {
     for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000"]) {
       const response = await app.fetch(
-        new Request("http://localhost/health", {
+        new Request("http://localhost/api/health", {
           headers: { Origin: origin },
         }),
       );
@@ -30,12 +30,12 @@ describe("API routes", () => {
     }
   });
 
-  it("streams events to SSE clients", async () => {
+  it("streams events to SSE clients on /api/events", async () => {
     const server = Bun.serve({ port: 0, fetch: app.fetch });
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
 
     try {
-      const response = await fetch(new URL("/events", server.url));
+      const response = await fetch(new URL("/api/events", server.url));
       expect(response.headers.get("content-type")).toContain(
         "text/event-stream",
       );
@@ -58,22 +58,50 @@ describe("API routes", () => {
     }
   });
 
-  it("reports unconfigured comparison providers as SSE model errors", async () => {
+  it("multiplexes SSE events and blind judge rankings when MOCK_STREAM=true", async () => {
+    const previousMock = process.env.MOCK_STREAM;
+    process.env.MOCK_STREAM = "true";
+
+    try {
+      const response = await app.fetch(
+        new Request("http://localhost/api/compare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "Explain stateless SSE multiplexing",
+          }),
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain(
+        "text/event-stream",
+      );
+
+      const body = await response.text();
+      expect(body).toContain("event: model_delta");
+      expect(body.match(/event: model_done/g)).toHaveLength(3);
+      expect(body).toContain("event: judge_start");
+      expect(body).toContain("event: judge_result");
+      expect(body).toContain("event: done");
+    } finally {
+      if (previousMock === undefined) {
+        delete process.env.MOCK_STREAM;
+      } else {
+        process.env.MOCK_STREAM = previousMock;
+      }
+    }
+  });
+
+  it("rejects empty prompts on /api/compare", async () => {
     const response = await app.fetch(
-      new Request("http://localhost/compare", {
+      new Request("http://localhost/api/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: "Compare these answers",
-          modelIds: ["one", "two", "three"],
-          judgeModel: "judge",
-        }),
+        body: JSON.stringify({ prompt: "" }),
       }),
     );
 
-    expect(response.headers.get("content-type")).toContain("text/event-stream");
-    const body = await response.text();
-    expect(body.match(/event: model_error/g)).toHaveLength(3);
-    expect(body).toContain("Comparison model providers are not configured");
+    expect(response.status).toBe(422);
   });
 });

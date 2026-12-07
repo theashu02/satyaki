@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { CompareEvent, JudgeVerdict } from "@satyaki/types";
+import type {
+  CompareEvent,
+  JudgeRanking,
+  JudgeVerdict,
+  ModelUsage,
+} from "@satyaki/types";
 import { api } from "../lib/api";
 import { queryKeys } from "./queries/keys";
 import {
@@ -35,6 +40,42 @@ function parseEventData(value: unknown): unknown {
   }
 }
 
+function parseUsage(value: unknown): ModelUsage {
+  if (!isRecord(value)) {
+    return { inputTokens: 0, outputTokens: 0 };
+  }
+  return {
+    inputTokens: typeof value.inputTokens === "number" ? value.inputTokens : 0,
+    outputTokens:
+      typeof value.outputTokens === "number" ? value.outputTokens : 0,
+  };
+}
+
+function parseRankings(value: unknown): JudgeRanking[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError("Judge rankings must be an array");
+  }
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.modelId !== "string" ||
+      typeof item.rank !== "number" ||
+      typeof item.accuracyScore !== "number" ||
+      typeof item.clarityScore !== "number" ||
+      typeof item.rationale !== "string"
+    ) {
+      throw new TypeError("Judge ranking item is malformed");
+    }
+    return {
+      modelId: item.modelId,
+      rank: item.rank,
+      accuracyScore: item.accuracyScore,
+      clarityScore: item.clarityScore,
+      rationale: item.rationale,
+    };
+  });
+}
+
 function parseCompareEvent(value: unknown): CompareEvent {
   if (!isRecord(value) || typeof value.event !== "string") {
     throw new TypeError("Compare stream returned an invalid event");
@@ -42,8 +83,8 @@ function parseCompareEvent(value: unknown): CompareEvent {
 
   const data = parseEventData(value.data);
 
-  if (value.event === "judge_start" && isRecord(data)) {
-    return { event: "judge_start", data: {} };
+  if (value.event === "done") {
+    return { event: "done", data: {} };
   }
 
   if (!isRecord(data)) {
@@ -70,7 +111,12 @@ function parseCompareEvent(value: unknown): CompareEvent {
   ) {
     return {
       event: "model_done",
-      data: { modelId: data.modelId, totalMs: data.totalMs },
+      data: {
+        modelId: data.modelId,
+        ttftMs: typeof data.ttftMs === "number" ? data.ttftMs : data.totalMs,
+        totalMs: data.totalMs,
+        usage: parseUsage(data.usage),
+      },
     };
   }
 
@@ -85,33 +131,27 @@ function parseCompareEvent(value: unknown): CompareEvent {
     };
   }
 
-  if (value.event === "judge_result" && isRecord(data.verdict)) {
-    const verdict = data.verdict;
-    if (
-      (typeof verdict.winnerModelId === "string" ||
-        verdict.winnerModelId === null) &&
-      isRecord(verdict.scores) &&
-      typeof verdict.reasoning === "string"
-    ) {
-      const scores: Record<string, number> = {};
-      for (const [modelId, score] of Object.entries(verdict.scores)) {
-        if (typeof score !== "number") {
-          throw new TypeError("Judge verdict scores must be numeric");
-        }
-        scores[modelId] = score;
-      }
+  if (value.event === "judge_start" && typeof data.judgeModel === "string") {
+    return { event: "judge_start", data: { judgeModel: data.judgeModel } };
+  }
 
-      const parsedVerdict: JudgeVerdict = {
-        winnerModelId: verdict.winnerModelId,
-        scores,
-        reasoning: verdict.reasoning,
-      };
+  if (
+    value.event === "judge_result" &&
+    typeof data.judgeModel === "string" &&
+    typeof data.winnerModel === "string" &&
+    typeof data.summary === "string"
+  ) {
+    const verdict: JudgeVerdict = {
+      judgeModel: data.judgeModel,
+      winnerModel: data.winnerModel,
+      summary: data.summary,
+      rankings: parseRankings(data.rankings),
+    };
+    return { event: "judge_result", data: verdict };
+  }
 
-      return {
-        event: "judge_result",
-        data: { verdict: parsedVerdict },
-      };
-    }
+  if (value.event === "judge_error" && typeof data.error === "string") {
+    return { event: "judge_error", data: { error: data.error } };
   }
 
   throw new TypeError(
@@ -166,11 +206,10 @@ export function useCompareStream(conversationId?: string) {
       const flushTimer = window.setInterval(flushPending, 45);
 
       try {
-        const response = await api.compare.post(
+        const response = await api.api.compare.post(
           {
             prompt,
-            conversationId,
-            modelIds: selectedModels,
+            models: selectedModels,
             judgeModel,
           },
           { fetch: { signal: controller.signal } },
@@ -199,7 +238,12 @@ export function useCompareStream(conversationId?: string) {
               break;
             }
             case "model_done":
-              dispatch(setModelDone(event.data));
+              dispatch(
+                setModelDone({
+                  modelId: event.data.modelId,
+                  totalMs: event.data.totalMs,
+                }),
+              );
               break;
             case "model_error":
               dispatch(setModelError(event.data));
@@ -209,7 +253,12 @@ export function useCompareStream(conversationId?: string) {
               break;
             case "judge_result":
               receivedJudgeVerdict = true;
-              dispatch(setJudgeVerdict(event.data.verdict));
+              dispatch(setJudgeVerdict(event.data));
+              break;
+            case "judge_error":
+              dispatch(setJudgeError());
+              break;
+            case "done":
               break;
           }
         }
