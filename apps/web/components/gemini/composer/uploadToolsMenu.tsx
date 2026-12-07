@@ -25,6 +25,8 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GEMINI_TOOLS } from "@/lib/gemini/constants";
+import { setActiveTool } from "@/store/composerSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { GeminiToolId } from "@/types/gemini";
 
 export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
@@ -43,20 +45,21 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
 }
 
 interface UploadToolsMenuProps {
-  activeTool: GeminiToolId | null;
   menuPlacement: "up" | "down";
   onTriggerUpload: () => void;
   onDriveHint: () => void;
-  onSelectTool: (tool: GeminiToolId | null) => void;
+  onAfterSelectTool?: () => void;
 }
 
 export function UploadToolsMenu({
-  activeTool,
   menuPlacement,
   onTriggerUpload,
   onDriveHint,
-  onSelectTool,
+  onAfterSelectTool,
 }: UploadToolsMenuProps) {
+  const dispatch = useAppDispatch();
+  const activeTool = useAppSelector((state) => state.composer.activeTool);
+
   return (
     <DropdownMenu>
       <Tooltip>
@@ -124,7 +127,10 @@ export function UploadToolsMenu({
             return (
               <DropdownMenuItem
                 key={tool.id}
-                onClick={() => onSelectTool(selected ? null : tool.id)}
+                onClick={() => {
+                  dispatch(setActiveTool(selected ? null : tool.id));
+                  onAfterSelectTool?.();
+                }}
                 className={cn(
                   "justify-between gap-3 rounded-xl px-3 py-2",
                   selected

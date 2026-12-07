@@ -1,39 +1,38 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { memo, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { Check, Copy, Paperclip, Pencil } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { useTransientFlag } from "@/hooks/useTransientState";
-import type { GeminiMessage } from "@/types/gemini";
+import { useClipboardCopy } from "@/hooks/useClipboardCopy";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectMessageById } from "@/store/selectors";
+import { editUserMessageThunk } from "@/store/workspaceThunks";
+import { TooltipIconButton } from "../shared/tooltipIconButton";
 
-interface UserMessageRowProps {
-  message: GeminiMessage;
-  onEdit: (id: string, content: string) => void;
-}
+export const UserMessageRow = memo(function UserMessageRow({
+  messageId,
+}: {
+  messageId: string;
+}) {
+  const dispatch = useAppDispatch();
+  const message = useAppSelector((state) =>
+    selectMessageById(state, messageId),
+  );
 
-export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(message.content);
-  const { active: copied, trigger: triggerCopied } = useTransientFlag(1600);
+  const [draft, setDraft] = useState("");
+  const { copied, copyText } = useClipboardCopy(1600);
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(message.content);
-      triggerCopied();
-    } catch {
-      // Clipboard unavailable
-    }
-  };
+  if (!message) return null;
 
   if (editing) {
     const handleSubmit = (event: FormEvent) => {
       event.preventDefault();
       if (draft.trim()) {
-        onEdit(message.id, draft.trim());
+        dispatch(editUserMessageThunk(message.id, draft.trim()));
       }
       setEditing(false);
     };
@@ -107,48 +106,32 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
 
       <div className="flex items-start justify-end gap-1.5">
         <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => void handleCopy()}
-                  aria-label="Copy prompt"
-                  className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
-                >
-                  {copied ? (
-                    <Check className="size-3.5 text-gemini-success" />
-                  ) : (
-                    <Copy className="size-3.5" />
-                  )}
-                </Button>
-              }
-            />
-            <TooltipContent>{copied ? "Copied" : "Copy prompt"}</TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip={copied ? "Copied" : "Copy prompt"}
+            size="icon-xs"
+            onClick={() => void copyText(message.content)}
+            aria-label="Copy prompt"
+            className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
+          >
+            {copied ? (
+              <Check className="size-3.5 text-gemini-success" />
+            ) : (
+              <Copy className="size-3.5" />
+            )}
+          </TooltipIconButton>
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => {
-                    setDraft(message.content);
-                    setEditing(true);
-                  }}
-                  aria-label="Edit prompt"
-                  className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
-                >
-                  <Pencil className="size-3.5" />
-                </Button>
-              }
-            />
-            <TooltipContent>Edit prompt</TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip="Edit prompt"
+            size="icon-xs"
+            onClick={() => {
+              setDraft(message.content);
+              setEditing(true);
+            }}
+            aria-label="Edit prompt"
+            className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
+          >
+            <Pencil className="size-3.5" />
+          </TooltipIconButton>
         </div>
 
         <div className="max-w-[85vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-3 text-[15.5px] leading-[1.6] text-gemini-text sm:max-w-135">
@@ -157,4 +140,4 @@ export function UserMessageRow({ message, onEdit }: UserMessageRowProps) {
       </div>
     </div>
   );
-}
+});

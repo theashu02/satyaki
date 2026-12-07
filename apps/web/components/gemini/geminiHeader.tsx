@@ -1,67 +1,48 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ChevronDown,
-  Code2,
-  Grip,
-  MessageCircleDashed,
-} from "lucide-react";
+import { ChevronDown, Code2, Grip, MessageCircleDashed } from "lucide-react";
 import { Avatar, AvatarFallback } from "@repo/ui/avatar";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui/dropdown-menu";
-import { Input } from "@repo/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
-import { Separator } from "@repo/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GOOGLE_APPS_SHORTCUTS } from "@/lib/gemini/constants";
-import type { GeminiConversation } from "@/types/gemini";
+import { renameConversation } from "@/store/conversationsSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  selectActiveConversation,
+  selectHasCanvasInActiveConversation,
+} from "@/store/selectors";
+import {
+  startNewChatThunk,
+  toggleTemporaryModeThunk,
+} from "@/store/workspaceThunks";
+import {
+  setMobileSidebarOpen,
+  setSettingsTab,
+  toggleCanvasOpen,
+} from "@/store/workspaceUiSlice";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { ChatActionsMenuContent } from "./shared/chatActionsMenu";
-import { ThemeSwitcher } from "./shared/themeSwitcher";
+import { InlineRenameForm } from "./shared/inlineRenameForm";
+import { SettingsPopoverBody } from "./shared/settingsPopoverBody";
+import { TooltipIconButton } from "./shared/tooltipIconButton";
 
-interface GeminiHeaderProps {
-  activeConversation: GeminiConversation | null;
-  isTemporaryMode: boolean;
-  hasCanvasArtifact: boolean;
-  isCanvasOpen: boolean;
-  onOpenMobileSidebar: () => void;
-  onNewChat: () => void;
-  onToggleTemporary: () => void;
-  onToggleCanvas: () => void;
-  onPinConversation: (id: string) => void;
-  onRenameConversation: (id: string, title: string) => void;
-  onDeleteConversation: (id: string) => void;
-  onOpenSettings: (tab: "instructions" | "apps" | "shortcuts") => void;
-}
+export function GeminiHeader() {
+  const dispatch = useAppDispatch();
+  const activeConversation = useAppSelector(selectActiveConversation);
+  const isTemporaryMode = useAppSelector(
+    (state) => state.workspaceUi.isTemporaryMode,
+  );
+  const hasCanvasArtifact = useAppSelector(selectHasCanvasInActiveConversation);
+  const isCanvasOpen = useAppSelector((state) => state.workspaceUi.isCanvasOpen);
 
-export function GeminiHeader({
-  activeConversation,
-  isTemporaryMode,
-  hasCanvasArtifact,
-  isCanvasOpen,
-  onOpenMobileSidebar,
-  onNewChat,
-  onToggleTemporary,
-  onToggleCanvas,
-  onPinConversation,
-  onRenameConversation,
-  onDeleteConversation,
-  onOpenSettings,
-}: GeminiHeaderProps) {
   const [appsOpen, setAppsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
-  const [draftTitle, setDraftTitle] = useState("");
-
-  const submitRename = () => {
-    if (activeConversation && draftTitle.trim()) {
-      onRenameConversation(activeConversation.id, draftTitle.trim());
-    }
-    setIsRenaming(false);
-  };
 
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-5">
@@ -71,7 +52,7 @@ export function GeminiHeader({
           type="button"
           variant="ghost"
           size="icon"
-          onClick={onOpenMobileSidebar}
+          onClick={() => dispatch(setMobileSidebarOpen(true))}
           aria-label="Open sidebar"
           className="size-10 rounded-full hover:bg-gemini-surface-hover md:hidden"
         >
@@ -81,7 +62,7 @@ export function GeminiHeader({
         {activeConversation ? (
           <button
             type="button"
-            onClick={onNewChat}
+            onClick={() => dispatch(startNewChatThunk())}
             className="rounded-xl px-2 py-1 text-[18px] font-medium tracking-[-0.02em] text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden"
           >
             Gemini
@@ -103,24 +84,21 @@ export function GeminiHeader({
       {activeConversation && !activeConversation.isTemporary ? (
         <div className="hidden min-w-0 max-w-85 md:block">
           {isRenaming ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                submitRename();
+            <InlineRenameForm
+              initialTitle={activeConversation.title}
+              ariaLabel="Rename active chat"
+              inputClassName="w-60 px-3.5 text-center text-sm"
+              onCommit={(nextTitle) => {
+                dispatch(
+                  renameConversation({
+                    id: activeConversation.id,
+                    title: nextTitle,
+                  }),
+                );
+                setIsRenaming(false);
               }}
-            >
-              <Input
-                autoFocus
-                value={draftTitle}
-                onChange={(event) => setDraftTitle(event.target.value)}
-                onBlur={submitRename}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setIsRenaming(false);
-                }}
-                aria-label="Rename active chat"
-                className="h-8 w-60 rounded-full border-gemini-accent bg-gemini-bg px-3.5 text-center text-sm focus-visible:ring-0"
-              />
-            </form>
+              onCancel={() => setIsRenaming(false)}
+            />
           ) : (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -136,14 +114,10 @@ export function GeminiHeader({
                 }
               />
               <ChatActionsMenuContent
+                conversationId={activeConversation.id}
                 align="center"
                 pinned={activeConversation.pinned}
-                onTogglePin={() => onPinConversation(activeConversation.id)}
-                onStartRename={() => {
-                  setDraftTitle(activeConversation.title);
-                  setIsRenaming(true);
-                }}
-                onDelete={() => onDeleteConversation(activeConversation.id)}
+                onStartRename={() => setIsRenaming(true)}
               />
             </DropdownMenu>
           )}
@@ -156,7 +130,7 @@ export function GeminiHeader({
           <Button
             type="button"
             variant="ghost"
-            onClick={onToggleCanvas}
+            onClick={() => dispatch(toggleCanvasOpen())}
             className={cn(
               "h-9 gap-1.5 rounded-full px-3 text-xs font-medium",
               isCanvasOpen
@@ -169,33 +143,25 @@ export function GeminiHeader({
           </Button>
         ) : null}
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={onToggleTemporary}
-                aria-label="Turn on temporary chat"
-                aria-pressed={isTemporaryMode}
-                className={cn(
-                  "size-10 rounded-full",
-                  isTemporaryMode
-                    ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                    : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                )}
-              >
-                <MessageCircleDashed className="size-4.75" />
-              </Button>
-            }
-          />
-          <TooltipContent side="bottom" sideOffset={6}>
-            {isTemporaryMode
-              ? "Exit temporary chat"
-              : "Turn on temporary chat"}
-          </TooltipContent>
-        </Tooltip>
+        <TooltipIconButton
+          tooltip={
+            isTemporaryMode ? "Exit temporary chat" : "Turn on temporary chat"
+          }
+          tooltipSide="bottom"
+          tooltipSideOffset={6}
+          size="icon"
+          onClick={() => dispatch(toggleTemporaryModeThunk())}
+          aria-label="Turn on temporary chat"
+          aria-pressed={isTemporaryMode}
+          className={cn(
+            "size-10 rounded-full",
+            isTemporaryMode
+              ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+              : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+          )}
+        >
+          <MessageCircleDashed className="size-4.75" />
+        </TooltipIconButton>
 
         {/* Google Apps 9-dots launcher */}
         <Popover open={appsOpen} onOpenChange={setAppsOpen}>
@@ -233,7 +199,7 @@ export function GeminiHeader({
                   type="button"
                   onClick={() => {
                     setAppsOpen(false);
-                    onOpenSettings("apps");
+                    dispatch(setSettingsTab("apps"));
                   }}
                   className="flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition-colors hover:bg-gemini-surface-hover"
                 >
@@ -274,18 +240,10 @@ export function GeminiHeader({
             sideOffset={8}
             className="w-60 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
           >
-            <ThemeSwitcher />
-            <Separator className="my-1 bg-gemini-border/70" />
-            <button
-              type="button"
-              onClick={() => {
-                setAccountOpen(false);
-                onOpenSettings("instructions");
-              }}
-              className="flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
-            >
-              Saved info & shortcuts
-            </button>
+            <SettingsPopoverBody
+              compact
+              onAfterSelect={() => setAccountOpen(false)}
+            />
           </PopoverContent>
         </Popover>
       </div>

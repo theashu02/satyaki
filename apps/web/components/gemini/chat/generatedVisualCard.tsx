@@ -2,10 +2,9 @@
 
 import { Download } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
-import { Button } from "@repo/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { downloadTextFile } from "@/lib/gemini/download";
 import type { GeminiGeneratedVisual } from "@/types/gemini";
+import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 function resolveCssColor(colorValue: string): string {
   if (!colorValue.startsWith("var(") || typeof window === "undefined") {
@@ -64,23 +63,15 @@ export function GeneratedVisualCard({
           />
         </svg>
 
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleDownloadSvg}
-                aria-label="Download artwork"
-                className="absolute right-3 top-3 size-9 rounded-full bg-gemini-overlay-btn text-gemini-on-brand backdrop-blur-sm hover:bg-gemini-overlay-btn-hover hover:text-gemini-on-brand"
-              >
-                <Download className="size-4" />
-              </Button>
-            }
-          />
-          <TooltipContent>Download artwork</TooltipContent>
-        </Tooltip>
+        <TooltipIconButton
+          tooltip="Download artwork"
+          size="icon"
+          onClick={handleDownloadSvg}
+          aria-label="Download artwork"
+          className="absolute right-3 top-3 size-9 rounded-full bg-gemini-overlay-btn text-gemini-on-brand backdrop-blur-sm hover:bg-gemini-overlay-btn-hover hover:text-gemini-on-brand"
+        >
+          <Download className="size-4" />
+        </TooltipIconButton>
       </div>
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 text-xs text-gemini-text-muted">
         <span className="truncate font-medium text-gemini-text">

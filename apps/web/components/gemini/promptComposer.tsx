@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -13,18 +12,23 @@ import Image from "next/image";
 import { ArrowUp, Mic, Paperclip, Sparkles, Square, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
+import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
+import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
-import type {
-  GeminiAttachment,
-  GeminiComposerMode,
-  GeminiGem,
-  GeminiMentionOption,
-  GeminiModelId,
-  GeminiToolId,
-} from "@/types/gemini";
+import { setActiveTool, setDraft } from "@/store/composerSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectActiveGem } from "@/store/selectors";
+import {
+  addAttachmentsThunk,
+  removeAttachmentThunk,
+  sendPromptThunk,
+  startNewChatThunk,
+  stopStreamingThunk,
+} from "@/store/workspaceThunks";
+import type { GeminiMentionOption } from "@/types/gemini";
+import { TooltipIconButton } from "./shared/tooltipIconButton";
 import { MentionsPopover } from "./composer/mentionsPopover";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
@@ -33,80 +37,50 @@ import {
 } from "./composer/uploadToolsMenu";
 
 interface PromptComposerProps {
-  value: string;
-  onChange: (value: string) => void;
-  selectedModel: GeminiModelId;
-  onSelectModel: (model: GeminiModelId) => void;
-  composerMode?: GeminiComposerMode;
-  activeTool: GeminiToolId | null;
-  onSelectTool: (tool: GeminiToolId | null) => void;
-  activeGem: GeminiGem | null;
-  onClearGem: () => void;
-  attachments: GeminiAttachment[];
-  onAddAttachments: (files: FileList | File[]) => void;
-  onRemoveAttachment: (id: string) => void;
-  isStreaming: boolean;
-  onSubmit: () => void;
-  onStop: () => void;
   menuPlacement?: "up" | "down";
   autoFocus?: boolean;
 }
 
-interface SpeechRecognitionAlternative {
-  transcript: string;
-}
-
-interface SpeechRecognitionResult {
-  0: SpeechRecognitionAlternative;
-  isFinal: boolean;
-}
-
-interface SpeechRecognitionEventLike {
-  results: ArrayLike<SpeechRecognitionResult>;
-}
-
-interface SpeechRecognitionInstance {
-  continuous: boolean;
-  interimResults: boolean;
-  lang: string;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-}
-
-type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
-
 export function PromptComposer({
-  value,
-  onChange,
-  selectedModel,
-  onSelectModel,
-  composerMode = "chat",
-  activeTool,
-  onSelectTool,
-  activeGem,
-  onClearGem,
-  attachments,
-  onAddAttachments,
-  onRemoveAttachment,
-  isStreaming,
-  onSubmit,
-  onStop,
   menuPlacement = "up",
   autoFocus = false,
 }: PromptComposerProps) {
+  const dispatch = useAppDispatch();
+  const value = useAppSelector((state) => state.composer.draft);
+  const composerMode = useAppSelector((state) => state.composer.composerMode);
+  const activeTool = useAppSelector((state) => state.composer.activeTool);
+  const attachments = useAppSelector((state) => state.composer.attachments);
+  const isStreaming = useAppSelector((state) => state.composer.isStreaming);
+  const activeGem = useAppSelector(selectActiveGem);
+
   const [isDragging, setIsDragging] = useState(false);
-  const [isListening, setIsListening] = useState(false);
-  const [isMultiline, setIsMultiline] = useState(false);
   const [mentionsDismissed, setMentionsDismissed] = useState(false);
   const { message: notice, show: showNotice } = useTransientMessage(2600);
-
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
-  const rafMeasureRef = useRef<number | null>(null);
+
+  const { textareaRef, isMultiline, scheduleMeasure } =
+    useAutoResizeTextarea(value);
+
+  const handleTextChange = (nextValue: string) => {
+    setMentionsDismissed(false);
+    dispatch(setDraft(nextValue));
+    scheduleMeasure(nextValue);
+  };
+
+  const { isListening, toggleDictation } = useSpeechDictation({
+    currentValue: value,
+    onTranscript: (nextValue) => {
+      dispatch(setDraft(nextValue));
+      scheduleMeasure(nextValue);
+    },
+    onUnsupported: showNotice,
+  });
+
+  useEffect(() => {
+    if (autoFocus) {
+      textareaRef.current?.focus();
+    }
+  }, [autoFocus, textareaRef]);
 
   const mentionMatch = /(?:^|\s)@([a-zA-Z0-9 _-]{0,24})$/.exec(value);
   const mentionQuery = mentionMatch?.[1]?.toLowerCase() ?? null;
@@ -119,61 +93,6 @@ export function PromptComposer({
         )
       : [];
 
-  const scheduleTextareaMeasure = useCallback((nextValue: string) => {
-    if (rafMeasureRef.current !== null) {
-      window.cancelAnimationFrame(rafMeasureRef.current);
-    }
-    rafMeasureRef.current = window.requestAnimationFrame(() => {
-      rafMeasureRef.current = null;
-      const el = textareaRef.current;
-      if (!el) return;
-      el.style.height = "0px";
-      const scrollH = el.scrollHeight;
-      el.style.height = `${Math.min(Math.max(scrollH, 28), 184)}px`;
-      const threshold = window.innerWidth <= 768 ? 50 : 38;
-      setIsMultiline(
-        Boolean(nextValue) && (/\n/.test(nextValue) || scrollH > threshold),
-      );
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!value && textareaRef.current) {
-      textareaRef.current.style.height = "";
-    }
-  }, [value]);
-
-  useEffect(() => {
-    if (autoFocus) {
-      textareaRef.current?.focus();
-    }
-  }, [autoFocus]);
-
-  useEffect(() => {
-    return () => {
-      if (rafMeasureRef.current !== null) {
-        window.cancelAnimationFrame(rafMeasureRef.current);
-        rafMeasureRef.current = null;
-      }
-    };
-  }, []);
-
-  const teardownRecognition = useCallback(() => {
-    const rec = recognitionRef.current;
-    if (!rec) return;
-    rec.onresult = null;
-    rec.onerror = null;
-    rec.onend = null;
-    try {
-      rec.stop();
-    } catch {
-      // Ignore already-stopped recognition instance
-    }
-    recognitionRef.current = null;
-  }, []);
-
-  useEffect(() => teardownRecognition, [teardownRecognition]);
-
   const activeToolMeta = activeTool
     ? GEMINI_TOOLS.find((tool) => tool.id === activeTool)
     : null;
@@ -184,15 +103,6 @@ export function PromptComposer({
   const canSend =
     (value.trim().length > 0 || attachments.length > 0) && !isStreaming;
 
-  const handleTextChange = (nextValue: string) => {
-    setMentionsDismissed(false);
-    onChange(nextValue);
-    if (!nextValue) {
-      setIsMultiline(false);
-    }
-    scheduleTextareaMeasure(nextValue);
-  };
-
   const insertMention = (mention: GeminiMentionOption) => {
     const replaced = value.replace(
       /(?:^|\s)@[a-zA-Z0-9 _-]{0,24}$/,
@@ -200,65 +110,10 @@ export function PromptComposer({
     );
     handleTextChange(replaced);
     if (mention.toolId) {
-      onSelectTool(mention.toolId);
+      dispatch(setActiveTool(mention.toolId));
     }
     textareaRef.current?.focus();
   };
-
-  const handleToggleMic = useCallback(() => {
-    if (isListening) {
-      teardownRecognition();
-      setIsListening(false);
-      return;
-    }
-
-    const win = window as unknown as {
-      SpeechRecognition?: SpeechRecognitionConstructor;
-      webkitSpeechRecognition?: SpeechRecognitionConstructor;
-    };
-    const SpeechRec =
-      win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
-
-    if (!SpeechRec) {
-      showNotice("Voice dictation is not supported in this browser.");
-      return;
-    }
-
-    const recognition = new SpeechRec();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-    const baseText = value.trim() ? `${value.trim()} ` : "";
-
-    recognition.onresult = (event) => {
-      let transcript = "";
-      for (let i = 0; i < event.results.length; i += 1) {
-        transcript += event.results[i]?.[0]?.transcript ?? "";
-      }
-      const next = `${baseText}${transcript}`;
-      onChange(next);
-      scheduleTextareaMeasure(next);
-    };
-    recognition.onerror = () => {
-      teardownRecognition();
-      setIsListening(false);
-    };
-    recognition.onend = () => {
-      teardownRecognition();
-      setIsListening(false);
-    };
-
-    recognitionRef.current = recognition;
-    setIsListening(true);
-    recognition.start();
-  }, [
-    isListening,
-    onChange,
-    scheduleTextareaMeasure,
-    showNotice,
-    teardownRecognition,
-    value,
-  ]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -273,7 +128,7 @@ export function PromptComposer({
       }
       event.preventDefault();
       if (canSend) {
-        onSubmit();
+        dispatch(sendPromptThunk());
       }
     }
   };
@@ -281,15 +136,15 @@ export function PromptComposer({
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
     const files = event.clipboardData?.files;
     if (files && files.length > 0) {
-      onAddAttachments(files);
+      dispatch(addAttachmentsThunk(files));
     }
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    if (event.dataTransfer?.files?.length) {
-      onAddAttachments(event.dataTransfer.files);
+    if (event.dataTransfer.files?.length) {
+      dispatch(addAttachmentsThunk(event.dataTransfer.files));
     }
   };
 
@@ -315,8 +170,7 @@ export function PromptComposer({
         useStackedLayout
           ? "rounded-[28px] px-3 pb-2.5 pt-3"
           : "rounded-[32px] px-2.5 py-2",
-        isDragging &&
-          "border-gemini-accent ring-2 ring-gemini-accent/25",
+        isDragging && "border-gemini-accent ring-2 ring-gemini-accent/25",
       )}
     >
       <input
@@ -326,7 +180,7 @@ export function PromptComposer({
         className="hidden"
         onChange={(event) => {
           if (event.target.files?.length) {
-            onAddAttachments(event.target.files);
+            dispatch(addAttachmentsThunk(event.target.files));
           }
           event.target.value = "";
         }}
@@ -363,7 +217,7 @@ export function PromptComposer({
                 <span>Gem: {activeGem.name}</span>
                 <button
                   type="button"
-                  onClick={onClearGem}
+                  onClick={() => dispatch(startNewChatThunk())}
                   aria-label="Clear active Gem"
                   className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
                 >
@@ -378,7 +232,7 @@ export function PromptComposer({
                 <span>{activeToolMeta.label}</span>
                 <button
                   type="button"
-                  onClick={() => onSelectTool(null)}
+                  onClick={() => dispatch(setActiveTool(null))}
                   aria-label={`Remove ${activeToolMeta.label}`}
                   className="rounded-full p-0.5 hover:bg-foreground/10"
                 >
@@ -408,7 +262,7 @@ export function PromptComposer({
                 <span className="truncate">{file.name}</span>
                 <button
                   type="button"
-                  onClick={() => onRemoveAttachment(file.id)}
+                  onClick={() => dispatch(removeAttachmentThunk(file.id))}
                   aria-label={`Remove ${file.name}`}
                   className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
                 >
@@ -424,7 +278,6 @@ export function PromptComposer({
           className={cn(useStackedLayout ? "order-3" : "order-1")}
         >
           <UploadToolsMenu
-            activeTool={activeTool}
             menuPlacement={menuPlacement}
             onTriggerUpload={() => fileInputRef.current?.click()}
             onDriveHint={() =>
@@ -432,10 +285,7 @@ export function PromptComposer({
                 "Tip: Type @ to reference Drive, Gmail, YouTube, or Canvas.",
               )
             }
-            onSelectTool={(tool) => {
-              onSelectTool(tool);
-              textareaRef.current?.focus();
-            }}
+            onAfterSelectTool={() => textareaRef.current?.focus()}
           />
         </div>
 
@@ -472,44 +322,31 @@ export function PromptComposer({
             useStackedLayout ? "order-5" : "order-3",
           )}
         >
-          <ModelPickerMenu
-            selectedModel={selectedModel}
-            menuPlacement={menuPlacement}
-            onSelectModel={onSelectModel}
-          />
+          <ModelPickerMenu menuPlacement={menuPlacement} />
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={handleToggleMic}
-                  aria-label="Dictate (^⇧D)"
-                  aria-pressed={isListening}
-                  className={cn(
-                    "size-9 rounded-full",
-                    isListening
-                      ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
-                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                  )}
-                >
-                  <Mic className="size-4.75" />
-                </Button>
-              }
-            />
-            <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
-              {isListening ? "Listening..." : "Dictate (^⇧D)"}
-            </TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip={isListening ? "Listening..." : "Dictate (^⇧D)"}
+            tooltipSide={menuPlacement === "up" ? "top" : "bottom"}
+            size="icon"
+            onClick={toggleDictation}
+            aria-label="Dictate (^⇧D)"
+            aria-pressed={isListening}
+            className={cn(
+              "size-9 rounded-full",
+              isListening
+                ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
+                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+            )}
+          >
+            <Mic className="size-4.75" />
+          </TooltipIconButton>
 
           {isStreaming ? (
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              onClick={onStop}
+              onClick={() => dispatch(stopStreamingThunk())}
               aria-label="Stop generating"
               className="size-9 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
             >
@@ -519,7 +356,7 @@ export function PromptComposer({
             <Button
               type="button"
               size="icon"
-              onClick={onSubmit}
+              onClick={() => dispatch(sendPromptThunk())}
               aria-label="Send message"
               className="size-9 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
             >

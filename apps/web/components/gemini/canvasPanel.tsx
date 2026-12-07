@@ -13,49 +13,39 @@ import {
 import { Button } from "@repo/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { useTransientFlag } from "@/hooks/useTransientState";
+import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { downloadTextFile } from "@/lib/gemini/download";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { updateActiveCanvasContentThunk } from "@/store/workspaceThunks";
+import { setCanvasOpen } from "@/store/workspaceUiSlice";
 import type { GeminiCanvasArtifact } from "@/types/gemini";
 import { MarkdownRenderer } from "./markdownRenderer";
+import { TooltipIconButton } from "./shared/tooltipIconButton";
 
-interface CanvasPanelProps {
-  artifact: GeminiCanvasArtifact;
-  onUpdateContent: (content: string) => void;
-  onClose: () => void;
+function resolveArtifactExtension(artifact: GeminiCanvasArtifact): string {
+  switch (artifact.language) {
+    case "html":
+      return "html";
+    case "typescript":
+    case "ts":
+      return "ts";
+    case "tsx":
+      return "tsx";
+    default:
+      return artifact.kind === "document" ? "md" : "txt";
+  }
 }
 
-export function CanvasPanel({
-  artifact,
-  onUpdateContent,
-  onClose,
-}: CanvasPanelProps) {
+function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
+  const dispatch = useAppDispatch();
   const canPreview = artifact.kind === "html" || artifact.kind === "document";
   const [tab, setTab] = useState<"preview" | "code">(
     canPreview ? "preview" : "code",
   );
-  const { active: copied, trigger: triggerCopied } = useTransientFlag(1800);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(artifact.content);
-      triggerCopied();
-    } catch {
-      // Clipboard write unavailable in restricted context
-    }
-  };
+  const { copied, copyText } = useClipboardCopy(1800);
 
   const handleDownload = () => {
-    const ext =
-      artifact.language === "html"
-        ? "html"
-        : artifact.language === "typescript" || artifact.language === "ts"
-          ? "ts"
-          : artifact.language === "tsx"
-            ? "tsx"
-            : artifact.kind === "document"
-              ? "md"
-              : "txt";
+    const ext = resolveArtifactExtension(artifact);
     const safeName =
       artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
     downloadTextFile(`${safeName}.${ext}`, artifact.content);
@@ -110,51 +100,35 @@ export function CanvasPanel({
             </Tabs>
           ) : null}
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => void handleCopy()}
-                  aria-label="Copy content"
-                  className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
-                >
-                  {copied ? (
-                    <Check className="size-4 text-gemini-success" />
-                  ) : (
-                    <Copy className="size-4" />
-                  )}
-                </Button>
-              }
-            />
-            <TooltipContent>{copied ? "Copied" : "Copy content"}</TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip={copied ? "Copied" : "Copy content"}
+            size="icon-sm"
+            onClick={() => void copyText(artifact.content)}
+            aria-label="Copy content"
+            className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+          >
+            {copied ? (
+              <Check className="size-4 text-gemini-success" />
+            ) : (
+              <Copy className="size-4" />
+            )}
+          </TooltipIconButton>
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={handleDownload}
-                  aria-label="Download file"
-                  className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
-                >
-                  <Download className="size-4" />
-                </Button>
-              }
-            />
-            <TooltipContent>Download file</TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip="Download file"
+            size="icon-sm"
+            onClick={handleDownload}
+            aria-label="Download file"
+            className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+          >
+            <Download className="size-4" />
+          </TooltipIconButton>
 
           <Button
             type="button"
             variant="ghost"
             size="icon-sm"
-            onClick={onClose}
+            onClick={() => dispatch(setCanvasOpen(false))}
             aria-label="Close Canvas"
             className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
           >
@@ -180,7 +154,9 @@ export function CanvasPanel({
         ) : (
           <Textarea
             value={artifact.content}
-            onChange={(event) => onUpdateContent(event.target.value)}
+            onChange={(event) =>
+              dispatch(updateActiveCanvasContentThunk(event.target.value))
+            }
             spellCheck={false}
             aria-label="Canvas source editor"
             className="gemini-scrollbar h-full w-full resize-none rounded-none border-0 bg-transparent p-5 font-mono text-[13px] leading-6 text-gemini-text shadow-none focus-visible:ring-0 dark:bg-transparent"
@@ -189,4 +165,15 @@ export function CanvasPanel({
       </div>
     </aside>
   );
+}
+
+export function CanvasPanel() {
+  const isOpen = useAppSelector((state) => state.workspaceUi.isCanvasOpen);
+  const activeCanvas = useAppSelector(
+    (state) => state.workspaceUi.activeCanvas,
+  );
+
+  if (!isOpen || !activeCanvas) return null;
+
+  return <CanvasPanelBody key={activeCanvas.id} artifact={activeCanvas} />;
 }

@@ -13,19 +13,17 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
-import type { GeminiModelId } from "@/types/gemini";
-
-interface ModelPickerMenuProps {
-  selectedModel: GeminiModelId;
-  menuPlacement: "up" | "down";
-  onSelectModel: (model: GeminiModelId) => void;
-}
+import { setSelectedModel } from "@/store/composerSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 export function ModelPickerMenu({
-  selectedModel,
   menuPlacement,
-  onSelectModel,
-}: ModelPickerMenuProps) {
+}: {
+  menuPlacement: "up" | "down";
+}) {
+  const dispatch = useAppDispatch();
+  const selectedModel = useAppSelector((state) => state.composer.selectedModel);
+
   const activeModelMeta =
     GEMINI_MODELS.find((model) => model.id === selectedModel) ??
     GEMINI_MODELS[0];
@@ -61,7 +59,7 @@ export function ModelPickerMenu({
             return (
               <DropdownMenuItem
                 key={model.id}
-                onClick={() => onSelectModel(model.id)}
+                onClick={() => dispatch(setSelectedModel(model.id))}
                 className={cn(
                   "justify-between gap-3 rounded-xl px-3 py-2 focus:bg-gemini-surface-hover",
                   selected && "bg-gemini-surface-hover",

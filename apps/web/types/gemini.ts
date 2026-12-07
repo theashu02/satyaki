@@ -99,6 +99,8 @@ export interface ZeroStateSuggestion {
   toolId?: GeminiToolId;
 }
 
+export type GeminiSettingsTab = "instructions" | "apps" | "shortcuts";
+
 export interface GeminiMentionOption {
   id: string;
   label: string;

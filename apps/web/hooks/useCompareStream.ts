@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { CompareEvent, JudgeVerdict } from "@satyaki/types";
 import { api } from "../lib/api";
@@ -135,6 +135,8 @@ export function useCompareStream(conversationId?: string) {
   const stop = useCallback(() => {
     controllerRef.current?.abort();
   }, []);
+
+  useEffect(() => stop, [stop]);
 
   const sendPrompt = useCallback(
     async (prompt: string) => {

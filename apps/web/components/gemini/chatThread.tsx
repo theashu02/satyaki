@@ -1,54 +1,73 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
+import { shallowEqual } from "react-redux";
 import { Button } from "@repo/ui/button";
-import type { ResponseRewriteStyle } from "@/lib/gemini/response-engine";
-import type { GeminiCanvasArtifact, GeminiMessage } from "@/types/gemini";
+import { useAppSelector } from "@/store/hooks";
+import {
+  selectActiveConversation,
+  selectActiveConversationMessageIds,
+  selectMessageById,
+} from "@/store/selectors";
 import { AssistantMessageRow } from "./chat/assistantMessageRow";
 import { UserMessageRow } from "./chat/userMessageRow";
 
-interface ChatThreadProps {
-  messages: GeminiMessage[];
-  activeCanvasId: string | null;
-  onEditUserMessage: (messageId: string, newContent: string) => void;
-  onRegenerate: (assistantMessageId: string) => void;
-  onRewriteResponse: (
-    assistantMessageId: string,
-    style: ResponseRewriteStyle,
-  ) => void;
-  onFeedback: (assistantMessageId: string, feedback: "up" | "down") => void;
-  onOpenCanvas: (artifact: GeminiCanvasArtifact) => void;
-  onOpenCodeInCanvas: (code: string, language: string) => void;
-}
+const ChatMessageRow = memo(function ChatMessageRow({
+  messageId,
+}: {
+  messageId: string;
+}) {
+  const role = useAppSelector(
+    (state) => selectMessageById(state, messageId)?.role,
+  );
+  if (role === "user") return <UserMessageRow messageId={messageId} />;
+  if (role === "assistant") return <AssistantMessageRow messageId={messageId} />;
+  return null;
+});
 
-export function ChatThread({
-  messages,
-  activeCanvasId,
-  onEditUserMessage,
-  onRegenerate,
-  onRewriteResponse,
-  onFeedback,
-  onOpenCanvas,
-  onOpenCodeInCanvas,
-}: ChatThreadProps) {
+export function ChatThread() {
+  const messageIds = useAppSelector(
+    selectActiveConversationMessageIds,
+    shallowEqual,
+  );
+  const isStreaming = useAppSelector((state) => state.composer.isStreaming);
+  const lastContentLength = useAppSelector((state) => {
+    const conv = selectActiveConversation(state);
+    const last = conv?.messages[conv.messages.length - 1];
+    return last ? last.content.length : 0;
+  });
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
+  const rafScrollRef = useRef<number | null>(null);
   const [showScrollDown, setShowScrollDown] = useState(false);
 
-  const lastMessage = messages[messages.length - 1];
-  const lastContentLength = lastMessage?.content.length ?? 0;
+  useEffect(() => {
+    bottomAnchorRef.current?.scrollIntoView({
+      behavior: isStreaming ? "auto" : "smooth",
+    });
+  }, [isStreaming, messageIds.length, lastContentLength]);
 
   useEffect(() => {
-    bottomAnchorRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length, lastContentLength]);
+    return () => {
+      if (rafScrollRef.current !== null) {
+        window.cancelAnimationFrame(rafScrollRef.current);
+        rafScrollRef.current = null;
+      }
+    };
+  }, []);
 
   const handleScroll = () => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const distanceFromBottom =
-      el.scrollHeight - el.scrollTop - el.clientHeight;
-    setShowScrollDown(distanceFromBottom > 140);
+    if (rafScrollRef.current !== null) return;
+    rafScrollRef.current = window.requestAnimationFrame(() => {
+      rafScrollRef.current = null;
+      const el = scrollRef.current;
+      if (!el) return;
+      const distanceFromBottom =
+        el.scrollHeight - el.scrollTop - el.clientHeight;
+      setShowScrollDown(distanceFromBottom > 140);
+    });
   };
 
   return (
@@ -59,26 +78,9 @@ export function ChatThread({
         className="gemini-scrollbar h-full overflow-y-auto px-4 pb-8 pt-4 sm:px-6"
       >
         <div className="mx-auto max-w-190 space-y-7">
-          {messages.map((message) =>
-            message.role === "user" ? (
-              <UserMessageRow
-                key={message.id}
-                message={message}
-                onEdit={onEditUserMessage}
-              />
-            ) : (
-              <AssistantMessageRow
-                key={message.id}
-                message={message}
-                activeCanvasId={activeCanvasId}
-                onRegenerate={onRegenerate}
-                onRewriteResponse={onRewriteResponse}
-                onFeedback={onFeedback}
-                onOpenCanvas={onOpenCanvas}
-                onOpenCodeInCanvas={onOpenCodeInCanvas}
-              />
-            ),
-          )}
+          {messageIds.map((messageId) => (
+            <ChatMessageRow key={messageId} messageId={messageId} />
+          ))}
           <div ref={bottomAnchorRef} className="h-2" />
         </div>
       </div>

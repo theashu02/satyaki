@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { Search } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import {
@@ -10,37 +10,32 @@ import {
   DialogTitle,
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
-import type { GeminiConversation } from "@/types/gemini";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectSearchMatches } from "@/store/selectors";
+import { selectConversationThunk } from "@/store/workspaceThunks";
+import { setSearchOpen } from "@/store/workspaceUiSlice";
 
-interface SearchChatsDialogProps {
-  open: boolean;
-  conversations: GeminiConversation[];
-  onSelectConversation: (id: string) => void;
-  onClose: () => void;
-}
-
-export function SearchChatsDialog({
-  open,
-  conversations,
-  onSelectConversation,
-  onClose,
-}: SearchChatsDialogProps) {
+export function SearchChatsDialog() {
+  const dispatch = useAppDispatch();
+  const open = useAppSelector((state) => state.workspaceUi.isSearchOpen);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const matches = useAppSelector((state) =>
+    selectSearchMatches(state, deferredQuery),
+  );
 
-  const q = query.trim().toLowerCase();
-  const matches = conversations
-    .filter((conv) => !conv.isTemporary)
-    .filter((conv) => {
-      if (!q) return true;
-      if (conv.title.toLowerCase().includes(q)) return true;
-      return conv.messages.some((m) => m.content.toLowerCase().includes(q));
-    });
+  const handleClose = () => {
+    setQuery("");
+    dispatch(setSearchOpen(false));
+  };
+
+  if (!open) return null;
 
   return (
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
+        if (!nextOpen) handleClose();
       }}
     >
       <DialogContent
@@ -74,8 +69,8 @@ export function SearchChatsDialog({
                   <button
                     type="button"
                     onClick={() => {
-                      onSelectConversation(conv.id);
-                      onClose();
+                      dispatch(selectConversationThunk(conv.id));
+                      handleClose();
                     }}
                     className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors hover:bg-gemini-surface-hover"
                   >

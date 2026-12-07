@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import {
   BookMarked,
   Clock,
@@ -9,25 +10,22 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
-import type {
-  GeminiCanvasArtifact,
-  GeminiConversation,
-  GeminiViewMode,
-} from "@/types/gemini";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  selectLibraryAssets,
+  selectScheduledConversations,
+} from "@/store/selectors";
+import {
+  openArtifactFromLibraryThunk,
+  selectConversationThunk,
+  startStarterPromptThunk,
+} from "@/store/workspaceThunks";
+import type { GeminiViewMode } from "@/types/gemini";
 
-interface LibraryViewProps {
-  mode: Extract<
-    GeminiViewMode,
-    "library" | "images" | "scheduled" | "students" | "notebooks"
-  >;
-  conversations: GeminiConversation[];
-  onOpenArtifact: (
-    conversationId: string,
-    artifact: GeminiCanvasArtifact,
-  ) => void;
-  onOpenConversation: (conversationId: string) => void;
-  onStartPrompt: (prompt: string) => void;
-}
+type LibraryMode = Extract<
+  GeminiViewMode,
+  "library" | "images" | "scheduled" | "students" | "notebooks"
+>;
 
 const VIEW_METADATA = {
   library: {
@@ -69,47 +67,20 @@ const NOTEBOOK_STARTERS = [
   "Organize research sources for edge caching strategies",
 ] as const;
 
-export function LibraryView({
-  mode,
-  conversations,
-  onOpenArtifact,
-  onOpenConversation,
-  onStartPrompt,
-}: LibraryViewProps) {
-  const items: Array<{
-    conversationId: string;
-    conversationTitle: string;
-    artifact?: GeminiCanvasArtifact;
-    visualTitle?: string;
-    visualPrompt?: string;
-    palette?: [string, string, string];
-  }> = [];
+export function LibraryView({ mode }: { mode: LibraryMode }) {
+  const dispatch = useAppDispatch();
+  const allItems = useAppSelector(selectLibraryAssets);
+  const scheduledConvs = useAppSelector(selectScheduledConversations);
 
-  for (const conv of conversations) {
-    for (const msg of conv.messages) {
-      if (msg.canvasArtifact) {
-        items.push({
-          conversationId: conv.id,
-          conversationTitle: conv.title,
-          artifact: msg.canvasArtifact,
-        });
-      }
-      if (msg.generatedVisual) {
-        items.push({
-          conversationId: conv.id,
-          conversationTitle: conv.title,
-          visualTitle: msg.generatedVisual.title,
-          visualPrompt: msg.generatedVisual.prompt,
-          palette: msg.generatedVisual.palette,
-        });
-      }
-    }
-  }
+  const filteredItems = useMemo(
+    () =>
+      mode === "images"
+        ? allItems.filter((item) => Boolean(item.visualTitle))
+        : allItems,
+    [allItems, mode],
+  );
 
-  const scheduledConvs = conversations.filter((c) => c.isTask);
   const { title, subtitle, Icon: HeaderIcon } = VIEW_METADATA[mode];
-  const filteredItems =
-    mode === "images" ? items.filter((item) => Boolean(item.visualTitle)) : items;
 
   return (
     <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
@@ -119,12 +90,8 @@ export function LibraryView({
             <HeaderIcon className="size-5" />
           </span>
           <div>
-            <h1 className="text-2xl font-normal text-gemini-text">
-              {title}
-            </h1>
-            <p className="text-sm text-gemini-text-muted">
-              {subtitle}
-            </p>
+            <h1 className="text-2xl font-normal text-gemini-text">{title}</h1>
+            <p className="text-sm text-gemini-text-muted">{subtitle}</p>
           </div>
         </div>
 
@@ -141,7 +108,7 @@ export function LibraryView({
                 <button
                   key={conv.id}
                   type="button"
-                  onClick={() => onOpenConversation(conv.id)}
+                  onClick={() => dispatch(selectConversationThunk(conv.id))}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <div>
@@ -167,7 +134,7 @@ export function LibraryView({
                 <button
                   key={starter}
                   type="button"
-                  onClick={() => onStartPrompt(starter)}
+                  onClick={() => dispatch(startStarterPromptThunk(starter))}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <p className="text-sm leading-relaxed text-gemini-text">
@@ -194,7 +161,12 @@ export function LibraryView({
                   key={`${item.artifact.id}-${idx}`}
                   type="button"
                   onClick={() =>
-                    onOpenArtifact(item.conversationId, item.artifact!)
+                    dispatch(
+                      openArtifactFromLibraryThunk(
+                        item.conversationId,
+                        item.artifact!,
+                      ),
+                    )
                   }
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
@@ -225,7 +197,9 @@ export function LibraryView({
                 <button
                   key={`visual-${idx}`}
                   type="button"
-                  onClick={() => onOpenConversation(item.conversationId)}
+                  onClick={() =>
+                    dispatch(selectConversationThunk(item.conversationId))
+                  }
                   className="overflow-hidden rounded-3xl border border-gemini-border bg-gemini-surface/70 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <div

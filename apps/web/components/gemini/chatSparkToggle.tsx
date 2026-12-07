@@ -1,18 +1,20 @@
 "use client";
 
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { setComposerMode } from "@/store/composerSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { GeminiComposerMode } from "@/types/gemini";
 
-interface ChatSparkToggleProps {
-  mode: GeminiComposerMode;
-  onChange: (mode: GeminiComposerMode) => void;
-}
+export function ChatSparkToggle() {
+  const dispatch = useAppDispatch();
+  const mode = useAppSelector((state) => state.composer.composerMode);
 
-export function ChatSparkToggle({ mode, onChange }: ChatSparkToggleProps) {
   return (
     <Tabs
       value={mode}
-      onValueChange={(next) => onChange(next as GeminiComposerMode)}
+      onValueChange={(next) =>
+        dispatch(setComposerMode(next as GeminiComposerMode))
+      }
     >
       <TabsList
         aria-label="Workspace mode"

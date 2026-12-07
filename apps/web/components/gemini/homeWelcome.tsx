@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   BookOpen,
   LayoutGrid,
@@ -9,40 +9,16 @@ import {
   User,
   X,
 } from "lucide-react";
-import { Button } from "@repo/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { ZERO_STATE_SUGGESTIONS } from "@/lib/gemini/constants";
-import type {
-  GeminiAttachment,
-  GeminiComposerMode,
-  GeminiGem,
-  GeminiModelId,
-  GeminiToolId,
-  ZeroStateSuggestion,
-} from "@/types/gemini";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectActiveGem } from "@/store/selectors";
+import { sendPromptThunk } from "@/store/workspaceThunks";
+import { dismissSuggestion } from "@/store/workspaceUiSlice";
+import type { ZeroStateSuggestion } from "@/types/gemini";
 import { ChatSparkToggle } from "./chatSparkToggle";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { PromptComposer } from "./promptComposer";
-
-interface HomeWelcomeProps {
-  draft: string;
-  onDraftChange: (value: string) => void;
-  selectedModel: GeminiModelId;
-  onSelectModel: (model: GeminiModelId) => void;
-  composerMode: GeminiComposerMode;
-  onChangeComposerMode: (mode: GeminiComposerMode) => void;
-  activeTool: GeminiToolId | null;
-  onSelectTool: (tool: GeminiToolId | null) => void;
-  activeGem: GeminiGem | null;
-  onClearGem: () => void;
-  attachments: GeminiAttachment[];
-  onAddAttachments: (files: FileList | File[]) => void;
-  onRemoveAttachment: (id: string) => void;
-  isTemporaryMode: boolean;
-  isStreaming: boolean;
-  onSubmit: (overridePrompt?: string, overrideTool?: GeminiToolId | null) => void;
-  onStop: () => void;
-}
+import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
   const cls = "size-4.5 shrink-0 text-gemini-text-muted";
@@ -56,26 +32,15 @@ function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
   }
 }
 
-export function HomeWelcome({
-  draft,
-  onDraftChange,
-  selectedModel,
-  onSelectModel,
-  composerMode,
-  onChangeComposerMode,
-  activeTool,
-  onSelectTool,
-  activeGem,
-  onClearGem,
-  attachments,
-  onAddAttachments,
-  onRemoveAttachment,
-  isTemporaryMode,
-  isStreaming,
-  onSubmit,
-  onStop,
-}: HomeWelcomeProps) {
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+export function HomeWelcome() {
+  const dispatch = useAppDispatch();
+  const activeGem = useAppSelector(selectActiveGem);
+  const isTemporaryMode = useAppSelector(
+    (state) => state.workspaceUi.isTemporaryMode,
+  );
+  const dismissedIds = useAppSelector(
+    (state) => state.workspaceUi.dismissedSuggestionIds,
+  );
 
   const visibleSuggestions = ZERO_STATE_SUGGESTIONS.filter(
     (item) => !dismissedIds.includes(item.id),
@@ -131,10 +96,7 @@ export function HomeWelcome({
 
           {/* Chat / Task Segmented Toggle */}
           <div className="order-2 mb-5 sm:order-3 sm:mb-0 sm:mt-4">
-            <ChatSparkToggle
-              mode={composerMode}
-              onChange={onChangeComposerMode}
-            />
+            <ChatSparkToggle />
           </div>
 
           {/* Dismissible Suggested Prompts (<suggestion-block>) */}
@@ -152,32 +114,27 @@ export function HomeWelcome({
                   <button
                     type="button"
                     onClick={() =>
-                      onSubmit(suggestion.text, suggestion.toolId ?? null)
+                      dispatch(
+                        sendPromptThunk(
+                          suggestion.text,
+                          suggestion.toolId ?? null,
+                        ),
+                      )
                     }
                     className="flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left text-sm text-gemini-text"
                   >
                     {renderSuggestionIcon(suggestion.icon)}
                     <span className="truncate">{suggestion.text}</span>
                   </button>
-                  <Tooltip>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          onClick={() =>
-                            setDismissedIds((prev) => [...prev, suggestion.id])
-                          }
-                          aria-label="Dismiss suggestion"
-                          className="size-7 shrink-0 rounded-full text-gemini-text-subtle opacity-75 transition-opacity hover:bg-foreground/10 hover:text-gemini-text group-hover:opacity-100"
-                        >
-                          <X className="size-4" />
-                        </Button>
-                      }
-                    />
-                    <TooltipContent>Dismiss</TooltipContent>
-                  </Tooltip>
+                  <TooltipIconButton
+                    tooltip="Dismiss"
+                    size="icon-xs"
+                    onClick={() => dispatch(dismissSuggestion(suggestion.id))}
+                    aria-label="Dismiss suggestion"
+                    className="size-7 shrink-0 rounded-full text-gemini-text-subtle opacity-75 transition-opacity hover:bg-foreground/10 hover:text-gemini-text group-hover:opacity-100"
+                  >
+                    <X className="size-4" />
+                  </TooltipIconButton>
                 </div>
               ))}
             </div>
@@ -186,25 +143,7 @@ export function HomeWelcome({
 
         {/* Single mounted PromptComposer: bottom-anchored on mobile, centered below heading on sm+ */}
         <div className="order-4 w-full pt-3 sm:order-2 sm:pt-0">
-          <PromptComposer
-            value={draft}
-            onChange={onDraftChange}
-            selectedModel={selectedModel}
-            onSelectModel={onSelectModel}
-            composerMode={composerMode}
-            activeTool={activeTool}
-            onSelectTool={onSelectTool}
-            activeGem={activeGem}
-            onClearGem={onClearGem}
-            attachments={attachments}
-            onAddAttachments={onAddAttachments}
-            onRemoveAttachment={onRemoveAttachment}
-            isStreaming={isStreaming}
-            onSubmit={() => onSubmit()}
-            onStop={onStop}
-            menuPlacement="up"
-            autoFocus
-          />
+          <PromptComposer menuPlacement="up" autoFocus />
         </div>
       </div>
     </div>

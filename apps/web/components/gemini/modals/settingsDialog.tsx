@@ -12,19 +12,15 @@ import {
 import { Switch } from "@repo/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
-import type { GeminiSettings } from "@/types/gemini";
-
-export type SettingsTab = "instructions" | "apps" | "shortcuts";
-
-interface SettingsDialogProps {
-  activeTab: SettingsTab;
-  settings: GeminiSettings;
-  onChangeTab: (tab: SettingsTab) => void;
-  onSaveInstructions: (text: string) => void;
-  onToggleApp: (appId: string) => void;
-  onClearHistory: () => void;
-  onClose: () => void;
-}
+import {
+  setCustomInstructions,
+  toggleConnectedApp,
+} from "@/store/conversationsSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectSettings } from "@/store/selectors";
+import { clearAllHistoryThunk } from "@/store/workspaceThunks";
+import { setSettingsTab } from "@/store/workspaceUiSlice";
+import type { GeminiSettingsTab } from "@/types/gemini";
 
 const KEYBOARD_SHORTCUTS = [
   { keys: "Ctrl / Cmd + K", action: "Search chats" },
@@ -35,24 +31,24 @@ const KEYBOARD_SHORTCUTS = [
   { keys: "Escape", action: "Close open menus or panels" },
 ] as const;
 
-export function SettingsDialog({
+function SettingsDialogContent({
   activeTab,
-  settings,
-  onChangeTab,
-  onSaveInstructions,
-  onToggleApp,
-  onClearHistory,
-  onClose,
-}: SettingsDialogProps) {
+}: {
+  activeTab: GeminiSettingsTab;
+}) {
+  const dispatch = useAppDispatch();
+  const settings = useAppSelector(selectSettings);
   const [draftInstructions, setDraftInstructions] = useState(
     settings.customInstructions,
   );
+
+  const handleClose = () => dispatch(setSettingsTab(null));
 
   return (
     <Dialog
       open
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) onClose();
+        if (!nextOpen) handleClose();
       }}
     >
       <DialogContent className="max-w-lg gap-0 overflow-hidden rounded-3xl border border-gemini-border bg-gemini-surface-elevated p-0 shadow-2xl ring-0 sm:max-w-lg">
@@ -64,7 +60,9 @@ export function SettingsDialog({
 
         <Tabs
           value={activeTab}
-          onValueChange={(val) => onChangeTab(val as SettingsTab)}
+          onValueChange={(val) =>
+            dispatch(setSettingsTab(val as GeminiSettingsTab))
+          }
           className="gap-0"
         >
           <div className="border-b border-gemini-border px-5 py-2.5">
@@ -108,8 +106,8 @@ export function SettingsDialog({
                   variant="destructive"
                   size="sm"
                   onClick={() => {
-                    onClearHistory();
-                    onClose();
+                    dispatch(clearAllHistoryThunk());
+                    handleClose();
                   }}
                   className="rounded-full px-3.5"
                 >
@@ -119,8 +117,8 @@ export function SettingsDialog({
                 <Button
                   type="button"
                   onClick={() => {
-                    onSaveInstructions(draftInstructions);
-                    onClose();
+                    dispatch(setCustomInstructions(draftInstructions));
+                    handleClose();
                   }}
                   className="rounded-full bg-gemini-accent px-5 text-gemini-accent-fg hover:bg-gemini-accent/90"
                 >
@@ -145,7 +143,7 @@ export function SettingsDialog({
                   </div>
                   <Switch
                     checked={app.enabled}
-                    onCheckedChange={() => onToggleApp(app.id)}
+                    onCheckedChange={() => dispatch(toggleConnectedApp(app.id))}
                     aria-label={`Toggle ${app.name}`}
                   />
                 </div>
@@ -170,4 +168,11 @@ export function SettingsDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+export function SettingsDialog() {
+  const activeTab = useAppSelector((state) => state.workspaceUi.settingsTab);
+  if (!activeTab) return null;
+
+  return <SettingsDialogContent key="settings-open" activeTab={activeTab} />;
 }

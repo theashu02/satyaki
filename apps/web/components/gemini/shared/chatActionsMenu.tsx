@@ -5,29 +5,32 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@repo/ui/dropdown-menu";
+import { togglePinConversation } from "@/store/conversationsSlice";
+import { useAppDispatch } from "@/store/hooks";
+import { deleteConversationThunk } from "@/store/workspaceThunks";
 
 interface ChatActionsMenuContentProps {
+  conversationId: string;
   pinned: boolean;
   align?: "start" | "center" | "end";
-  onTogglePin: () => void;
   onStartRename: () => void;
-  onDelete: () => void;
 }
 
 export function ChatActionsMenuContent({
+  conversationId,
   pinned,
   align = "end",
-  onTogglePin,
   onStartRename,
-  onDelete,
 }: ChatActionsMenuContentProps) {
+  const dispatch = useAppDispatch();
+
   return (
     <DropdownMenuContent
       align={align}
       className="w-40 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
     >
       <DropdownMenuItem
-        onClick={onTogglePin}
+        onClick={() => dispatch(togglePinConversation(conversationId))}
         className="gap-2.5 rounded-xl px-3 py-2 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
       >
         {pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
@@ -42,7 +45,7 @@ export function ChatActionsMenuContent({
       </DropdownMenuItem>
       <DropdownMenuItem
         variant="destructive"
-        onClick={onDelete}
+        onClick={() => dispatch(deleteConversationThunk(conversationId))}
         className="gap-2.5 rounded-xl px-3 py-2 text-[13px]"
       >
         <Trash2 className="size-4" />

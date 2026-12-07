@@ -3,64 +3,52 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
- * Ephemeral boolean/message state that automatically clears after `durationMs`
- * and cancels pending timers on unmount or re-trigger to avoid memory leaks.
+ * Shared auto-resetting state hook that cancels pending timers cleanly on re-trigger or unmount.
  */
-export function useTransientFlag(durationMs = 1800) {
-  const [active, setActive] = useState(false);
+function useAutoResetState<T>(initialValue: T, durationMs: number) {
+  const [value, setValue] = useState<T>(initialValue);
   const timerRef = useRef<number | null>(null);
+  const initialRef = useRef(initialValue);
 
-  const clear = useCallback(() => {
+  const cancelTimer = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    setActive(false);
   }, []);
 
-  const trigger = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-    }
-    setActive(true);
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      setActive(false);
-    }, durationMs);
-  }, [durationMs]);
+  const clear = useCallback(() => {
+    cancelTimer();
+    setValue(initialRef.current);
+  }, [cancelTimer]);
 
-  useEffect(() => clear, [clear]);
+  const setTransient = useCallback(
+    (nextValue: T) => {
+      cancelTimer();
+      setValue(nextValue);
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = null;
+        setValue(initialRef.current);
+      }, durationMs);
+    },
+    [cancelTimer, durationMs],
+  );
 
+  useEffect(() => cancelTimer, [cancelTimer]);
+
+  return { value, setTransient, clear };
+}
+
+export function useTransientFlag(durationMs = 1800) {
+  const { value: active, setTransient, clear } = useAutoResetState(false, durationMs);
+  const trigger = useCallback(() => setTransient(true), [setTransient]);
   return { active, trigger, clear };
 }
 
 export function useTransientMessage(durationMs = 2600) {
-  const [message, setMessage] = useState<string | null>(null);
-  const timerRef = useRef<number | null>(null);
-
-  const clear = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    setMessage(null);
-  }, []);
-
-  const show = useCallback(
-    (nextMessage: string) => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-      setMessage(nextMessage);
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null;
-        setMessage(null);
-      }, durationMs);
-    },
-    [durationMs],
+  const { value: message, setTransient, clear } = useAutoResetState<string | null>(
+    null,
+    durationMs,
   );
-
-  useEffect(() => clear, [clear]);
-
-  return { message, show, clear };
+  return { message, show: setTransient, clear };
 }

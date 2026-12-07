@@ -1,67 +1,42 @@
 "use client";
 
-import { useState } from "react";
 import {
   BookMarked,
-  Check,
-  ChevronDown,
-  ChevronRight,
   Clock,
   GraduationCap,
-  HelpCircle,
   ImagePlus,
   LayoutGrid,
-  ListFilter,
   MoreHorizontal,
-  MoreVertical,
   PanelLeft,
   PanelLeftClose,
-  Pin,
   Search,
-  Settings,
   Sparkles,
   SquarePen,
 } from "lucide-react";
-import { Avatar, AvatarFallback } from "@repo/ui/avatar";
 import { Button } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
-import { Input } from "@repo/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
-import { Separator } from "@repo/ui/separator";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import type { GeminiConversation, GeminiViewMode } from "@/types/gemini";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { startNewChatThunk } from "@/store/workspaceThunks";
+import {
+  setActiveView,
+  setMobileSidebarOpen,
+  setSearchOpen,
+  setSettingsTab,
+  toggleDesktopSidebar,
+} from "@/store/workspaceUiSlice";
+import type { GeminiViewMode } from "@/types/gemini";
 import { GeminiSparkleIcon, GemIcon } from "./geminiIcons";
-import { ChatActionsMenuContent } from "./shared/chatActionsMenu";
-import { ThemeSwitcher } from "./shared/themeSwitcher";
-
-interface GeminiSidebarProps {
-  conversations: GeminiConversation[];
-  activeConversationId: string | null;
-  activeView: GeminiViewMode;
-  isDesktopExpanded: boolean;
-  isMobileOpen: boolean;
-  onToggleDesktop: () => void;
-  onCloseMobile: () => void;
-  onNewChat: () => void;
-  onSelectConversation: (id: string) => void;
-  onSelectView: (view: GeminiViewMode) => void;
-  onPinConversation: (id: string) => void;
-  onRenameConversation: (id: string, title: string) => void;
-  onDeleteConversation: (id: string) => void;
-  onOpenSearch: () => void;
-  onOpenSettings: (tab: "instructions" | "apps" | "shortcuts") => void;
-}
-
-type ChatFilterMode = "all" | "pinned" | "tasks";
+import { TooltipIconButton } from "./shared/tooltipIconButton";
+import { SidebarChatsList } from "./sidebar/sidebarChatsList";
+import { SidebarFooter } from "./sidebar/sidebarFooter";
+import { SidebarRailButton } from "./sidebar/sidebarRailButton";
 
 const NAV_DESTINATIONS: Array<{
   id: Exclude<GeminiViewMode, "chat" | "gems" | "notebooks">;
@@ -74,95 +49,39 @@ const NAV_DESTINATIONS: Array<{
   { id: "students", label: "Students", Icon: GraduationCap },
 ];
 
-export function GeminiSidebar({
-  conversations,
-  activeConversationId,
-  activeView,
-  isDesktopExpanded,
-  isMobileOpen,
-  onToggleDesktop,
-  onCloseMobile,
-  onNewChat,
-  onSelectConversation,
-  onSelectView,
-  onPinConversation,
-  onRenameConversation,
-  onDeleteConversation,
-  onOpenSearch,
-  onOpenSettings,
-}: GeminiSidebarProps) {
-  const [chatsExpanded, setChatsExpanded] = useState(true);
-  const [chatFilter, setChatFilter] = useState<ChatFilterMode>("all");
-  const [editingChatId, setEditingChatId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
-
-  const visibleConversations = [...conversations]
-    .filter((conv) => !conv.isTemporary)
-    .filter((conv) => {
-      if (chatFilter === "pinned") return conv.pinned;
-      if (chatFilter === "tasks") return Boolean(conv.isTask);
-      return true;
-    })
-    .sort((a, b) => {
-      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-      return b.updatedAt - a.updatedAt;
-    });
-
-  const commitRename = (id: string) => {
-    const trimmed = editingTitle.trim();
-    if (trimmed) {
-      onRenameConversation(id, trimmed);
-    }
-    setEditingChatId(null);
-  };
+function SidebarContent({
+  expanded,
+  isMobile,
+}: {
+  expanded: boolean;
+  isMobile: boolean;
+}) {
+  const dispatch = useAppDispatch();
+  const activeConversationId = useAppSelector(
+    (state) => state.workspaceUi.activeConversationId,
+  );
+  const activeView = useAppSelector((state) => state.workspaceUi.activeView);
 
   const isZeroStateActive =
     activeView === "chat" && activeConversationId === null;
 
-  const renderRailButton = (options: {
-    label: string;
-    active?: boolean;
-    expanded: boolean;
-    onClick: () => void;
-    icon: React.ReactNode;
-  }) => {
-    const btn = (
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={options.onClick}
-        aria-label={options.label}
-        className={cn(
-          "transition-colors",
-          options.expanded
-            ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
-            : "size-10 justify-center rounded-full p-0",
-          options.active
-            ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-            : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-        )}
-      >
-        {options.icon}
-        {options.expanded ? (
-          <span className="truncate">{options.label}</span>
-        ) : null}
-      </Button>
-    );
-
-    if (options.expanded) return btn;
-
-    return (
-      <Tooltip>
-        <TooltipTrigger render={btn} />
-        <TooltipContent side="right" sideOffset={8}>
-          {options.label}
-        </TooltipContent>
-      </Tooltip>
-    );
+  const closeMobileIfNeeded = () => {
+    if (isMobile) {
+      dispatch(setMobileSidebarOpen(false));
+    }
   };
 
-  const renderSidebarInner = (expanded: boolean, isMobile: boolean) => (
+  const handleNewChat = () => {
+    dispatch(startNewChatThunk());
+    closeMobileIfNeeded();
+  };
+
+  const handleSelectView = (view: GeminiViewMode) => {
+    dispatch(setActiveView(view));
+    closeMobileIfNeeded();
+  };
+
+  return (
     <div className="flex h-full flex-col bg-gemini-sidebar text-gemini-text select-none">
       {/* Top Sparkle / Expand-Collapse Row (lr26) */}
       <div
@@ -175,10 +94,7 @@ export function GeminiSidebar({
           <>
             <button
               type="button"
-              onClick={() => {
-                onNewChat();
-                if (isMobile) onCloseMobile();
-              }}
+              onClick={handleNewChat}
               aria-label="Gemini – new chat"
               className="flex items-center gap-2.5 rounded-full px-2 py-1.5 transition-colors hover:bg-gemini-surface-hover"
             >
@@ -192,7 +108,11 @@ export function GeminiSidebar({
               type="button"
               variant="ghost"
               size="icon"
-              onClick={isMobile ? onCloseMobile : onToggleDesktop}
+              onClick={
+                isMobile
+                  ? () => dispatch(setMobileSidebarOpen(false))
+                  : () => dispatch(toggleDesktopSidebar())
+              }
               aria-label="Collapse sidebar"
               className="size-9 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
             >
@@ -200,26 +120,18 @@ export function GeminiSidebar({
             </Button>
           </>
         ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={onToggleDesktop}
-                  aria-label="Open sidebar"
-                  className="group relative size-10 rounded-full hover:bg-gemini-surface-hover"
-                >
-                  <GeminiSparkleIcon className="size-6 transition-opacity duration-150 group-hover:opacity-0" />
-                  <PanelLeft className="absolute size-5 text-gemini-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
-                </Button>
-              }
-            />
-            <TooltipContent side="right" sideOffset={8}>
-              Open sidebar
-            </TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip="Open sidebar"
+            tooltipSide="right"
+            tooltipSideOffset={8}
+            size="icon"
+            onClick={() => dispatch(toggleDesktopSidebar())}
+            aria-label="Open sidebar"
+            className="group relative size-10 rounded-full hover:bg-gemini-surface-hover"
+          >
+            <GeminiSparkleIcon className="size-6 transition-opacity duration-150 group-hover:opacity-0" />
+            <PanelLeft className="absolute size-5 text-gemini-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+          </TooltipIconButton>
         )}
       </div>
 
@@ -230,15 +142,11 @@ export function GeminiSidebar({
           !expanded && "flex flex-col items-center gap-1 pt-1",
         )}
       >
-        {/* New Chat */}
         {expanded ? (
           <Button
             type="button"
             variant="ghost"
-            onClick={() => {
-              onNewChat();
-              if (isMobile) onCloseMobile();
-            }}
+            onClick={handleNewChat}
             className={cn(
               "mb-1 h-10 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-medium",
               isZeroStateActive
@@ -250,56 +158,44 @@ export function GeminiSidebar({
             <span className="truncate">New chat</span>
           </Button>
         ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={onNewChat}
-                  aria-label="New chat"
-                  className={cn(
-                    "size-10 rounded-full",
-                    isZeroStateActive
-                      ? "bg-gemini-surface-hover text-gemini-text"
-                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                  )}
-                >
-                  <SquarePen className="size-4.5" />
-                </Button>
-              }
-            />
-            <TooltipContent side="right" sideOffset={8}>
-              New chat
-            </TooltipContent>
-          </Tooltip>
+          <TooltipIconButton
+            tooltip="New chat"
+            tooltipSide="right"
+            tooltipSideOffset={8}
+            size="icon"
+            onClick={handleNewChat}
+            aria-label="New chat"
+            className={cn(
+              "size-10 rounded-full",
+              isZeroStateActive
+                ? "bg-gemini-surface-hover text-gemini-text"
+                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+            )}
+          >
+            <SquarePen className="size-4.5" />
+          </TooltipIconButton>
         )}
 
-        {/* Search Chats */}
-        {renderRailButton({
-          label: "Search chats",
-          expanded,
-          onClick: () => {
-            onOpenSearch();
-            if (isMobile) onCloseMobile();
-          },
-          icon: <Search className="size-4.5 shrink-0" />,
-        })}
+        <SidebarRailButton
+          label="Search chats"
+          expanded={expanded}
+          onClick={() => {
+            dispatch(setSearchOpen(true));
+            closeMobileIfNeeded();
+          }}
+          icon={<Search className="size-4.5 shrink-0" />}
+        />
 
-        {/* Library, Images, Scheduled, Students */}
-        {NAV_DESTINATIONS.map(({ id, label, Icon }) =>
-          renderRailButton({
-            label,
-            active: activeView === id,
-            expanded,
-            onClick: () => {
-              onSelectView(id);
-              if (isMobile) onCloseMobile();
-            },
-            icon: <Icon className="size-4.5 shrink-0" />,
-          }),
-        )}
+        {NAV_DESTINATIONS.map(({ id, label, Icon }) => (
+          <SidebarRailButton
+            key={id}
+            label={label}
+            active={activeView === id}
+            expanded={expanded}
+            onClick={() => handleSelectView(id)}
+            icon={<Icon className="size-4.5 shrink-0" />}
+          />
+        ))}
 
         {/* More (Gems & Connected Apps) */}
         <DropdownMenu>
@@ -330,10 +226,7 @@ export function GeminiSidebar({
             className="w-52 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
           >
             <DropdownMenuItem
-              onClick={() => {
-                onSelectView("gems");
-                if (isMobile) onCloseMobile();
-              }}
+              onClick={() => handleSelectView("gems")}
               className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
             >
               <GemIcon className="size-4 text-gemini-text-muted" />
@@ -341,8 +234,8 @@ export function GeminiSidebar({
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                onOpenSettings("apps");
-                if (isMobile) onCloseMobile();
+                dispatch(setSettingsTab("apps"));
+                closeMobileIfNeeded();
               }}
               className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
             >
@@ -352,299 +245,33 @@ export function GeminiSidebar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Notebooks */}
-        {renderRailButton({
-          label: "Notebooks",
-          active: activeView === "notebooks",
-          expanded,
-          onClick: () => {
-            onSelectView("notebooks");
-            if (isMobile) onCloseMobile();
-          },
-          icon: <BookMarked className="size-4.5 shrink-0" />,
-        })}
+        <SidebarRailButton
+          label="Notebooks"
+          active={activeView === "notebooks"}
+          expanded={expanded}
+          onClick={() => handleSelectView("notebooks")}
+          icon={<BookMarked className="size-4.5 shrink-0" />}
+        />
 
-        {/* Expandable "All" Chats Section */}
-        {expanded ? (
-          <div className="mt-4 pt-2">
-            <div className="flex items-center justify-between px-2 pb-1">
-              <button
-                type="button"
-                onClick={() => setChatsExpanded((prev) => !prev)}
-                aria-expanded={chatsExpanded}
-                className="flex items-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text"
-              >
-                <span>All</span>
-                {chatsExpanded ? (
-                  <ChevronDown className="size-3.5" />
-                ) : (
-                  <ChevronRight className="size-3.5" />
-                )}
-              </button>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="Filter chats"
-                      className={cn(
-                        "size-7 rounded-full",
-                        chatFilter !== "all"
-                          ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                          : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                      )}
-                    >
-                      <ListFilter className="size-3.5" />
-                    </Button>
-                  }
-                />
-                <DropdownMenuContent
-                  align="end"
-                  className="w-36 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
-                >
-                  <DropdownMenuRadioGroup
-                    value={chatFilter}
-                    onValueChange={(val) =>
-                      setChatFilter(val as ChatFilterMode)
-                    }
-                  >
-                    {(
-                      [
-                        { id: "all", label: "All chats" },
-                        { id: "pinned", label: "Pinned" },
-                        { id: "tasks", label: "Tasks" },
-                      ] as const
-                    ).map((opt) => (
-                      <DropdownMenuRadioItem
-                        key={opt.id}
-                        value={opt.id}
-                        className="rounded-xl py-1.5 pl-3 text-xs text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-                      >
-                        {opt.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-
-            {chatsExpanded ? (
-              visibleConversations.length === 0 ? (
-                <p className="px-3.5 py-2 text-xs text-gemini-text-subtle">
-                  No chats match this filter.
-                </p>
-              ) : (
-                <ul className="space-y-0.5">
-                  {visibleConversations.map((conv) => {
-                    const isActive =
-                      activeView === "chat" && activeConversationId === conv.id;
-                    const isEditing = editingChatId === conv.id;
-
-                    return (
-                      <li key={conv.id} className="group relative">
-                        {isEditing ? (
-                          <form
-                            onSubmit={(event) => {
-                              event.preventDefault();
-                              commitRename(conv.id);
-                            }}
-                            className="px-1 py-0.5"
-                          >
-                            <Input
-                              autoFocus
-                              value={editingTitle}
-                              onChange={(event) =>
-                                setEditingTitle(event.target.value)
-                              }
-                              onBlur={() => commitRename(conv.id)}
-                              onKeyDown={(event) => {
-                                if (event.key === "Escape") {
-                                  setEditingChatId(null);
-                                }
-                              }}
-                              aria-label="Rename conversation"
-                              className="h-8 rounded-full border-gemini-accent bg-gemini-bg px-3 text-[13px] focus-visible:ring-0"
-                            />
-                          </form>
-                        ) : (
-                          <div
-                            className={cn(
-                              "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
-                              isActive
-                                ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                            )}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onSelectConversation(conv.id);
-                                if (isMobile) onCloseMobile();
-                              }}
-                              className="flex min-w-0 flex-1 items-center gap-2 pl-3.5 pr-1 text-left text-[13px]"
-                            >
-                              {conv.pinned ? (
-                                <Pin className="size-3 shrink-0 opacity-75" />
-                              ) : null}
-                              <span className="truncate">{conv.title}</span>
-                            </button>
-
-                            <DropdownMenu>
-                              <DropdownMenuTrigger
-                                render={
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    aria-label={`Options for ${conv.title}`}
-                                    className={cn(
-                                      "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
-                                      isActive
-                                        ? "opacity-100"
-                                        : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                                    )}
-                                  >
-                                    <MoreVertical className="size-3.5" />
-                                  </Button>
-                                }
-                              />
-                              <ChatActionsMenuContent
-                                pinned={conv.pinned}
-                                onTogglePin={() => onPinConversation(conv.id)}
-                                onStartRename={() => {
-                                  setEditingTitle(conv.title);
-                                  setEditingChatId(conv.id);
-                                }}
-                                onDelete={() => onDeleteConversation(conv.id)}
-                              />
-                            </DropdownMenu>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )
-            ) : null}
-          </div>
-        ) : null}
+        {expanded ? <SidebarChatsList isMobile={isMobile} /> : null}
       </div>
 
-      {/* Bottom Footer: sidenav-mavatar-footer (Avatar + Settings Popover) */}
-      <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <div
-          className={cn(
-            "shrink-0 px-3 pb-3 pt-2",
-            expanded
-              ? "flex items-center justify-between gap-2"
-              : "flex flex-col items-center gap-2",
-          )}
-        >
-          <PopoverTrigger
-            render={
-              <button
-                type="button"
-                title="Workspace Account"
-                aria-label="Workspace Account"
-                className={cn(
-                  "flex items-center gap-2.5 rounded-full transition-colors hover:bg-gemini-surface-hover",
-                  expanded ? "min-w-0 flex-1 p-1 pr-3" : "p-0.5",
-                )}
-              >
-                <span className="gemini-avatar-ring flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]">
-                  <Avatar className="size-full after:border-0">
-                    <AvatarFallback className="bg-gemini-sidebar text-xs font-semibold text-gemini-text">
-                      A
-                    </AvatarFallback>
-                  </Avatar>
-                </span>
-                {expanded ? (
-                  <span className="min-w-0 text-left">
-                    <span className="block truncate text-xs font-medium text-gemini-text">
-                      Workspace
-                    </span>
-                    <span className="block truncate text-[11px] text-gemini-text-subtle">
-                      Gemini Neon
-                    </span>
-                  </span>
-                ) : null}
-              </button>
-            }
-          />
-
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Settings"
-                  onClick={() => setSettingsOpen((prev) => !prev)}
-                  className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
-                >
-                  <Settings className="size-4.75" />
-                </Button>
-              }
-            />
-            <TooltipContent side="right" sideOffset={8}>
-              Settings
-            </TooltipContent>
-          </Tooltip>
-        </div>
-
-        <PopoverContent
-          side={expanded ? "top" : "right"}
-          align="start"
-          sideOffset={8}
-          className="w-64 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
-        >
-          <ThemeSwitcher />
-          <Separator className="my-1 bg-gemini-border/70" />
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsOpen(false);
-              onOpenSettings("instructions");
-            }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
-          >
-            <span>Saved info</span>
-            <ChevronRight className="size-4 text-gemini-text-subtle" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsOpen(false);
-              onOpenSettings("apps");
-            }}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
-          >
-            <span>Connected apps</span>
-            <Check className="size-4 text-gemini-accent" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSettingsOpen(false);
-              onOpenSettings("shortcuts");
-            }}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
-          >
-            <HelpCircle className="size-4 text-gemini-text-muted" />
-            <span>Help & shortcuts</span>
-          </button>
-        </PopoverContent>
-      </Popover>
+      <SidebarFooter expanded={expanded} />
     </div>
+  );
+}
+
+export function GeminiSidebar() {
+  const dispatch = useAppDispatch();
+  const isDesktopExpanded = useAppSelector(
+    (state) => state.workspaceUi.isDesktopSidebarExpanded,
+  );
+  const isMobileOpen = useAppSelector(
+    (state) => state.workspaceUi.isMobileSidebarOpen,
   );
 
   return (
     <>
-      {/* Desktop collapsible icon rail */}
       <aside
         aria-label="Side navigation"
         className={cn(
@@ -652,14 +279,13 @@ export function GeminiSidebar({
           isDesktopExpanded ? "w-70" : "w-17",
         )}
       >
-        {renderSidebarInner(isDesktopExpanded, false)}
+        <SidebarContent expanded={isDesktopExpanded} isMobile={false} />
       </aside>
 
-      {/* Mobile slide-over drawer powered by shadcn Sheet */}
       <Sheet
         open={isMobileOpen}
         onOpenChange={(open) => {
-          if (!open) onCloseMobile();
+          if (!open) dispatch(setMobileSidebarOpen(false));
         }}
       >
         <SheetContent
@@ -668,7 +294,7 @@ export function GeminiSidebar({
           className="w-71 max-w-[85vw] border-r border-gemini-border bg-gemini-sidebar p-0 md:hidden"
         >
           <SheetTitle className="sr-only">Navigation menu</SheetTitle>
-          {renderSidebarInner(true, true)}
+          <SidebarContent expanded isMobile />
         </SheetContent>
       </Sheet>
     </>

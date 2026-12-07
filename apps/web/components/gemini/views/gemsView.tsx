@@ -12,6 +12,9 @@ import {
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Textarea } from "@repo/ui/textarea";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectGems } from "@/store/selectors";
+import { createAndSelectGemThunk, selectGemThunk } from "@/store/workspaceThunks";
 import type { GeminiGem } from "@/types/gemini";
 
 function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
@@ -29,15 +32,10 @@ function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
   }
 }
 
-export function GemsView({
-  gems,
-  onSelectGem,
-  onCreateGem,
-}: {
-  gems: GeminiGem[];
-  onSelectGem: (gemId: string) => void;
-  onCreateGem: (gem: Omit<GeminiGem, "id">) => void;
-}) {
+export function GemsView() {
+  const dispatch = useAppDispatch();
+  const gems = useAppSelector(selectGems);
+
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -46,16 +44,18 @@ export function GemsView({
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return;
-    onCreateGem({
-      name: name.trim(),
-      description:
-        description.trim() || "Custom Gem tailored to your workflow.",
-      instruction:
-        instruction.trim() || "Respond concisely with practical structure.",
-      accentColor: "var(--gemini-brand-blue)",
-      icon: "sparkles",
-      isCustom: true,
-    });
+    dispatch(
+      createAndSelectGemThunk({
+        name: name.trim(),
+        description:
+          description.trim() || "Custom Gem tailored to your workflow.",
+        instruction:
+          instruction.trim() || "Respond concisely with practical structure.",
+        accentColor: "var(--gemini-brand-blue)",
+        icon: "sparkles",
+        isCustom: true,
+      }),
+    );
     setName("");
     setDescription("");
     setInstruction("");
@@ -150,7 +150,7 @@ export function GemsView({
             <button
               key={gem.id}
               type="button"
-              onClick={() => onSelectGem(gem.id)}
+              onClick={() => dispatch(selectGemThunk(gem.id))}
               className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
             >
               <div>
