@@ -1,14 +1,50 @@
 import { configureStore } from "@reduxjs/toolkit";
 import arenaConfigReducer from "./arenaConfigSlice";
 import arenaStreamReducer from "./arenaStreamSlice";
+import composerReducer from "./composerSlice";
+import conversationsReducer from "./conversationsSlice";
+import {
+  createWorkspaceRuntime,
+  type WorkspaceRuntime,
+} from "./workspaceRuntime";
+import workspaceUiReducer from "./workspaceUiSlice";
+
+const storeRuntimes = new WeakMap<object, WorkspaceRuntime>();
 
 export function makeStore() {
-  return configureStore({
+  const runtime = createWorkspaceRuntime();
+
+  const store = configureStore({
     reducer: {
+      workspaceUi: workspaceUiReducer,
+      composer: composerReducer,
+      conversations: conversationsReducer,
       arenaConfig: arenaConfigReducer,
       arenaStream: arenaStreamReducer,
     },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware({
+        thunk: {
+          extraArgument: runtime,
+        },
+      }),
   });
+
+  storeRuntimes.set(store, runtime);
+  return store;
+}
+
+export function disposeStoreResources(store: object): void {
+  storeRuntimes.get(store)?.dispose();
+}
+
+export function registerStoreAbortHandler(
+  store: object,
+  handler: () => void,
+): () => void {
+  return (
+    storeRuntimes.get(store)?.registerExternalAbort(handler) ?? (() => {})
+  );
 }
 
 export type AppStore = ReturnType<typeof makeStore>;

@@ -1,0 +1,143 @@
+import { createSelector } from "@reduxjs/toolkit";
+import type { GeminiCanvasArtifact, GeminiMessage } from "@/types/gemini";
+import type { RootState } from "./index";
+
+export type ChatFilterMode = "all" | "pinned" | "tasks";
+
+export interface LibraryAssetItem {
+  conversationId: string;
+  conversationTitle: string;
+  artifact?: GeminiCanvasArtifact;
+  visualTitle?: string;
+  visualPrompt?: string;
+  palette?: [string, string, string];
+}
+
+export const selectConversations = (state: RootState) =>
+  state.conversations.items;
+export const selectGems = (state: RootState) => state.conversations.gems;
+export const selectSettings = (state: RootState) =>
+  state.conversations.settings;
+export const selectWorkspaceHydrated = (state: RootState) =>
+  state.conversations.hydrated;
+
+export const selectWorkspaceUi = (state: RootState) => state.workspaceUi;
+export const selectComposer = (state: RootState) => state.composer;
+
+export const selectActiveConversation = createSelector(
+  [selectConversations, (state: RootState) => state.workspaceUi.activeConversationId],
+  (conversations, activeId) =>
+    activeId ? (conversations.find((conv) => conv.id === activeId) ?? null) : null,
+);
+
+export const selectActiveConversationMessageIds = createSelector(
+  [selectActiveConversation],
+  (conv): string[] => (conv ? conv.messages.map((msg) => msg.id) : []),
+);
+
+export const selectMessageById = (
+  state: RootState,
+  messageId: string,
+): GeminiMessage | undefined => {
+  const activeId = state.workspaceUi.activeConversationId;
+  if (!activeId) return undefined;
+  const conv = state.conversations.items.find((item) => item.id === activeId);
+  return conv?.messages.find((msg) => msg.id === messageId);
+};
+
+export const selectActiveGem = createSelector(
+  [
+    selectActiveConversation,
+    (state: RootState) => state.workspaceUi.activeGemId,
+    selectGems,
+  ],
+  (activeConversation, activeGemId, gems) => {
+    const gemId = activeConversation?.gemId ?? activeGemId;
+    return gemId ? (gems.find((gem) => gem.id === gemId) ?? null) : null;
+  },
+);
+
+export const selectHasCanvasInActiveConversation = createSelector(
+  [
+    (state: RootState) => state.workspaceUi.activeCanvas,
+    selectActiveConversation,
+  ],
+  (activeCanvas, activeConversation) =>
+    Boolean(
+      activeCanvas ||
+        activeConversation?.messages.some((msg) => Boolean(msg.canvasArtifact)),
+    ),
+);
+
+export const selectShowActiveChat = createSelector(
+  [(state: RootState) => state.workspaceUi.activeView, selectActiveConversation],
+  (activeView, activeConversation) =>
+    activeView === "chat" &&
+    activeConversation !== null &&
+    activeConversation.messages.length > 0,
+);
+
+export const selectVisibleConversations = createSelector(
+  [selectConversations, (_state: RootState, filter: ChatFilterMode) => filter],
+  (conversations, filter) =>
+    conversations
+      .filter((conv) => !conv.isTemporary)
+      .filter((conv) => {
+        if (filter === "pinned") return conv.pinned;
+        if (filter === "tasks") return Boolean(conv.isTask);
+        return true;
+      })
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.updatedAt - a.updatedAt;
+      }),
+);
+
+export const selectLibraryAssets = createSelector(
+  [selectConversations],
+  (conversations): LibraryAssetItem[] => {
+    const items: LibraryAssetItem[] = [];
+    for (const conv of conversations) {
+      for (const msg of conv.messages) {
+        if (msg.canvasArtifact) {
+          items.push({
+            conversationId: conv.id,
+            conversationTitle: conv.title,
+            artifact: msg.canvasArtifact,
+          });
+        }
+        if (msg.generatedVisual) {
+          items.push({
+            conversationId: conv.id,
+            conversationTitle: conv.title,
+            visualTitle: msg.generatedVisual.title,
+            visualPrompt: msg.generatedVisual.prompt,
+            palette: msg.generatedVisual.palette,
+          });
+        }
+      }
+    }
+    return items;
+  },
+);
+
+export const selectScheduledConversations = createSelector(
+  [selectConversations],
+  (conversations) => conversations.filter((conv) => conv.isTask),
+);
+
+export const selectSearchMatches = createSelector(
+  [selectConversations, (_state: RootState, query: string) => query],
+  (conversations, query) => {
+    const normalized = query.trim().toLowerCase();
+    return conversations
+      .filter((conv) => !conv.isTemporary)
+      .filter((conv) => {
+        if (!normalized) return true;
+        if (conv.title.toLowerCase().includes(normalized)) return true;
+        return conv.messages.some((msg) =>
+          msg.content.toLowerCase().includes(normalized),
+        );
+      });
+  },
+);

@@ -1,0 +1,137 @@
+"use client";
+
+import { Eye, EyeOff, RefreshCw, Scale } from "lucide-react";
+import { Button } from "@repo/ui/button";
+import { cn } from "@repo/ui/utils";
+import { ARENA_MODEL_OPTIONS, getArenaModelLabel } from "@/lib/arena/constants";
+import {
+  setSelectedModel,
+  setSingleModelId,
+  toggleBlindMode,
+} from "@/store/arenaConfigSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { getSlotLetter, getSlotTone } from "./arenaTypes";
+
+export function ArenaMatchupStrip() {
+  const dispatch = useAppDispatch();
+  const responseMode = useAppSelector(
+    (state) => state.arenaConfig.responseMode,
+  );
+  const singleModelId = useAppSelector(
+    (state) => state.arenaConfig.singleModelId,
+  );
+  const selectedModels = useAppSelector(
+    (state) => state.arenaConfig.selectedModels,
+  );
+  const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
+  const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
+  const isStreaming = useAppSelector((state) => state.arenaStream.isStreaming);
+
+  const cycleSingleModel = () => {
+    if (isStreaming || ARENA_MODEL_OPTIONS.length === 0) return;
+    const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
+      (opt) => opt.id === singleModelId,
+    );
+    const nextOption =
+      ARENA_MODEL_OPTIONS[(currentIdx + 1) % ARENA_MODEL_OPTIONS.length];
+    if (nextOption) {
+      dispatch(setSingleModelId(nextOption.id));
+    }
+  };
+
+  const cycleModelForSlot = (slotIndex: number, currentModelId: string) => {
+    if (isStreaming || ARENA_MODEL_OPTIONS.length === 0) return;
+    const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
+      (opt) => opt.id === currentModelId,
+    );
+    const nextIdx = (currentIdx + 1) % ARENA_MODEL_OPTIONS.length;
+    const nextOption = ARENA_MODEL_OPTIONS[nextIdx];
+    if (nextOption && (slotIndex === 0 || slotIndex === 1 || slotIndex === 2)) {
+      dispatch(setSelectedModel({ index: slotIndex, modelId: nextOption.id }));
+    }
+  };
+
+  return (
+    <div
+      className="order-4 mx-auto mt-4 flex w-full max-w-190 flex-wrap items-center justify-center gap-2 sm:order-5 sm:mt-5"
+      aria-label="Active chat mode and model setup"
+    >
+      {responseMode === "single" ? (
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={isStreaming}
+          onClick={cycleSingleModel}
+          title="Click to switch single-mode model"
+          className="group h-7 rounded-full border-gemini-border/80 bg-gemini-surface-elevated/80 px-3 text-xs font-normal text-gemini-text shadow-none hover:border-gemini-outline hover:bg-gemini-surface dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface"
+        >
+          <span className="size-2 rounded-full bg-gemini-accent" />
+          <span className="font-medium">
+            {getArenaModelLabel(singleModelId)}
+          </span>
+          <RefreshCw className="size-3 text-gemini-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+        </Button>
+      ) : (
+        <>
+          {selectedModels.map((modelId, index) => {
+            const tone = getSlotTone(index);
+            return (
+              <Button
+                key={`${index}-${modelId}`}
+                variant="outline"
+                size="sm"
+                disabled={isStreaming}
+                onClick={() => cycleModelForSlot(index, modelId)}
+                title={`Click to switch Slot ${getSlotLetter(index)} contender`}
+                className="group h-7 rounded-full border-gemini-border/80 bg-gemini-surface-elevated/80 px-2.5 text-xs font-normal text-gemini-text shadow-none hover:border-gemini-outline hover:bg-gemini-surface dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface"
+              >
+                <span
+                  className={cn(
+                    "inline-flex size-4 items-center justify-center rounded-full border text-xs font-semibold",
+                    tone.badgeClass,
+                  )}
+                >
+                  {getSlotLetter(index)}
+                </span>
+                <span className="max-w-36 truncate font-medium">
+                  {getArenaModelLabel(modelId)}
+                </span>
+                <RefreshCw className="size-3 text-gemini-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+              </Button>
+            );
+          })}
+
+          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-gemini-border/70 bg-gemini-surface/75 px-2.5 text-xs text-gemini-text-muted">
+            <Scale className="size-3 text-gemini-text-subtle" />
+            <span>Judge: {getArenaModelLabel(judgeModel)}</span>
+          </span>
+
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => dispatch(toggleBlindMode())}
+            aria-pressed={blindMode}
+            className={cn(
+              "h-7 rounded-full px-2.5 text-xs font-medium shadow-none",
+              blindMode
+                ? "border-gemini-brand-purple/40 bg-gemini-brand-purple/12 text-gemini-brand-purple hover:bg-gemini-brand-purple/15 dark:border-gemini-brand-purple/40 dark:bg-gemini-brand-purple/12"
+                : "border-gemini-border/80 bg-gemini-surface-elevated/80 text-gemini-text-muted hover:bg-gemini-surface hover:text-gemini-text dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface",
+            )}
+          >
+            {blindMode ? (
+              <>
+                <EyeOff className="size-3" />
+                <span>Blind On</span>
+              </>
+            ) : (
+              <>
+                <Eye className="size-3" />
+                <span>Blind Off</span>
+              </>
+            )}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}

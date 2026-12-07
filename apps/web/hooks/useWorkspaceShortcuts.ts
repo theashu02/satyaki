@@ -1,0 +1,36 @@
+"use client";
+
+import { useEffect } from "react";
+import { cycleSelectedModel } from "@/store/composerSlice";
+import { useAppStore } from "@/store/hooks";
+import { startNewChatThunk } from "@/store/workspaceThunks";
+import { setSearchOpen } from "@/store/workspaceUiSlice";
+
+/**
+ * Registers a single stable global keyboard shortcut listener without re-binding on state changes.
+ */
+export function useWorkspaceShortcuts(): void {
+  const store = useAppStore();
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      const isModifier = event.metaKey || event.ctrlKey;
+      if (!isModifier) return;
+
+      const key = event.key.toLowerCase();
+      if (key === "k") {
+        event.preventDefault();
+        store.dispatch(setSearchOpen(true));
+      } else if (event.shiftKey && key === "o") {
+        event.preventDefault();
+        store.dispatch(startNewChatThunk());
+      } else if (event.shiftKey && key === "m") {
+        event.preventDefault();
+        store.dispatch(cycleSelectedModel());
+      }
+    };
+
+    window.addEventListener("keydown", handleGlobalKeyDown);
+    return () => window.removeEventListener("keydown", handleGlobalKeyDown);
+  }, [store]);
+}

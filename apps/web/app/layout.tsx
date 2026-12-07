@@ -1,22 +1,29 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
-import { Google_Sans, Google_Sans_Code } from "next/font/google";
+import { Google_Sans, Google_Sans_Code, Ubuntu } from "next/font/google";
 import { cn } from "@repo/ui/utils";
 
-const googleSans = Google_Sans({
+const ubuntu = Ubuntu({
   subsets: ["latin"],
   variable: "--font-google-sans",
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "700"],
   adjustFontFallback: false,
 });
 
-const googleSansCode = Google_Sans_Code({
-  subsets: ["latin"],
-  variable: "--font-google-sans-code",
-  weight: ["400", "500", "600"],
-  adjustFontFallback: false,
-});
+// const googleSansCode = Google_Sans_Code({
+//   subsets: ["latin"],
+//   variable: "--font-google-sans-code",
+//   weight: ["400", "500", "600"],
+//   adjustFontFallback: false,
+// });
+
+// const googleSans = Google_Sans({
+//   subsets: ["latin"],
+//   variable: "--font-google-sans",
+//   weight: ["400", "500", "600", "700"],
+//   adjustFontFallback: false,
+// });
 
 export const metadata: Metadata = {
   title: "Google Gemini",
@@ -40,12 +47,11 @@ export default function RootLayout({
       lang="en"
       className={cn(
         "font-sans antialiased",
-        googleSans.variable,
-        googleSansCode.variable,
+        ubuntu.variable
       )}
       suppressHydrationWarning
     >
-      <body className="bg-background text-foreground selection:bg-[#d3e3fd] selection:text-[#041e49] dark:selection:bg-[#004a77] dark:selection:text-[#c2e7ff]">
+      <body className="bg-background text-foreground selection:bg-gemini-surface-active selection:text-gemini-surface-active-fg">
         <Providers>{children}</Providers>
       </body>
     </html>

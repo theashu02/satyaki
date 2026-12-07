@@ -1,0 +1,197 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ListFilter,
+  MoreVertical,
+  Pin,
+} from "lucide-react";
+import { Button } from "@repo/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@repo/ui/dropdown-menu";
+import { cn } from "@repo/ui/utils";
+import { renameConversation } from "@/store/conversationsSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  selectVisibleConversations,
+  type ChatFilterMode,
+} from "@/store/selectors";
+import { selectConversationThunk } from "@/store/workspaceThunks";
+import { setMobileSidebarOpen } from "@/store/workspaceUiSlice";
+import { ChatActionsMenuContent } from "../shared/chatActionsMenu";
+import { InlineRenameForm } from "../shared/inlineRenameForm";
+
+const FILTER_OPTIONS: ReadonlyArray<{ id: ChatFilterMode; label: string }> = [
+  { id: "all", label: "All chats" },
+  { id: "pinned", label: "Pinned" },
+  { id: "tasks", label: "Tasks" },
+];
+
+export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
+  const dispatch = useAppDispatch();
+  const activeConversationId = useAppSelector(
+    (state) => state.workspaceUi.activeConversationId,
+  );
+  const activeView = useAppSelector((state) => state.workspaceUi.activeView);
+  const [chatsExpanded, setChatsExpanded] = useState(true);
+  const [chatFilter, setChatFilter] = useState<ChatFilterMode>("all");
+  const [editingChatId, setEditingChatId] = useState<string | null>(null);
+
+  const visibleConversations = useAppSelector((state) =>
+    selectVisibleConversations(state, chatFilter),
+  );
+
+  const handleSelectConversation = (id: string) => {
+    dispatch(selectConversationThunk(id));
+    if (isMobile) {
+      dispatch(setMobileSidebarOpen(false));
+    }
+  };
+
+  return (
+    <div className="mt-4 pt-2">
+      <div className="flex items-center justify-between px-2 pb-1">
+        <button
+          type="button"
+          onClick={() => setChatsExpanded((prev) => !prev)}
+          aria-expanded={chatsExpanded}
+          className="flex items-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text"
+        >
+          <span>All</span>
+          {chatsExpanded ? (
+            <ChevronDown className="size-3.5" />
+          ) : (
+            <ChevronRight className="size-3.5" />
+          )}
+        </button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Filter chats"
+                className={cn(
+                  "size-7 rounded-full",
+                  chatFilter !== "all"
+                    ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                    : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                )}
+              >
+                <ListFilter className="size-3.5" />
+              </Button>
+            }
+          />
+          <DropdownMenuContent
+            align="end"
+            className="w-36 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
+          >
+            <DropdownMenuRadioGroup
+              value={chatFilter}
+              onValueChange={(val) => setChatFilter(val as ChatFilterMode)}
+            >
+              {FILTER_OPTIONS.map((opt) => (
+                <DropdownMenuRadioItem
+                  key={opt.id}
+                  value={opt.id}
+                  className="rounded-xl py-1.5 pl-3 text-xs text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
+                >
+                  {opt.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {chatsExpanded ? (
+        visibleConversations.length === 0 ? (
+          <p className="px-3.5 py-2 text-xs text-gemini-text-subtle">
+            No chats match this filter.
+          </p>
+        ) : (
+          <ul className="space-y-0.5">
+            {visibleConversations.map((conv) => {
+              const isActive =
+                activeView === "chat" && activeConversationId === conv.id;
+              const isEditing = editingChatId === conv.id;
+
+              return (
+                <li key={conv.id} className="group relative">
+                  {isEditing ? (
+                    <InlineRenameForm
+                      initialTitle={conv.title}
+                      ariaLabel="Rename conversation"
+                      formClassName="px-1 py-0.5"
+                      inputClassName="px-3 text-[13px]"
+                      onCommit={(nextTitle) => {
+                        dispatch(renameConversation({ id: conv.id, title: nextTitle }));
+                        setEditingChatId(null);
+                      }}
+                      onCancel={() => setEditingChatId(null)}
+                    />
+                  ) : (
+                    <div
+                      className={cn(
+                        "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
+                        isActive
+                          ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                          : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSelectConversation(conv.id)}
+                        className="flex min-w-0 flex-1 items-center gap-2 pl-3.5 pr-1 text-left text-[13px]"
+                      >
+                        {conv.pinned ? (
+                          <Pin className="size-3 shrink-0 opacity-75" />
+                        ) : null}
+                        <span className="truncate">{conv.title}</span>
+                      </button>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          render={
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-xs"
+                              aria-label={`Options for ${conv.title}`}
+                              className={cn(
+                                "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
+                                isActive
+                                  ? "opacity-100"
+                                  : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                              )}
+                            >
+                              <MoreVertical className="size-3.5" />
+                            </Button>
+                          }
+                        />
+                        <ChatActionsMenuContent
+                          conversationId={conv.id}
+                          pinned={conv.pinned}
+                          onStartRename={() => setEditingChatId(conv.id)}
+                        />
+                      </DropdownMenu>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )
+      ) : null}
+    </div>
+  );
+}

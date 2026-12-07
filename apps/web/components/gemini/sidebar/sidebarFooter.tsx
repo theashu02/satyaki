@@ -1,0 +1,79 @@
+"use client";
+
+import { useState } from "react";
+import { Settings } from "lucide-react";
+import { Avatar, AvatarFallback } from "@repo/ui/avatar";
+import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import { cn } from "@repo/ui/utils";
+import { SettingsPopoverBody } from "../shared/settingsPopoverBody";
+import { TooltipIconButton } from "../shared/tooltipIconButton";
+
+export function SidebarFooter({ expanded }: { expanded: boolean }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  return (
+    <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
+      <div
+        className={cn(
+          "shrink-0 px-3 pb-3 pt-2",
+          expanded
+            ? "flex items-center justify-between gap-2"
+            : "flex flex-col items-center gap-2",
+        )}
+      >
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              title="Workspace Account"
+              aria-label="Workspace Account"
+              className={cn(
+                "flex items-center gap-2.5 rounded-full transition-colors hover:bg-gemini-surface-hover",
+                expanded ? "min-w-0 flex-1 p-1 pr-3" : "p-0.5",
+              )}
+            >
+              <span className="gemini-avatar-ring flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]">
+                <Avatar className="size-full after:border-0">
+                  <AvatarFallback className="bg-gemini-sidebar text-xs font-semibold text-gemini-text">
+                    A
+                  </AvatarFallback>
+                </Avatar>
+              </span>
+              {expanded ? (
+                <span className="min-w-0 text-left">
+                  <span className="block truncate text-xs font-medium text-gemini-text">
+                    Workspace
+                  </span>
+                  <span className="block truncate text-[11px] text-gemini-text-subtle">
+                    Gemini Neon
+                  </span>
+                </span>
+              ) : null}
+            </button>
+          }
+        />
+
+        <TooltipIconButton
+          tooltip="Settings"
+          tooltipSide="right"
+          tooltipSideOffset={8}
+          size="icon"
+          aria-label="Settings"
+          onClick={() => setSettingsOpen((prev) => !prev)}
+          className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+        >
+          <Settings className="size-4.75" />
+        </TooltipIconButton>
+      </div>
+
+      <PopoverContent
+        side={expanded ? "top" : "right"}
+        align="start"
+        sideOffset={8}
+        className="w-64 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
+      >
+        <SettingsPopoverBody onAfterSelect={() => setSettingsOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}

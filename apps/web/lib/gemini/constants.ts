@@ -2,9 +2,10 @@ import type {
   GeminiConnectedApp,
   GeminiConversation,
   GeminiGem,
+  GeminiMentionOption,
   GeminiModelId,
-  GeminiSuggestionChip,
   GeminiToolId,
+  ZeroStateSuggestion,
 } from "@/types/gemini";
 
 export interface GeminiModelOption {
@@ -16,14 +17,19 @@ export interface GeminiModelOption {
 
 export const GEMINI_MODELS: readonly GeminiModelOption[] = [
   {
+    id: "neon",
+    label: "Neon",
+    description: "Next-gen balanced speed, reasoning, and tools",
+  },
+  {
     id: "fast",
     label: "Fast",
-    description: "Answers quickly",
+    description: "Answers quickly for everyday prompts",
   },
   {
     id: "thinking",
     label: "Thinking",
-    description: "Solves complex problems",
+    description: "Solves complex multi-step problems",
   },
   {
     id: "pro",
@@ -36,7 +42,6 @@ export const GEMINI_MODELS: readonly GeminiModelOption[] = [
 export interface GeminiToolOption {
   id: GeminiToolId;
   label: string;
-  shortLabel: string;
   description: string;
   placeholder: string;
 }
@@ -45,113 +50,114 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
   {
     id: "deep-research",
     label: "Deep Research",
-    shortLabel: "Deep Research",
-    description: "Get in-depth answers",
+    description: "Get in-depth reports",
     placeholder: "What would you like to research?",
   },
   {
     id: "create-images",
     label: "Create images",
-    shortLabel: "Image",
     description: "Powered by Imagen",
     placeholder: "Describe the image you want to create...",
   },
   {
     id: "canvas",
     label: "Canvas",
-    shortLabel: "Canvas",
     description: "Create docs and code",
-    placeholder: "What should we draft or build in Canvas?",
+    placeholder: "What should we build or edit in Canvas?",
   },
   {
     id: "guided-learning",
     label: "Guided Learning",
-    shortLabel: "Guided Learning",
     description: "Learn step by step",
     placeholder: "What topic would you like to learn?",
   },
   {
     id: "create-videos",
     label: "Create videos",
-    shortLabel: "Video",
     description: "Powered by Veo",
     placeholder: "Describe the scene or video concept...",
   },
 ];
 
-export const HOME_SUGGESTION_CHIPS: readonly GeminiSuggestionChip[] = [
+export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
   {
-    id: "create-image",
-    label: "Create image",
-    toolId: "create-images",
-    icon: "image",
-    accentClass: "text-amber-600 dark:text-amber-300",
-    starters: [
-      "A sunlit Kyoto ceramic studio with minimalist shelves, editorial photography",
-      "Isometric 3D illustration of a cozy rooftop garden observatory at dusk",
-      "Minimalist geometric poster of a mountain lake at sunrise in Bauhaus style",
-    ],
-  },
-  {
-    id: "write",
-    label: "Write",
-    icon: "pen",
-    accentClass: "text-emerald-600 dark:text-emerald-300",
-    starters: [
-      "Draft a crisp product launch announcement for a collaborative AI workspace",
-      "Rewrite my engineering weekly update to be concise and executive-ready",
-      "Outline a compelling 5-minute lightning talk on resilient distributed systems",
-    ],
-  },
-  {
-    id: "build",
-    label: "Build",
+    id: "sug-mfe",
+    text: "Testing my hybrid MFE monorepo",
+    icon: "dynamic",
     toolId: "canvas",
-    icon: "code",
-    accentClass: "text-sky-600 dark:text-sky-300",
-    starters: [
-      "Build an interactive Pomodoro focus timer in HTML with clean Material styling",
-      "Create a reusable TypeScript SSE stream parser with exponential backoff",
-      "Design a responsive pricing comparison table component in React and Tailwind",
-    ],
   },
   {
-    id: "deep-research",
-    label: "Deep Research",
-    toolId: "deep-research",
-    icon: "research",
-    accentClass: "text-indigo-600 dark:text-indigo-300",
-    starters: [
-      "Compare Server-Sent Events, WebSockets, and WebTransport for AI token streaming",
-      "Analyze edge caching vs regional read replicas for low-latency SaaS apps",
-      "Evaluate modern React state management patterns for real-time collaborative UIs",
-    ],
+    id: "sug-poster",
+    text: "Design a poster based on my taste",
+    icon: "person",
+    toolId: "create-images",
   },
   {
-    id: "learn",
-    label: "Help me learn",
+    id: "sug-prep",
+    text: "System design & interview prep plan",
+    icon: "journal",
     toolId: "guided-learning",
-    icon: "learn",
-    accentClass: "text-violet-600 dark:text-violet-300",
-    starters: [
-      "Teach me how CRDTs keep collaborative editors consistent without a central lock",
-      "Walk me through database indexing B-trees vs LSM-trees step by step",
-      "Help me understand transformer attention mechanisms with an intuitive analogy",
-    ],
-  },
-  {
-    id: "create-video",
-    label: "Create video",
-    toolId: "create-videos",
-    icon: "video",
-    accentClass: "text-rose-600 dark:text-rose-300",
-    starters: [
-      "Slow dolly shot through a misty redwood forest as golden morning light breaks through",
-      "Macro time-lapse of vibrant watercolor ink swirling in clear water",
-      "Aerial drone orbit around a futuristic glass observatory perched above coastal cliffs",
-    ],
   },
 ];
+
+export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
+  {
+    id: "google-drive",
+    label: "Google Drive",
+    token: "@Google Drive",
+    category: "Connector",
+    description: "Search docs, slides, and sheets in Drive",
+  },
+  {
+    id: "gmail",
+    label: "Gmail",
+    token: "@Gmail",
+    category: "Connector",
+    description: "Find and summarize email threads",
+  },
+  {
+    id: "youtube",
+    label: "YouTube",
+    token: "@YouTube",
+    category: "Connector",
+    description: "Find videos and extract key moments",
+  },
+  {
+    id: "google-maps",
+    label: "Google Maps",
+    token: "@Google Maps",
+    category: "Connector",
+    description: "Places, routes, and neighborhood details",
+  },
+  {
+    id: "canvas-skill",
+    label: "Canvas",
+    token: "@Canvas",
+    category: "Skill",
+    description: "Draft interactive code and documents side-by-side",
+    toolId: "canvas",
+  },
+  {
+    id: "deep-research-skill",
+    label: "Deep Research",
+    token: "@Deep Research",
+    category: "Skill",
+    description: "Run multi-step comparative analysis",
+    toolId: "deep-research",
+  },
+];
+
+export const GOOGLE_APPS_SHORTCUTS = [
+  { id: "search", label: "Search", color: "var(--gemini-brand-blue)" },
+  { id: "gemini", label: "Gemini", color: "var(--gemini-brand-purple)" },
+  { id: "drive", label: "Drive", color: "var(--gemini-brand-green)" },
+  { id: "gmail", label: "Gmail", color: "var(--gemini-brand-red)" },
+  { id: "docs", label: "Docs", color: "var(--gemini-brand-blue)" },
+  { id: "calendar", label: "Calendar", color: "var(--gemini-brand-blue)" },
+  { id: "maps", label: "Maps", color: "var(--gemini-brand-green)" },
+  { id: "youtube", label: "YouTube", color: "var(--gemini-brand-red)" },
+  { id: "photos", label: "Photos", color: "var(--gemini-brand-yellow)" },
+] as const;
 
 export const DEFAULT_GEMS: readonly GeminiGem[] = [
   {
@@ -159,7 +165,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Coding partner",
     description: "Helps level up your coding skills with clean patterns, debugging, and architecture.",
     instruction: "Focus on modular architecture, edge cases, type safety, and practical code examples.",
-    accentColor: "#4285f4",
+    accentColor: "var(--gemini-brand-blue)",
     icon: "code",
   },
   {
@@ -167,7 +173,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Writing editor",
     description: "Refines clarity, tone, structure, and flow for essays, emails, and docs.",
     instruction: "Provide crisp editorial feedback, tighter phrasing, and clear structural suggestions.",
-    accentColor: "#34a853",
+    accentColor: "var(--gemini-brand-green)",
     icon: "pen",
   },
   {
@@ -175,7 +181,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Learning coach",
     description: "Breaks down complex topics into intuitive steps and checks understanding.",
     instruction: "Teach progressively with concrete analogies and thoughtful follow-up questions.",
-    accentColor: "#9b72cb",
+    accentColor: "var(--gemini-brand-purple)",
     icon: "graduation",
   },
   {
@@ -183,7 +189,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Brainstormer",
     description: "Explores creative angles, product concepts, naming, and rapid ideation.",
     instruction: "Offer diverse, structured options spanning practical and ambitious directions.",
-    accentColor: "#fbbc04",
+    accentColor: "var(--gemini-brand-yellow)",
     icon: "sparkles",
   },
   {
@@ -191,7 +197,7 @@ export const DEFAULT_GEMS: readonly GeminiGem[] = [
     name: "Career guide",
     description: "Assists with interview prep, resume framing, and technical leadership growth.",
     instruction: "Give actionable, honest advice grounded in concrete examples and impact framing.",
-    accentColor: "#ea4335",
+    accentColor: "var(--gemini-brand-red)",
     icon: "compass",
   },
 ];
@@ -232,6 +238,7 @@ export const INITIAL_DEMO_CONVERSATIONS: GeminiConversation[] = [
     updatedAt: NOW - 1000 * 60 * 35,
     pinned: true,
     isTemporary: false,
+    isTask: false,
     gemId: null,
     messages: [
       {
@@ -239,12 +246,12 @@ export const INITIAL_DEMO_CONVERSATIONS: GeminiConversation[] = [
         role: "user",
         content: "Compare Server-Sent Events vs WebSockets for low-latency LLM token streaming.",
         createdAt: NOW - 1000 * 60 * 36,
-        modelId: "thinking",
+        modelId: "neon",
       },
       {
         id: "msg-2",
         role: "assistant",
-        modelId: "thinking",
+        modelId: "neon",
         thinkingDurationSec: 3,
         thinkingSummary:
           "Evaluated unidirectional token delivery characteristics, HTTP/2 multiplexing behavior, proxy traversal, and automatic reconnection ergonomics between SSE and WebSockets.",
@@ -281,6 +288,7 @@ const res = await fetch("/api/chat", {
     updatedAt: NOW - 1000 * 60 * 60 * 5,
     pinned: false,
     isTemporary: false,
+    isTask: false,
     gemId: "coding-partner",
     messages: [
       {
@@ -415,30 +423,33 @@ const res = await fetch("/api/chat", {
     ],
   },
   {
-    id: "conv-kyoto-itinerary",
-    title: "3-day Kyoto architectural walk",
+    id: "conv-scheduled-digest",
+    title: "Daily monorepo CI & PR summary",
     updatedAt: NOW - 1000 * 60 * 60 * 28,
     pinned: false,
     isTemporary: false,
+    isTask: true,
     gemId: null,
     messages: [
       {
         id: "msg-5",
         role: "user",
-        content: "Plan a calm 3-day Kyoto itinerary focused on gardens and timber architecture.",
+        content: "Summarize failing workspace checks and open PR blockers every morning.",
         createdAt: NOW - 1000 * 60 * 60 * 28 - 10000,
-        modelId: "fast",
+        modelId: "neon",
+        composerMode: "task",
       },
       {
         id: "msg-6",
         role: "assistant",
-        modelId: "fast",
+        modelId: "neon",
+        composerMode: "task",
         createdAt: NOW - 1000 * 60 * 60 * 28,
-        content: `Here is a calm, walkable **3-day Kyoto itinerary** centered on joinery, moss gardens, and quiet teahouses:
+        content: `### Task Configured: Daily Monorepo CI & PR Summary
 
-1. **Day 1 — Higashiyama Timber & Moss**: Start early at *Nanzen-ji* aqueduct and *Tenju-an* sub-temple, stroll the Philosopher's Path to *Ginkaku-ji*, and finish with dusk tea near *Maruyama Park*.
-2. **Day 2 — Arashiyama & Saga**: Visit *Tenryu-ji*'s Sogenchi Pond garden at opening, walk uphill to *Otagi Nenbutsu-ji*, and explore cedar machiya workshops.
-3. **Day 3 — Northern Zen Gardens**: Pair *Daitoku-ji* sub-temples (*Daisen-in* and *Koto-in*) with *Katsura Imperial Villa* (reserve ahead for classic *sukiya-zukuri* architecture).`,
+- **Schedule**: Every weekday at **9:00 AM**
+- **Scope**: Workspace typechecks, ESLint status, and open PR review queue
+- **Delivery**: Pinned summary card in **Scheduled** and chat digest`,
       },
     ],
   },

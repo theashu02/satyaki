@@ -1,5 +1,6 @@
-import { Elysia, sse, t } from "elysia";
+import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
+import { compareRoute } from "./routes/compare.js";
 import { createSseHub } from "./sse/hub.js";
 
 export const eventHub = createSseHub();
@@ -11,7 +12,7 @@ const allowedOrigins = (
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-export const app = new Elysia()
+export const app = new Elysia({ prefix: "/api" })
   .use(
     cors({
       origin: allowedOrigins,
@@ -32,29 +33,7 @@ export const app = new Elysia()
         },
       }),
   )
-  .post(
-    "/compare",
-    ({ body }) =>
-      (async function* () {
-        for (const modelId of body.modelIds) {
-          yield sse({
-            event: "model_error",
-            data: {
-              modelId,
-              error: "Comparison model providers are not configured",
-            },
-          });
-        }
-      })(),
-    {
-      body: t.Object({
-        prompt: t.String({ minLength: 1 }),
-        conversationId: t.Optional(t.String()),
-        modelIds: t.Tuple([t.String(), t.String(), t.String()]),
-        judgeModel: t.String({ minLength: 1 }),
-      }),
-    },
-  );
+  .use(compareRoute);
 
 export type App = typeof app;
 

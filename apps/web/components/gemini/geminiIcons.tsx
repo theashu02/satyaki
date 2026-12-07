@@ -19,7 +19,7 @@ export function GeminiSparkleIcon({
     variant === "gradient"
       ? `url(#${gradientId})`
       : variant === "blue"
-        ? "#4285F4"
+        ? "var(--gemini-brand-blue)"
         : "currentColor";
 
   return (
@@ -43,10 +43,10 @@ export function GeminiSparkleIcon({
             y2="22"
             gradientUnits="userSpaceOnUse"
           >
-            <stop offset="0%" stopColor="#1BA1E3" />
-            <stop offset="45%" stopColor="#4285F4" />
-            <stop offset="75%" stopColor="#9B72CB" />
-            <stop offset="100%" stopColor="#D96570" />
+            <stop offset="0%" stopColor="var(--gemini-brand-cyan)" />
+            <stop offset="45%" stopColor="var(--gemini-brand-blue)" />
+            <stop offset="75%" stopColor="var(--gemini-brand-purple)" />
+            <stop offset="100%" stopColor="var(--gemini-brand-rose)" />
           </linearGradient>
         </defs>
       ) : null}

@@ -4,22 +4,45 @@ export interface SseEvent<TName extends string = string, TData = unknown> {
   id?: string;
 }
 
+export interface ModelUsage {
+  inputTokens: number;
+  outputTokens: number;
+}
+
+export interface JudgeRanking {
+  modelId: string;
+  rank: number;
+  accuracyScore: number;
+  clarityScore: number;
+  rationale: string;
+}
+
 export interface JudgeVerdict {
-  winnerModelId: string | null;
-  scores: Record<string, number>;
-  reasoning: string;
+  judgeModel: string;
+  winnerModel: string;
+  summary: string;
+  rankings: JudgeRanking[];
 }
 
 export interface CompareRequest {
   prompt: string;
-  conversationId?: string;
-  modelIds: [string, string, string];
-  judgeModel: string;
+  models?: string[];
+  judgeModel?: string;
 }
 
 export type CompareEvent =
   | SseEvent<"model_delta", { modelId: string; delta: string }>
-  | SseEvent<"model_done", { modelId: string; totalMs: number }>
+  | SseEvent<
+      "model_done",
+      {
+        modelId: string;
+        ttftMs: number;
+        totalMs: number;
+        usage: ModelUsage;
+      }
+    >
   | SseEvent<"model_error", { modelId: string; error: string }>
-  | SseEvent<"judge_start", Record<string, never>>
-  | SseEvent<"judge_result", { verdict: JudgeVerdict }>;
+  | SseEvent<"judge_start", { judgeModel: string }>
+  | SseEvent<"judge_result", JudgeVerdict>
+  | SseEvent<"judge_error", { error: string }>
+  | SseEvent<"done", Record<string, never>>;

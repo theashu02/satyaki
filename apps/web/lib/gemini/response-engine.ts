@@ -1,6 +1,7 @@
 import type {
   GeminiAttachment,
   GeminiCanvasArtifact,
+  GeminiComposerMode,
   GeminiGem,
   GeminiGeneratedVisual,
   GeminiModelId,
@@ -24,15 +25,31 @@ export type ResponseRewriteStyle =
 function pickPalette(prompt: string): [string, string, string] {
   const lower = prompt.toLowerCase();
   if (lower.includes("forest") || lower.includes("garden") || lower.includes("lake")) {
-    return ["#0f766e", "#34d399", "#bae6fd"];
+    return [
+      "var(--gemini-brand-green)",
+      "var(--gemini-brand-cyan)",
+      "var(--gemini-brand-blue)",
+    ];
   }
   if (lower.includes("sunset") || lower.includes("sunrise") || lower.includes("amber")) {
-    return ["#ea580c", "#fbbf24", "#fde68a"];
+    return [
+      "var(--gemini-brand-red)",
+      "var(--gemini-brand-yellow)",
+      "var(--gemini-brand-rose)",
+    ];
   }
   if (lower.includes("ceramic") || lower.includes("kyoto") || lower.includes("minimal")) {
-    return ["#9a3412", "#d6d3d1", "#fef3c7"];
+    return [
+      "var(--gemini-brand-rose)",
+      "var(--gemini-brand-yellow)",
+      "var(--gemini-brand-purple)",
+    ];
   }
-  return ["#1d4ed8", "#8b5cf6", "#ec4899"];
+  return [
+    "var(--gemini-brand-blue)",
+    "var(--gemini-brand-purple)",
+    "var(--gemini-brand-rose)",
+  ];
 }
 
 function buildHtmlPreviewSnippet(prompt: string): GeminiCanvasArtifact {
@@ -177,13 +194,21 @@ export async function consumeEventStream(
 export function buildGeminiResponse(params: {
   prompt: string;
   modelId: GeminiModelId;
+  composerMode?: GeminiComposerMode;
   toolId: GeminiToolId | null;
   attachments?: GeminiAttachment[];
   gem?: GeminiGem | null;
   customInstructions?: string;
 }): GeneratedResponsePayload {
-  const { prompt, modelId, toolId, attachments = [], gem, customInstructions } =
-    params;
+  const {
+    prompt,
+    modelId,
+    composerMode = "chat",
+    toolId,
+    attachments = [],
+    gem,
+    customInstructions,
+  } = params;
   const trimmed = prompt.trim();
   const lower = trimmed.toLowerCase();
 
@@ -193,11 +218,15 @@ export function buildGeminiResponse(params: {
       : "";
 
   const gemNote = gem ? `Using your **${gem.name}** Gem` : null;
-  const thinkingEnabled = modelId === "thinking" || modelId === "pro";
+  const thinkingEnabled =
+    modelId === "thinking" || modelId === "pro" || modelId === "neon";
 
   const thinkingSummary = thinkingEnabled
     ? [
         `Parsed intent for "${trimmed.slice(0, 72)}${trimmed.length > 72 ? "..." : ""}".`,
+        composerMode === "task"
+          ? "Configured Task workflow plan and execution cadence."
+          : null,
         toolId ? `Activated tool pipeline: ${toolId}.` : "Selected direct synthesis path.",
         gem ? `Applied Gem persona: ${gem.name}.` : null,
         customInstructions?.trim()
@@ -212,7 +241,21 @@ export function buildGeminiResponse(params: {
     : undefined;
 
   const thinkingDurationSec =
-    modelId === "pro" ? 4 : modelId === "thinking" ? 2 : undefined;
+    modelId === "pro" ? 4 : modelId === "thinking" ? 3 : modelId === "neon" ? 2 : undefined;
+
+  if (composerMode === "task" && !toolId) {
+    return {
+      thinkingSummary,
+      thinkingDurationSec,
+      content: `### Task Plan: ${trimmed}
+
+1. **Trigger & Schedule**: Ready to run on demand or as a recurring check in **Scheduled**.
+2. **Inputs & Connectors**: Inspects any mentioned \`@\` connectors or attached workspace context.
+3. **Output Format**: Delivers a concise action summary with highlighted blockers and next steps.
+
+> You can refine the cadence, output template, or notification rules by replying below.${attachmentNote}`,
+    };
+  }
 
   if (toolId === "create-images") {
     return {

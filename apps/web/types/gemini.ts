@@ -1,4 +1,8 @@
-export type GeminiModelId = "fast" | "thinking" | "pro";
+import type { JudgeVerdict } from "@satyaki/types";
+
+export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
+
+export type GeminiComposerMode = "chat" | "task";
 
 export type GeminiToolId =
   | "create-images"
@@ -7,7 +11,14 @@ export type GeminiToolId =
   | "guided-learning"
   | "create-videos";
 
-export type GeminiViewMode = "chat" | "my-stuff" | "gems";
+export type GeminiViewMode =
+  | "chat"
+  | "library"
+  | "images"
+  | "scheduled"
+  | "students"
+  | "notebooks"
+  | "gems";
 
 export interface GeminiAttachment {
   id: string;
@@ -33,12 +44,37 @@ export interface GeminiGeneratedVisual {
   aspectRatio: "16:9" | "1:1" | "4:3";
 }
 
+export interface ArenaModelSnapshot {
+  text: string;
+  status: "idle" | "streaming" | "done" | "error";
+  ttftMs: number | null;
+  totalMs: number | null;
+  usage?: {
+    inputTokens: number | null;
+    outputTokens: number | null;
+  };
+  error?: string;
+}
+
+export interface ArenaTurnSnapshot {
+  models: [string, string, string];
+  judgeModel: string;
+  blindMode: boolean;
+  byModel: Record<string, ArenaModelSnapshot>;
+  judge: {
+    status: "idle" | "evaluating" | "done" | "error";
+    verdict: JudgeVerdict | null;
+    error?: string;
+  };
+}
+
 export interface GeminiMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   createdAt: number;
   modelId?: GeminiModelId;
+  composerMode?: GeminiComposerMode;
   toolId?: GeminiToolId | null;
   attachments?: GeminiAttachment[];
   thinkingSummary?: string;
@@ -47,6 +83,9 @@ export interface GeminiMessage {
   generatedVisual?: GeminiGeneratedVisual;
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
+  isArena?: boolean;
+  singleModelId?: string;
+  arenaSnapshot?: ArenaTurnSnapshot;
 }
 
 export interface GeminiConversation {
@@ -55,6 +94,7 @@ export interface GeminiConversation {
   updatedAt: number;
   pinned: boolean;
   isTemporary: boolean;
+  isTask?: boolean;
   gemId: string | null;
   messages: GeminiMessage[];
 }
@@ -81,11 +121,20 @@ export interface GeminiSettings {
   connectedApps: GeminiConnectedApp[];
 }
 
-export interface GeminiSuggestionChip {
+export interface ZeroStateSuggestion {
+  id: string;
+  text: string;
+  icon: "dynamic" | "person" | "journal";
+  toolId?: GeminiToolId;
+}
+
+export type GeminiSettingsTab = "instructions" | "apps" | "shortcuts";
+
+export interface GeminiMentionOption {
   id: string;
   label: string;
+  token: string;
+  category: "Connector" | "Skill";
+  description: string;
   toolId?: GeminiToolId;
-  icon: "image" | "pen" | "code" | "research" | "learn" | "video";
-  accentClass: string;
-  starters: string[];
 }

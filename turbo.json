@@ -1,6 +1,13 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": [
+    "OPENROUTER_API_KEY",
+    "APP_URL",
+    "MOCK_STREAM",
+    "CORS_ORIGIN",
+    "PORT"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
