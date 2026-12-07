@@ -16,6 +16,7 @@ import { cn } from "@repo/ui/utils";
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
+import { getArenaModelLabel } from "@/lib/arena/constants";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { setActiveTool, setDraft } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -28,13 +29,14 @@ import {
 } from "@/store/workspaceThunks";
 import type { GeminiMentionOption } from "@/types/gemini";
 import { useCompareStreamActions } from "./arena/compareStreamContext";
-import { TooltipIconButton } from "./shared/tooltipIconButton";
+import { ResponseModeToggle } from "./arena/responseModeToggle";
 import { MentionsPopover } from "./composer/mentionsPopover";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
   renderGeminiToolIcon,
   UploadToolsMenu,
 } from "./composer/uploadToolsMenu";
+import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 interface PromptComposerProps {
   menuPlacement?: "up" | "down";
@@ -49,6 +51,12 @@ export function PromptComposer({
   const { sendPrompt, stop } = useCompareStreamActions();
   const value = useAppSelector((state) => state.composer.draft);
   const composerMode = useAppSelector((state) => state.composer.composerMode);
+  const responseMode = useAppSelector(
+    (state) => state.arenaConfig.responseMode,
+  );
+  const singleModelId = useAppSelector(
+    (state) => state.arenaConfig.singleModelId,
+  );
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const attachments = useAppSelector((state) => state.composer.attachments);
   const isStreaming = useAppSelector(
@@ -61,20 +69,17 @@ export function PromptComposer({
   const { message: notice, show: showNotice } = useTransientMessage(2600);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const { textareaRef, isMultiline, scheduleMeasure } =
-    useAutoResizeTextarea(value);
+  const { textareaRef } = useAutoResizeTextarea(value);
 
   const handleTextChange = (nextValue: string) => {
     setMentionsDismissed(false);
     dispatch(setDraft(nextValue));
-    scheduleMeasure(nextValue);
   };
 
   const { isListening, toggleDictation } = useSpeechDictation({
     currentValue: value,
     onTranscript: (nextValue) => {
       dispatch(setDraft(nextValue));
-      scheduleMeasure(nextValue);
     },
     onUnsupported: showNotice,
   });
@@ -102,7 +107,6 @@ export function PromptComposer({
 
   const hasChips =
     attachments.length > 0 || Boolean(activeToolMeta) || Boolean(activeGem);
-  const useStackedLayout = (Boolean(value) && isMultiline) || hasChips;
   const canSend =
     (value.trim().length > 0 || attachments.length > 0) && !isStreaming;
 
@@ -157,7 +161,9 @@ export function PromptComposer({
       ? `Ask ${activeGem.name}...`
       : composerMode === "task"
         ? "Describe a task, trigger, or scheduled workflow..."
-        : "Type @ for connectors, skills and more");
+        : responseMode === "single"
+          ? `Ask ${getArenaModelLabel(singleModelId)} · Type @ for tools`
+          : "Compare 3 models · Type @ for connectors and tools");
 
   return (
     <div
@@ -168,11 +174,8 @@ export function PromptComposer({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       className={cn(
-        "relative w-full border bg-gemini-composer transition-[border-color,border-radius,box-shadow] duration-150",
+        "relative w-full rounded-[28px] border bg-gemini-composer px-3 pb-2.5 pt-3 transition-[border-color,box-shadow] duration-150",
         "border-gemini-composer-border/80 shadow-gemini-composer focus-within:border-gemini-text-subtle/70",
-        useStackedLayout
-          ? "rounded-[28px] px-3 pb-2.5 pt-3"
-          : "rounded-[32px] px-2.5 py-2",
         isDragging && "border-gemini-accent ring-2 ring-gemini-accent/25",
       )}
     >
@@ -196,18 +199,10 @@ export function PromptComposer({
         onDismiss={() => setMentionsDismissed(true)}
       />
 
-      {/* Stable single-tree flex layout prevents textarea unmount/focus loss on line wrap */}
-      <div
-        className={cn(
-          "flex items-center gap-x-1.5",
-          useStackedLayout ? "flex-wrap" : "flex-nowrap",
-        )}
-      >
+      {/* Stable full-width editor prevents width-oscillation on line 1 while typing */}
+      <div className="flex flex-col gap-1.5">
         {hasChips ? (
-          <div
-            key="chips"
-            className="order-1 mb-2 flex w-full flex-wrap items-center gap-2 px-2"
-          >
+          <div className="flex w-full flex-wrap items-center gap-2 px-2 pb-1">
             {activeGem ? (
               <Badge
                 variant="secondary"
@@ -276,31 +271,7 @@ export function PromptComposer({
           </div>
         ) : null}
 
-        <div
-          key="plus"
-          className={cn(useStackedLayout ? "order-3" : "order-1")}
-        >
-          <UploadToolsMenu
-            menuPlacement={menuPlacement}
-            onTriggerUpload={() => fileInputRef.current?.click()}
-            onDriveHint={() =>
-              showNotice(
-                "Tip: Type @ to reference Drive, Gmail, YouTube, or Canvas.",
-              )
-            }
-            onAfterSelectTool={() => textareaRef.current?.focus()}
-          />
-        </div>
-
-        <div
-          key="editor"
-          className={cn(
-            "order-2",
-            useStackedLayout
-              ? "mb-1.5 w-full px-2.5"
-              : "min-w-0 flex-1 px-1",
-          )}
-        >
+        <div className="w-full px-2">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -310,65 +281,71 @@ export function PromptComposer({
             onPaste={handlePaste}
             placeholder={placeholderText}
             aria-label="Enter a prompt for Gemini"
-            className="gemini-scrollbar block max-h-46 min-h-7 w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-6 text-gemini-text placeholder:text-gemini-text-subtle focus:outline-none sm:text-[15.5px]"
+            className="gemini-scrollbar block max-h-46 min-h-8 w-full resize-none border-0 bg-transparent py-1 text-[15px] leading-6 text-gemini-text placeholder:text-gemini-text-subtle focus:outline-none sm:text-[15.5px]"
           />
         </div>
 
-        {useStackedLayout ? (
-          <div key="spacer" className="order-4 flex-1" />
-        ) : null}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <UploadToolsMenu
+              menuPlacement={menuPlacement}
+              onTriggerUpload={() => fileInputRef.current?.click()}
+              onDriveHint={() =>
+                showNotice(
+                  "Tip: Type @ to reference Drive, Gmail, YouTube, or Canvas.",
+                )
+              }
+              onAfterSelectTool={() => textareaRef.current?.focus()}
+            />
+            <ResponseModeToggle variant="compact" />
+          </div>
 
-        <div
-          key="actions"
-          className={cn(
-            "flex shrink-0 items-center gap-1",
-            useStackedLayout ? "order-5" : "order-3",
-          )}
-        >
-          <ModelPickerMenu menuPlacement={menuPlacement} />
+          <div className="flex min-w-0 items-center gap-1">
+            <ModelPickerMenu menuPlacement={menuPlacement} />
 
-          <TooltipIconButton
-            tooltip={isListening ? "Listening..." : "Dictate (^⇧D)"}
-            tooltipSide={menuPlacement === "up" ? "top" : "bottom"}
-            size="icon"
-            onClick={toggleDictation}
-            aria-label="Dictate (^⇧D)"
-            aria-pressed={isListening}
-            className={cn(
-              "size-9 rounded-full",
-              isListening
-                ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
-                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-            )}
-          >
-            <Mic className="size-4.75" />
-          </TooltipIconButton>
-
-          {isStreaming ? (
-            <Button
-              type="button"
-              variant="ghost"
+            <TooltipIconButton
+              tooltip={isListening ? "Listening..." : "Dictate (^⇧D)"}
+              tooltipSide={menuPlacement === "up" ? "top" : "bottom"}
               size="icon"
-              onClick={() => {
-                stop();
-                dispatch(stopStreamingThunk());
-              }}
-              aria-label="Stop generating"
-              className="size-9 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
+              onClick={toggleDictation}
+              aria-label="Dictate (^⇧D)"
+              aria-pressed={isListening}
+              className={cn(
+                "size-9 shrink-0 rounded-full",
+                isListening
+                  ? "animate-pulse bg-gemini-surface-active text-gemini-accent"
+                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+              )}
             >
-              <Square className="size-3.5 fill-current" />
-            </Button>
-          ) : canSend ? (
-            <Button
-              type="button"
-              size="icon"
-              onClick={() => void sendPrompt()}
-              aria-label="Send message"
-              className="size-9 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
-            >
-              <ArrowUp className="size-4.5" />
-            </Button>
-          ) : null}
+              <Mic className="size-4.75" />
+            </TooltipIconButton>
+
+            {isStreaming ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => {
+                  stop();
+                  dispatch(stopStreamingThunk());
+                }}
+                aria-label="Stop generating"
+                className="size-9 shrink-0 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
+              >
+                <Square className="size-3.5 fill-current" />
+              </Button>
+            ) : canSend ? (
+              <Button
+                type="button"
+                size="icon"
+                onClick={() => void sendPrompt()}
+                aria-label="Send message"
+                className="size-9 shrink-0 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
+              >
+                <ArrowUp className="size-4.5" />
+              </Button>
+            ) : null}
+          </div>
         </div>
       </div>
 

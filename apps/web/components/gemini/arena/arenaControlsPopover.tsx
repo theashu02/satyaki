@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, EyeOff, Scale, SlidersHorizontal } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  EyeOff,
+  Scale,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
@@ -22,9 +28,11 @@ import {
 import {
   setJudgeModel,
   setSelectedModel,
+  setSingleModelId,
   toggleBlindMode,
 } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { ResponseModeToggle } from "./responseModeToggle";
 
 const SLOT_INDEXES = [0, 1, 2] as const;
 
@@ -64,7 +72,7 @@ function ModelSlotDropdown({
         className="w-72 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-2xl ring-0"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
+          <DropdownMenuLabel className="px-3 py-1 text-xs uppercase tracking-wider text-gemini-text-subtle">
             Choose {label}
           </DropdownMenuLabel>
           {ARENA_MODEL_OPTIONS.map((option) => {
@@ -80,17 +88,17 @@ function ModelSlotDropdown({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-[13px] font-medium text-gemini-text">
+                    <span className="truncate text-sm font-medium text-gemini-text">
                       {option.label}
                     </span>
                     <Badge
                       variant="secondary"
-                      className="h-4 rounded bg-gemini-surface px-1.5 text-[10px] text-gemini-text-muted"
+                      className="h-4 rounded bg-gemini-surface px-1.5 text-xs text-gemini-text-muted"
                     >
                       {option.provider}
                     </Badge>
                   </div>
-                  <p className="truncate text-[11px] text-gemini-text-subtle">
+                  <p className="truncate text-xs text-gemini-text-subtle">
                     {option.description}
                   </p>
                 </div>
@@ -108,6 +116,12 @@ function ModelSlotDropdown({
 
 export function ArenaControlsPopover() {
   const dispatch = useAppDispatch();
+  const responseMode = useAppSelector(
+    (state) => state.arenaConfig.responseMode,
+  );
+  const singleModelId = useAppSelector(
+    (state) => state.arenaConfig.singleModelId,
+  );
   const selectedModels = useAppSelector(
     (state) => state.arenaConfig.selectedModels,
   );
@@ -116,6 +130,8 @@ export function ArenaControlsPopover() {
   const isStreaming = useAppSelector((state) => state.arenaStream.isStreaming);
   const [open, setOpen] = useState(false);
 
+  const isSingle = responseMode === "single";
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -123,22 +139,26 @@ export function ArenaControlsPopover() {
           <Button
             type="button"
             variant="ghost"
-            aria-label="Compare models and Blind Judge settings"
+            aria-label="Chat mode and model configuration"
             className={cn(
-              "h-9 gap-1.5 rounded-full border px-3 text-xs font-medium",
-              blindMode
+              "h-9 max-w-48 gap-1.5 rounded-full border px-3 text-xs font-medium",
+              !isSingle && blindMode
                 ? "border-gemini-accent/40 bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
                 : "border-gemini-border/80 bg-gemini-surface text-gemini-text hover:bg-gemini-surface-hover",
             )}
           >
-            <SlidersHorizontal className="size-3.5" />
-            <span className="hidden sm:inline">3 Models</span>
-            {blindMode ? (
-              <Badge className="h-4 rounded-full bg-gemini-accent px-1.5 text-[10px] text-gemini-accent-fg">
+            <SlidersHorizontal className="size-3.5 shrink-0" />
+            <span className="hidden truncate sm:inline">
+              {isSingle
+                ? `Single · ${getArenaModelLabel(singleModelId)}`
+                : "3 Models"}
+            </span>
+            {!isSingle && blindMode ? (
+              <Badge className="h-4 rounded-full bg-gemini-accent px-1.5 text-xs text-gemini-accent-fg">
                 Blind
               </Badge>
             ) : null}
-            <ChevronDown className="size-3.5 opacity-75" />
+            <ChevronDown className="size-3.5 shrink-0 opacity-75" />
           </Button>
         }
       />
@@ -152,60 +172,77 @@ export function ArenaControlsPopover() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-gemini-text-subtle">
-                Arena Comparison
+                {isSingle ? "Single Chat Mode" : "Arena Comparison"}
               </p>
-              <p className="text-[11px] text-gemini-text-muted">
-                Stream 3 LLMs concurrently + blind Judge ranking
+              <p className="text-xs text-gemini-text-muted">
+                {isSingle
+                  ? "Direct 1-model response with clean Markdown"
+                  : "Stream 3 LLMs concurrently + blind Judge"}
               </p>
             </div>
             {isStreaming ? (
               <Badge
                 variant="secondary"
-                className="bg-gemini-surface text-[10px] text-gemini-accent"
+                className="bg-gemini-surface text-xs text-gemini-accent"
               >
-                Locked while streaming
+                Locked
               </Badge>
             ) : null}
           </div>
 
-          <div className="space-y-2">
-            {SLOT_INDEXES.map((slotIndex) => (
+          <ResponseModeToggle variant="segmented" />
+
+          {isSingle ? (
+            <div className="space-y-2 border-t border-gemini-border/70 pt-2.5">
               <ModelSlotDropdown
-                key={slotIndex}
-                label={`Model ${slotIndex + 1}`}
-                value={selectedModels[slotIndex]}
+                label="Model"
+                value={singleModelId}
                 disabled={isStreaming}
-                onSelect={(modelId) =>
-                  dispatch(setSelectedModel({ index: slotIndex, modelId }))
-                }
+                onSelect={(modelId) => dispatch(setSingleModelId(modelId))}
               />
-            ))}
-          </div>
-
-          <div className="border-t border-gemini-border/70 pt-2.5">
-            <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gemini-text-muted">
-              <Scale className="size-3.5 text-gemini-accent" />
-              <span>Judge Evaluator</span>
             </div>
-            <ModelSlotDropdown
-              label="Judge"
-              value={judgeModel}
-              disabled={isStreaming}
-              onSelect={(modelId) => dispatch(setJudgeModel(modelId))}
-            />
-          </div>
+          ) : (
+            <>
+              <div className="space-y-2">
+                {SLOT_INDEXES.map((slotIndex) => (
+                  <ModelSlotDropdown
+                    key={slotIndex}
+                    label={`Model ${slotIndex + 1}`}
+                    value={selectedModels[slotIndex]}
+                    disabled={isStreaming}
+                    onSelect={(modelId) =>
+                      dispatch(setSelectedModel({ index: slotIndex, modelId }))
+                    }
+                  />
+                ))}
+              </div>
 
-          <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-gemini-border/70 bg-gemini-surface/70 px-3 py-2.5">
-            <span className="flex items-center gap-2 text-xs font-medium text-gemini-text">
-              <EyeOff className="size-3.5 text-gemini-text-muted" />
-              <span>Blind Mode (hide model names)</span>
-            </span>
-            <Switch
-              checked={blindMode}
-              onCheckedChange={() => dispatch(toggleBlindMode())}
-              aria-label="Toggle Blind Mode"
-            />
-          </label>
+              <div className="border-t border-gemini-border/70 pt-2.5">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gemini-text-muted">
+                  <Scale className="size-3.5 text-gemini-accent" />
+                  <span>Judge Evaluator</span>
+                </div>
+                <ModelSlotDropdown
+                  label="Judge"
+                  value={judgeModel}
+                  disabled={isStreaming}
+                  onSelect={(modelId) => dispatch(setJudgeModel(modelId))}
+                />
+              </div>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-gemini-border/70 bg-gemini-surface/70 px-3 py-2.5">
+                <span className="flex items-center gap-2 text-xs font-medium text-gemini-text">
+                  <EyeOff className="size-3.5 text-gemini-text-muted" />
+                  <span>Blind Mode (hide model names)</span>
+                </span>
+                <Switch
+                  checked={blindMode}
+                  onCheckedChange={() => dispatch(toggleBlindMode())}
+                  aria-label="Toggle Blind Mode"
+                />
+              </label>
+            </>
+          )}
         </div>
       </PopoverContent>
     </Popover>

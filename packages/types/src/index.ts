@@ -26,7 +26,7 @@ export interface JudgeVerdict {
 
 export interface CompareRequest {
   prompt: string;
-  models?: [string, string, string];
+  models?: string[];
   judgeModel?: string;
 }
 

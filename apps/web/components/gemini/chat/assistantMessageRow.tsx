@@ -7,6 +7,7 @@ import {
   Code2,
   Copy,
   MoreVertical,
+  PanelRightOpen,
   RotateCw,
   ThumbsDown,
   ThumbsUp,
@@ -26,6 +27,7 @@ import {
 import { cn } from "@repo/ui/utils";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
+import { getArenaModelLabel } from "@/lib/arena/constants";
 import type { ResponseRewriteStyle } from "@/lib/gemini/response-engine";
 import {
   rewriteAssistantMessageContent,
@@ -33,10 +35,7 @@ import {
 } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectMessageById } from "@/store/selectors";
-import {
-  openCodeInCanvasThunk,
-  regenerateAssistantThunk,
-} from "@/store/workspaceThunks";
+import { openCodeInCanvasThunk } from "@/store/workspaceThunks";
 import { openCanvasArtifact } from "@/store/workspaceUiSlice";
 import { ArenaTurnView } from "../arena/arenaTurnView";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
@@ -97,7 +96,15 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         />
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className={cn("min-w-0 flex-1", !message.isArena && "max-w-190")}>
+        {!message.isArena && message.singleModelId ? (
+          <div className="mb-2 flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-gemini-border/70 bg-gemini-surface px-2.5 py-0.5 text-xs font-medium text-gemini-text-muted">
+              <span className="size-1.5 rounded-full bg-gemini-accent" />
+              <span>{getArenaModelLabel(message.singleModelId)}</span>
+            </span>
+          </div>
+        ) : null}
         {message.thinkingSummary ? (
           <div className="mb-3">
             <button
@@ -236,18 +243,26 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             <TooltipIconButton
               tooltip="Redo"
               size="icon-sm"
-              onClick={() => {
-                if (message.isArena) {
-                  void regenerateAssistantMessage(message.id);
-                } else {
-                  dispatch(regenerateAssistantThunk(message.id));
-                }
-              }}
+              onClick={() => void regenerateAssistantMessage(message.id)}
               aria-label="Redo response"
               className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
             >
               <RotateCw className="size-4" />
             </TooltipIconButton>
+
+            {!message.isArena ? (
+              <TooltipIconButton
+                tooltip="Open response in Canvas"
+                size="icon-sm"
+                onClick={() =>
+                  handleOpenCodeInCanvas(message.content, "markdown")
+                }
+                aria-label="Open response in Canvas"
+                className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
+              >
+                <PanelRightOpen className="size-4" />
+              </TooltipIconButton>
+            ) : null}
 
             <TooltipIconButton
               tooltip={copied ? "Copied" : "Copy"}

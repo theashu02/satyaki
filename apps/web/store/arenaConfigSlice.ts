@@ -4,7 +4,11 @@ import {
   DEFAULT_ARENA_SELECTED_MODELS,
 } from "@/lib/arena/constants";
 
+export type ResponseMode = "single" | "arena";
+
 export interface ArenaConfigState {
+  responseMode: ResponseMode;
+  singleModelId: string;
   selectedModels: [string, string, string];
   judgeModel: string;
   blindMode: boolean;
@@ -12,6 +16,8 @@ export interface ArenaConfigState {
 }
 
 const initialState: ArenaConfigState = {
+  responseMode: "arena",
+  singleModelId: DEFAULT_ARENA_SELECTED_MODELS[0],
   selectedModels: [...DEFAULT_ARENA_SELECTED_MODELS],
   judgeModel: DEFAULT_ARENA_JUDGE_MODEL,
   blindMode: false,
@@ -22,6 +28,15 @@ const arenaConfigSlice = createSlice({
   name: "arenaConfig",
   initialState,
   reducers: {
+    setResponseMode(state, action: PayloadAction<ResponseMode>) {
+      state.responseMode = action.payload;
+    },
+    toggleResponseMode(state) {
+      state.responseMode = state.responseMode === "single" ? "arena" : "single";
+    },
+    setSingleModelId(state, action: PayloadAction<string>) {
+      state.singleModelId = action.payload;
+    },
     setSelectedModel(
       state,
       action: PayloadAction<{ index: 0 | 1 | 2; modelId: string }>,
@@ -61,8 +76,11 @@ export const {
   pinResponse,
   setBlindMode,
   setJudgeModel,
+  setResponseMode,
   setSelectedModel,
   setSelectedModels,
+  setSingleModelId,
   toggleBlindMode,
+  toggleResponseMode,
 } = arenaConfigSlice.actions;
 export default arenaConfigSlice.reducer;

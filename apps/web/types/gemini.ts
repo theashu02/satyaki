@@ -84,6 +84,7 @@ export interface GeminiMessage {
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
   isArena?: boolean;
+  singleModelId?: string;
   arenaSnapshot?: ArenaTurnSnapshot;
 }
 

@@ -10,8 +10,11 @@ import type {
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { deriveConversationTitle } from "@/lib/gemini/response-engine";
 import { clearAttachments, setDraft } from "@/store/composerSlice";
+import type { ResponseMode } from "@/store/arenaConfigSlice";
 import {
+  appendAssistantDelta,
   appendConversationTurn,
+  finalizeAssistantMessage,
   prependConversation,
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
@@ -40,7 +43,7 @@ import {
   setModelFirstToken,
   startStream,
 } from "../store/arenaStreamSlice";
-import { useAppDispatch, useAppSelector, useAppStore } from "../store/hooks";
+import { useAppDispatch, useAppStore } from "../store/hooks";
 
 const DELTA_FLUSH_INTERVAL_MS = 45;
 
@@ -192,10 +195,6 @@ function getErrorMessage(error: unknown): string {
 export function useCompareStream() {
   const dispatch = useAppDispatch();
   const store = useAppStore();
-  const selectedModels = useAppSelector(
-    (state) => state.arenaConfig.selectedModels,
-  );
-  const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const controllerRef = useRef<AbortController | null>(null);
 
   const stop = useCallback(() => {
@@ -216,9 +215,19 @@ export function useCompareStream() {
       conversationId: string;
       assistantMessageId: string;
       fullPromptForLlm: string;
+      mode: ResponseMode;
+      modelsToRun: readonly string[];
+      judgeModelId: string;
     }) => {
-      const { prompt, conversationId, assistantMessageId, fullPromptForLlm } =
-        params;
+      const {
+        prompt,
+        conversationId,
+        assistantMessageId,
+        fullPromptForLlm,
+        mode,
+        modelsToRun,
+        judgeModelId,
+      } = params;
 
       controllerRef.current?.abort();
 
@@ -231,6 +240,9 @@ export function useCompareStream() {
       const pendingDeltas: Record<string, string> = {};
       const settledModels = new Set<string>();
       const firstTokenModels = new Set<string>();
+      const singleModelKey = modelsToRun[0] ?? "";
+      let singleAccumulated = "";
+      let singleErrorMessage: string | null = null;
       const startedAt = performance.now();
 
       const flushPendingAll = () => {
@@ -240,6 +252,20 @@ export function useCompareStream() {
         }
         if (Object.keys(batch).length > 0) {
           dispatch(flushDeltas(batch));
+          if (mode === "single") {
+            const singleDelta = batch[singleModelKey];
+            if (singleDelta) {
+              singleAccumulated += singleDelta;
+              dispatch(
+                appendAssistantDelta({
+                  conversationId,
+                  messageId: assistantMessageId,
+                  delta: singleDelta,
+                  updatedAt: Date.now(),
+                }),
+              );
+            }
+          }
         }
       };
 
@@ -248,12 +274,23 @@ export function useCompareStream() {
         if (!delta) return;
         delete pendingDeltas[modelId];
         dispatch(flushDeltas({ [modelId]: delta }));
+        if (mode === "single" && modelId === singleModelKey) {
+          singleAccumulated += delta;
+          dispatch(
+            appendAssistantDelta({
+              conversationId,
+              messageId: assistantMessageId,
+              delta,
+              updatedAt: Date.now(),
+            }),
+          );
+        }
       };
 
       dispatch(
         startStream({
           prompt,
-          models: selectedModels,
+          models: modelsToRun,
           conversationId,
           messageId: assistantMessageId,
         }),
@@ -268,8 +305,8 @@ export function useCompareStream() {
         const response = await api.api.compare.post(
           {
             prompt: fullPromptForLlm,
-            models: selectedModels,
-            judgeModel,
+            models: [...modelsToRun],
+            judgeModel: mode === "arena" ? judgeModelId : undefined,
           },
           { fetch: { signal: controller.signal } },
         );
@@ -308,6 +345,9 @@ export function useCompareStream() {
             case "model_error":
               settledModels.add(event.data.modelId);
               flushSingleModel(event.data.modelId);
+              if (mode === "single" && event.data.modelId === singleModelKey) {
+                singleErrorMessage = event.data.error;
+              }
               dispatch(setModelError(event.data));
               break;
             case "judge_start":
@@ -328,12 +368,16 @@ export function useCompareStream() {
         if (!isAbortError(error, controller.signal)) {
           const message = getErrorMessage(error);
           flushPendingAll();
-          for (const modelId of selectedModels) {
+          if (mode === "single") {
+            singleErrorMessage = message;
+          } else {
+            dispatch(setJudgeError(message));
+          }
+          for (const modelId of modelsToRun) {
             if (!settledModels.has(modelId)) {
               dispatch(setModelError({ modelId, error: message }));
             }
           }
-          dispatch(setJudgeError(message));
         }
       } finally {
         unregisterAbort();
@@ -344,34 +388,56 @@ export function useCompareStream() {
           controllerRef.current = null;
           dispatch(finishStream());
 
-          const latestState = store.getState();
-          const arenaState = latestState.arenaStream;
-          const winnerId = arenaState.judge.verdict?.winnerModel;
-          const winningContent =
-            (winnerId ? arenaState.byModel[winnerId]?.text : undefined) ||
-            selectedModels
-              .map((id) => arenaState.byModel[id]?.text)
-              .find((text) => Boolean(text && text.trim())) ||
-            "Stream stopped before a response completed.";
+          if (mode === "arena") {
+            const latestState = store.getState();
+            const arenaState = latestState.arenaStream;
+            const winnerId = arenaState.judge.verdict?.winnerModel;
+            const winningContent =
+              (winnerId ? arenaState.byModel[winnerId]?.text : undefined) ||
+              modelsToRun
+                .map((id) => arenaState.byModel[id]?.text)
+                .find((text) => Boolean(text && text.trim())) ||
+              "Stream stopped before a response completed.";
 
-          dispatch(
-            saveArenaTurnSnapshot({
-              conversationId,
-              messageId: assistantMessageId,
-              snapshot: {
-                models: [...selectedModels],
-                judgeModel,
-                blindMode: latestState.arenaConfig.blindMode,
-                byModel: arenaState.byModel,
-                judge: arenaState.judge,
-              },
-              winningContent,
-            }),
-          );
+            const arenaModels: [string, string, string] = [
+              modelsToRun[0] ?? "",
+              modelsToRun[1] ?? "",
+              modelsToRun[2] ?? "",
+            ];
+
+            dispatch(
+              saveArenaTurnSnapshot({
+                conversationId,
+                messageId: assistantMessageId,
+                snapshot: {
+                  models: arenaModels,
+                  judgeModel: judgeModelId,
+                  blindMode: latestState.arenaConfig.blindMode,
+                  byModel: arenaState.byModel,
+                  judge: arenaState.judge,
+                },
+                winningContent,
+              }),
+            );
+          } else {
+            const fallbackContent = singleAccumulated.trim()
+              ? undefined
+              : singleErrorMessage
+                ? `**Request error:** ${singleErrorMessage}`
+                : "Stream stopped before a response completed.";
+
+            dispatch(
+              finalizeAssistantMessage({
+                conversationId,
+                messageId: assistantMessageId,
+                finalContent: fallbackContent,
+              }),
+            );
+          }
         }
       }
     },
-    [dispatch, judgeModel, selectedModels, store],
+    [dispatch, store],
   );
 
   const sendPrompt = useCallback(
@@ -379,6 +445,8 @@ export function useCompareStream() {
       const state = store.getState();
       const { selectedModel, composerMode, activeTool, draft, attachments } =
         state.composer;
+      const { responseMode, singleModelId, selectedModels: arenaModels, judgeModel: configuredJudge } =
+        state.arenaConfig;
       const { activeConversationId, isTemporaryMode, activeGemId } =
         state.workspaceUi;
       const activeGem = selectActiveGem(state);
@@ -388,6 +456,8 @@ export function useCompareStream() {
 
       if (!promptText && attachments.length === 0) return;
 
+      const isArenaTurn = responseMode === "arena";
+      const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
       const userContent =
         promptText || `Attached ${attachments.length} file(s)`;
       const now = Date.now();
@@ -411,7 +481,8 @@ export function useCompareStream() {
         composerMode,
         toolId: toolUsed,
         isStreaming: true,
-        isArena: true,
+        isArena: isArenaTurn,
+        singleModelId: isArenaTurn ? undefined : singleModelId,
       };
 
       let targetConversationId = activeConversationId;
@@ -464,6 +535,9 @@ export function useCompareStream() {
         conversationId: targetConversationId,
         assistantMessageId: assistantMessage.id,
         fullPromptForLlm,
+        mode: responseMode,
+        modelsToRun,
+        judgeModelId: configuredJudge,
       });
     },
     [dispatch, store, streamIntoMessage],
@@ -482,6 +556,10 @@ export function useCompareStream() {
 
       const originalMsg = activeConversation.messages[msgIndex]!;
       const { selectedModel, composerMode, activeTool } = state.composer;
+      const { responseMode, singleModelId, selectedModels: arenaModels, judgeModel: configuredJudge } =
+        state.arenaConfig;
+      const isArenaTurn = responseMode === "arena";
+      const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
       const now = Date.now();
       const updatedUserMsg: GeminiMessage = {
         ...originalMsg,
@@ -497,7 +575,8 @@ export function useCompareStream() {
         composerMode,
         toolId: originalMsg.toolId ?? activeTool,
         isStreaming: true,
-        isArena: true,
+        isArena: isArenaTurn,
+        singleModelId: isArenaTurn ? undefined : singleModelId,
       };
 
       dispatch(
@@ -514,6 +593,9 @@ export function useCompareStream() {
         conversationId: activeConversation.id,
         assistantMessageId: assistantMsg.id,
         fullPromptForLlm: newContent,
+        mode: responseMode,
+        modelsToRun,
+        judgeModelId: configuredJudge,
       });
     },
     [dispatch, store, streamIntoMessage],
@@ -535,10 +617,17 @@ export function useCompareStream() {
         .find((m) => m.role === "user");
       if (!userPromptMsg) return;
 
+      const { responseMode, singleModelId, selectedModels: arenaModels, judgeModel: configuredJudge } =
+        state.arenaConfig;
+      const isArenaTurn = responseMode === "arena";
+      const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
+
       dispatch(
         resetAssistantMessageForRegenerate({
           conversationId: activeConversation.id,
           messageId: assistantMessageId,
+          isArena: isArenaTurn,
+          singleModelId: isArenaTurn ? undefined : singleModelId,
         }),
       );
 
@@ -547,6 +636,9 @@ export function useCompareStream() {
         conversationId: activeConversation.id,
         assistantMessageId,
         fullPromptForLlm: userPromptMsg.content,
+        mode: responseMode,
+        modelsToRun,
+        judgeModelId: configuredJudge,
       });
     },
     [dispatch, store, streamIntoMessage],

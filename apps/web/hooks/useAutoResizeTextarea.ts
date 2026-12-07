@@ -1,54 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 
-/**
- * Measures textarea height on `requestAnimationFrame` without layout thrashing
- * and cancels any pending animation frame when unmounting.
- */
+const MIN_TEXTAREA_HEIGHT_PX = 32;
+const MAX_TEXTAREA_HEIGHT_PX = 184;
+
 export function useAutoResizeTextarea(value: string) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const rafRef = useRef<number | null>(null);
-  const [isMultiline, setIsMultiline] = useState(false);
 
-  const cancelPendingMeasure = useCallback(() => {
-    if (rafRef.current !== null) {
-      window.cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    }
+  const syncHeight = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+
+    el.style.height = `${MIN_TEXTAREA_HEIGHT_PX}px`;
+    const scrollH = el.scrollHeight;
+    const nextHeight = Math.min(
+      Math.max(scrollH, MIN_TEXTAREA_HEIGHT_PX),
+      MAX_TEXTAREA_HEIGHT_PX,
+    );
+    el.style.height = `${nextHeight}px`;
   }, []);
 
-  const scheduleMeasure = useCallback(
-    (nextValue: string) => {
-      cancelPendingMeasure();
-      if (!nextValue) {
-        setIsMultiline(false);
+  useLayoutEffect(() => {
+    syncHeight();
+  }, [value, syncHeight]);
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+
+    let lastWidth = el.clientWidth;
+    const observer = new ResizeObserver((entries) => {
+      const nextWidth = entries[0]?.contentRect.width ?? el.clientWidth;
+      if (Math.abs(nextWidth - lastWidth) > 1) {
+        lastWidth = nextWidth;
+        syncHeight();
       }
+    });
 
-      rafRef.current = window.requestAnimationFrame(() => {
-        rafRef.current = null;
-        const el = textareaRef.current;
-        if (!el) return;
-        el.style.height = "0px";
-        const scrollH = el.scrollHeight;
-        el.style.height = `${Math.min(Math.max(scrollH, 28), 184)}px`;
-        const threshold = window.innerWidth <= 768 ? 50 : 38;
-        setIsMultiline(
-          Boolean(nextValue) && (/\n/.test(nextValue) || scrollH > threshold),
-        );
-      });
-    },
-    [cancelPendingMeasure],
-  );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [syncHeight]);
 
-  useEffect(() => {
-    if (!value && textareaRef.current) {
-      textareaRef.current.style.height = "";
-      setIsMultiline(false);
-    }
-  }, [value]);
-
-  useEffect(() => cancelPendingMeasure, [cancelPendingMeasure]);
-
-  return { textareaRef, isMultiline, scheduleMeasure };
+  return { textareaRef };
 }

@@ -93,6 +93,38 @@ describe("API routes", () => {
     }
   });
 
+  it("streams a single model without blind judge evaluation when 1 model is provided", async () => {
+    const previousMock = process.env.MOCK_STREAM;
+    process.env.MOCK_STREAM = "true";
+
+    try {
+      const response = await app.fetch(
+        new Request("http://localhost/api/compare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "Explain SSE in single chat mode",
+            models: ["google/gemini-2.5-flash-lite"],
+          }),
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain("event: model_delta");
+      expect(body.match(/event: model_done/g)).toHaveLength(1);
+      expect(body).not.toContain("event: judge_start");
+      expect(body).not.toContain("event: judge_result");
+      expect(body).toContain("event: done");
+    } finally {
+      if (previousMock === undefined) {
+        delete process.env.MOCK_STREAM;
+      } else {
+        process.env.MOCK_STREAM = previousMock;
+      }
+    }
+  });
+
   it("rejects empty prompts on /api/compare", async () => {
     const response = await app.fetch(
       new Request("http://localhost/api/compare", {

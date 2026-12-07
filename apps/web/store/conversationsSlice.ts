@@ -177,7 +177,12 @@ const conversationsSlice = createSlice({
     },
     resetAssistantMessageForRegenerate(
       state,
-      action: PayloadAction<{ conversationId: string; messageId: string }>,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        isArena?: boolean;
+        singleModelId?: string;
+      }>,
     ) {
       const msg = findMessage(
         state,
@@ -189,6 +194,10 @@ const conversationsSlice = createSlice({
       msg.isStreaming = true;
       msg.feedback = null;
       msg.arenaSnapshot = undefined;
+      if (action.payload.isArena !== undefined) {
+        msg.isArena = action.payload.isArena;
+      }
+      msg.singleModelId = action.payload.singleModelId;
     },
     saveArenaTurnSnapshot(
       state,

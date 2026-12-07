@@ -164,6 +164,11 @@ async function* mockCompareStream(params: {
     yield* drainEventQueue({ queue, isDone: () => active === 0, signal });
     if (signal.aborted) return;
 
+    if (models.length <= 1) {
+      yield sse({ event: "done", data: {} });
+      return;
+    }
+
     const shuffled = fisherYatesShuffle(completed);
     yield sse({ event: "judge_start", data: { judgeModel } });
 
@@ -313,12 +318,19 @@ export const compareRoute = new Elysia({ prefix: "/compare" }).post(
           if (streamController.signal.aborted) return;
 
           if (succeeded.length === 0) {
-            yield sse({
-              event: "judge_error",
-              data: {
-                error: "All candidate models failed to generate a response.",
-              },
-            });
+            if (models.length > 1) {
+              yield sse({
+                event: "judge_error",
+                data: {
+                  error: "All candidate models failed to generate a response.",
+                },
+              });
+            }
+            yield sse({ event: "done", data: {} });
+            return;
+          }
+
+          if (models.length <= 1) {
             yield sse({ event: "done", data: {} });
             return;
           }
@@ -367,7 +379,7 @@ export const compareRoute = new Elysia({ prefix: "/compare" }).post(
     body: t.Object({
       prompt: t.String({ minLength: 1 }),
       models: t.Optional(
-        t.Array(t.String({ minLength: 1 }), { minItems: 3, maxItems: 3 }),
+        t.Array(t.String({ minLength: 1 }), { minItems: 1, maxItems: 3 }),
       ),
       judgeModel: t.Optional(t.String({ minLength: 1 })),
     }),
