@@ -125,8 +125,8 @@ describe("API routes", () => {
     }
   });
 
-  it("rejects empty prompts on /api/compare", async () => {
-    const response = await app.fetch(
+  it("rejects empty prompts and out-of-range model counts on /api/compare", async () => {
+    const emptyPromptResp = await app.fetch(
       new Request("http://localhost/api/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -134,6 +134,31 @@ describe("API routes", () => {
       }),
     );
 
-    expect(response.status).toBe(422);
+    expect(emptyPromptResp.status).toBe(422);
+
+    const tooManyModelsResp = await app.fetch(
+      new Request("http://localhost/api/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: "Valid prompt",
+          models: ["m1", "m2", "m3", "m4"],
+        }),
+      }),
+    );
+
+    expect(tooManyModelsResp.status).toBe(422);
+  });
+
+  it("does not grant credentialed CORS access to untrusted origins", async () => {
+    const response = await app.fetch(
+      new Request("http://localhost/api/health", {
+        headers: { Origin: "https://untrusted.example.com" },
+      }),
+    );
+
+    expect(response.headers.get("access-control-allow-origin")).not.toBe(
+      "https://untrusted.example.com",
+    );
   });
 });

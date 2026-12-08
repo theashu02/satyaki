@@ -12,20 +12,6 @@ export const DEFAULT_ARENA_MODELS = [
 
 export const DEFAULT_JUDGE_MODEL = "openrouter/free";
 
-export interface ModelDefinition {
-  id: string;
-  provider: string;
-  capabilities: readonly string[];
-}
-
-export const modelRegistry: readonly ModelDefinition[] = DEFAULT_ARENA_MODELS.map(
-  (id) => ({
-    id,
-    provider: "openrouter",
-    capabilities: ["streaming", "chat"],
-  }),
-);
-
 let cachedProvider: OpenRouterProvider | null = null;
 let cachedApiKey: string | null = null;
 

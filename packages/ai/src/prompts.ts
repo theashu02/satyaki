@@ -1,8 +1,3 @@
-export const systemPrompts = {
-  judge:
-    "Evaluate the submission against the provided criteria. Return only a response that conforms to the supplied output schema.",
-} as const;
-
 export const BLIND_JUDGE_SYSTEM_PROMPT = `You are an impartial, rigorous LLM-as-a-Judge evaluator.
 Evaluate anonymized candidate responses strictly on:
 1. Factual accuracy and correctness
