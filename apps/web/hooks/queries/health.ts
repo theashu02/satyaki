@@ -1,17 +1,15 @@
-import { queryOptions } from "@tanstack/react-query";
-import { api } from "../../lib/api";
+"use client";
+
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { getApiHealth } from "@/lib/api";
 import { queryKeys } from "./keys";
 
 export const healthQueryOptions = () =>
   queryOptions({
     queryKey: queryKeys.health,
-    queryFn: async () => {
-      const response = await api.api.health.get();
-
-      if (response.error) {
-        throw new Error(`API health request failed (${response.status})`);
-      }
-
-      return response.data;
-    },
+    queryFn: ({ signal }) => getApiHealth(signal),
   });
+
+export function useApiHealthQuery() {
+  return useQuery(healthQueryOptions());
+}

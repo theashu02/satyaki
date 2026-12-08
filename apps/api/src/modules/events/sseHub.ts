@@ -2,6 +2,13 @@ import type { SseEvent } from "@satyaki/types";
 
 const encoder = new TextEncoder();
 
+export interface SseHub {
+  subscribe: () => ReadableStream<Uint8Array>;
+  publish: (event: SseEvent) => void;
+  closeAll: () => void;
+  readonly subscriberCount: number;
+}
+
 function encodeEvent(event: SseEvent): Uint8Array {
   if (/[\r\n]/.test(event.event)) {
     throw new TypeError("SSE event names must not contain line breaks");
@@ -29,7 +36,7 @@ function encodeEvent(event: SseEvent): Uint8Array {
   return encoder.encode(fields.join("\n"));
 }
 
-export function createSseHub() {
+export function createSseHub(): SseHub {
   const subscribers = new Set<ReadableStreamDefaultController<Uint8Array>>();
 
   return {
@@ -52,8 +59,23 @@ export function createSseHub() {
     publish(event: SseEvent): void {
       const encodedEvent = encodeEvent(event);
 
-      for (const subscriber of subscribers) {
-        subscriber.enqueue(encodedEvent);
+      for (const subscriber of [...subscribers]) {
+        try {
+          subscriber.enqueue(encodedEvent);
+        } catch {
+          subscribers.delete(subscriber);
+        }
+      }
+    },
+    closeAll(): void {
+      for (const subscriber of [...subscribers]) {
+        try {
+          subscriber.close();
+        } catch {
+          // Ignore controllers already closed by client disconnect
+        } finally {
+          subscribers.delete(subscriber);
+        }
       }
     },
     get subscriberCount(): number {

@@ -88,7 +88,12 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     activeCanvasId === message.canvasArtifact?.id;
 
   return (
-    <article className="animate-gemini-enter flex items-start gap-3.5 sm:gap-4">
+    <article
+      className={cn(
+        "animate-gemini-enter mx-auto flex w-full min-w-0 items-start gap-3.5 sm:gap-4",
+        message.isArena ? "max-w-272" : "max-w-190",
+      )}
+    >
       <div className="mt-1 shrink-0">
         <GeminiSparkleIcon
           className="size-6 sm:size-6.5"
@@ -96,7 +101,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         />
       </div>
 
-      <div className={cn("min-w-0 flex-1", !message.isArena && "max-w-190")}>
+      <div className="min-w-0 flex-1">
         {!message.isArena && message.singleModelId ? (
           <div className="mb-2 flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-gemini-border/70 bg-gemini-surface px-2.5 py-0.5 text-xs font-medium text-gemini-text-muted">

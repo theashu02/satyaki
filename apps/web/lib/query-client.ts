@@ -5,7 +5,8 @@ function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 60 * 1000,
-        retry: 1,
+        retry: 2,
+        refetchOnWindowFocus: false,
       },
     },
   });

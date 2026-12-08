@@ -6,7 +6,7 @@ import {
   Check,
   Code2,
   Compass,
-  HardDrive,
+  // HardDrive,
   Image as ImageIcon,
   Plus,
   Upload,
@@ -106,13 +106,6 @@ export function UploadToolsMenu({
           >
             <Upload className="size-4 text-gemini-text-muted" />
             <span>Upload files</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={onDriveHint}
-            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-          >
-            <HardDrive className="size-4 text-gemini-text-muted" />
-            <span>Add from Drive</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
 

@@ -267,7 +267,7 @@ const STATIC_MARKDOWN_COMPONENTS: Components = {
     );
   },
   table: ({ children }) => (
-    <div className="gemini-scrollbar my-3 overflow-x-auto rounded-2xl border border-gemini-border bg-gemini-surface/40 dark:bg-gemini-surface/25">
+    <div className="gemini-scrollbar my-3 max-w-full overflow-x-auto rounded-2xl border border-gemini-border bg-gemini-surface/40 dark:bg-gemini-surface/25">
       <table className="w-full min-w-110 border-collapse text-left text-sm">
         {children}
       </table>
@@ -333,7 +333,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   );
 
   return (
-    <div className={cn("text-sm leading-relaxed text-gemini-text", className)}>
+    <div className={cn("min-w-0 max-w-full text-sm leading-relaxed text-gemini-text", className)}>
       <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components}>
         {content}
       </ReactMarkdown>

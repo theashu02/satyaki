@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createSseHub } from "./hub.js";
+import { createSseHub } from "./sseHub.js";
 
 describe("createSseHub", () => {
   it("broadcasts events and removes cancelled subscribers", async () => {
@@ -44,5 +44,15 @@ describe("createSseHub", () => {
         data: {},
       }),
     ).toThrow("SSE event IDs must not contain line breaks or null bytes");
+  });
+
+  it("closes and clears all active subscribers on closeAll", () => {
+    const hub = createSseHub();
+    const reader = hub.subscribe().getReader();
+
+    expect(hub.subscriberCount).toBe(1);
+    hub.closeAll();
+    expect(hub.subscriberCount).toBe(0);
+    reader.releaseLock();
   });
 });

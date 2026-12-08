@@ -156,7 +156,7 @@ export const ArenaModelCard = memo(function ArenaModelCard({
   return (
     <article
       className={cn(
-        "animate-gemini-podium flex flex-col overflow-hidden rounded-3xl border transition-colors",
+        "animate-gemini-podium flex min-w-0 flex-col overflow-hidden rounded-3xl border transition-colors",
         variant === "crown"
           ? "border-gemini-success/50 bg-gemini-surface shadow-gemini-elevated"
           : isFocused
@@ -311,7 +311,7 @@ export const ArenaModelCard = memo(function ArenaModelCard({
         ref={scrollBodyRef}
         onScroll={handleBodyScroll}
         className={cn(
-          "gemini-scrollbar flex-1 overflow-y-auto px-4 py-3.5",
+          "gemini-scrollbar min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3.5",
           bodyHeightClass,
         )}
       >

@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   EyeOff,
+  RefreshCw,
   Scale,
   SlidersHorizontal,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { Switch } from "@repo/ui/switch";
 import { cn } from "@repo/ui/utils";
+import { useApiHealthQuery } from "@/hooks/queries/health";
 import {
   ARENA_MODEL_OPTIONS,
   getArenaModelLabel,
@@ -128,6 +130,7 @@ export function ArenaControlsPopover() {
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
   const isStreaming = useAppSelector((state) => state.arenaStream.isStreaming);
+  const healthQuery = useApiHealthQuery();
   const [open, setOpen] = useState(false);
 
   const isSingle = responseMode === "single";
@@ -243,6 +246,45 @@ export function ArenaControlsPopover() {
               </label>
             </>
           )}
+
+          <div className="flex items-center justify-between border-t border-gemini-border/70 pt-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-gemini-text-muted">
+              <span
+                className={cn(
+                  "size-2 rounded-full",
+                  healthQuery.isError
+                    ? "bg-gemini-brand-red"
+                    : healthQuery.isPending
+                      ? "animate-pulse bg-gemini-brand-yellow"
+                      : "bg-gemini-success",
+                )}
+              />
+              <span>
+                {healthQuery.isError
+                  ? "Backend unavailable"
+                  : healthQuery.isPending
+                    ? "Checking API..."
+                    : "Backend connected"}
+              </span>
+            </span>
+
+            <Button
+              variant="ghost"
+              size="xs"
+              disabled={healthQuery.isFetching}
+              onClick={() => void healthQuery.refetch()}
+              aria-label="Refresh backend status"
+              className="h-6 rounded-full px-2 text-xs text-gemini-text-muted hover:text-gemini-text"
+            >
+              <RefreshCw
+                className={cn(
+                  "size-3",
+                  healthQuery.isFetching && "animate-spin",
+                )}
+              />
+              <span>{healthQuery.isError ? "Retry" : "Refresh"}</span>
+            </Button>
+          </div>
         </div>
       </PopoverContent>
     </Popover>
