@@ -1,16 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import type {
-  CompareEvent,
-  JudgeRanking,
-  JudgeVerdict,
-  ModelUsage,
-} from "@satyaki/types";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { deriveConversationTitle } from "@/lib/gemini/response-engine";
-import { clearAttachments, setDraft } from "@/store/composerSlice";
+import { registerStoreAbortHandler } from "@/store";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
+import { clearAttachments, setDraft } from "@/store/composerSlice";
 import {
   appendAssistantDelta,
   appendConversationTurn,
@@ -21,7 +16,6 @@ import {
   saveArenaTurnSnapshot,
 } from "@/store/conversationsSlice";
 import { selectActiveConversation, selectActiveGem } from "@/store/selectors";
-import { registerStoreAbortHandler } from "@/store";
 import {
   setActiveConversationId,
   setActiveView,
@@ -31,7 +25,6 @@ import type {
   GeminiMessage,
   GeminiToolId,
 } from "@/types/gemini";
-import { api } from "../lib/api";
 import {
   finishStream,
   flushDeltas,
@@ -44,149 +37,9 @@ import {
   startStream,
 } from "../store/arenaStreamSlice";
 import { useAppDispatch, useAppStore } from "../store/hooks";
+import { isAbortError, useCompareMutation } from "./queries/compare";
 
 const DELTA_FLUSH_INTERVAL_MS = 45;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function parseEventData(value: unknown): unknown {
-  if (typeof value !== "string") {
-    return value;
-  }
-
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return parsed;
-  } catch {
-    throw new TypeError("Compare stream event data was not valid JSON");
-  }
-}
-
-function parseUsage(value: unknown): ModelUsage {
-  if (!isRecord(value)) {
-    return { inputTokens: 0, outputTokens: 0 };
-  }
-  return {
-    inputTokens: typeof value.inputTokens === "number" ? value.inputTokens : 0,
-    outputTokens:
-      typeof value.outputTokens === "number" ? value.outputTokens : 0,
-  };
-}
-
-function parseRankings(value: unknown): JudgeRanking[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError("Judge rankings must be an array");
-  }
-  return value.map((item) => {
-    if (
-      !isRecord(item) ||
-      typeof item.modelId !== "string" ||
-      typeof item.rank !== "number" ||
-      typeof item.accuracyScore !== "number" ||
-      typeof item.clarityScore !== "number" ||
-      typeof item.rationale !== "string"
-    ) {
-      throw new TypeError("Judge ranking item is malformed");
-    }
-    return {
-      modelId: item.modelId,
-      rank: item.rank,
-      accuracyScore: item.accuracyScore,
-      clarityScore: item.clarityScore,
-      rationale: item.rationale,
-    };
-  });
-}
-
-function parseCompareEvent(value: unknown): CompareEvent {
-  if (!isRecord(value) || typeof value.event !== "string") {
-    throw new TypeError("Compare stream returned an invalid event");
-  }
-
-  const data = parseEventData(value.data);
-
-  if (value.event === "done") {
-    return { event: "done", data: {} };
-  }
-
-  if (!isRecord(data)) {
-    throw new TypeError(
-      `Compare stream event "${value.event}" has invalid data`,
-    );
-  }
-
-  if (
-    value.event === "model_delta" &&
-    typeof data.modelId === "string" &&
-    typeof data.delta === "string"
-  ) {
-    return {
-      event: "model_delta",
-      data: { modelId: data.modelId, delta: data.delta },
-    };
-  }
-
-  if (
-    value.event === "model_done" &&
-    typeof data.modelId === "string" &&
-    typeof data.totalMs === "number"
-  ) {
-    return {
-      event: "model_done",
-      data: {
-        modelId: data.modelId,
-        ttftMs: typeof data.ttftMs === "number" ? data.ttftMs : data.totalMs,
-        totalMs: data.totalMs,
-        usage: parseUsage(data.usage),
-      },
-    };
-  }
-
-  if (
-    value.event === "model_error" &&
-    typeof data.modelId === "string" &&
-    typeof data.error === "string"
-  ) {
-    return {
-      event: "model_error",
-      data: { modelId: data.modelId, error: data.error },
-    };
-  }
-
-  if (value.event === "judge_start" && typeof data.judgeModel === "string") {
-    return { event: "judge_start", data: { judgeModel: data.judgeModel } };
-  }
-
-  if (
-    value.event === "judge_result" &&
-    typeof data.judgeModel === "string" &&
-    typeof data.winnerModel === "string" &&
-    typeof data.summary === "string"
-  ) {
-    const verdict: JudgeVerdict = {
-      judgeModel: data.judgeModel,
-      winnerModel: data.winnerModel,
-      summary: data.summary,
-      rankings: parseRankings(data.rankings),
-    };
-    return { event: "judge_result", data: verdict };
-  }
-
-  if (value.event === "judge_error" && typeof data.error === "string") {
-    return { event: "judge_error", data: { error: data.error } };
-  }
-
-  throw new TypeError(
-    `Unsupported or malformed compare event "${value.event}"`,
-  );
-}
-
-function isAbortError(error: unknown, signal: AbortSignal): boolean {
-  if (signal.aborted) return true;
-  return error instanceof DOMException && error.name === "AbortError";
-}
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The compare request failed";
@@ -196,6 +49,12 @@ export function useCompareStream() {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const controllerRef = useRef<AbortController | null>(null);
+  const {
+    mutateAsync: runCompareMutation,
+    isPending: isComparePending,
+    error: compareError,
+    reset: resetCompareMutation,
+  } = useCompareMutation();
 
   const stop = useCallback(() => {
     controllerRef.current?.abort();
@@ -302,68 +161,64 @@ export function useCompareStream() {
       );
 
       try {
-        const response = await api.api.compare.post(
-          {
+        await runCompareMutation({
+          conversationId,
+          assistantMessageId,
+          mode,
+          payload: {
             prompt: fullPromptForLlm,
             models: [...modelsToRun],
             judgeModel: mode === "arena" ? judgeModelId : undefined,
           },
-          { fetch: { signal: controller.signal } },
-        );
+          signal: controller.signal,
+          onEvent: (event) => {
+            if (controller.signal.aborted) return;
 
-        if (response.error) {
-          throw new Error(`Compare request failed (${response.status})`);
-        }
-
-        for await (const rawEvent of response.data) {
-          if (controller.signal.aborted) break;
-
-          const event = parseCompareEvent(rawEvent);
-
-          switch (event.event) {
-            case "model_delta": {
-              const { modelId, delta } = event.data;
-              if (!firstTokenModels.has(modelId)) {
-                firstTokenModels.add(modelId);
-                dispatch(
-                  setModelFirstToken({
-                    modelId,
-                    ttftMs: performance.now() - startedAt,
-                  }),
-                );
+            switch (event.event) {
+              case "model_delta": {
+                const { modelId, delta } = event.data;
+                if (!firstTokenModels.has(modelId)) {
+                  firstTokenModels.add(modelId);
+                  dispatch(
+                    setModelFirstToken({
+                      modelId,
+                      ttftMs: performance.now() - startedAt,
+                    }),
+                  );
+                }
+                pendingDeltas[modelId] = (pendingDeltas[modelId] ?? "") + delta;
+                break;
               }
-              pendingDeltas[modelId] = (pendingDeltas[modelId] ?? "") + delta;
-              break;
-            }
-            case "model_done": {
-              const { modelId, ttftMs, totalMs, usage } = event.data;
-              settledModels.add(modelId);
-              flushSingleModel(modelId);
-              dispatch(setModelDone({ modelId, ttftMs, totalMs, usage }));
-              break;
-            }
-            case "model_error":
-              settledModels.add(event.data.modelId);
-              flushSingleModel(event.data.modelId);
-              if (mode === "single" && event.data.modelId === singleModelKey) {
-                singleErrorMessage = event.data.error;
+              case "model_done": {
+                const { modelId, ttftMs, totalMs, usage } = event.data;
+                settledModels.add(modelId);
+                flushSingleModel(modelId);
+                dispatch(setModelDone({ modelId, ttftMs, totalMs, usage }));
+                break;
               }
-              dispatch(setModelError(event.data));
-              break;
-            case "judge_start":
-              dispatch(setJudgeEvaluating());
-              break;
-            case "judge_result":
-              dispatch(setJudgeVerdict(event.data));
-              break;
-            case "judge_error":
-              dispatch(setJudgeError(event.data.error));
-              break;
-            case "done":
-              dispatch(finishStream());
-              break;
-          }
-        }
+              case "model_error":
+                settledModels.add(event.data.modelId);
+                flushSingleModel(event.data.modelId);
+                if (mode === "single" && event.data.modelId === singleModelKey) {
+                  singleErrorMessage = event.data.error;
+                }
+                dispatch(setModelError(event.data));
+                break;
+              case "judge_start":
+                dispatch(setJudgeEvaluating());
+                break;
+              case "judge_result":
+                dispatch(setJudgeVerdict(event.data));
+                break;
+              case "judge_error":
+                dispatch(setJudgeError(event.data.error));
+                break;
+              case "done":
+                dispatch(finishStream());
+                break;
+            }
+          },
+        });
       } catch (error) {
         if (!isAbortError(error, controller.signal)) {
           const message = getErrorMessage(error);
@@ -437,7 +292,7 @@ export function useCompareStream() {
         }
       }
     },
-    [dispatch, store],
+    [dispatch, runCompareMutation, store],
   );
 
   const sendPrompt = useCallback(
@@ -445,8 +300,12 @@ export function useCompareStream() {
       const state = store.getState();
       const { selectedModel, composerMode, activeTool, draft, attachments } =
         state.composer;
-      const { responseMode, singleModelId, selectedModels: arenaModels, judgeModel: configuredJudge } =
-        state.arenaConfig;
+      const {
+        responseMode,
+        singleModelId,
+        selectedModels: arenaModels,
+        judgeModel: configuredJudge,
+      } = state.arenaConfig;
       const { activeConversationId, isTemporaryMode, activeGemId } =
         state.workspaceUi;
       const activeGem = selectActiveGem(state);
@@ -556,8 +415,12 @@ export function useCompareStream() {
 
       const originalMsg = activeConversation.messages[msgIndex]!;
       const { selectedModel, composerMode, activeTool } = state.composer;
-      const { responseMode, singleModelId, selectedModels: arenaModels, judgeModel: configuredJudge } =
-        state.arenaConfig;
+      const {
+        responseMode,
+        singleModelId,
+        selectedModels: arenaModels,
+        judgeModel: configuredJudge,
+      } = state.arenaConfig;
       const isArenaTurn = responseMode === "arena";
       const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
       const now = Date.now();
@@ -617,8 +480,12 @@ export function useCompareStream() {
         .find((m) => m.role === "user");
       if (!userPromptMsg) return;
 
-      const { responseMode, singleModelId, selectedModels: arenaModels, judgeModel: configuredJudge } =
-        state.arenaConfig;
+      const {
+        responseMode,
+        singleModelId,
+        selectedModels: arenaModels,
+        judgeModel: configuredJudge,
+      } = state.arenaConfig;
       const isArenaTurn = responseMode === "arena";
       const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
 
@@ -649,5 +516,8 @@ export function useCompareStream() {
     stop,
     editUserMessage,
     regenerateAssistantMessage,
+    isPending: isComparePending,
+    error: compareError,
+    reset: resetCompareMutation,
   };
 }

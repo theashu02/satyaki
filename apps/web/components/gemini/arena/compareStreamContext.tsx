@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useCompareStream } from "@/hooks/useCompareStream";
 import type { GeminiToolId } from "@/types/gemini";
 
@@ -22,15 +22,18 @@ export function CompareStreamProvider({ children }: { children: ReactNode }) {
   const { sendPrompt, stop, editUserMessage, regenerateAssistantMessage } =
     useCompareStream();
 
+  const value = useMemo(
+    () => ({
+      sendPrompt,
+      stop,
+      editUserMessage,
+      regenerateAssistantMessage,
+    }),
+    [sendPrompt, stop, editUserMessage, regenerateAssistantMessage],
+  );
+
   return (
-    <CompareStreamContext.Provider
-      value={{
-        sendPrompt,
-        stop,
-        editUserMessage,
-        regenerateAssistantMessage,
-      }}
-    >
+    <CompareStreamContext.Provider value={value}>
       {children}
     </CompareStreamContext.Provider>
   );
