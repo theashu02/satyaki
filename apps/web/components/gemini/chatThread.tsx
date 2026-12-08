@@ -4,7 +4,6 @@ import { memo, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { shallowEqual } from "react-redux";
 import { Button } from "@repo/ui/button";
-import { cn } from "@repo/ui/utils";
 import { useAppSelector } from "@/store/hooks";
 import {
   selectActiveConversation,
@@ -37,9 +36,6 @@ export function ChatThread() {
   );
   const judgeStatus = useAppSelector(
     (state) => state.arenaStream.judge.status,
-  );
-  const hasArenaTurn = useAppSelector((state) =>
-    Boolean(selectActiveConversation(state)?.messages.some((m) => m.isArena)),
   );
   const lastContentLength = useAppSelector((state) => {
     const conv = selectActiveConversation(state);
@@ -85,14 +81,9 @@ export function ChatThread() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="gemini-scrollbar h-full overflow-y-auto px-4 pb-8 pt-4 sm:px-6"
+        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-8 pt-4 sm:px-6"
       >
-        <div
-          className={cn(
-            "mx-auto space-y-7",
-            hasArenaTurn ? "max-w-272" : "max-w-190",
-          )}
-        >
+        <div className="w-full space-y-7">
           {messageIds.map((messageId) => (
             <ChatMessageRow key={messageId} messageId={messageId} />
           ))}

@@ -129,7 +129,7 @@ export function ArenaTurnView({
       : undefined;
 
   return (
-    <div className="space-y-3.5">
+    <div className="w-full min-w-0 space-y-3.5">
       <ArenaTelemetryRail
         slots={slots}
         isLive={isLive}

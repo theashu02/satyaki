@@ -38,7 +38,7 @@ export const UserMessageRow = memo(function UserMessageRow({
     };
 
     return (
-      <div className="flex justify-end">
+      <div className="mx-auto flex w-full max-w-190 justify-end">
         <form
           onSubmit={handleSubmit}
           className="w-full max-w-[85%] space-y-2 rounded-3xl border border-gemini-border bg-gemini-surface p-3 sm:max-w-[75%]"
@@ -77,7 +77,7 @@ export const UserMessageRow = memo(function UserMessageRow({
   }
 
   return (
-    <div className="group flex flex-col items-end gap-1.5">
+    <div className="group mx-auto flex w-full max-w-190 flex-col items-end gap-1.5">
       {message.attachments?.length ? (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[72%]">
           {message.attachments.map((file) => (
