@@ -7,7 +7,7 @@ import {
 import {
   rewriteResponseContent,
   type ResponseRewriteStyle,
-} from "@/lib/gemini/response-engine";
+} from "@/lib/gemini/textTransform";
 import type { ImageStreamEvent } from "@satyaki/types";
 import type {
   ArenaTurnSnapshot,

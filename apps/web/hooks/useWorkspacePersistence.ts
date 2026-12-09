@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { scheduleIdleTask } from "@/lib/gemini/asyncUtils";
 import {
   loadPersistedWorkspace,
@@ -16,6 +16,11 @@ import {
   selectSettings,
   selectWorkspaceHydrated,
 } from "@/store/selectors";
+import type {
+  GeminiConversation,
+  GeminiGem,
+  GeminiSettings,
+} from "@/types/gemini";
 
 export function useWorkspacePersistence(): void {
   const dispatch = useAppDispatch();
@@ -27,6 +32,10 @@ export function useWorkspacePersistence(): void {
     (state) => state.composer.isStreaming || state.arenaStream.isStreaming,
   );
 
+  const savedConversationsRef = useRef<GeminiConversation[] | null>(null);
+  const savedGemsRef = useRef<GeminiGem[] | null>(null);
+  const savedSettingsRef = useRef<GeminiSettings | null>(null);
+
   useEffect(() => {
     return scheduleIdleTask(() => {
       dispatch(hydrateWorkspaceData(loadPersistedWorkspace()));
@@ -34,7 +43,15 @@ export function useWorkspacePersistence(): void {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!hydrated || isStreaming) return;
+    if (!hydrated) return;
+    if (savedConversationsRef.current === null) {
+      savedConversationsRef.current = conversations;
+      return;
+    }
+    if (isStreaming || conversations === savedConversationsRef.current) {
+      return;
+    }
+
     let cancelIdle: (() => void) | null = null;
     const timerId = window.setTimeout(() => {
       cancelIdle = scheduleIdleTask(() => {
@@ -42,6 +59,7 @@ export function useWorkspacePersistence(): void {
           STORAGE_KEYS.conversations,
           serializeConversationsForStorage(conversations),
         );
+        savedConversationsRef.current = conversations;
       });
     }, 220);
 
@@ -53,15 +71,29 @@ export function useWorkspacePersistence(): void {
 
   useEffect(() => {
     if (!hydrated) return;
+    if (savedGemsRef.current === null) {
+      savedGemsRef.current = gems;
+      return;
+    }
+    if (gems === savedGemsRef.current) return;
+
     return scheduleIdleTask(() => {
       writeStoredJson(STORAGE_KEYS.gems, gems);
+      savedGemsRef.current = gems;
     });
   }, [gems, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
+    if (savedSettingsRef.current === null) {
+      savedSettingsRef.current = settings;
+      return;
+    }
+    if (settings === savedSettingsRef.current) return;
+
     return scheduleIdleTask(() => {
       writeStoredJson(STORAGE_KEYS.settings, settings);
+      savedSettingsRef.current = settings;
     });
   }, [settings, hydrated]);
 }

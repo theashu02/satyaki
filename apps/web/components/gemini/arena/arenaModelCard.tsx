@@ -19,22 +19,13 @@ import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { pinResponse } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  selectModelStream,
-  type JudgeStatus,
-  type ModelStream,
-} from "@/store/arenaStreamSlice";
+import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import type { JudgeRanking } from "@satyaki/types";
 import { cn } from "@repo/ui/utils";
 import { MarkdownContent } from "@/components/arena/MarkdownContent";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
-import {
-  IDLE_MODEL_STREAM,
-  formatMsToSeconds,
-  getSlotLetter,
-  getSlotTone,
-  isContenderIdentityHidden,
-} from "./arenaTypes";
+import { formatMsToSeconds, getSlotLetter } from "./arenaTypes";
+import { useArenaContenderState } from "./useArenaContenderState";
 
 export type ArenaCardVariant = "grid" | "crown" | "spotlight";
 
@@ -72,15 +63,6 @@ export const ArenaModelCard = memo(function ArenaModelCard({
   const { copied, copyText } = useClipboardCopy(1600);
   const [expanded, setExpanded] = useState(false);
 
-  // Per-card selector isolation: subscribes strictly to this model's stream entry when live
-  const liveStream = useAppSelector((state) =>
-    isLive ? selectModelStream(modelId)(state) : undefined,
-  );
-  const liveBlindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const pinnedResponseId = useAppSelector(
-    (state) => state.arenaConfig.pinnedResponseId,
-  );
-  const liveJudgeStatus = useAppSelector((state) => state.arenaStream.judge.status);
   const liveRanking = useAppSelector((state) =>
     isLive
       ? state.arenaStream.judge.verdict?.rankings.find(
@@ -88,19 +70,31 @@ export const ArenaModelCard = memo(function ArenaModelCard({
         )
       : undefined,
   );
+  const pinnedResponseId = useAppSelector(
+    (state) => state.arenaConfig.pinnedResponseId,
+  );
 
-  const stream =
-    (isLive ? liveStream : snapshotStream) ?? IDLE_MODEL_STREAM;
-  const blindMode = isLive ? liveBlindMode : (snapshotBlindMode ?? false);
-  const judgeStatus = isLive ? liveJudgeStatus : (snapshotJudgeStatus ?? "idle");
   const ranking = isLive ? liveRanking : snapshotRanking;
+  const {
+    stream,
+    blindMode,
+    judgeStatus,
+    hideIdentity,
+    displayName,
+    tone,
+    isWinner,
+  } = useArenaContenderState({
+    modelId,
+    slotIndex,
+    blindLabel,
+    rank: ranking?.rank ?? null,
+    isLive,
+    snapshotStream,
+    snapshotBlindMode,
+    snapshotJudgeStatus,
+  });
 
-  const hideIdentity = isContenderIdentityHidden(blindMode, judgeStatus);
-  const realModelName = getArenaModelLabel(modelId);
-  const displayName = hideIdentity ? blindLabel : realModelName;
-  const isWinner = ranking?.rank === 1;
   const isPinned = pinnedResponseId === modelId;
-  const tone = getSlotTone(slotIndex);
 
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);

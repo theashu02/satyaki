@@ -50,11 +50,28 @@ export function ChatThread() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
   const rafScrollRef = useRef<number | null>(null);
+  const autoScrollRafRef = useRef<number | null>(null);
+  const stickToBottomRef = useRef(true);
+  const prevMessageCountRef = useRef(messageIds.length);
   const [showScrollDown, setShowScrollDown] = useState(false);
 
   useEffect(() => {
-    bottomAnchorRef.current?.scrollIntoView({
-      behavior: isStreaming ? "auto" : "smooth",
+    const addedMessages = messageIds.length > prevMessageCountRef.current;
+    prevMessageCountRef.current = messageIds.length;
+    if (addedMessages) {
+      stickToBottomRef.current = true;
+    }
+
+    if (!stickToBottomRef.current) return;
+
+    if (autoScrollRafRef.current !== null) {
+      window.cancelAnimationFrame(autoScrollRafRef.current);
+    }
+    autoScrollRafRef.current = window.requestAnimationFrame(() => {
+      autoScrollRafRef.current = null;
+      bottomAnchorRef.current?.scrollIntoView({
+        behavior: isStreaming ? "auto" : "smooth",
+      });
     });
   }, [isStreaming, judgeStatus, messageIds.length, lastContentLength]);
 
@@ -63,6 +80,10 @@ export function ChatThread() {
       if (rafScrollRef.current !== null) {
         window.cancelAnimationFrame(rafScrollRef.current);
         rafScrollRef.current = null;
+      }
+      if (autoScrollRafRef.current !== null) {
+        window.cancelAnimationFrame(autoScrollRafRef.current);
+        autoScrollRafRef.current = null;
       }
     };
   }, []);
@@ -75,7 +96,9 @@ export function ChatThread() {
       if (!el) return;
       const distanceFromBottom =
         el.scrollHeight - el.scrollTop - el.clientHeight;
-      setShowScrollDown(distanceFromBottom > 140);
+      const isFarFromBottom = distanceFromBottom > 140;
+      stickToBottomRef.current = !isFarFromBottom;
+      setShowScrollDown(isFarFromBottom);
     });
   };
 
@@ -84,26 +107,24 @@ export function ChatThread() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-8 pt-4 sm:px-6"
+        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 py-4 sm:px-6"
       >
-        <div className="w-full space-y-7">
+        <div className="w-full space-y-5">
           {messageIds.map((messageId) => (
             <ChatMessageRow key={messageId} messageId={messageId} />
           ))}
-          <div ref={bottomAnchorRef} className="h-2" />
+          <div ref={bottomAnchorRef} className="h-1" />
         </div>
       </div>
 
       {showScrollDown ? (
         <Button
-          type="button"
           variant="outline"
           size="icon"
           onClick={() =>
             bottomAnchorRef.current?.scrollIntoView({ behavior: "smooth" })
           }
-          aria-label="Scroll to bottom"
-          className="absolute bottom-4 left-1/2 size-9 -translate-x-1/2 rounded-full border-gemini-border bg-gemini-surface-elevated text-gemini-text shadow-md hover:scale-105"
+          className="absolute bottom-4 left-1/2 size-9 -translate-x-1/2 rounded-full border-gemini-border bg-gemini-surface-elevated text-gemini-text shadow-xl"
         >
           <ArrowDown className="size-4" />
         </Button>

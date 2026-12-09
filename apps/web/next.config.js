@@ -1,8 +1,14 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  reactStrictMode: true,
+  poweredByHeader: false,
   transpilePackages: ["@repo/ui"],
+  experimental: {
+    optimizePackageImports: ["lucide-react", "@base-ui/react"],
+  },
   images: {
     dangerouslyAllowLocalIP: true,
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "http",

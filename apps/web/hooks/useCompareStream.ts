@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { CLOUDFLARE_FLUX_MODEL_ID } from "@/lib/arena/constants";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
-import { deriveConversationTitle } from "@/lib/gemini/response-engine";
+import { deriveConversationTitle } from "@/lib/gemini/textTransform";
 import { registerStoreAbortHandler } from "@/store";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
 import { setResponseMode } from "@/store/arenaConfigSlice";
@@ -29,11 +28,8 @@ import {
   setActiveView,
 } from "@/store/workspaceUiSlice";
 import type {
-  GeminiComposerMode,
   GeminiConversation,
-  GeminiGeneratedImage,
   GeminiMessage,
-  GeminiModelId,
   GeminiToolId,
 } from "@/types/gemini";
 import {
@@ -48,77 +44,18 @@ import {
   startStream,
 } from "../store/arenaStreamSlice";
 import { useAppDispatch, useAppStore } from "../store/hooks";
+import {
+  buildPendingAssistantMessage,
+  buildPromptWithContext,
+  createPendingImageState,
+  getStreamErrorMessage,
+  resolveTurnTarget,
+  selectArenaWinningContent,
+} from "./compareStreamHelpers";
 import { isAbortError, useCompareMutation } from "./queries/compare";
 import { useImageGenerateMutation } from "./queries/images";
 
 const DELTA_FLUSH_INTERVAL_MS = 45;
-
-function getErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "The compare request failed";
-}
-
-function createPendingImageState(
-  id: string,
-  originalPrompt: string,
-): GeminiGeneratedImage {
-  return {
-    id,
-    originalPrompt,
-    refinedPrompt: null,
-    stage: "refining",
-    imageUrl: null,
-    key: null,
-    error: null,
-  };
-}
-
-function resolveTurnTarget(params: {
-  isImageTurn: boolean;
-  responseMode: ResponseMode;
-  singleModelId: string;
-  arenaModels: readonly string[];
-}): {
-  isArenaTurn: boolean;
-  modelsToRun: string[];
-  singleModelId: string | undefined;
-} {
-  const { isImageTurn, responseMode, singleModelId, arenaModels } = params;
-  const isArenaTurn = !isImageTurn && responseMode === "arena";
-  const resolvedSingle = isImageTurn ? CLOUDFLARE_FLUX_MODEL_ID : singleModelId;
-  return {
-    isArenaTurn,
-    modelsToRun: isArenaTurn ? [...arenaModels] : [resolvedSingle],
-    singleModelId: isArenaTurn ? undefined : resolvedSingle,
-  };
-}
-
-function buildPendingAssistantMessage(params: {
-  id: string;
-  prompt: string;
-  createdAt: number;
-  selectedModel: GeminiModelId;
-  composerMode: GeminiComposerMode;
-  toolId: GeminiToolId | null;
-  isImageTurn: boolean;
-  isArenaTurn: boolean;
-  singleModelId: string | undefined;
-}): GeminiMessage {
-  return {
-    id: params.id,
-    role: "assistant",
-    content: "",
-    createdAt: params.createdAt,
-    modelId: params.selectedModel,
-    composerMode: params.composerMode,
-    toolId: params.toolId,
-    isStreaming: true,
-    isArena: params.isArenaTurn,
-    singleModelId: params.singleModelId,
-    generatedImage: params.isImageTurn
-      ? createPendingImageState(params.id, params.prompt)
-      : undefined,
-  };
-}
 
 export function useCompareStream() {
   const dispatch = useAppDispatch();
@@ -303,7 +240,7 @@ export function useCompareStream() {
         });
       } catch (error) {
         if (!isAbortError(error, controller.signal)) {
-          const message = getErrorMessage(error);
+          const message = getStreamErrorMessage(error);
           flushPendingAll();
           if (mode === "single") {
             singleErrorMessage = message;
@@ -328,13 +265,10 @@ export function useCompareStream() {
           if (mode === "arena") {
             const latestState = store.getState();
             const arenaState = latestState.arenaStream;
-            const winnerId = arenaState.judge.verdict?.winnerModel;
-            const winningContent =
-              (winnerId ? arenaState.byModel[winnerId]?.text : undefined) ||
-              modelsToRun
-                .map((id) => arenaState.byModel[id]?.text)
-                .find((text) => Boolean(text && text.trim())) ||
-              "Stream stopped before a response completed.";
+            const winningContent = selectArenaWinningContent(
+              modelsToRun,
+              arenaState,
+            );
 
             const arenaModels: [string, string, string] = [
               modelsToRun[0] ?? "",
@@ -431,7 +365,7 @@ export function useCompareStream() {
             setAssistantImageError({
               conversationId,
               messageId: assistantMessageId,
-              message: getErrorMessage(error),
+              message: getStreamErrorMessage(error),
               onlyIfPending: true,
             }),
           );
@@ -561,16 +495,12 @@ export function useCompareStream() {
         return;
       }
 
-      const customInstructions =
-        state.conversations.settings.customInstructions.trim();
-      const fullPromptForLlm = [
-        activeGem ? `[Persona: ${activeGem.name}] ${activeGem.instruction}` : "",
-        customInstructions ? `[User instructions]: ${customInstructions}` : "",
-        toolUsed ? `[Preferred tool focus: ${toolUsed}]` : "",
+      const fullPromptForLlm = buildPromptWithContext({
         userContent,
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+        activeGem,
+        customInstructions: state.conversations.settings.customInstructions,
+        toolUsed,
+      });
 
       await streamIntoMessage({
         prompt: userContent,

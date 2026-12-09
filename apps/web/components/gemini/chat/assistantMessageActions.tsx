@@ -24,7 +24,7 @@ import {
 import { cn } from "@repo/ui/utils";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
-import type { ResponseRewriteStyle } from "@/lib/gemini/response-engine";
+import type { ResponseRewriteStyle } from "@/lib/gemini/textTransform";
 import {
   rewriteAssistantMessageContent,
   toggleMessageFeedback,
@@ -48,7 +48,6 @@ interface AssistantMessageActionsProps {
   content: string;
   feedback: "up" | "down" | null | undefined;
   isArena: boolean;
-  isImageMessage: boolean;
   onRedo: () => void;
   onOpenCanvas: (code: string, language: string) => void;
 }
@@ -59,7 +58,6 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
   content,
   feedback,
   isArena,
-  isImageMessage,
   onRedo,
   onOpenCanvas,
 }: AssistantMessageActionsProps) {
@@ -79,12 +77,7 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
   };
 
   return (
-    <div
-      className={cn(
-        "mt-2.5 flex items-center gap-0.5 text-gemini-text-muted",
-        isImageMessage && "mx-auto w-full max-w-lg",
-      )}
-    >
+    <div className="mt-2.5 flex items-center gap-0.5 text-gemini-text-muted">
       <TooltipIconButton
         tooltip="Good response"
         size="icon-sm"

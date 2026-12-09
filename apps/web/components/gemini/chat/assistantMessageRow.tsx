@@ -1,9 +1,11 @@
 "use client";
 
 import { memo, useCallback, useState } from "react";
+import dynamic from "next/dynamic";
 import { ChevronDown, Code2 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -13,13 +15,60 @@ import {
   openCodeInCanvasThunk,
 } from "@/store/workspaceThunks";
 import { openCanvasArtifact } from "@/store/workspaceUiSlice";
-import { MarkdownContent } from "@/components/arena/MarkdownContent";
-import { ImageGenerationCard } from "@/components/images/imageGenerationCard";
-import { ArenaTurnView } from "../arena/arenaTurnView";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { AssistantMessageActions } from "./assistantMessageActions";
-import { GeneratedVisualCard } from "./generatedVisualCard";
+import { LumaVeilLoader } from "@/components/images/lumaVeilLoader";
+
+const MarkdownContent = dynamic(
+  () =>
+    import("@/components/arena/MarkdownContent").then(
+      (mod) => mod.MarkdownContent,
+    ),
+  {
+    loading: () => (
+      <div className="space-y-2 py-1">
+        <Skeleton className="h-4 w-3/4 rounded" />
+        <Skeleton className="h-4 w-1/2 rounded" />
+      </div>
+    ),
+  },
+);
+
+const ImageGenerationCard = dynamic(
+  () =>
+    import("@/components/images/imageGenerationCard").then(
+      (mod) => mod.ImageGenerationCard,
+    ),
+  {
+    loading: () => (
+      <LumaVeilLoader
+        phase="loading"
+        className="aspect-square w-full max-w-md"
+      />
+    ),
+  },
+);
+
+const ArenaTurnView = dynamic(
+  () => import("../arena/arenaTurnView").then((mod) => mod.ArenaTurnView),
+  {
+    loading: () => (
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+      </div>
+    ),
+  },
+);
+
+const GeneratedVisualCard = dynamic(
+  () => import("./generatedVisualCard").then((mod) => mod.GeneratedVisualCard),
+  {
+    loading: () => <Skeleton className="h-56 w-full max-w-lg rounded-2xl" />,
+  },
+);
 
 export const AssistantMessageRow = memo(function AssistantMessageRow({
   messageId,
@@ -86,24 +135,21 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         message.isArena ? "max-w-272" : "max-w-190",
       )}
     >
-      {!isImageMessage ? (
-        <div className="mt-1 shrink-0">
-          <GeminiSparkleIcon
-            className="size-6 sm:size-6.5"
-            isStreaming={Boolean(message.isStreaming)}
-          />
-        </div>
-      ) : null}
+      <div className="mt-1 shrink-0">
+        <GeminiSparkleIcon
+          className="size-6 sm:size-6.5"
+          isStreaming={Boolean(message.isStreaming)}
+        />
+      </div>
 
       <div className="min-w-0 flex-1">
-        {!message.isArena && message.singleModelId && !isImageMessage ? (
+        {!message.isArena && message.singleModelId ? (
           <div className="mb-2 flex items-center gap-2">
             <Badge
-              variant="outline"
-              className="h-6 gap-1.5 border-gemini-border/70 bg-gemini-surface px-2.5 text-xs font-medium text-gemini-text-muted"
+              variant="secondary"
+              className="h-6 gap-1.5  px-2.5 text-xs font-medium text-gemini-text-muted tracking-wider"
             >
-              <span className="size-1.5 rounded-full bg-gemini-accent" />
-              <span>{getArenaModelLabel(message.singleModelId)}</span>
+              {getArenaModelLabel(message.singleModelId)}
             </Badge>
           </div>
         ) : null}
@@ -111,7 +157,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         {message.thinkingSummary ? (
           <div className="mb-3">
             <Button
-              type="button"
               variant="ghost"
               size="xs"
               onClick={() => setThinkingExpanded((prev) => !prev)}
@@ -211,7 +256,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             content={message.content}
             feedback={message.feedback}
             isArena={Boolean(message.isArena)}
-            isImageMessage={isImageMessage}
             onRedo={handleRedo}
             onOpenCanvas={handleOpenCodeInCanvas}
           />

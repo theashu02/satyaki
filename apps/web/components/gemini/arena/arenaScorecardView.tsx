@@ -6,22 +6,17 @@ import { Button } from "@repo/ui/button";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { pinResponse } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  selectModelStream,
-  type JudgeStatus,
-  type ModelStream,
-} from "@/store/arenaStreamSlice";
+import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import type { JudgeVerdict } from "@satyaki/types";
 import { cn } from "@repo/ui/utils";
 import {
-  IDLE_MODEL_STREAM,
   formatMsCompact,
   formatMsToSeconds,
   getSlotLetter,
   getSlotTone,
-  isContenderIdentityHidden,
   type StageDisplaySlot,
 } from "./arenaTypes";
+import { useArenaContenderState } from "./useArenaContenderState";
 
 interface ScorecardSpeedRowProps {
   slot: StageDisplaySlot;
@@ -43,24 +38,25 @@ const ScorecardSpeedRow = memo(function ScorecardSpeedRow({
   onOpenCodeInCanvas,
 }: ScorecardSpeedRowProps) {
   const dispatch = useAppDispatch();
-  const liveStream = useAppSelector((state) =>
-    isLive ? selectModelStream(slot.modelId)(state) : undefined,
-  );
-  const liveBlindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const liveJudgeStatus = useAppSelector((state) => state.arenaStream.judge.status);
   const pinnedResponseId = useAppSelector(
     (state) => state.arenaConfig.pinnedResponseId,
   );
-
-  const stream =
-    (isLive ? liveStream : snapshotStream) ?? IDLE_MODEL_STREAM;
-  const blindMode = isLive ? liveBlindMode : (snapshotBlindMode ?? false);
-  const judgeStatus = isLive ? liveJudgeStatus : (snapshotJudgeStatus ?? "idle");
-
-  const hideIdentity = isContenderIdentityHidden(blindMode, judgeStatus);
-  const label = hideIdentity ? slot.blindLabel : getArenaModelLabel(slot.modelId);
-  const tone = getSlotTone(slot.slotIndex);
-  const isWinner = slot.rank === 1;
+  const {
+    stream,
+    hideIdentity,
+    displayName: label,
+    tone,
+    isWinner,
+  } = useArenaContenderState({
+    modelId: slot.modelId,
+    slotIndex: slot.slotIndex,
+    blindLabel: slot.blindLabel,
+    rank: slot.rank,
+    isLive,
+    snapshotStream,
+    snapshotBlindMode,
+    snapshotJudgeStatus,
+  });
   const isPinned = pinnedResponseId === slot.modelId;
 
   // Reference scales keep each contender row independent so streaming never triggers cross-row layout churn

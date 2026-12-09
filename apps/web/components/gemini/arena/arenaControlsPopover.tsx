@@ -132,8 +132,8 @@ export function ArenaControlsPopover() {
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
   const isImageMode = useAppSelector(selectIsImageMode);
   const isStreaming = useAppSelector(selectIsAnyStreaming);
-  const healthQuery = useApiHealthQuery();
   const [open, setOpen] = useState(false);
+  const healthQuery = useApiHealthQuery(open);
 
   const isSingle = isImageMode || responseMode === "single";
 

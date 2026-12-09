@@ -1,6 +1,7 @@
 "use client";
 
 import { memo } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
   AlertCircle,
@@ -13,22 +14,20 @@ import {
   RotateCcw,
   Share2,
   Sparkles,
-  X,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button, buttonVariants } from "@repo/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@repo/ui/dialog";
-import { Skeleton } from "@repo/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import type { ImageGenerationStage } from "@satyaki/types";
 import { useGeneratedImageActions } from "@/hooks/useGeneratedImageActions";
 import { TooltipIconButton } from "@/components/gemini/shared/tooltipIconButton";
+import { LumaVeilLoader } from "./lumaVeilLoader";
+
+const ImagePreviewDialog = dynamic(
+  () => import("./imagePreviewDialog").then((mod) => mod.ImagePreviewDialog),
+  { ssr: false, loading: () => null },
+);
 
 const LOADING_STAGE_LABELS: Partial<Record<ImageGenerationStage, string>> = {
   refining: "Refining your prompt...",
@@ -84,10 +83,17 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
   const stageLabel = LOADING_STAGE_LABELS[item.stage] ?? null;
   const isLoadingStage = stageLabel !== null;
   const isComplete = item.stage === "complete" && item.imageUrl !== null;
+  const showErrorSurface =
+    item.stage === "error" || (isComplete && isImageFailed);
 
   return (
     <div className="w-full max-w-md space-y-2">
-      <div className="group relative aspect-square w-full overflow-hidden rounded-2xl bg-gemini-surface">
+      <div
+        className={cn(
+          "group relative aspect-square w-full overflow-hidden rounded-2xl",
+          showErrorSurface ? "bg-gemini-surface" : "bg-transparent",
+        )}
+      >
         {item.stage === "error" ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
             <span className="flex size-11 items-center justify-center rounded-full bg-destructive/15 text-destructive">
@@ -116,7 +122,7 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
         ) : (
           <>
             {(!isComplete || (!isImageLoaded && !isImageFailed)) && (
-              <Skeleton className="h-full w-full rounded-2xl bg-gemini-surface-hover/85" />
+              <LumaVeilLoader phase={isLoadingStage ? "loading" : "revealing"} />
             )}
 
             {isLoadingStage && stageLabel ? (
@@ -268,7 +274,6 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
       {isComplete && item.refinedPrompt ? (
         <div>
           <Button
-            type="button"
             variant="ghost"
             size="xs"
             aria-expanded={refinedExpanded}
@@ -292,68 +297,15 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
         </div>
       ) : null}
 
-      {isComplete && item.imageUrl ? (
-        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-          <DialogContent
-            showCloseButton={false}
-            className="w-auto max-w-[92vw] border-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-xl"
-          >
-            <DialogTitle className="sr-only">{item.originalPrompt}</DialogTitle>
-            <div className="relative aspect-square w-[min(88vw,70dvh)] max-w-xl overflow-hidden rounded-2xl bg-black/90">
-              <DialogClose
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Close image preview"
-                    className={cn(
-                      OVERLAY_CONTROL_CLASS,
-                      "absolute right-3 top-3 z-10",
-                    )}
-                  />
-                }
-              >
-                <X className="size-4" />
-                <span className="sr-only">Close</span>
-              </DialogClose>
-              <Image
-                src={item.imageUrl}
-                alt={item.originalPrompt}
-                fill
-                sizes="(max-width: 640px) 88vw, 576px"
-                className="object-contain"
-              />
-              <div className="absolute bottom-3 right-3 z-10 flex items-center gap-1.5">
-                <a
-                  href={item.imageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "sm" }),
-                    OVERLAY_CONTROL_CLASS,
-                    "h-8 px-3 text-xs",
-                  )}
-                >
-                  <ExternalLink className="size-3.5" />
-                  <span>Open</span>
-                </a>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  disabled={isDownloading}
-                  onClick={() => void downloadImage()}
-                  aria-label="Download full-sized image"
-                  className={cn(OVERLAY_CONTROL_CLASS, "h-8 px-3 text-xs")}
-                >
-                  <Download className="size-3.5" />
-                  <span>Download</span>
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+      {isComplete && item.imageUrl && previewOpen ? (
+        <ImagePreviewDialog
+          open={previewOpen}
+          onOpenChange={setPreviewOpen}
+          imageUrl={item.imageUrl}
+          prompt={item.originalPrompt}
+          isDownloading={isDownloading}
+          onDownload={() => void downloadImage()}
+        />
       ) : null}
     </div>
   );

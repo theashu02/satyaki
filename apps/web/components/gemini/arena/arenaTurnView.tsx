@@ -1,15 +1,15 @@
 "use client";
 
 import { useMemo, useRef, useState, type TouchEvent } from "react";
+import dynamic from "next/dynamic";
 import { Trophy } from "lucide-react";
+import { Skeleton } from "@repo/ui/skeleton";
 import type { ArenaTurnSnapshot } from "@/types/gemini";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppSelector } from "@/store/hooks";
 import { cn } from "@repo/ui/utils";
-import { ArenaDeckView } from "./arenaDeckView";
 import { ArenaLensToolbar } from "./arenaLensToolbar";
 import { ArenaModelCard } from "./arenaModelCard";
-import { ArenaScorecardView } from "./arenaScorecardView";
 import { ArenaTelemetryRail } from "./arenaTelemetryRail";
 import {
   buildStageSlots,
@@ -19,6 +19,16 @@ import {
   type ArenaLensMode,
 } from "./arenaTypes";
 import { ArenaVerdictBanner } from "./arenaVerdictBanner";
+
+const ArenaDeckView = dynamic(
+  () => import("./arenaDeckView").then((mod) => mod.ArenaDeckView),
+  { loading: () => <Skeleton className="h-80 w-full rounded-3xl" /> },
+);
+
+const ArenaScorecardView = dynamic(
+  () => import("./arenaScorecardView").then((mod) => mod.ArenaScorecardView),
+  { loading: () => <Skeleton className="h-64 w-full rounded-3xl" /> },
+);
 
 interface ArenaTurnViewProps {
   messageId: string;

@@ -2,19 +2,15 @@
 
 import { memo } from "react";
 import { AlertCircle, CheckCircle2, EyeOff, Trophy, Zap } from "lucide-react";
-import { getArenaModelLabel } from "@/lib/arena/constants";
-import { useAppSelector } from "@/store/hooks";
-import { selectModelStream, type JudgeStatus, type ModelStream } from "@/store/arenaStreamSlice";
+import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import { cn } from "@repo/ui/utils";
 import {
-  IDLE_MODEL_STREAM,
   estimateStreamProgress,
   formatMsCompact,
   getSlotLetter,
-  getSlotTone,
-  isContenderIdentityHidden,
   type StageDisplaySlot,
 } from "./arenaTypes";
+import { useArenaContenderState } from "./useArenaContenderState";
 
 interface TelemetryLaneNodeProps {
   slot: StageDisplaySlot;
@@ -35,25 +31,17 @@ const TelemetryLaneNode = memo(function TelemetryLaneNode({
   isFocused,
   onFocusModel,
 }: TelemetryLaneNodeProps) {
-  // Isolate stream subscription to this slot leaf so sibling lanes never re-render on token chunks
-  const liveStream = useAppSelector((state) =>
-    isLive ? selectModelStream(slot.modelId)(state) : undefined,
-  );
-  const liveBlindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const liveJudgeStatus = useAppSelector((state) => state.arenaStream.judge.status);
-
-  const stream =
-    (isLive ? liveStream : snapshotStream) ?? IDLE_MODEL_STREAM;
-  const blindMode = isLive ? liveBlindMode : (snapshotBlindMode ?? false);
-  const judgeStatus = isLive ? liveJudgeStatus : (snapshotJudgeStatus ?? "idle");
-
-  const hideIdentity = isContenderIdentityHidden(blindMode, judgeStatus);
-  const displayName = hideIdentity
-    ? slot.blindLabel
-    : getArenaModelLabel(slot.modelId);
-
-  const tone = getSlotTone(slot.slotIndex);
-  const isWinner = slot.rank === 1;
+  const { stream, hideIdentity, displayName, tone, isWinner } =
+    useArenaContenderState({
+      modelId: slot.modelId,
+      slotIndex: slot.slotIndex,
+      blindLabel: slot.blindLabel,
+      rank: slot.rank,
+      isLive,
+      snapshotStream,
+      snapshotBlindMode,
+      snapshotJudgeStatus,
+    });
   const progress = estimateStreamProgress(stream);
   const outputTokens = stream.usage?.outputTokens ?? null;
 

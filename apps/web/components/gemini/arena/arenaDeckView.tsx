@@ -3,23 +3,15 @@
 import { memo, useRef, useState, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, Columns2, EyeOff, FileText, Trophy } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { getArenaModelLabel } from "@/lib/arena/constants";
-import { useAppSelector } from "@/store/hooks";
-import {
-  selectModelStream,
-  type JudgeStatus,
-  type ModelStream,
-} from "@/store/arenaStreamSlice";
+import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import { cn } from "@repo/ui/utils";
 import { ArenaModelCard } from "./arenaModelCard";
 import {
-  IDLE_MODEL_STREAM,
   formatMsCompact,
   getSlotLetter,
-  getSlotTone,
-  isContenderIdentityHidden,
   type StageDisplaySlot,
 } from "./arenaTypes";
+import { useArenaContenderState } from "./useArenaContenderState";
 
 interface DeckContenderTabProps {
   slot: StageDisplaySlot;
@@ -40,23 +32,17 @@ const DeckContenderTab = memo(function DeckContenderTab({
   selectedLabel,
   onSelect,
 }: DeckContenderTabProps) {
-  const liveStream = useAppSelector((state) =>
-    isLive ? selectModelStream(slot.modelId)(state) : undefined,
-  );
-  const liveBlindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const liveJudgeStatus = useAppSelector((state) => state.arenaStream.judge.status);
-
-  const stream =
-    (isLive ? liveStream : snapshotStream) ?? IDLE_MODEL_STREAM;
-  const blindMode = isLive ? liveBlindMode : (snapshotBlindMode ?? false);
-  const judgeStatus = isLive ? liveJudgeStatus : (snapshotJudgeStatus ?? "idle");
-
-  const hideIdentity = isContenderIdentityHidden(blindMode, judgeStatus);
-  const displayName = hideIdentity
-    ? slot.blindLabel
-    : getArenaModelLabel(slot.modelId);
-  const tone = getSlotTone(slot.slotIndex);
-  const isWinner = slot.rank === 1;
+  const { stream, judgeStatus, hideIdentity, displayName, tone, isWinner } =
+    useArenaContenderState({
+      modelId: slot.modelId,
+      slotIndex: slot.slotIndex,
+      blindLabel: slot.blindLabel,
+      rank: slot.rank,
+      isLive,
+      snapshotStream,
+      snapshotBlindMode,
+      snapshotJudgeStatus,
+    });
   const isSelected = selectedLabel !== null;
 
   return (
@@ -217,7 +203,6 @@ export function ArenaDeckView({
           {!compareTwo && slots.length > 1 && (
             <div className="inline-flex items-center gap-1 rounded-full border border-gemini-border/80 bg-gemini-surface p-0.5">
               <Button
-                type="button"
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => stepFocus(-1)}
@@ -230,7 +215,6 @@ export function ArenaDeckView({
                 {activeIndex + 1}/{slots.length}
               </span>
               <Button
-                type="button"
                 variant="ghost"
                 size="icon-sm"
                 onClick={() => stepFocus(1)}
@@ -244,7 +228,6 @@ export function ArenaDeckView({
 
           {slots.length >= 2 && (
             <Button
-              type="button"
               variant="outline"
               size="xs"
               onClick={() => setCompareTwo((prev) => !prev)}

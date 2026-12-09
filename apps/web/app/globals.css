@@ -126,6 +126,11 @@
   --sidebar-border: #dadce0;
   --sidebar-ring: #0b57d0;
 
+  --gemini-surface: #eef2fb;
+  --gemini-brand-blue: #4285f4;
+  --gemini-brand-purple: #9b72cb;
+  --gemini-brand-cyan: #1ba1e3;
+  --gemini-brand-rose: #d96570;
   --gemini-bg: #ffffff;
   --gemini-sidebar: #f0f4f9;
   --gemini-surface: #f7f8f8;
@@ -206,6 +211,12 @@
   --sidebar-accent-foreground: #e8eaed;
   --sidebar-border: #3c4043;
   --sidebar-ring: #a8c7fa;
+  
+  --gemini-surface: #161922;
+  --gemini-brand-blue: #8ab4f8;
+  --gemini-brand-purple: #c58af9;
+  --gemini-brand-cyan: #1ba1e3;
+  --gemini-brand-rose: #f28b82;
 
   --gemini-bg: #131314;
   --gemini-sidebar: #1b1c1d;

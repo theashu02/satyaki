@@ -10,6 +10,9 @@ export const healthQueryOptions = () =>
     queryFn: ({ signal }) => getApiHealth(signal),
   });
 
-export function useApiHealthQuery() {
-  return useQuery(healthQueryOptions());
+export function useApiHealthQuery(enabled = true) {
+  return useQuery({
+    ...healthQueryOptions(),
+    enabled,
+  });
 }
