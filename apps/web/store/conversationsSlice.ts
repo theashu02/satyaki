@@ -8,11 +8,13 @@ import {
   rewriteResponseContent,
   type ResponseRewriteStyle,
 } from "@/lib/gemini/response-engine";
+import type { ImageStreamEvent } from "@satyaki/types";
 import type {
   ArenaTurnSnapshot,
   GeminiCanvasArtifact,
   GeminiConversation,
   GeminiGem,
+  GeminiGeneratedImage,
   GeminiGeneratedVisual,
   GeminiMessage,
   GeminiSettings,
@@ -155,8 +157,128 @@ const conversationsSlice = createSlice({
           if (msg.isStreaming) {
             msg.isStreaming = false;
           }
+          if (
+            msg.generatedImage &&
+            (msg.generatedImage.stage === "refining" ||
+              msg.generatedImage.stage === "generating" ||
+              msg.generatedImage.stage === "uploading")
+          ) {
+            msg.generatedImage = {
+              ...msg.generatedImage,
+              stage: "error",
+              error: "Generation cancelled.",
+            };
+          }
         }
       }
+    },
+    applyAssistantImageEvent(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        event: ImageStreamEvent;
+        updatedAt: number;
+      }>,
+    ) {
+      const conv = findConversation(state, action.payload.conversationId);
+      const msg = conv?.messages.find(
+        (m) => m.id === action.payload.messageId,
+      );
+      if (!conv || !msg) return;
+
+      const { event, updatedAt } = action.payload;
+      const base: GeminiGeneratedImage = msg.generatedImage ?? {
+        id: msg.id,
+        originalPrompt: "",
+        refinedPrompt: null,
+        stage: "refining",
+        imageUrl: null,
+        key: null,
+        error: null,
+      };
+
+      switch (event.stage) {
+        case "refining":
+          msg.generatedImage = {
+            ...base,
+            id: event.id,
+            stage: "refining",
+            error: null,
+          };
+          msg.isStreaming = true;
+          break;
+        case "generating":
+          msg.generatedImage = {
+            ...base,
+            id: event.id,
+            stage: "generating",
+            refinedPrompt: event.refinedPrompt,
+            error: null,
+          };
+          msg.isStreaming = true;
+          break;
+        case "uploading":
+          msg.generatedImage = {
+            ...base,
+            id: event.id,
+            stage: "uploading",
+          };
+          msg.isStreaming = true;
+          break;
+        case "complete":
+          msg.generatedImage = {
+            id: event.id,
+            originalPrompt: event.originalPrompt,
+            refinedPrompt: event.refinedPrompt,
+            stage: "complete",
+            imageUrl: event.imageUrl,
+            key: event.key,
+            error: null,
+          };
+          msg.isStreaming = false;
+          break;
+        case "error":
+          msg.generatedImage = {
+            ...base,
+            id: event.id,
+            stage: "error",
+            error: event.message,
+          };
+          msg.isStreaming = false;
+          break;
+      }
+
+      conv.updatedAt = updatedAt;
+    },
+    setAssistantImageError(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        message: string;
+        onlyIfPending?: boolean;
+      }>,
+    ) {
+      const msg = findMessage(
+        state,
+        action.payload.conversationId,
+        action.payload.messageId,
+      );
+      if (!msg?.generatedImage) return;
+      if (
+        action.payload.onlyIfPending &&
+        (msg.generatedImage.stage === "complete" ||
+          msg.generatedImage.stage === "error")
+      ) {
+        return;
+      }
+      msg.generatedImage = {
+        ...msg.generatedImage,
+        stage: "error",
+        error: action.payload.message,
+      };
+      msg.isStreaming = false;
     },
     replaceHistoryFromIndex(
       state,
@@ -182,6 +304,7 @@ const conversationsSlice = createSlice({
         messageId: string;
         isArena?: boolean;
         singleModelId?: string;
+        generatedImage?: GeminiGeneratedImage;
       }>,
     ) {
       const msg = findMessage(
@@ -194,6 +317,7 @@ const conversationsSlice = createSlice({
       msg.isStreaming = true;
       msg.feedback = null;
       msg.arenaSnapshot = undefined;
+      msg.generatedImage = action.payload.generatedImage;
       if (action.payload.isArena !== undefined) {
         msg.isArena = action.payload.isArena;
       }
@@ -311,6 +435,7 @@ export const {
   addGem,
   appendAssistantDelta,
   appendConversationTurn,
+  applyAssistantImageEvent,
   clearAllConversations,
   deleteConversation,
   finalizeAssistantMessage,
@@ -321,6 +446,7 @@ export const {
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
   saveArenaTurnSnapshot,
+  setAssistantImageError,
   setAssistantMetadata,
   setCustomInstructions,
   stopAllStreamingMessages,

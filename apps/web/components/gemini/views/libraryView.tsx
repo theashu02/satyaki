@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Image from "next/image";
 import {
   BookMarked,
   Clock,
@@ -207,12 +208,24 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                   }
                   className="overflow-hidden rounded-3xl border border-gemini-border bg-gemini-surface/70 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
-                  <div
-                    className="h-28 w-full"
-                    style={{
-                      background: `linear-gradient(135deg, ${item.palette?.[0] ?? "var(--gemini-brand-blue)"}, ${item.palette?.[1] ?? "var(--gemini-brand-purple)"}, ${item.palette?.[2] ?? "var(--gemini-brand-rose)"})`,
-                    }}
-                  />
+                  {item.imageUrl ? (
+                    <div className="relative h-36 w-full bg-gemini-surface-elevated">
+                      <Image
+                        src={item.imageUrl}
+                        alt={item.visualTitle ?? "Generated image"}
+                        fill
+                        sizes="(max-width: 768px) 100vw, 33vw"
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="h-28 w-full"
+                      style={{
+                        background: `linear-gradient(135deg, ${item.palette?.[0] ?? "var(--gemini-brand-blue)"}, ${item.palette?.[1] ?? "var(--gemini-brand-purple)"}, ${item.palette?.[2] ?? "var(--gemini-brand-rose)"})`,
+                      }}
+                    />
+                  )}
                   <div className="p-4">
                     <h2 className="line-clamp-1 text-sm font-medium text-gemini-text">
                       {item.visualTitle}

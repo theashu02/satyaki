@@ -1,19 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { CLOUDFLARE_FLUX_MODEL_ID } from "@/lib/arena/constants";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { deriveConversationTitle } from "@/lib/gemini/response-engine";
 import { registerStoreAbortHandler } from "@/store";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
-import { clearAttachments, setDraft } from "@/store/composerSlice";
+import { setResponseMode } from "@/store/arenaConfigSlice";
+import {
+  clearAttachments,
+  setDraft,
+  setIsStreaming as setComposerStreaming,
+} from "@/store/composerSlice";
 import {
   appendAssistantDelta,
   appendConversationTurn,
+  applyAssistantImageEvent,
   finalizeAssistantMessage,
   prependConversation,
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   saveArenaTurnSnapshot,
+  setAssistantImageError,
 } from "@/store/conversationsSlice";
 import { selectActiveConversation, selectActiveGem } from "@/store/selectors";
 import {
@@ -21,8 +29,11 @@ import {
   setActiveView,
 } from "@/store/workspaceUiSlice";
 import type {
+  GeminiComposerMode,
   GeminiConversation,
+  GeminiGeneratedImage,
   GeminiMessage,
+  GeminiModelId,
   GeminiToolId,
 } from "@/types/gemini";
 import {
@@ -38,11 +49,75 @@ import {
 } from "../store/arenaStreamSlice";
 import { useAppDispatch, useAppStore } from "../store/hooks";
 import { isAbortError, useCompareMutation } from "./queries/compare";
+import { useImageGenerateMutation } from "./queries/images";
 
 const DELTA_FLUSH_INTERVAL_MS = 45;
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The compare request failed";
+}
+
+function createPendingImageState(
+  id: string,
+  originalPrompt: string,
+): GeminiGeneratedImage {
+  return {
+    id,
+    originalPrompt,
+    refinedPrompt: null,
+    stage: "refining",
+    imageUrl: null,
+    key: null,
+    error: null,
+  };
+}
+
+function resolveTurnTarget(params: {
+  isImageTurn: boolean;
+  responseMode: ResponseMode;
+  singleModelId: string;
+  arenaModels: readonly string[];
+}): {
+  isArenaTurn: boolean;
+  modelsToRun: string[];
+  singleModelId: string | undefined;
+} {
+  const { isImageTurn, responseMode, singleModelId, arenaModels } = params;
+  const isArenaTurn = !isImageTurn && responseMode === "arena";
+  const resolvedSingle = isImageTurn ? CLOUDFLARE_FLUX_MODEL_ID : singleModelId;
+  return {
+    isArenaTurn,
+    modelsToRun: isArenaTurn ? [...arenaModels] : [resolvedSingle],
+    singleModelId: isArenaTurn ? undefined : resolvedSingle,
+  };
+}
+
+function buildPendingAssistantMessage(params: {
+  id: string;
+  prompt: string;
+  createdAt: number;
+  selectedModel: GeminiModelId;
+  composerMode: GeminiComposerMode;
+  toolId: GeminiToolId | null;
+  isImageTurn: boolean;
+  isArenaTurn: boolean;
+  singleModelId: string | undefined;
+}): GeminiMessage {
+  return {
+    id: params.id,
+    role: "assistant",
+    content: "",
+    createdAt: params.createdAt,
+    modelId: params.selectedModel,
+    composerMode: params.composerMode,
+    toolId: params.toolId,
+    isStreaming: true,
+    isArena: params.isArenaTurn,
+    singleModelId: params.singleModelId,
+    generatedImage: params.isImageTurn
+      ? createPendingImageState(params.id, params.prompt)
+      : undefined,
+  };
 }
 
 export function useCompareStream() {
@@ -55,9 +130,16 @@ export function useCompareStream() {
     error: compareError,
     reset: resetCompareMutation,
   } = useCompareMutation();
+  const {
+    mutateAsync: runImageMutation,
+    isPending: isImagePending,
+    error: imageError,
+    reset: resetImageMutation,
+  } = useImageGenerateMutation();
 
   const stop = useCallback(() => {
     controllerRef.current?.abort();
+    dispatch(setComposerStreaming(false));
     dispatch(finishStream());
   }, [dispatch]);
 
@@ -295,6 +377,86 @@ export function useCompareStream() {
     [dispatch, runCompareMutation, store],
   );
 
+  const streamImageIntoMessage = useCallback(
+    async (params: {
+      prompt: string;
+      conversationId: string;
+      assistantMessageId: string;
+    }) => {
+      const { prompt, conversationId, assistantMessageId } = params;
+
+      controllerRef.current?.abort();
+
+      const controller = new AbortController();
+      controllerRef.current = controller;
+      const unregisterAbort = registerStoreAbortHandler(store, () => {
+        controller.abort();
+      });
+
+      dispatch(setComposerStreaming(true));
+
+      try {
+        const summary = await runImageMutation({
+          conversationId,
+          assistantMessageId,
+          payload: { prompt, steps: 4 },
+          signal: controller.signal,
+          onEvent: (event) => {
+            if (!controller.signal.aborted) {
+              dispatch(
+                applyAssistantImageEvent({
+                  conversationId,
+                  messageId: assistantMessageId,
+                  event,
+                  updatedAt: Date.now(),
+                }),
+              );
+            }
+          },
+        });
+
+        if (summary.aborted) {
+          dispatch(
+            setAssistantImageError({
+              conversationId,
+              messageId: assistantMessageId,
+              message: "Generation cancelled.",
+              onlyIfPending: true,
+            }),
+          );
+        }
+      } catch (error) {
+        if (!isAbortError(error, controller.signal)) {
+          dispatch(
+            setAssistantImageError({
+              conversationId,
+              messageId: assistantMessageId,
+              message: getErrorMessage(error),
+              onlyIfPending: true,
+            }),
+          );
+        }
+      } finally {
+        unregisterAbort();
+        if (controller.signal.aborted) {
+          dispatch(
+            setAssistantImageError({
+              conversationId,
+              messageId: assistantMessageId,
+              message: "Generation cancelled.",
+              onlyIfPending: true,
+            }),
+          );
+        }
+        if (controllerRef.current === controller) {
+          controllerRef.current = null;
+          dispatch(setComposerStreaming(false));
+        }
+      }
+    },
+    [dispatch, runImageMutation, store],
+  );
+
   const sendPrompt = useCallback(
     async (overridePrompt?: string, overrideTool?: GeminiToolId | null) => {
       const state = store.getState();
@@ -312,11 +474,23 @@ export function useCompareStream() {
 
       const promptText = (overridePrompt ?? draft).trim();
       const toolUsed = overrideTool !== undefined ? overrideTool : activeTool;
+      const isImageTurn = toolUsed === "create-images";
 
-      if (!promptText && attachments.length === 0) return;
+      if (isImageTurn) {
+        if (!promptText) return;
+        if (responseMode !== "single") {
+          dispatch(setResponseMode("single"));
+        }
+      } else if (!promptText && attachments.length === 0) {
+        return;
+      }
 
-      const isArenaTurn = responseMode === "arena";
-      const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
+      const target = resolveTurnTarget({
+        isImageTurn,
+        responseMode,
+        singleModelId,
+        arenaModels,
+      });
       const userContent =
         promptText || `Attached ${attachments.length} file(s)`;
       const now = Date.now();
@@ -328,21 +502,21 @@ export function useCompareStream() {
         modelId: selectedModel,
         composerMode,
         toolId: toolUsed,
-        attachments: attachments.length > 0 ? [...attachments] : undefined,
+        attachments:
+          !isImageTurn && attachments.length > 0 ? [...attachments] : undefined,
       };
 
-      const assistantMessage: GeminiMessage = {
+      const assistantMessage = buildPendingAssistantMessage({
         id: createEntityId("msg"),
-        role: "assistant",
-        content: "",
+        prompt: userContent,
         createdAt: now + 1,
-        modelId: selectedModel,
+        selectedModel,
         composerMode,
         toolId: toolUsed,
-        isStreaming: true,
-        isArena: isArenaTurn,
-        singleModelId: isArenaTurn ? undefined : singleModelId,
-      };
+        isImageTurn,
+        isArenaTurn: target.isArenaTurn,
+        singleModelId: target.singleModelId,
+      });
 
       let targetConversationId = activeConversationId;
 
@@ -378,6 +552,15 @@ export function useCompareStream() {
       }
       dispatch(clearAttachments());
 
+      if (isImageTurn) {
+        await streamImageIntoMessage({
+          prompt: userContent,
+          conversationId: targetConversationId,
+          assistantMessageId: assistantMessage.id,
+        });
+        return;
+      }
+
       const customInstructions =
         state.conversations.settings.customInstructions.trim();
       const fullPromptForLlm = [
@@ -395,11 +578,11 @@ export function useCompareStream() {
         assistantMessageId: assistantMessage.id,
         fullPromptForLlm,
         mode: responseMode,
-        modelsToRun,
+        modelsToRun: target.modelsToRun,
         judgeModelId: configuredJudge,
       });
     },
-    [dispatch, store, streamIntoMessage],
+    [dispatch, store, streamImageIntoMessage, streamIntoMessage],
   );
 
   const editUserMessage = useCallback(
@@ -421,26 +604,31 @@ export function useCompareStream() {
         selectedModels: arenaModels,
         judgeModel: configuredJudge,
       } = state.arenaConfig;
-      const isArenaTurn = responseMode === "arena";
-      const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
+      const effectiveTool = originalMsg.toolId ?? activeTool;
+      const isImageTurn = effectiveTool === "create-images";
+      const target = resolveTurnTarget({
+        isImageTurn,
+        responseMode,
+        singleModelId,
+        arenaModels,
+      });
       const now = Date.now();
       const updatedUserMsg: GeminiMessage = {
         ...originalMsg,
         content: newContent,
         createdAt: now,
       };
-      const assistantMsg: GeminiMessage = {
+      const assistantMsg = buildPendingAssistantMessage({
         id: createEntityId("msg"),
-        role: "assistant",
-        content: "",
+        prompt: newContent,
         createdAt: now + 1,
-        modelId: selectedModel,
+        selectedModel,
         composerMode,
-        toolId: originalMsg.toolId ?? activeTool,
-        isStreaming: true,
-        isArena: isArenaTurn,
-        singleModelId: isArenaTurn ? undefined : singleModelId,
-      };
+        toolId: effectiveTool,
+        isImageTurn,
+        isArenaTurn: target.isArenaTurn,
+        singleModelId: target.singleModelId,
+      });
 
       dispatch(
         replaceHistoryFromIndex({
@@ -451,17 +639,26 @@ export function useCompareStream() {
         }),
       );
 
+      if (isImageTurn) {
+        await streamImageIntoMessage({
+          prompt: newContent,
+          conversationId: activeConversation.id,
+          assistantMessageId: assistantMsg.id,
+        });
+        return;
+      }
+
       await streamIntoMessage({
         prompt: newContent,
         conversationId: activeConversation.id,
         assistantMessageId: assistantMsg.id,
         fullPromptForLlm: newContent,
         mode: responseMode,
-        modelsToRun,
+        modelsToRun: target.modelsToRun,
         judgeModelId: configuredJudge,
       });
     },
-    [dispatch, store, streamIntoMessage],
+    [dispatch, store, streamImageIntoMessage, streamIntoMessage],
   );
 
   const regenerateAssistantMessage = useCallback(
@@ -475,6 +672,7 @@ export function useCompareStream() {
       );
       if (idx <= 0) return;
 
+      const targetAssistantMsg = activeConversation.messages[idx];
       const userPromptMsg = [...activeConversation.messages.slice(0, idx)]
         .reverse()
         .find((m) => m.role === "user");
@@ -486,17 +684,37 @@ export function useCompareStream() {
         selectedModels: arenaModels,
         judgeModel: configuredJudge,
       } = state.arenaConfig;
-      const isArenaTurn = responseMode === "arena";
-      const modelsToRun = isArenaTurn ? [...arenaModels] : [singleModelId];
+      const isImageTurn =
+        Boolean(targetAssistantMsg?.generatedImage) ||
+        targetAssistantMsg?.toolId === "create-images" ||
+        userPromptMsg.toolId === "create-images";
+      const target = resolveTurnTarget({
+        isImageTurn,
+        responseMode,
+        singleModelId,
+        arenaModels,
+      });
 
       dispatch(
         resetAssistantMessageForRegenerate({
           conversationId: activeConversation.id,
           messageId: assistantMessageId,
-          isArena: isArenaTurn,
-          singleModelId: isArenaTurn ? undefined : singleModelId,
+          isArena: target.isArenaTurn,
+          singleModelId: target.singleModelId,
+          generatedImage: isImageTurn
+            ? createPendingImageState(assistantMessageId, userPromptMsg.content)
+            : undefined,
         }),
       );
+
+      if (isImageTurn) {
+        await streamImageIntoMessage({
+          prompt: userPromptMsg.content,
+          conversationId: activeConversation.id,
+          assistantMessageId,
+        });
+        return;
+      }
 
       await streamIntoMessage({
         prompt: userPromptMsg.content,
@@ -504,20 +722,25 @@ export function useCompareStream() {
         assistantMessageId,
         fullPromptForLlm: userPromptMsg.content,
         mode: responseMode,
-        modelsToRun,
+        modelsToRun: target.modelsToRun,
         judgeModelId: configuredJudge,
       });
     },
-    [dispatch, store, streamIntoMessage],
+    [dispatch, store, streamImageIntoMessage, streamIntoMessage],
   );
+
+  const reset = useCallback(() => {
+    resetCompareMutation();
+    resetImageMutation();
+  }, [resetCompareMutation, resetImageMutation]);
 
   return {
     sendPrompt,
     stop,
     editUserMessage,
     regenerateAssistantMessage,
-    isPending: isComparePending,
-    error: compareError,
-    reset: resetCompareMutation,
+    isPending: isComparePending || isImagePending,
+    error: compareError ?? imageError,
+    reset,
   };
 }

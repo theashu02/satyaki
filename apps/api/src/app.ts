@@ -5,9 +5,13 @@ import { createEventsRoutes } from "./modules/events/events.routes.js";
 import type { SseHub } from "./modules/events/sseHub.js";
 import { createSseHub } from "./modules/events/sseHub.js";
 import { healthRoutes } from "./modules/health/health.routes.js";
+import { createImagesRoutes, imagesRoutes } from "./routes/images.js";
 import { getCorsOrigins } from "./shared/config.js";
 
-export function createApp(options?: { eventHub?: SseHub }) {
+export function createApp(options?: {
+  eventHub?: SseHub;
+  imagesRoutesPlugin?: ReturnType<typeof createImagesRoutes>;
+}) {
   const hub = options?.eventHub ?? createSseHub();
 
   return new Elysia({ prefix: "/api" })
@@ -21,5 +25,6 @@ export function createApp(options?: { eventHub?: SseHub }) {
     )
     .use(healthRoutes)
     .use(createEventsRoutes(hub))
-    .use(compareRoutes);
+    .use(compareRoutes)
+    .use(options?.imagesRoutesPlugin ?? imagesRoutes);
 }

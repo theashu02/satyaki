@@ -3,6 +3,7 @@ import {
   DEFAULT_ARENA_JUDGE_MODEL,
   DEFAULT_ARENA_SELECTED_MODELS,
 } from "@/lib/arena/constants";
+import { setActiveTool } from "./composerSlice";
 
 export type ResponseMode = "single" | "arena";
 
@@ -68,6 +69,13 @@ const arenaConfigSlice = createSlice({
     clearPinnedResponse(state) {
       state.pinnedResponseId = null;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(setActiveTool, (state, action) => {
+      if (action.payload === "create-images") {
+        state.responseMode = "single";
+      }
+    });
   },
 });
 

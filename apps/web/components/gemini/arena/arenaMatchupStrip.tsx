@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff, RefreshCw, Scale } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
 import { ARENA_MODEL_OPTIONS, getArenaModelLabel } from "@/lib/arena/constants";
@@ -10,6 +11,7 @@ import {
   toggleBlindMode,
 } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 import { getSlotLetter, getSlotTone } from "./arenaTypes";
 
 export function ArenaMatchupStrip() {
@@ -25,7 +27,8 @@ export function ArenaMatchupStrip() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isStreaming = useAppSelector((state) => state.arenaStream.isStreaming);
+  const isImageMode = useAppSelector(selectIsImageMode);
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   const cycleSingleModel = () => {
     if (isStreaming || ARENA_MODEL_OPTIONS.length === 0) return;
@@ -56,7 +59,18 @@ export function ArenaMatchupStrip() {
       className="order-4 mx-auto mt-4 flex w-full max-w-190 flex-wrap items-center justify-center gap-2 sm:order-5 sm:mt-5"
       aria-label="Active chat mode and model setup"
     >
-      {responseMode === "single" ? (
+      {isImageMode ? (
+        <Badge
+          variant="outline"
+          className="h-7 gap-1.5 border-gemini-border/80 bg-gemini-surface-elevated/80 px-3 text-xs font-normal text-gemini-text"
+        >
+          <span className="size-2 rounded-full bg-gemini-accent" />
+          <span className="font-medium">FLUX.1 schnell</span>
+          <span className="text-gemini-text-subtle">
+            · Single image mode (3-model disabled)
+          </span>
+        </Badge>
+      ) : responseMode === "single" ? (
         <Button
           variant="outline"
           size="xs"

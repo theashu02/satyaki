@@ -52,7 +52,12 @@ export const DEFAULT_ARENA_SELECTED_MODELS: [string, string, string] = [
 
 export const DEFAULT_ARENA_JUDGE_MODEL = "openai/gpt-4o-mini";
 
+export const CLOUDFLARE_FLUX_MODEL_ID = "@cf/black-forest-labs/flux-1-schnell";
+
 export function getArenaModelLabel(modelId: string): string {
+  if (modelId === CLOUDFLARE_FLUX_MODEL_ID) {
+    return "FLUX.1 schnell";
+  }
   return (
     ARENA_MODEL_OPTIONS.find((item) => item.id === modelId)?.label ?? modelId
   );

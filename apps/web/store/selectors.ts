@@ -11,6 +11,7 @@ export interface LibraryAssetItem {
   visualTitle?: string;
   visualPrompt?: string;
   palette?: [string, string, string];
+  imageUrl?: string;
 }
 
 export const selectConversations = (state: RootState) =>
@@ -23,6 +24,10 @@ export const selectWorkspaceHydrated = (state: RootState) =>
 
 export const selectWorkspaceUi = (state: RootState) => state.workspaceUi;
 export const selectComposer = (state: RootState) => state.composer;
+export const selectIsImageMode = (state: RootState) =>
+  state.composer.activeTool === "create-images";
+export const selectIsAnyStreaming = (state: RootState) =>
+  state.arenaStream.isStreaming || state.composer.isStreaming;
 
 export const selectActiveConversation = createSelector(
   [selectConversations, (state: RootState) => state.workspaceUi.activeConversationId],
@@ -113,6 +118,20 @@ export const selectLibraryAssets = createSelector(
             visualTitle: msg.generatedVisual.title,
             visualPrompt: msg.generatedVisual.prompt,
             palette: msg.generatedVisual.palette,
+          });
+        }
+        if (
+          msg.generatedImage?.stage === "complete" &&
+          msg.generatedImage.imageUrl
+        ) {
+          items.push({
+            conversationId: conv.id,
+            conversationTitle: conv.title,
+            visualTitle: msg.generatedImage.originalPrompt,
+            visualPrompt:
+              msg.generatedImage.refinedPrompt ??
+              msg.generatedImage.originalPrompt,
+            imageUrl: msg.generatedImage.imageUrl,
           });
         }
       }

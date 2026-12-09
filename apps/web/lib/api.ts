@@ -1,14 +1,14 @@
 import { treaty, type Treaty } from "@elysiajs/eden";
 import type { App } from "@satyaki/api";
-import type { CompareRequest } from "@satyaki/types";
+import type { CompareRequest, GenerateImageRequest } from "@satyaki/types";
 
-export const api: Treaty.Create<App> = treaty<App>(
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000",
-  {
-    fetch: { credentials: "include" },
-    throwHttpError: true,
-  },
-);
+export const API_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+
+export const api: Treaty.Create<App> = treaty<App>(API_URL, {
+  fetch: { credentials: "include" },
+  throwHttpError: true,
+});
 
 export type ApiHealthData = NonNullable<
   Awaited<ReturnType<typeof api.api.health.get>>["data"]
@@ -41,6 +41,19 @@ export async function subscribeApiEvents(signal?: AbortSignal) {
   const response = await api.api.events.get({ fetch: { signal } });
   if (response.error) {
     throw new Error(`Events stream failed (${response.status})`);
+  }
+  return response.data;
+}
+
+export async function postImageGenerateStream(params: {
+  body: GenerateImageRequest;
+  signal?: AbortSignal;
+}) {
+  const response = await api.api.images.generate.post(params.body, {
+    fetch: { signal: params.signal },
+  });
+  if (response.error) {
+    throw new Error(`Image generation failed (${response.status})`);
   }
   return response.data;
 }

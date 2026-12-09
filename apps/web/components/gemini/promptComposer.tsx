@@ -20,7 +20,11 @@ import { getArenaModelLabel } from "@/lib/arena/constants";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { setActiveTool, setDraft } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectActiveGem } from "@/store/selectors";
+import {
+  selectActiveGem,
+  selectIsAnyStreaming,
+  selectIsImageMode,
+} from "@/store/selectors";
 import {
   addAttachmentsThunk,
   removeAttachmentThunk,
@@ -59,9 +63,8 @@ export function PromptComposer({
   );
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const attachments = useAppSelector((state) => state.composer.attachments);
-  const isStreaming = useAppSelector(
-    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
-  );
+  const isImageMode = useAppSelector(selectIsImageMode);
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
   const activeGem = useAppSelector(selectActiveGem);
 
   const [isDragging, setIsDragging] = useState(false);
@@ -108,7 +111,9 @@ export function PromptComposer({
   const hasChips =
     attachments.length > 0 || Boolean(activeToolMeta) || Boolean(activeGem);
   const canSend =
-    (value.trim().length > 0 || attachments.length > 0) && !isStreaming;
+    (isImageMode
+      ? value.trim().length > 0
+      : value.trim().length > 0 || attachments.length > 0) && !isStreaming;
 
   const insertMention = (mention: GeminiMentionOption) => {
     const replaced = value.replace(
@@ -161,9 +166,11 @@ export function PromptComposer({
       ? `Ask ${activeGem.name}...`
       : composerMode === "task"
         ? "Describe a task, trigger, or scheduled workflow..."
-        : responseMode === "single"
-          ? `Ask ${getArenaModelLabel(singleModelId)} · Type @ for tools`
-          : "Compare 3 models · Type @ for connectors and tools");
+        : isImageMode
+          ? "Describe the image to create with FLUX.1..."
+          : responseMode === "single"
+            ? `Ask ${getArenaModelLabel(singleModelId)} · Type @ for tools`
+            : "Compare 3 models · Type @ for connectors and tools");
 
   return (
     <div
@@ -228,6 +235,9 @@ export function PromptComposer({
               <Badge className="h-7 gap-1.5 bg-gemini-surface-active px-3 text-xs font-medium text-gemini-surface-active-fg">
                 {renderGeminiToolIcon(activeToolMeta.id)}
                 <span>{activeToolMeta.label}</span>
+                {isImageMode ? (
+                  <span className="text-[11px] opacity-80">· Single mode</span>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => dispatch(setActiveTool(null))}

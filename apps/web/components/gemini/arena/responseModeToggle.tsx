@@ -1,9 +1,11 @@
 "use client";
 
 import { Columns3, MessageSquare } from "lucide-react";
+import { Button } from "@repo/ui/button";
+import { cn } from "@repo/ui/utils";
 import { setResponseMode, type ResponseMode } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { cn } from "@repo/ui/utils";
+import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 
 interface ResponseModeToggleProps {
   variant?: "compact" | "segmented";
@@ -41,11 +43,10 @@ export function ResponseModeToggle({
   const responseMode = useAppSelector(
     (state) => state.arenaConfig.responseMode,
   );
-  const isStreaming = useAppSelector(
-    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
-  );
-
   const isCompact = variant === "compact";
+  const isImageMode = useAppSelector(selectIsImageMode);
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
+  const effectiveMode = isImageMode ? "single" : responseMode;
 
   return (
     <div
@@ -60,20 +61,32 @@ export function ResponseModeToggle({
     >
       {MODE_OPTIONS.map((option) => {
         const Icon = option.icon;
-        const active = responseMode === option.id;
+        const active = effectiveMode === option.id;
+        const disabledByImageMode = isImageMode && option.id === "arena";
+        const optionDisabled = isStreaming || disabledByImageMode;
         return (
-          <button
+          <Button
             key={option.id}
             type="button"
-            disabled={isStreaming}
+            variant="ghost"
+            size="xs"
+            disabled={optionDisabled}
             aria-pressed={active}
-            title={option.description}
-            onClick={() => dispatch(setResponseMode(option.id))}
+            title={
+              disabledByImageMode
+                ? "3-model comparison is disabled in Create images mode"
+                : option.description
+            }
+            onClick={() => {
+              if (!optionDisabled) {
+                dispatch(setResponseMode(option.id));
+              }
+            }}
             className={cn(
-              "inline-flex items-center justify-center gap-1 rounded-full font-medium transition-colors disabled:cursor-not-allowed",
+              "rounded-full disabled:cursor-not-allowed disabled:opacity-45",
               isCompact ? "h-7 px-2.5 text-xs" : "flex-1 px-3 py-1.5 text-xs",
               active
-                ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs"
+                ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs hover:bg-gemini-surface-active"
                 : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
             )}
           >
@@ -86,7 +99,7 @@ export function ResponseModeToggle({
             ) : (
               <span>{option.label}</span>
             )}
-          </button>
+          </Button>
         );
       })}
     </div>

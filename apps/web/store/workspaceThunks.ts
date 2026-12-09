@@ -24,6 +24,7 @@ import {
   clearAttachments,
   removeAttachment,
   resetComposerInput,
+  setActiveTool,
   setDraft,
   setIsStreaming,
 } from "./composerSlice";
@@ -521,6 +522,14 @@ export const updateActiveCanvasContentThunk =
         }),
       );
     }
+  };
+
+export const editImagePromptThunk =
+  (prompt: string): AppThunk =>
+  (dispatch) => {
+    dispatch(setActiveView("chat"));
+    dispatch(setActiveTool("create-images"));
+    dispatch(setDraft(prompt));
   };
 
 export const clearAllHistoryThunk =

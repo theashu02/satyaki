@@ -46,3 +46,29 @@ export type CompareEvent =
   | SseEvent<"judge_result", JudgeVerdict>
   | SseEvent<"judge_error", { error: string }>
   | SseEvent<"done", Record<string, never>>;
+
+export interface GenerateImageRequest {
+  prompt: string;
+  steps?: number;
+}
+
+export type ImageGenerationStage =
+  | "refining"
+  | "generating"
+  | "uploading"
+  | "complete"
+  | "error";
+
+export type ImageStreamEvent =
+  | { stage: "refining"; id: string }
+  | { stage: "generating"; id: string; refinedPrompt: string }
+  | { stage: "uploading"; id: string }
+  | {
+      stage: "complete";
+      id: string;
+      imageUrl: string;
+      key: string;
+      originalPrompt: string;
+      refinedPrompt: string;
+    }
+  | { stage: "error"; id: string; message: string };

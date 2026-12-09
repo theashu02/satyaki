@@ -1,4 +1,4 @@
-import type { JudgeVerdict } from "@satyaki/types";
+import type { ImageGenerationStage, JudgeVerdict } from "@satyaki/types";
 
 export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
 
@@ -44,6 +44,16 @@ export interface GeminiGeneratedVisual {
   aspectRatio: "16:9" | "1:1" | "4:3";
 }
 
+export interface GeminiGeneratedImage {
+  id: string;
+  originalPrompt: string;
+  refinedPrompt: string | null;
+  stage: ImageGenerationStage;
+  imageUrl: string | null;
+  key: string | null;
+  error: string | null;
+}
+
 export interface ArenaModelSnapshot {
   text: string;
   status: "idle" | "streaming" | "done" | "error";
@@ -81,6 +91,7 @@ export interface GeminiMessage {
   thinkingDurationSec?: number;
   canvasArtifact?: GeminiCanvasArtifact;
   generatedVisual?: GeminiGeneratedVisual;
+  generatedImage?: GeminiGeneratedImage;
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
   isArena?: boolean;

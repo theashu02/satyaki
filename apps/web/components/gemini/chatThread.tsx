@@ -8,6 +8,7 @@ import { useAppSelector } from "@/store/hooks";
 import {
   selectActiveConversation,
   selectActiveConversationMessageIds,
+  selectIsAnyStreaming,
   selectMessageById,
 } from "@/store/selectors";
 import { AssistantMessageRow } from "./chat/assistantMessageRow";
@@ -31,9 +32,7 @@ export function ChatThread() {
     selectActiveConversationMessageIds,
     shallowEqual,
   );
-  const isStreaming = useAppSelector(
-    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
-  );
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
   const judgeStatus = useAppSelector(
     (state) => state.arenaStream.judge.status,
   );
@@ -41,7 +40,11 @@ export function ChatThread() {
     const conv = selectActiveConversation(state);
     const last = conv?.messages[conv.messages.length - 1];
     if (!last || last.isArena) return 0;
-    return last.content.length;
+    return (
+      last.content.length +
+      (last.generatedImage?.stage.length ?? 0) +
+      (last.generatedImage?.refinedPrompt?.length ?? 0)
+    );
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);

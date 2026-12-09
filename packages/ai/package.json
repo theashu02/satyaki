@@ -5,6 +5,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./image": "./src/image.ts",
     "./registry": "./src/registry.ts",
     "./prompts": "./src/prompts.ts",
     "./schemas": "./src/schemas.ts"

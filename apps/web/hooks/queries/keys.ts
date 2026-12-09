@@ -10,4 +10,8 @@ export const queryKeys = {
     ["conversation", conversationId, "history"] as const,
   leaderboard: ["leaderboard"] as const,
   quotas: ["quotas"] as const,
+  images: {
+    all: ["images"] as const,
+    lastRun: () => ["images", "last-run"] as const,
+  },
 } as const;

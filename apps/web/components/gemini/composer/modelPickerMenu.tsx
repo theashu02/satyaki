@@ -23,6 +23,7 @@ import {
   toggleBlindMode,
 } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 
 export function ModelPickerMenu({
   menuPlacement,
@@ -40,9 +41,23 @@ export function ModelPickerMenu({
     (state) => state.arenaConfig.selectedModels,
   );
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isStreaming = useAppSelector(
-    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
-  );
+  const isImageMode = useAppSelector(selectIsImageMode);
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
+
+  if (isImageMode) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        disabled
+        title="Create images runs single-model FLUX.1 generation (3-model mode disabled)"
+        aria-label="Single image model FLUX.1 schnell"
+        className="h-9 max-w-44 gap-1.5 rounded-full px-3 text-xs font-medium text-gemini-text-muted opacity-80 sm:max-w-52"
+      >
+        <span className="truncate">FLUX.1 schnell</span>
+      </Button>
+    );
+  }
 
   const isSingle = responseMode === "single";
   const singleMeta =

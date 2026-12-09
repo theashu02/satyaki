@@ -34,6 +34,7 @@ import {
   toggleBlindMode,
 } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 import { ResponseModeToggle } from "./responseModeToggle";
 
 const SLOT_INDEXES = [0, 1, 2] as const;
@@ -129,11 +130,12 @@ export function ArenaControlsPopover() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isStreaming = useAppSelector((state) => state.arenaStream.isStreaming);
+  const isImageMode = useAppSelector(selectIsImageMode);
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
   const healthQuery = useApiHealthQuery();
   const [open, setOpen] = useState(false);
 
-  const isSingle = responseMode === "single";
+  const isSingle = isImageMode || responseMode === "single";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -152,9 +154,11 @@ export function ArenaControlsPopover() {
           >
             <SlidersHorizontal className="size-3.5 shrink-0" />
             <span className="hidden truncate sm:inline">
-              {isSingle
-                ? `Single · ${getArenaModelLabel(singleModelId)}`
-                : "3 Models"}
+              {isImageMode
+                ? "Single · FLUX.1"
+                : isSingle
+                  ? `Single · ${getArenaModelLabel(singleModelId)}`
+                  : "3 Models"}
             </span>
             {!isSingle && blindMode ? (
               <Badge className="h-4 rounded-full bg-gemini-accent px-1.5 text-xs text-gemini-accent-fg">
@@ -175,15 +179,21 @@ export function ArenaControlsPopover() {
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-gemini-text-subtle">
-                {isSingle ? "Single Chat Mode" : "Arena Comparison"}
+                {isImageMode
+                  ? "Image Generation (Single)"
+                  : isSingle
+                    ? "Single Chat Mode"
+                    : "Arena Comparison"}
               </p>
               <p className="text-xs text-gemini-text-muted">
-                {isSingle
-                  ? "Direct 1-model response with clean Markdown"
-                  : "Stream 3 LLMs concurrently + blind Judge"}
+                {isImageMode
+                  ? "3-model mode disabled while Create images is active"
+                  : isSingle
+                    ? "Direct 1-model response with clean Markdown"
+                    : "Stream 3 LLMs concurrently + blind Judge"}
               </p>
             </div>
-            {isStreaming ? (
+            {isStreaming || isImageMode ? (
               <Badge
                 variant="secondary"
                 className="bg-gemini-surface text-xs text-gemini-accent"
@@ -195,7 +205,11 @@ export function ArenaControlsPopover() {
 
           <ResponseModeToggle variant="segmented" />
 
-          {isSingle ? (
+          {isImageMode ? (
+            <div className="rounded-xl border border-gemini-border/70 bg-gemini-bg px-3 py-2 text-xs text-gemini-text-muted">
+              Model: <span className="font-medium text-gemini-text">FLUX.1 schnell</span>
+            </div>
+          ) : isSingle ? (
             <div className="space-y-2 border-t border-gemini-border/70 pt-2.5">
               <ModelSlotDropdown
                 label="Model"
