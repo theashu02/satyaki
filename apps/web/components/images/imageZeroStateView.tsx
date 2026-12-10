@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, Sparkles } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
+import type { CursorUniformState } from "./endCardShaderEngine";
+import { MediaGenEndCardShader } from "./mediaGenEndCardShader";
 import {
   getTemplatesForCategory,
   IMAGE_TEMPLATE_CATEGORIES,
@@ -121,11 +123,42 @@ export function ImageZeroStateView({
   const [isCardDragging, setIsCardDragging] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const startCardIconRef = useRef<HTMLSpanElement>(null);
+  const shaderPointerRef = useRef<CursorUniformState>({
+    uvX: 0.5,
+    uvY: 0.4,
+    velX: 0,
+    velY: 0,
+    presence: 0,
+  });
 
   const visibleCards = getTemplatesForCategory(activeCategory);
 
   const scrollCarouselBy = (delta: number) => {
     scrollerRef.current?.scrollBy({ left: delta, behavior: "smooth" });
+  };
+
+  const handleCardPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const nextX = Math.min(
+      1,
+      Math.max(0, (event.clientX - rect.left) / rect.width),
+    );
+    const nextY = Math.min(
+      1,
+      Math.max(0, (event.clientY - rect.top) / rect.height),
+    );
+    const cur = shaderPointerRef.current;
+    cur.velX = Math.max(-1, Math.min(1, (nextX - cur.uvX) * 18));
+    cur.velY = Math.max(-1, Math.min(1, (nextY - cur.uvY) * 18));
+    cur.uvX = nextX;
+    cur.uvY = nextY;
+    cur.presence = 1;
+  };
+
+  const handleCardPointerLeave = () => {
+    shaderPointerRef.current.presence = 0;
   };
 
   const handleCardDrop = (event: DragEvent<HTMLButtonElement>) => {
@@ -184,11 +217,13 @@ export function ImageZeroStateView({
           ref={scrollerRef}
           className="no-scrollbar w-full snap-x snap-mandatory overflow-x-auto py-2 sm:py-4"
         >
-          <div className="flex w-max min-w-full items-center gap-4 pl-[max(1.25rem,calc(50%-112px))] pr-5 sm:gap-5 md:pl-[max(1.5rem,calc(50%-160px))] md:pr-14">
-            {/* Borderless translucent drop-zone hero centered in available workspace */}
+          <div className="flex w-max min-w-full items-center gap-4 pl-[max(1.25rem,calc(50%-118px))] pr-5 sm:gap-6 md:pl-[max(1.5rem,calc(50%-156px))] md:pr-14">
+            {/* Gemini glass start card with orbital WebGL halftone & iris mask shader */}
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
+              onPointerMove={handleCardPointerMove}
+              onPointerLeave={handleCardPointerLeave}
               onDragOver={(event) => {
                 event.preventDefault();
                 setIsCardDragging(true);
@@ -197,38 +232,33 @@ export function ImageZeroStateView({
               onDrop={handleCardDrop}
               aria-label="Start with an idea or upload a photo"
               className={cn(
-                "group relative flex h-68 w-56 shrink-0 snap-center flex-col items-center justify-center overflow-hidden rounded-[36px] p-6 text-center transition-[background-color,box-shadow,transform] duration-200 motion-reduce:transition-none sm:h-96 sm:w-80 sm:rounded-[40px]",
-                "bg-transparent text-gemini-text hover:bg-white/4 focus-visible:bg-white/4",
+                "media-gen-start-card group relative flex aspect-3/4 w-[236px] shrink-0 snap-center flex-col items-center justify-center overflow-hidden rounded-[32px] p-6 text-center text-gemini-text transition-[background-color,box-shadow,transform] duration-200 motion-reduce:transition-none sm:w-[312px] sm:rounded-[40px]",
+                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gemini-accent",
                 (isCardDragging || hasUploadedAttachment) &&
-                  "bg-white/6 ring-2 ring-gemini-accent/80",
+                  "ring-2 ring-gemini-accent/80",
               )}
             >
-              {/* Soft hover/drag dot-matrix sheen without heavy box border */}
-              <div
-                aria-hidden="true"
-                className={cn(
-                  "pointer-events-none absolute inset-0 transition-opacity duration-200 motion-reduce:transition-none",
-                  isCardDragging || hasUploadedAttachment
-                    ? "opacity-20"
-                    : "opacity-0 group-hover:opacity-15",
-                )}
-                style={{
-                  backgroundImage:
-                    "radial-gradient(currentColor 0.85px, transparent 0.85px)",
-                  backgroundSize: "11px 11px",
-                  maskImage:
-                    "radial-gradient(circle at 50% 45%, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.95) 75%)",
-                }}
+              <MediaGenEndCardShader
+                active={
+                  selectedTemplateId === null ||
+                  isCardDragging ||
+                  hasUploadedAttachment
+                }
+                focusTargetRef={startCardIconRef}
+                pointerRef={shaderPointerRef}
               />
-              <span className="relative mb-3.5 flex size-10 items-center justify-center rounded-full bg-white/9 text-gemini-text backdrop-blur-sm transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none">
-                <ImagePlus className="size-4.5" />
+              <span
+                ref={startCardIconRef}
+                className="relative z-10 mb-3.5 flex size-[46px] items-center justify-center rounded-full bg-black/8 p-2 text-gemini-text transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none dark:bg-white/12"
+              >
+                <ImagePlus className="size-5" />
               </span>
-              <h1 className="relative text-[19px] font-normal leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[20px]">
+              <h1 className="relative z-10 text-[19px] font-[470] leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[20px] sm:leading-[24px]">
                 Start with an
                 <br />
                 idea or photo
               </h1>
-              <p className="relative mt-2 max-w-48 text-[13px] leading-[1.4] text-gemini-text-muted/85">
+              <p className="relative z-10 mt-2 max-w-50 text-[13px] font-normal leading-[17px] text-gemini-text-muted">
                 {hasUploadedAttachment
                   ? "Photo attached — add another or describe your edit below"
                   : "Describe what you'd like to see or drop in a photo"}
@@ -244,10 +274,10 @@ export function ImageZeroStateView({
                   type="button"
                   onClick={() => onSelectTemplate(card)}
                   className={cn(
-                    "group relative flex h-68 w-56 shrink-0 snap-center flex-col justify-between overflow-hidden rounded-[32px] bg-linear-to-br p-5 text-left text-white shadow-lg transition-transform duration-200 motion-reduce:transition-none sm:h-96 sm:w-72 sm:rounded-[38px]",
+                    "group relative flex aspect-3/4 w-[204px] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-[30px] bg-linear-to-br p-5 text-left text-white shadow-lg transition-[transform,opacity] duration-200 motion-reduce:transition-none sm:w-[258px] sm:rounded-[34px]",
                     card.backdropClass,
-                    "hover:scale-[1.01]",
-                    isSelected ? "ring-2 ring-gemini-accent" : "ring-0",
+                    "opacity-90 hover:scale-[1.02] hover:opacity-100",
+                    isSelected ? "opacity-100 ring-2 ring-gemini-accent" : "ring-0",
                   )}
                 >
                   <div
