@@ -1,4 +1,5 @@
 import type { ThunkAction, UnknownAction } from "@reduxjs/toolkit";
+import { isImageMessageOrThread } from "@/hooks/compareStreamHelpers";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import {
   isMarkdownLanguage,
@@ -8,6 +9,7 @@ import type {
   GeminiAttachment,
   GeminiCanvasArtifact,
   GeminiGem,
+  GeminiMessage,
 } from "@/types/gemini";
 import { setResponseMode } from "./arenaConfigSlice";
 import { resetStream } from "./arenaStreamSlice";
@@ -41,7 +43,7 @@ import {
   updateActiveCanvasDraft,
 } from "./workspaceUiSlice";
 
-export type AppThunk<ReturnType = void> = ThunkAction<
+type AppThunk<ReturnType = void> = ThunkAction<
   ReturnType,
   RootState,
   WorkspaceRuntime,
@@ -55,12 +57,22 @@ export const stopStreamingThunk =
     dispatch(stopAllStreamingMessages());
   };
 
-export const startNewChatThunk = (): AppThunk => (dispatch) => {
-  dispatch(stopStreamingThunk());
-  dispatch(resetStream());
-  dispatch(resetForNewChat());
-  dispatch(resetComposerInput());
-};
+export const revokeMessageAttachmentsThunk =
+  (messages: GeminiMessage[]): AppThunk =>
+  (_dispatch, _getState, runtime) => {
+    runtime.revokeMessageAttachmentUrls(messages);
+  };
+
+export const startNewChatThunk =
+  (): AppThunk => (dispatch, getState, runtime) => {
+    dispatch(stopStreamingThunk());
+    dispatch(resetStream());
+    for (const attachment of getState().composer.attachments) {
+      runtime.revokeObjectUrl(attachment.previewUrl);
+    }
+    dispatch(resetForNewChat());
+    dispatch(resetComposerInput());
+  };
 
 export const toggleTemporaryModeThunk =
   (): AppThunk => (dispatch, getState) => {
@@ -84,8 +96,7 @@ export const selectConversationThunk =
       (conv) => conv.id === id,
     );
     const lastMsg = target?.messages[target.messages.length - 1];
-    const isImageThread =
-      lastMsg?.toolId === "create-images" || Boolean(lastMsg?.generatedImage);
+    const isImageThread = isImageMessageOrThread(lastMsg);
     if (isImageThread) {
       dispatch(setResponseMode("single"));
       dispatch(setActiveTool("create-images"));

@@ -20,6 +20,7 @@ import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import type { ImageAspectRatio, ImageGenerationStage } from "@satyaki/types";
+import type { GeminiGeneratedImage } from "@/types/gemini";
 import { useGeneratedImageActions } from "@/hooks/useGeneratedImageActions";
 import { TooltipIconButton } from "@/components/gemini/shared/tooltipIconButton";
 import {
@@ -40,21 +41,8 @@ const LOADING_STAGE_LABELS: Partial<Record<ImageGenerationStage, string>> = {
   uploading: "Uploading to storage...",
 };
 
-export interface ImageCardData {
-  id: string;
-  originalPrompt: string;
-  refinedPrompt: string | null;
-  stage: ImageGenerationStage;
-  imageUrl: string | null;
-  key: string | null;
-  error: string | null;
-  aspectRatio?: ImageAspectRatio;
-  parentImageId?: string;
-  sourceAttachmentName?: string;
-}
-
 interface ImageGenerationCardProps {
-  item: ImageCardData;
+  item: GeminiGeneratedImage;
   aspectRatio?: ImageAspectRatio;
   errorTitle?: string;
   onRetry: () => void;

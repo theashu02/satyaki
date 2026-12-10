@@ -16,6 +16,18 @@ export function getStreamErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The compare request failed";
 }
 
+export function isImageAttachment(file: GeminiAttachment): boolean {
+  return file.mimeType.startsWith("image/") || Boolean(file.previewUrl);
+}
+
+export function isImageMessageOrThread(
+  message?: Pick<GeminiMessage, "toolId" | "generatedImage"> | null,
+): boolean {
+  return (
+    message?.toolId === "create-images" || Boolean(message?.generatedImage)
+  );
+}
+
 export function createPendingImageState(
   id: string,
   originalPrompt: string,
@@ -45,9 +57,7 @@ export function buildImageGenerationPrompt(params: {
   previousImage?: GeminiGeneratedImage | null;
 }): string {
   const cleanPrompt = params.prompt.trim();
-  const imageAttachments = (params.attachments ?? []).filter(
-    (file) => file.mimeType.startsWith("image/") || Boolean(file.previewUrl),
-  );
+  const imageAttachments = (params.attachments ?? []).filter(isImageAttachment);
 
   if (imageAttachments.length > 0) {
     const attachmentNames = imageAttachments.map((f) => f.name).join(", ");

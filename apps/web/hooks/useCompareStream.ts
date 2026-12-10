@@ -8,6 +8,7 @@ import { registerStoreAbortHandler } from "@/store";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
 import { setResponseMode } from "@/store/arenaConfigSlice";
 import {
+  addAttachments,
   clearAttachments,
   setDraft,
   setIsStreaming as setComposerStreaming,
@@ -30,6 +31,7 @@ import {
   selectActiveGem,
   selectIsAnyStreaming,
 } from "@/store/selectors";
+import { revokeMessageAttachmentsThunk } from "@/store/workspaceThunks";
 import {
   setActiveConversationId,
   setActiveView,
@@ -57,6 +59,8 @@ import {
   buildPromptWithContext,
   createPendingImageState,
   getStreamErrorMessage,
+  isImageAttachment,
+  isImageMessageOrThread,
   resolveTurnTarget,
   selectArenaWinningContent,
 } from "./compareStreamHelpers";
@@ -149,7 +153,6 @@ export function useCompareStream() {
                   conversationId,
                   messageId: assistantMessageId,
                   delta: singleDelta,
-                  updatedAt: Date.now(),
                 }),
               );
             }
@@ -169,7 +172,6 @@ export function useCompareStream() {
               conversationId,
               messageId: assistantMessageId,
               delta,
-              updatedAt: Date.now(),
             }),
           );
         }
@@ -271,52 +273,68 @@ export function useCompareStream() {
         window.clearInterval(flushTimer);
 
         if (controllerRef.current === controller) {
-          flushPendingAll();
           controllerRef.current = null;
+          const preFinishState = store.getState();
+          const streamMatchesTurn =
+            preFinishState.arenaStream.activeMessageId === assistantMessageId;
+
+          if (!controller.signal.aborted) {
+            flushPendingAll();
+          }
           dispatch(finishStream());
 
-          if (mode === "arena") {
-            const latestState = store.getState();
-            const arenaState = latestState.arenaStream;
-            const winningContent = selectArenaWinningContent(
-              modelsToRun,
-              arenaState,
-            );
+          if (streamMatchesTurn) {
+            if (mode === "arena") {
+              const latestState = store.getState();
+              const arenaState = latestState.arenaStream;
+              const hasAnyArenaOutput = Object.values(arenaState.byModel).some(
+                (entry) => entry.text.length > 0,
+              );
 
-            const arenaModels: [string, string, string] = [
-              modelsToRun[0] ?? "",
-              modelsToRun[1] ?? "",
-              modelsToRun[2] ?? "",
-            ];
+              if (!controller.signal.aborted || hasAnyArenaOutput) {
+                const winningContent = selectArenaWinningContent(
+                  modelsToRun,
+                  arenaState,
+                );
 
-            dispatch(
-              saveArenaTurnSnapshot({
-                conversationId,
-                messageId: assistantMessageId,
-                snapshot: {
-                  models: arenaModels,
-                  judgeModel: judgeModelId,
-                  blindMode: latestState.arenaConfig.blindMode,
-                  byModel: arenaState.byModel,
-                  judge: arenaState.judge,
-                },
-                winningContent,
-              }),
-            );
-          } else {
-            const fallbackContent = singleAccumulated.trim()
-              ? undefined
-              : singleErrorMessage
-                ? `**Request error:** ${singleErrorMessage}`
-                : "Stream stopped before a response completed.";
+                const arenaModels: [string, string, string] = [
+                  modelsToRun[0] ?? "",
+                  modelsToRun[1] ?? "",
+                  modelsToRun[2] ?? "",
+                ];
 
-            dispatch(
-              finalizeAssistantMessage({
-                conversationId,
-                messageId: assistantMessageId,
-                finalContent: fallbackContent,
-              }),
-            );
+                dispatch(
+                  saveArenaTurnSnapshot({
+                    conversationId,
+                    messageId: assistantMessageId,
+                    snapshot: {
+                      models: arenaModels,
+                      judgeModel: judgeModelId,
+                      blindMode: latestState.arenaConfig.blindMode,
+                      byModel: arenaState.byModel,
+                      judge: arenaState.judge,
+                    },
+                    winningContent,
+                  }),
+                );
+              }
+            } else {
+              const fallbackContent = singleAccumulated.trim()
+                ? undefined
+                : singleErrorMessage
+                  ? `**Request error:** ${singleErrorMessage}`
+                  : controller.signal.aborted
+                    ? undefined
+                    : "Stream stopped before a response completed.";
+
+              dispatch(
+                finalizeAssistantMessage({
+                  conversationId,
+                  messageId: assistantMessageId,
+                  finalContent: fallbackContent,
+                }),
+              );
+            }
           }
         }
       }
@@ -371,16 +389,7 @@ export function useCompareStream() {
           },
         });
 
-        if (summary.aborted) {
-          dispatch(
-            setAssistantImageError({
-              conversationId,
-              messageId: assistantMessageId,
-              message: "Generation cancelled.",
-              onlyIfPending: true,
-            }),
-          );
-        } else if (summary.error) {
+        if (summary.error) {
           streamErrored = true;
         }
       } catch (error) {
@@ -397,21 +406,28 @@ export function useCompareStream() {
         }
       } finally {
         unregisterAbort();
-        if (controller.signal.aborted) {
-          dispatch(
-            setAssistantImageError({
-              conversationId,
-              messageId: assistantMessageId,
-              message: "Generation cancelled.",
-              onlyIfPending: true,
-            }),
-          );
-        } else if (streamErrored && store.getState().composer.draft.trim() === "") {
-          dispatch(setDraft(prompt));
-        }
         if (controllerRef.current === controller) {
           controllerRef.current = null;
           dispatch(setComposerStreaming(false));
+
+          if (controller.signal.aborted) {
+            dispatch(
+              setAssistantImageError({
+                conversationId,
+                messageId: assistantMessageId,
+                message: "Generation cancelled.",
+                onlyIfPending: true,
+              }),
+            );
+          } else if (streamErrored) {
+            const latestState = store.getState();
+            if (
+              latestState.workspaceUi.activeConversationId === conversationId &&
+              latestState.composer.draft.trim() === ""
+            ) {
+              dispatch(setDraft(prompt));
+            }
+          }
         }
       }
     },
@@ -468,9 +484,7 @@ export function useCompareStream() {
         });
         const userContent =
           promptText || `Attached ${attachments.length} file(s)`;
-        const firstImageAttachment = attachments.find(
-          (file) => file.mimeType.startsWith("image/") || Boolean(file.previewUrl),
-        );
+        const firstImageAttachment = attachments.find(isImageAttachment);
         const isFollowUpEdit =
           isImageTurn && !firstImageAttachment && Boolean(editTargetImage);
         const now = Date.now();
@@ -583,6 +597,8 @@ export function useCompareStream() {
   const editUserMessage = useCallback(
     async (messageId: string, newContent: string) => {
       const state = store.getState();
+      if (submittingRef.current || selectIsAnyStreaming(state)) return;
+
       const activeConversation = selectActiveConversation(state);
       if (!activeConversation) return;
 
@@ -591,80 +607,90 @@ export function useCompareStream() {
       );
       if (msgIndex === -1) return;
 
-      const originalMsg = activeConversation.messages[msgIndex]!;
-      const {
-        selectedModel,
-        composerMode,
-        activeTool,
-        imageAspectRatio,
-        imageSteps,
-      } = state.composer;
-      const {
-        responseMode,
-        singleModelId,
-        selectedModels: arenaModels,
-        judgeModel: configuredJudge,
-      } = state.arenaConfig;
-      const effectiveTool = originalMsg.toolId ?? activeTool;
-      const isImageTurn = effectiveTool === "create-images";
-      const target = resolveTurnTarget({
-        isImageTurn,
-        responseMode,
-        singleModelId,
-        arenaModels,
-      });
-      const now = Date.now();
-      const updatedUserMsg: GeminiMessage = {
-        ...originalMsg,
-        content: newContent,
-        createdAt: now,
-      };
-      const assistantMsg = buildPendingAssistantMessage({
-        id: createEntityId("msg"),
-        prompt: newContent,
-        createdAt: now + 1,
-        selectedModel,
-        composerMode,
-        toolId: effectiveTool,
-        isImageTurn,
-        isArenaTurn: target.isArenaTurn,
-        singleModelId: target.singleModelId,
-        aspectRatio: isImageTurn ? imageAspectRatio : undefined,
-      });
-
-      dispatch(
-        replaceHistoryFromIndex({
-          conversationId: activeConversation.id,
-          truncateFromIndex: msgIndex,
-          replacementMessages: [updatedUserMsg, assistantMsg],
-          updatedAt: now,
-        }),
-      );
-
-      if (isImageTurn) {
-        const apiPrompt = buildImageGenerationPrompt({
-          prompt: newContent,
-          attachments: originalMsg.attachments,
+      submittingRef.current = true;
+      try {
+        const originalMsg = activeConversation.messages[msgIndex]!;
+        const {
+          selectedModel,
+          composerMode,
+          activeTool,
+          imageAspectRatio,
+          imageSteps,
+        } = state.composer;
+        const {
+          responseMode,
+          singleModelId,
+          selectedModels: arenaModels,
+          judgeModel: configuredJudge,
+        } = state.arenaConfig;
+        const effectiveTool = originalMsg.toolId ?? activeTool;
+        const isImageTurn = effectiveTool === "create-images";
+        const target = resolveTurnTarget({
+          isImageTurn,
+          responseMode,
+          singleModelId,
+          arenaModels,
         });
-        await streamImageIntoMessage({
+        const now = Date.now();
+        const updatedUserMsg: GeminiMessage = {
+          ...originalMsg,
+          content: newContent,
+          createdAt: now,
+        };
+        const assistantMsg = buildPendingAssistantMessage({
+          id: createEntityId("msg"),
           prompt: newContent,
-          apiPrompt,
-          steps: imageSteps,
+          createdAt: now + 1,
+          selectedModel,
+          composerMode,
+          toolId: effectiveTool,
+          isImageTurn,
+          isArenaTurn: target.isArenaTurn,
+          singleModelId: target.singleModelId,
+          aspectRatio: isImageTurn ? imageAspectRatio : undefined,
+        });
+
+        dispatch(
+          revokeMessageAttachmentsThunk(
+            activeConversation.messages.slice(msgIndex + 1),
+          ),
+        );
+        dispatch(
+          replaceHistoryFromIndex({
+            conversationId: activeConversation.id,
+            truncateFromIndex: msgIndex,
+            replacementMessages: [updatedUserMsg, assistantMsg],
+            updatedAt: now,
+          }),
+        );
+
+        if (isImageTurn) {
+          const apiPrompt = buildImageGenerationPrompt({
+            prompt: newContent,
+            attachments: originalMsg.attachments,
+          });
+          await streamImageIntoMessage({
+            prompt: newContent,
+            apiPrompt,
+            steps: imageSteps,
+            conversationId: activeConversation.id,
+            assistantMessageId: assistantMsg.id,
+          });
+          return;
+        }
+
+        await streamIntoMessage({
+          prompt: newContent,
           conversationId: activeConversation.id,
           assistantMessageId: assistantMsg.id,
+          fullPromptForLlm: newContent,
+          mode: responseMode,
+          modelsToRun: target.modelsToRun,
+          judgeModelId: configuredJudge,
         });
-        return;
+      } finally {
+        submittingRef.current = false;
       }
-
-      await streamIntoMessage({
-        prompt: newContent,
-        conversationId: activeConversation.id,
-        assistantMessageId: assistantMsg.id,
-        fullPromptForLlm: newContent,
-        mode: responseMode,
-        modelsToRun: target.modelsToRun,
-        judgeModelId: configuredJudge,
-      });
     },
     [dispatch, store, streamImageIntoMessage, streamIntoMessage],
   );
@@ -672,6 +698,8 @@ export function useCompareStream() {
   const regenerateAssistantMessage = useCallback(
     async (assistantMessageId: string) => {
       const state = store.getState();
+      if (submittingRef.current || selectIsAnyStreaming(state)) return;
+
       const activeConversation = selectActiveConversation(state);
       if (!activeConversation) return;
 
@@ -686,80 +714,84 @@ export function useCompareStream() {
         .find((m) => m.role === "user");
       if (!userPromptMsg) return;
 
-      const {
-        responseMode,
-        singleModelId,
-        selectedModels: arenaModels,
-        judgeModel: configuredJudge,
-      } = state.arenaConfig;
-      const isImageTurn =
-        Boolean(targetAssistantMsg?.generatedImage) ||
-        targetAssistantMsg?.toolId === "create-images" ||
-        userPromptMsg.toolId === "create-images";
-      const target = resolveTurnTarget({
-        isImageTurn,
-        responseMode,
-        singleModelId,
-        arenaModels,
-      });
-
-      const preservedAspectRatio =
-        targetAssistantMsg?.generatedImage?.aspectRatio ??
-        state.composer.imageAspectRatio;
-      const parentImageId = targetAssistantMsg?.generatedImage?.parentImageId;
-      const previousCompletedImage = parentImageId
-        ? activeConversation.messages
-            .slice(0, idx)
-            .find((m) => m.generatedImage?.id === parentImageId)
-            ?.generatedImage ?? null
-        : null;
-
-      dispatch(
-        resetAssistantMessageForRegenerate({
-          conversationId: activeConversation.id,
-          messageId: assistantMessageId,
-          isArena: target.isArenaTurn,
-          singleModelId: target.singleModelId,
-          generatedImage: isImageTurn
-            ? createPendingImageState(
-                assistantMessageId,
-                userPromptMsg.content,
-                {
-                  aspectRatio: preservedAspectRatio,
-                  parentImageId,
-                  sourceAttachmentName:
-                    targetAssistantMsg?.generatedImage?.sourceAttachmentName,
-                },
-              )
-            : undefined,
-        }),
-      );
-
-      if (isImageTurn) {
-        const apiPrompt = buildImageGenerationPrompt({
-          prompt: userPromptMsg.content,
-          attachments: userPromptMsg.attachments,
-          previousImage: previousCompletedImage,
+      submittingRef.current = true;
+      try {
+        const {
+          responseMode,
+          singleModelId,
+          selectedModels: arenaModels,
+          judgeModel: configuredJudge,
+        } = state.arenaConfig;
+        const isImageTurn =
+          isImageMessageOrThread(targetAssistantMsg) ||
+          isImageMessageOrThread(userPromptMsg);
+        const target = resolveTurnTarget({
+          isImageTurn,
+          responseMode,
+          singleModelId,
+          arenaModels,
         });
-        await streamImageIntoMessage({
+
+        const preservedAspectRatio =
+          targetAssistantMsg?.generatedImage?.aspectRatio ??
+          state.composer.imageAspectRatio;
+        const parentImageId = targetAssistantMsg?.generatedImage?.parentImageId;
+        const previousCompletedImage = parentImageId
+          ? activeConversation.messages
+              .slice(0, idx)
+              .find((m) => m.generatedImage?.id === parentImageId)
+              ?.generatedImage ?? null
+          : null;
+
+        dispatch(
+          resetAssistantMessageForRegenerate({
+            conversationId: activeConversation.id,
+            messageId: assistantMessageId,
+            isArena: target.isArenaTurn,
+            singleModelId: target.singleModelId,
+            generatedImage: isImageTurn
+              ? createPendingImageState(
+                  assistantMessageId,
+                  userPromptMsg.content,
+                  {
+                    aspectRatio: preservedAspectRatio,
+                    parentImageId,
+                    sourceAttachmentName:
+                      targetAssistantMsg?.generatedImage?.sourceAttachmentName,
+                  },
+                )
+              : undefined,
+          }),
+        );
+
+        if (isImageTurn) {
+          const apiPrompt = buildImageGenerationPrompt({
+            prompt: userPromptMsg.content,
+            attachments: userPromptMsg.attachments,
+            previousImage: previousCompletedImage,
+          });
+          await streamImageIntoMessage({
+            prompt: userPromptMsg.content,
+            apiPrompt,
+            steps: state.composer.imageSteps,
+            conversationId: activeConversation.id,
+            assistantMessageId,
+          });
+          return;
+        }
+
+        await streamIntoMessage({
           prompt: userPromptMsg.content,
-          apiPrompt,
-          steps: state.composer.imageSteps,
           conversationId: activeConversation.id,
           assistantMessageId,
+          fullPromptForLlm: userPromptMsg.content,
+          mode: responseMode,
+          modelsToRun: target.modelsToRun,
+          judgeModelId: configuredJudge,
         });
-        return;
+      } finally {
+        submittingRef.current = false;
       }
-
-      await streamIntoMessage({
-        prompt: userPromptMsg.content,
-        conversationId: activeConversation.id,
-        assistantMessageId,
-        fullPromptForLlm: userPromptMsg.content,
-        mode: responseMode,
-        modelsToRun: target.modelsToRun,
-        judgeModelId: configuredJudge,
-      });
     },
     [dispatch, store, streamImageIntoMessage, streamIntoMessage],
   );

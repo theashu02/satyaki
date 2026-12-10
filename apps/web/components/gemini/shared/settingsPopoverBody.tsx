@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronRight, HelpCircle } from "lucide-react";
+import { Button } from "@repo/ui/button";
 import { Separator } from "@repo/ui/separator";
 import { useAppDispatch } from "@/store/hooks";
 import { setSettingsTab } from "@/store/workspaceUiSlice";
@@ -28,39 +29,43 @@ export function SettingsPopoverBody({
       <ThemeSwitcher />
       <Separator className="my-1 bg-gemini-border/70" />
       {compact ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => openTab("instructions")}
-          className="flex w-full items-center rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
+          className="h-auto w-full justify-start rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
         >
           Saved info &amp; shortcuts
-        </button>
+        </Button>
       ) : (
         <>
-          <button
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => openTab("instructions")}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
+            className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
           >
             <span>Saved info</span>
             <ChevronRight className="size-4 text-gemini-text-subtle" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => openTab("apps")}
-            className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
+            className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
           >
             <span>Connected apps</span>
             <Check className="size-4 text-gemini-accent" />
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            variant="ghost"
             onClick={() => openTab("shortcuts")}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] text-gemini-text hover:bg-gemini-surface-hover"
+            className="h-auto w-full justify-start gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
           >
             <HelpCircle className="size-4 text-gemini-text-muted" />
             <span>Help &amp; shortcuts</span>
-          </button>
+          </Button>
         </>
       )}
     </>

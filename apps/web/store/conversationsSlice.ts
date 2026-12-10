@@ -15,7 +15,6 @@ import type {
   GeminiConversation,
   GeminiGem,
   GeminiGeneratedImage,
-  GeminiGeneratedVisual,
   GeminiMessage,
   GeminiSettings,
 } from "@/types/gemini";
@@ -102,15 +101,12 @@ const conversationsSlice = createSlice({
       conv.updatedAt = action.payload.updatedAt;
       conv.messages.push(...action.payload.messages);
     },
-    setAssistantMetadata(
+    appendAssistantDelta(
       state,
       action: PayloadAction<{
         conversationId: string;
         messageId: string;
-        thinkingSummary?: string;
-        thinkingDurationSec?: number;
-        canvasArtifact?: GeminiCanvasArtifact;
-        generatedVisual?: GeminiGeneratedVisual;
+        delta: string;
       }>,
     ) {
       const msg = findMessage(
@@ -119,24 +115,6 @@ const conversationsSlice = createSlice({
         action.payload.messageId,
       );
       if (!msg) return;
-      msg.thinkingSummary = action.payload.thinkingSummary;
-      msg.thinkingDurationSec = action.payload.thinkingDurationSec;
-      msg.canvasArtifact = action.payload.canvasArtifact;
-      msg.generatedVisual = action.payload.generatedVisual;
-    },
-    appendAssistantDelta(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        delta: string;
-        updatedAt: number;
-      }>,
-    ) {
-      const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
-      if (!conv || !msg) return;
-      conv.updatedAt = action.payload.updatedAt;
       msg.content += action.payload.delta;
     },
     finalizeAssistantMessage(
@@ -147,16 +125,14 @@ const conversationsSlice = createSlice({
         finalContent?: string;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
-      if (!msg) return;
+      const conv = findConversation(state, action.payload.conversationId);
+      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
+      if (!conv || !msg) return;
       if (action.payload.finalContent !== undefined) {
         msg.content = action.payload.finalContent;
       }
       msg.isStreaming = false;
+      conv.updatedAt = Date.now();
     },
     stopAllStreamingMessages(state) {
       for (const conv of state.items) {
@@ -255,7 +231,9 @@ const conversationsSlice = createSlice({
           break;
       }
 
-      conv.updatedAt = updatedAt;
+      if (event.stage === "complete" || event.stage === "error") {
+        conv.updatedAt = updatedAt;
+      }
     },
     setAssistantImageError(
       state,
@@ -451,7 +429,6 @@ export const {
   rewriteAssistantMessageContent,
   saveArenaTurnSnapshot,
   setAssistantImageError,
-  setAssistantMetadata,
   setCustomInstructions,
   stopAllStreamingMessages,
   syncCanvasArtifactContent,

@@ -36,9 +36,6 @@ const composerSlice = createSlice({
   name: "composer",
   initialState,
   reducers: {
-    setSelectedModel(state, action: PayloadAction<GeminiModelId>) {
-      state.selectedModel = action.payload;
-    },
     cycleSelectedModel(state) {
       const idx = GEMINI_MODELS.findIndex((m) => m.id === state.selectedModel);
       const next = GEMINI_MODELS[(idx + 1) % GEMINI_MODELS.length];
@@ -99,7 +96,6 @@ export const {
   setImageAspectRatio,
   setImageSteps,
   setIsStreaming,
-  setSelectedModel,
   setUnlinkedEditConversationId,
 } = composerSlice.actions;
 

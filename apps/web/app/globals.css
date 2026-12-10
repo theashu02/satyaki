@@ -206,12 +206,6 @@
   --sidebar-accent-foreground: #e8eaed;
   --sidebar-border: #3c4043;
   --sidebar-ring: #a8c7fa;
-  
-  --gemini-surface: #161922;
-  --gemini-brand-blue: #8ab4f8;
-  --gemini-brand-purple: #c58af9;
-  --gemini-brand-cyan: #1ba1e3;
-  --gemini-brand-rose: #f28b82;
 
   --gemini-bg: #131314;
   --gemini-sidebar: #1b1c1d;
@@ -389,15 +383,6 @@
   background: var(--gemini-scrollbar-thumb-hover);
 }
 
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
 .lm-glow-backdrop {
   background: radial-gradient(
     58% 48% at 50% 44%,
@@ -405,36 +390,6 @@
     var(--gemini-glow-b) 42%,
     var(--gemini-glow-c) 76%
   );
-}
-
-.gemini-image-mesh-backdrop {
-  background:
-    radial-gradient(
-      62% 52% at 32% 28%,
-      var(--gemini-glow-a) 0%,
-      transparent 70%
-    ),
-    radial-gradient(
-      56% 52% at 72% 48%,
-      var(--gemini-glow-b) 0%,
-      transparent 72%
-    );
-}
-
-.dark .gemini-image-mesh-backdrop {
-  background:
-    radial-gradient(
-      64% 56% at 30% 24%,
-      rgba(56, 94, 178, 0.34) 0%,
-      rgba(22, 39, 76, 0.22) 48%,
-      transparent 78%
-    ),
-    radial-gradient(
-      54% 50% at 74% 58%,
-      rgba(124, 92, 198, 0.16) 0%,
-      transparent 74%
-    ),
-    linear-gradient(180deg, rgba(16, 29, 54, 0.48) 0%, rgba(15, 15, 15, 0) 85%);
 }
 
 .pb-safe {

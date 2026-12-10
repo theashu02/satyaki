@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookOpen,
@@ -49,11 +49,10 @@ interface UploadToolsMenuProps {
   menuPlacement: "up" | "down";
   imageMode?: boolean;
   onTriggerUpload: () => void;
-  onDriveHint: () => void;
   onAfterSelectTool?: () => void;
 }
 
-export function UploadToolsMenu({
+export const UploadToolsMenu = memo(function UploadToolsMenu({
   menuPlacement,
   imageMode,
   onTriggerUpload,
@@ -189,4 +188,4 @@ export function UploadToolsMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+});

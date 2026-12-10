@@ -1,7 +1,9 @@
 "use client";
 
+import { memo } from "react";
 import { Columns3, MessageSquare } from "lucide-react";
 import { Button } from "@repo/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { setResponseMode, type ResponseMode } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -36,7 +38,7 @@ const MODE_OPTIONS: readonly {
   },
 ] as const;
 
-export function ResponseModeToggle({
+export const ResponseModeToggle = memo(function ResponseModeToggle({
   variant = "compact",
   imageMode,
   className,
@@ -68,43 +70,48 @@ export function ResponseModeToggle({
         const disabledByImageMode = isImageMode && option.id === "arena";
         const optionDisabled = isStreaming || disabledByImageMode;
         return (
-          <Button
-            key={option.id}
-            type="button"
-            variant="ghost"
-            size="xs"
-            disabled={optionDisabled}
-            aria-pressed={active}
-            title={
-              disabledByImageMode
-                ? "3-model comparison is disabled in Create images mode"
-                : option.description
-            }
-            onClick={() => {
-              if (!optionDisabled) {
-                dispatch(setResponseMode(option.id));
+          <Tooltip key={option.id}>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={optionDisabled}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (!optionDisabled) {
+                      dispatch(setResponseMode(option.id));
+                    }
+                  }}
+                  className={cn(
+                    "rounded-full disabled:cursor-not-allowed disabled:opacity-45",
+                    isCompact ? "h-7 px-2.5 text-xs" : "flex-1 px-3 py-1.5 text-xs",
+                    active
+                      ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs hover:bg-gemini-surface-active"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  {isCompact ? (
+                    <>
+                      <span className="sm:hidden">{option.compactLabel}</span>
+                      <span className="hidden sm:inline">{option.label}</span>
+                    </>
+                  ) : (
+                    <span>{option.label}</span>
+                  )}
+                </Button>
               }
-            }}
-            className={cn(
-              "rounded-full disabled:cursor-not-allowed disabled:opacity-45",
-              isCompact ? "h-7 px-2.5 text-xs" : "flex-1 px-3 py-1.5 text-xs",
-              active
-                ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs hover:bg-gemini-surface-active"
-                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-            )}
-          >
-            <Icon className="size-3.5 shrink-0" />
-            {isCompact ? (
-              <>
-                <span className="sm:hidden">{option.compactLabel}</span>
-                <span className="hidden sm:inline">{option.label}</span>
-              </>
-            ) : (
-              <span>{option.label}</span>
-            )}
-          </Button>
+            />
+            <TooltipContent>
+              {disabledByImageMode
+                ? "3-model comparison is disabled in Create images mode"
+                : option.description}
+            </TooltipContent>
+          </Tooltip>
         );
       })}
     </div>
   );
-}
+});

@@ -1,14 +1,16 @@
 "use client";
 
-import { memo, useRef, useState, type TouchEvent } from "react";
-import { ChevronLeft, ChevronRight, Columns2, EyeOff, FileText, Trophy } from "lucide-react";
+import { memo, useCallback, useState } from "react";
+import { ChevronLeft, ChevronRight, Columns2, EyeOff, FileText } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import { useHorizontalSwipe } from "@/hooks/useHorizontalSwipe";
 import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import { cn } from "@repo/ui/utils";
 import { ArenaModelCard } from "./arenaModelCard";
+import { ArenaRankBadge } from "./arenaRankBadge";
 import {
   formatMsCompact,
-  getSlotLetter,
   type StageDisplaySlot,
 } from "./arenaTypes";
 import { useArenaContenderState } from "./useArenaContenderState";
@@ -60,22 +62,7 @@ const DeckContenderTab = memo(function DeckContenderTab({
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn(
-            "inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
-            isWinner
-              ? "border-gemini-success/40 bg-gemini-success/15 text-gemini-success"
-              : tone.badgeClass,
-          )}
-        >
-          {isWinner ? (
-            <Trophy className="size-3.5" />
-          ) : slot.rank !== null ? (
-            `#${slot.rank}`
-          ) : (
-            getSlotLetter(slot.slotIndex)
-          )}
-        </span>
+        <ArenaRankBadge rank={slot.rank} slotIndex={slot.slotIndex} tone={tone} />
 
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-gemini-text">
@@ -95,9 +82,9 @@ const DeckContenderTab = memo(function DeckContenderTab({
       <div className="flex shrink-0 items-center gap-1">
         {hideIdentity && <EyeOff className="size-3 text-gemini-text-subtle" />}
         {selectedLabel && (
-          <span className="rounded-full bg-gemini-surface-active px-2 py-0.5 text-xs font-medium text-gemini-surface-active-fg">
+          <Badge className="h-5 bg-gemini-surface-active px-2 text-xs font-medium text-gemini-surface-active-fg">
             {selectedLabel}
-          </span>
+          </Badge>
         )}
       </div>
     </button>
@@ -127,14 +114,32 @@ export function ArenaDeckView({
 }: ArenaDeckViewProps) {
   const [compareTwo, setCompareTwo] = useState(false);
   const [secondaryModelId, setSecondaryModelId] = useState<string | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  if (!slots.length) return null;
 
   const activeIndex = Math.max(
     0,
     slots.findIndex((item) => item.modelId === activeModelId),
   );
+
+  const stepFocus = useCallback(
+    (delta: number) => {
+      if (!slots.length) return;
+      const nextIndex = (activeIndex + delta + slots.length) % slots.length;
+      const nextSlot = slots[nextIndex];
+      if (nextSlot) {
+        onActiveModelChange(nextSlot.modelId);
+      }
+    },
+    [activeIndex, onActiveModelChange, slots],
+  );
+
+  const { onTouchStart: handleTouchStart, onTouchEnd: handleTouchEnd } =
+    useHorizontalSwipe({
+      enabled: !compareTwo && slots.length > 0,
+      onSwipe: stepFocus,
+    });
+
+  if (!slots.length) return null;
+
   const primarySlot = slots[activeIndex] ?? slots[0]!;
 
   // Pick a distinct default secondary contender for side-by-side comparison
@@ -145,35 +150,6 @@ export function ArenaDeckView({
       (item) =>
         item.modelId === secondaryModelId && item.modelId !== primarySlot.modelId,
     ) ?? fallbackSecondary;
-
-  const stepFocus = (delta: number) => {
-    const nextIndex = (activeIndex + delta + slots.length) % slots.length;
-    const nextSlot = slots[nextIndex];
-    if (nextSlot) {
-      onActiveModelChange(nextSlot.modelId);
-    }
-  };
-
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (compareTwo || event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    if (!touch) return;
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-  };
-
-  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (compareTwo || !touchStartRef.current) return;
-    const touch = event.changedTouches[0];
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (!touch) return;
-
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-      stepFocus(dx < 0 ? 1 : -1);
-    }
-  };
 
   const handleTabSelect = (modelId: string) => {
     if (!compareTwo) {

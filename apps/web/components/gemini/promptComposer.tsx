@@ -1,13 +1,18 @@
 "use client";
 
 import {
+  memo,
+  useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -48,10 +53,11 @@ import {
   setImageSteps,
   setUnlinkedEditConversationId,
 } from "@/store/composerSlice";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import {
   selectActiveEditTargetImage,
   selectActiveGem,
+  selectComposerCanSend,
   selectIsAnyStreaming,
   selectIsImageMode,
 } from "@/store/selectors";
@@ -64,13 +70,18 @@ import {
 import type { GeminiMentionOption } from "@/types/gemini";
 import { useCompareStreamActions } from "./arena/compareStreamContext";
 import { ResponseModeToggle } from "./arena/responseModeToggle";
-import { MentionsPopover } from "./composer/mentionsPopover";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
   renderGeminiToolIcon,
   UploadToolsMenu,
 } from "./composer/uploadToolsMenu";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
+
+const MentionsPopover = dynamic(
+  () =>
+    import("./composer/mentionsPopover").then((mod) => mod.MentionsPopover),
+  { ssr: false, loading: () => null },
+);
 
 const IMAGE_QUALITY_PRESETS: ReadonlyArray<{
   steps: number;
@@ -80,6 +91,170 @@ const IMAGE_QUALITY_PRESETS: ReadonlyArray<{
   { steps: 6, label: "6 steps · Balanced" },
   { steps: 8, label: "8 steps · Detailed" },
 ];
+
+const ComposerTextInput = memo(function ComposerTextInput({
+  textareaRef,
+  menuPlacement,
+  autoFocus,
+  focusTrigger,
+  placeholderText,
+  isImageMode,
+  hasAttachments,
+  isStreaming,
+  onSend,
+  onPaste,
+}: {
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  menuPlacement: "up" | "down";
+  autoFocus: boolean;
+  focusTrigger: number;
+  placeholderText: string;
+  isImageMode: boolean;
+  hasAttachments: boolean;
+  isStreaming: boolean;
+  onSend: () => void;
+  onPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
+}) {
+  const dispatch = useAppDispatch();
+  const value = useAppSelector((state) => state.composer.draft);
+  const [mentionsDismissed, setMentionsDismissed] = useState(false);
+
+  const { textareaRef: boundRef } = useAutoResizeTextarea(value, textareaRef);
+
+  useEffect(() => {
+    if (autoFocus || focusTrigger > 0) {
+      boundRef.current?.focus();
+    }
+  }, [autoFocus, focusTrigger, boundRef]);
+
+  const filteredMentions = useMemo(() => {
+    const match = /(?:^|\s)@([a-zA-Z0-9 _-]{0,24})$/.exec(value);
+    const mentionQuery = match?.[1]?.toLowerCase() ?? null;
+    if (mentionQuery === null || mentionsDismissed) return [];
+    return CONNECTOR_MENTIONS.filter(
+      (item) =>
+        item.label.toLowerCase().includes(mentionQuery) ||
+        item.category.toLowerCase().includes(mentionQuery),
+    );
+  }, [mentionsDismissed, value]);
+
+  const canSend =
+    (isImageMode
+      ? value.trim().length > 0
+      : value.trim().length > 0 || hasAttachments) && !isStreaming;
+
+  const handleTextChange = (nextValue: string) => {
+    setMentionsDismissed(false);
+    dispatch(setDraft(nextValue));
+  };
+
+  const insertMention = useCallback(
+    (mention: GeminiMentionOption) => {
+      const replaced = value.replace(
+        /(?:^|\s)@[a-zA-Z0-9 _-]{0,24}$/,
+        (full) => `${full.startsWith(" ") ? " " : ""}${mention.token} `,
+      );
+      setMentionsDismissed(false);
+      dispatch(setDraft(replaced));
+      if (mention.toolId) {
+        dispatch(setActiveTool(mention.toolId));
+      }
+      boundRef.current?.focus();
+    },
+    [boundRef, dispatch, value],
+  );
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      if (filteredMentions.length > 0 && filteredMentions[0]) {
+        event.preventDefault();
+        insertMention(filteredMentions[0]);
+        return;
+      }
+      event.preventDefault();
+      if (canSend) {
+        onSend();
+      }
+    }
+  };
+
+  return (
+    <>
+      {filteredMentions.length > 0 ? (
+        <MentionsPopover
+          items={filteredMentions}
+          placement={menuPlacement}
+          onSelect={insertMention}
+          onDismiss={() => setMentionsDismissed(true)}
+        />
+      ) : null}
+
+      <div className="w-full px-1.5">
+        <textarea
+          ref={boundRef}
+          rows={1}
+          value={value}
+          onChange={(event) => handleTextChange(event.target.value)}
+          onKeyDown={handleKeyDown}
+          onPaste={onPaste}
+          placeholder={placeholderText}
+          aria-label="Enter a prompt for Satyaki"
+          className="gemini-scrollbar block max-h-48 min-h-7 w-full resize-none border-0 bg-transparent py-0.5 text-[15.5px] leading-6 text-gemini-text placeholder:truncate placeholder:text-gemini-text-subtle focus:outline-none sm:text-[16px]"
+        />
+      </div>
+    </>
+  );
+});
+
+const ComposerSendAction = memo(function ComposerSendAction({
+  isImageMode,
+  hasAttachments,
+  isStreaming,
+  onSend,
+  onStop,
+}: {
+  isImageMode: boolean;
+  hasAttachments: boolean;
+  isStreaming: boolean;
+  onSend: () => void;
+  onStop: () => void;
+}) {
+  const hasDraft = useAppSelector(selectComposerCanSend);
+  const canSend = (isImageMode ? hasDraft : hasDraft || hasAttachments) && !isStreaming;
+
+  if (isStreaming) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={onStop}
+        aria-label="Stop generating"
+        className="size-9 shrink-0 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
+      >
+        <Square className="size-3.5 fill-current" />
+      </Button>
+    );
+  }
+
+  if (!canSend) return null;
+
+  return (
+    <Button
+      type="button"
+      size="icon"
+      onClick={onSend}
+      aria-label="Send message"
+      className="size-9 shrink-0 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
+    >
+      <ArrowUp className="size-4.5" />
+    </Button>
+  );
+});
 
 interface PromptComposerProps {
   menuPlacement?: "up" | "down";
@@ -95,10 +270,10 @@ export function PromptComposer({
   imageMode,
 }: PromptComposerProps) {
   const dispatch = useAppDispatch();
+  const store = useAppStore();
   const pathname = usePathname();
   const router = useRouter();
   const { sendPrompt, stop } = useCompareStreamActions();
-  const value = useAppSelector((state) => state.composer.draft);
   const composerMode = useAppSelector((state) => state.composer.composerMode);
   const responseMode = useAppSelector(
     (state) => state.arenaConfig.responseMode,
@@ -122,41 +297,23 @@ export function PromptComposer({
   const activeEditTargetImage = useAppSelector(selectActiveEditTargetImage);
 
   const [isDragging, setIsDragging] = useState(false);
-  const [mentionsDismissed, setMentionsDismissed] = useState(false);
   const { message: notice, show: showNotice } = useTransientMessage(2600);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const { textareaRef } = useAutoResizeTextarea(value);
-
-  const handleTextChange = (nextValue: string) => {
-    setMentionsDismissed(false);
-    dispatch(setDraft(nextValue));
-  };
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const { isListening, toggleDictation } = useSpeechDictation({
-    currentValue: value,
-    onTranscript: (nextValue) => {
-      dispatch(setDraft(nextValue));
-    },
+    getCurrentValue: useCallback(
+      () => store.getState().composer.draft,
+      [store],
+    ),
+    onTranscript: useCallback(
+      (nextValue: string) => {
+        dispatch(setDraft(nextValue));
+      },
+      [dispatch],
+    ),
     onUnsupported: showNotice,
   });
-
-  useEffect(() => {
-    if (autoFocus || focusTrigger > 0) {
-      textareaRef.current?.focus();
-    }
-  }, [autoFocus, focusTrigger, textareaRef]);
-
-  const mentionMatch = /(?:^|\s)@([a-zA-Z0-9 _-]{0,24})$/.exec(value);
-  const mentionQuery = mentionMatch?.[1]?.toLowerCase() ?? null;
-  const filteredMentions =
-    mentionQuery !== null && !mentionsDismissed
-      ? CONNECTOR_MENTIONS.filter(
-          (item) =>
-            item.label.toLowerCase().includes(mentionQuery) ||
-            item.category.toLowerCase().includes(mentionQuery),
-        )
-      : [];
 
   const activeToolMeta = activeTool
     ? GEMINI_TOOLS.find((tool) => tool.id === activeTool)
@@ -166,52 +323,39 @@ export function PromptComposer({
 
   const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
   const showTopToolChip = Boolean(activeToolMeta) && !isImageMode;
+  const hasAttachments = attachments.length > 0;
   const hasChips =
-    attachments.length > 0 ||
+    hasAttachments ||
     showTopToolChip ||
     Boolean(activeGem) ||
     showEditTargetChip;
-  const canSend =
-    (isImageMode
-      ? value.trim().length > 0
-      : value.trim().length > 0 || attachments.length > 0) && !isStreaming;
 
-  const insertMention = (mention: GeminiMentionOption) => {
-    const replaced = value.replace(
-      /(?:^|\s)@[a-zA-Z0-9 _-]{0,24}$/,
-      (full) => `${full.startsWith(" ") ? " " : ""}${mention.token} `,
-    );
-    handleTextChange(replaced);
-    if (mention.toolId) {
-      dispatch(setActiveTool(mention.toolId));
-    }
+  const handleTriggerUpload = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const handleAfterSelectTool = useCallback(() => {
     textareaRef.current?.focus();
-  };
+  }, []);
 
-  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.nativeEvent.isComposing
-    ) {
-      if (filteredMentions.length > 0 && filteredMentions[0]) {
-        event.preventDefault();
-        insertMention(filteredMentions[0]);
-        return;
-      }
-      event.preventDefault();
-      if (canSend) {
-        void sendPrompt();
-      }
-    }
-  };
+  const handleSend = useCallback(() => {
+    void sendPrompt();
+  }, [sendPrompt]);
 
-  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    const files = event.clipboardData?.files;
-    if (files && files.length > 0) {
-      dispatch(addAttachmentsThunk(files));
-    }
-  };
+  const handleStop = useCallback(() => {
+    stop();
+    dispatch(stopStreamingThunk());
+  }, [dispatch, stop]);
+
+  const handlePaste = useCallback(
+    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+      const files = event.clipboardData?.files;
+      if (files && files.length > 0) {
+        dispatch(addAttachmentsThunk(files));
+      }
+    },
+    [dispatch],
+  );
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -222,7 +366,7 @@ export function PromptComposer({
   };
 
   const isEditingImageContext =
-    isImageMode && (attachments.length > 0 || Boolean(activeEditTargetImage));
+    isImageMode && (hasAttachments || Boolean(activeEditTargetImage));
 
   const placeholderText = isEditingImageContext
     ? "Describe how to edit or refine this image..."
@@ -272,13 +416,6 @@ export function PromptComposer({
           }
           event.target.value = "";
         }}
-      />
-
-      <MentionsPopover
-        items={filteredMentions}
-        placement={menuPlacement}
-        onSelect={insertMention}
-        onDismiss={() => setMentionsDismissed(true)}
       />
 
       {/* Stable full-width editor prevents width-oscillation on line 1 while typing */}
@@ -386,32 +523,26 @@ export function PromptComposer({
           </div>
         ) : null}
 
-        <div className="w-full px-1.5">
-          <textarea
-            ref={textareaRef}
-            rows={1}
-            value={value}
-            onChange={(event) => handleTextChange(event.target.value)}
-            onKeyDown={handleKeyDown}
-            onPaste={handlePaste}
-            placeholder={placeholderText}
-            aria-label="Enter a prompt for Satyaki"
-            className="gemini-scrollbar block max-h-48 min-h-7 w-full resize-none border-0 bg-transparent py-0.5 text-[15.5px] leading-6 text-gemini-text placeholder:truncate placeholder:text-gemini-text-subtle focus:outline-none sm:text-[16px]"
-          />
-        </div>
+        <ComposerTextInput
+          textareaRef={textareaRef}
+          menuPlacement={menuPlacement}
+          autoFocus={autoFocus}
+          focusTrigger={focusTrigger}
+          placeholderText={placeholderText}
+          isImageMode={isImageMode}
+          hasAttachments={hasAttachments}
+          isStreaming={isStreaming}
+          onSend={handleSend}
+          onPaste={handlePaste}
+        />
 
         <div className="flex items-center justify-between gap-2">
           <div className="flex shrink-0 items-center gap-1.5">
             <UploadToolsMenu
               menuPlacement={menuPlacement}
               imageMode={isImageMode}
-              onTriggerUpload={() => fileInputRef.current?.click()}
-              onDriveHint={() =>
-                showNotice(
-                  "Tip: Type @ to reference Drive, Gmail, YouTube, or Canvas.",
-                )
-              }
-              onAfterSelectTool={() => textareaRef.current?.focus()}
+              onTriggerUpload={handleTriggerUpload}
+              onAfterSelectTool={handleAfterSelectTool}
             />
             {isImageMode && activeToolMeta ? (
               <div className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gemini-surface-active/80 px-3 text-[13px] font-medium text-gemini-surface-active-fg">
@@ -459,31 +590,13 @@ export function PromptComposer({
               <Mic className="size-4.75" />
             </TooltipIconButton>
 
-            {isStreaming ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  stop();
-                  dispatch(stopStreamingThunk());
-                }}
-                aria-label="Stop generating"
-                className="size-9 shrink-0 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
-              >
-                <Square className="size-3.5 fill-current" />
-              </Button>
-            ) : canSend ? (
-              <Button
-                type="button"
-                size="icon"
-                onClick={() => void sendPrompt()}
-                aria-label="Send message"
-                className="size-9 shrink-0 rounded-full bg-gemini-accent text-gemini-accent-fg hover:bg-gemini-accent/90"
-              >
-                <ArrowUp className="size-4.5" />
-              </Button>
-            ) : null}
+            <ComposerSendAction
+              isImageMode={isImageMode}
+              hasAttachments={hasAttachments}
+              isStreaming={isStreaming}
+              onSend={handleSend}
+              onStop={handleStop}
+            />
           </div>
         </div>
 

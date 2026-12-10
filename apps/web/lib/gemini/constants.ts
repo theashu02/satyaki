@@ -100,27 +100,6 @@ export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
   },
 ];
 
-export const IMAGE_MODE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
-  {
-    id: "img-sug-terrarium",
-    text: "A sunlit glass terrarium on an oak desk",
-    icon: "person",
-    toolId: "create-images",
-  },
-  {
-    id: "img-sug-ramen",
-    text: "Isometric cozy ramen shop on a rainy evening",
-    icon: "dynamic",
-    toolId: "create-images",
-  },
-  {
-    id: "img-sug-vase",
-    text: "Minimalist ceramic vase with warm morning shadows",
-    icon: "journal",
-    toolId: "create-images",
-  },
-];
-
 export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
   {
     id: "google-drive",

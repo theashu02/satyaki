@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { ArrowUpRight, EyeOff, PanelRightOpen, Pin, Trophy, Zap } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { pinResponse } from "@/store/arenaConfigSlice";
@@ -9,6 +10,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import type { JudgeVerdict } from "@satyaki/types";
 import { cn } from "@repo/ui/utils";
+import { ArenaRankBadge } from "./arenaRankBadge";
 import {
   formatMsCompact,
   formatMsToSeconds,
@@ -82,30 +84,18 @@ const ScorecardSpeedRow = memo(function ScorecardSpeedRow({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
-              isWinner
-                ? "border-gemini-success/40 bg-gemini-success/15 text-gemini-success"
-                : tone.badgeClass,
-            )}
-          >
-            {isWinner ? (
-              <Trophy className="size-3.5" />
-            ) : slot.rank !== null ? (
-              `#${slot.rank}`
-            ) : (
-              getSlotLetter(slot.slotIndex)
-            )}
-          </span>
+          <ArenaRankBadge rank={slot.rank} slotIndex={slot.slotIndex} tone={tone} />
           <span className="truncate text-sm font-medium text-gemini-text">
             {label}
           </span>
           {hideIdentity && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gemini-surface px-2 py-0.5 text-xs text-gemini-text-subtle">
+            <Badge
+              variant="secondary"
+              className="h-5 gap-1 bg-gemini-surface px-2 text-xs font-normal text-gemini-text-subtle"
+            >
               <EyeOff className="size-3" />
               Blind
-            </span>
+            </Badge>
           )}
         </div>
 

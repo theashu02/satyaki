@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { isImageMessageOrThread } from "@/hooks/compareStreamHelpers";
 import { setResponseMode } from "@/store/arenaConfigSlice";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
@@ -19,6 +20,7 @@ import {
   setCanvasOpen,
   setIsTemporaryMode,
 } from "@/store/workspaceUiSlice";
+import { Skeleton } from "@repo/ui/skeleton";
 import { ChatThread } from "./chatThread";
 import { GeminiHeader } from "./geminiHeader";
 import { GeminiSidebar } from "./geminiSidebar";
@@ -42,7 +44,9 @@ const GemsView = dynamic(
   () => import("./views/gemsView").then((mod) => mod.GemsView),
   {
     loading: () => (
-      <div className="min-h-0 flex-1 animate-pulse px-4 py-6 sm:px-8" />
+      <div className="min-h-0 flex-1 px-4 py-6 sm:px-8">
+        <Skeleton className="mx-auto h-64 max-w-230 rounded-3xl" />
+      </div>
     ),
   },
 );
@@ -50,12 +54,14 @@ const LibraryView = dynamic(
   () => import("./views/libraryView").then((mod) => mod.LibraryView),
   {
     loading: () => (
-      <div className="min-h-0 flex-1 animate-pulse px-4 py-6 sm:px-8" />
+      <div className="min-h-0 flex-1 px-4 py-6 sm:px-8">
+        <Skeleton className="mx-auto h-64 max-w-230 rounded-3xl" />
+      </div>
     ),
   },
 );
 
-export type WorkspaceRouteMode = "chat" | "image" | "conversation";
+type WorkspaceRouteMode = "chat" | "image" | "conversation";
 
 interface GeminiWorkspaceProps {
   routeMode?: WorkspaceRouteMode;
@@ -129,9 +135,7 @@ export function GeminiWorkspace({
       );
       if (targetConv) {
         const lastMsg = targetConv.messages[targetConv.messages.length - 1];
-        const isImageThread =
-          lastMsg?.toolId === "create-images" ||
-          Boolean(lastMsg?.generatedImage);
+        const isImageThread = isImageMessageOrThread(lastMsg);
 
         if (isImageThread && state.composer.activeTool !== "create-images") {
           dispatch(setResponseMode("single"));
@@ -204,7 +208,6 @@ export function GeminiWorkspace({
           {showHeader ? <GeminiHeader /> : null}
 
           {activeView === "library" ||
-          activeView === "images" ||
           activeView === "scheduled" ||
           activeView === "students" ||
           activeView === "notebooks" ? (

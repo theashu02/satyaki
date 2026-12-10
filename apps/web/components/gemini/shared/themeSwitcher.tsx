@@ -2,7 +2,7 @@
 
 import { Laptop, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { cn } from "@repo/ui/utils";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 
 const THEME_OPTIONS = [
   { id: "light", label: "Light", Icon: Sun },
@@ -19,27 +19,20 @@ export function ThemeSwitcher() {
       <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-gemini-text-subtle">
         Theme
       </div>
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-gemini-surface p-1">
-        {THEME_OPTIONS.map(({ id, label, Icon }) => {
-          const active = current === id;
-          return (
-            <button
+      <Tabs value={current} onValueChange={(next) => setTheme(next)}>
+        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-gemini-surface p-1">
+          {THEME_OPTIONS.map(({ id, label, Icon }) => (
+            <TabsTrigger
               key={id}
-              type="button"
-              onClick={() => setTheme(id)}
-              className={cn(
-                "flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition-colors",
-                active
-                  ? "bg-gemini-surface-elevated text-gemini-text shadow-xs"
-                  : "text-gemini-text-muted hover:text-gemini-text",
-              )}
+              value={id}
+              className="h-auto gap-1 rounded-lg py-1.5 text-xs font-medium text-gemini-text-muted hover:text-gemini-text data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
             >
               <Icon className="size-3.5" />
               <span>{label}</span>
-            </button>
-          );
-        })}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
     </div>
   );
 }

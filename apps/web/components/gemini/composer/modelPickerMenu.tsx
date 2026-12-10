@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { Check, ChevronDown, EyeOff } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
@@ -12,10 +13,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import {
   ARENA_MODEL_OPTIONS,
   getArenaModelLabel,
+  getNextArenaModelId,
 } from "@/lib/arena/constants";
 import {
   setSelectedModel,
@@ -25,7 +28,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 
-export function ModelPickerMenu({
+export const ModelPickerMenu = memo(function ModelPickerMenu({
   menuPlacement,
   imageMode,
 }: {
@@ -49,16 +52,25 @@ export function ModelPickerMenu({
 
   if (isImageMode) {
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        disabled
-        title="Create images runs single-model FLUX.1 generation (3-model mode disabled)"
-        aria-label="Single image model FLUX.1 schnell"
-        className="h-9 max-w-44 gap-1.5 rounded-full px-3 text-xs font-medium text-gemini-text-muted opacity-80 sm:max-w-52"
-      >
-        <span className="truncate">FLUX.1 schnell</span>
-      </Button>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              disabled
+              aria-label="Single image model FLUX.1 schnell"
+              className="h-9 max-w-44 gap-1.5 rounded-full px-3 text-xs font-medium text-gemini-text-muted opacity-80 sm:max-w-52"
+            >
+              <span className="truncate">FLUX.1 schnell</span>
+            </Button>
+          }
+        />
+        <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
+          Create images runs single-model FLUX.1 generation (3-model mode
+          disabled)
+        </TooltipContent>
+      </Tooltip>
     );
   }
 
@@ -143,16 +155,10 @@ export function ModelPickerMenu({
               <DropdownMenuItem
                 key={`${idx}-${modelId}`}
                 onClick={() => {
-                  const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
-                    (opt) => opt.id === modelId,
-                  );
-                  const next =
-                    ARENA_MODEL_OPTIONS[
-                      (currentIdx + 1) % ARENA_MODEL_OPTIONS.length
-                    ];
-                  if (next && (idx === 0 || idx === 1 || idx === 2)) {
+                  const nextModelId = getNextArenaModelId(modelId);
+                  if (nextModelId && (idx === 0 || idx === 1 || idx === 2)) {
                     dispatch(
-                      setSelectedModel({ index: idx, modelId: next.id }),
+                      setSelectedModel({ index: idx, modelId: nextModelId }),
                     );
                   }
                 }}
@@ -186,4 +192,4 @@ export function ModelPickerMenu({
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
+});

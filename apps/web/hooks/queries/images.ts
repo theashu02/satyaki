@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { GenerateImageRequest, ImageStreamEvent } from "@satyaki/types";
 import { postImageGenerateStream } from "@/lib/api";
 import { isAbortError, isRecord } from "./compare";
@@ -40,7 +40,7 @@ function unwrapEventPayload(raw: unknown): unknown {
   return raw;
 }
 
-export function parseImageStreamChunk(rawChunk: unknown): ImageStreamEvent {
+function parseImageStreamChunk(rawChunk: unknown): ImageStreamEvent {
   const candidate = unwrapEventPayload(rawChunk);
   if (!isRecord(candidate) || typeof candidate.id !== "string") {
     throw new TypeError("Image stream returned an invalid event frame.");
@@ -195,23 +195,5 @@ export function useImageGenerateMutation() {
         },
       );
     },
-    onSettled: async (_summary, _error, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.health }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.conversation(variables.conversationId),
-        }),
-      ]);
-    },
-  });
-}
-
-export function useLastImageRunQuery() {
-  return useQuery<ImageGenerationRunSummary | null>({
-    queryKey: queryKeys.images.lastRun(),
-    queryFn: () => null,
-    enabled: false,
-    initialData: null,
-    staleTime: Infinity,
   });
 }

@@ -12,6 +12,7 @@ import {
 } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, Sparkles } from "lucide-react";
 import { Button } from "@repo/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { cn } from "@repo/ui/utils";
 import {
   useCarouselMomentum,
@@ -261,30 +262,31 @@ export function ImageZeroStateView({
       />
 
       {/* Category Filter Tabs matching Gemini /image top strip */}
-      <nav
-        aria-label="Image prompt categories"
-        className="no-scrollbar flex shrink-0 items-center justify-start gap-2 overflow-x-auto px-4 pb-1 pt-3.5 sm:justify-center sm:pb-1.5 sm:pt-4.5"
+      <Tabs
+        value={activeCategory}
+        onValueChange={(value) => {
+          if (typeof value === "string") {
+            setActiveCategory(value as ImageTemplateCategory);
+          }
+        }}
+        className="w-full shrink-0 gap-0"
       >
-        {IMAGE_TEMPLATE_CATEGORIES.map((tab) => {
-          const selected = activeCategory === tab.id;
-          return (
-            <button
+        <TabsList
+          variant="line"
+          aria-label="Image prompt categories"
+          className="no-scrollbar flex h-auto w-full shrink-0 items-center justify-start gap-2 overflow-x-auto rounded-none bg-transparent px-4 pb-1 pt-3.5 sm:justify-center sm:pb-1.5 sm:pt-4.5"
+        >
+          {IMAGE_TEMPLATE_CATEGORIES.map((tab) => (
+            <TabsTrigger
               key={tab.id}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => setActiveCategory(tab.id)}
-              className={cn(
-                "relative shrink-0 rounded-full px-3 py-1.5 text-[14.5px] transition-colors duration-150 motion-reduce:transition-none sm:text-[15px]",
-                selected
-                  ? "font-medium text-gemini-text"
-                  : "font-normal text-gemini-text-muted/60 hover:text-gemini-text",
-              )}
+              value={tab.id}
+              className="relative h-auto flex-none shrink-0 rounded-full border-0 bg-transparent px-3 py-1.5 text-[14.5px] font-normal text-gemini-text-muted/60 transition-colors duration-150 after:hidden hover:text-gemini-text data-active:bg-transparent data-active:font-medium data-active:text-gemini-text data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent motion-reduce:transition-none sm:text-[15px]"
             >
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </nav>
+              {tab.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {/* Center Carousel Stage with Gemini center-focus scale, wing blur & edge mask */}
       <div className="image-carousel-stage group/carousel relative flex min-h-0 flex-1 items-center">

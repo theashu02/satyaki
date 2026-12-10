@@ -2,6 +2,7 @@
 
 import { memo } from "react";
 import { AlertCircle, BarChart3, PanelRightOpen, Sparkles, Trophy } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import type { ArenaStreamState } from "@/store/arenaStreamSlice";
@@ -136,9 +137,12 @@ export function ArenaVerdictBanner({
                 · Judged by {getArenaModelLabel(verdict.judgeModel)}
               </span>
               {blindMode && (
-                <span className="rounded-full bg-gemini-brand-purple/15 px-2 py-0.5 text-xs font-medium text-gemini-brand-purple">
+                <Badge
+                  variant="secondary"
+                  className="h-5 bg-gemini-brand-purple/15 px-2 text-xs font-medium text-gemini-brand-purple"
+                >
                   Blind Revealed
-                </span>
+                </Badge>
               )}
             </div>
             <p className="mt-1 text-sm leading-relaxed text-gemini-text-muted">
@@ -174,15 +178,17 @@ export function ArenaVerdictBanner({
           const isWinner = item.rank === 1;
           const isFocused = focusedModelId === item.modelId;
           return (
-            <button
+            <Button
               key={item.modelId}
               type="button"
+              variant="outline"
+              size="xs"
               onClick={() => onFocusModel?.(item.modelId)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors",
+                "h-auto rounded-full px-2.5 py-1 text-xs font-normal shadow-none",
                 isWinner
-                  ? "border-gemini-success/35 bg-gemini-success/12 text-gemini-success"
-                  : "border-gemini-border bg-gemini-surface-elevated text-gemini-text-muted hover:border-gemini-outline hover:text-gemini-text",
+                  ? "border-gemini-success/35 bg-gemini-success/12 text-gemini-success hover:bg-gemini-success/20 dark:border-gemini-success/35 dark:bg-gemini-success/12"
+                  : "border-gemini-border bg-gemini-surface-elevated text-gemini-text-muted hover:border-gemini-outline hover:bg-gemini-surface hover:text-gemini-text dark:border-gemini-border dark:bg-gemini-surface-elevated",
                 isFocused && "ring-2 ring-gemini-accent/30",
               )}
             >
@@ -191,7 +197,7 @@ export function ArenaVerdictBanner({
               <span className="tabular-nums text-gemini-text-subtle">
                 ({item.accuracyScore}/{item.clarityScore})
               </span>
-            </button>
+            </Button>
           );
         })}
       </div>

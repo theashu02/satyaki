@@ -244,14 +244,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                         className="object-cover"
                       />
                     </div>
-                  ) : (
-                    <div
-                      className="h-28 w-full"
-                      style={{
-                        background: `linear-gradient(135deg, ${item.palette?.[0] ?? "var(--gemini-brand-blue)"}, ${item.palette?.[1] ?? "var(--gemini-brand-purple)"}, ${item.palette?.[2] ?? "var(--gemini-brand-rose)"})`,
-                      }}
-                    />
-                  )}
+                  ) : null}
                   <div className="p-4">
                     <h2 className="line-clamp-1 text-sm font-medium text-gemini-text">
                       {item.visualTitle}

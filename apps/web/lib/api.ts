@@ -37,14 +37,6 @@ export async function postCompareStream(params: {
   return response.data;
 }
 
-export async function subscribeApiEvents(signal?: AbortSignal) {
-  const response = await api.api.events.get({ fetch: { signal } });
-  if (response.error) {
-    throw new Error(`Events stream failed (${response.status})`);
-  }
-  return response.data;
-}
-
 export async function postImageGenerateStream(params: {
   body: GenerateImageRequest;
   signal?: AbortSignal;

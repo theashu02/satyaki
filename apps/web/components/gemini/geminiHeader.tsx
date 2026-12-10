@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { shallowEqual } from "react-redux";
 import {
   ChevronDown,
   Code2,
@@ -20,7 +21,7 @@ import { GOOGLE_APPS_SHORTCUTS } from "@/lib/gemini/constants";
 import { renameConversation } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
-  selectActiveConversation,
+  selectActiveConversationHeader,
   selectHasCanvasInActiveConversation,
 } from "@/store/selectors";
 import {
@@ -43,7 +44,10 @@ export function GeminiHeader() {
   const dispatch = useAppDispatch();
   const pathname = usePathname();
   const router = useRouter();
-  const activeConversation = useAppSelector(selectActiveConversation);
+  const activeConversation = useAppSelector(
+    selectActiveConversationHeader,
+    shallowEqual,
+  );
   const isTemporaryMode = useAppSelector(
     (state) => state.workspaceUi.isTemporaryMode,
   );

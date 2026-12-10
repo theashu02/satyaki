@@ -8,7 +8,7 @@ import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { useAppSelector } from "@/store/hooks";
-import { selectMessageById } from "@/store/selectors";
+import { selectIsAnyStreaming, selectMessageById } from "@/store/selectors";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
@@ -18,6 +18,7 @@ export const UserMessageRow = memo(function UserMessageRow({
   messageId: string;
 }) {
   const { editUserMessage } = useCompareStreamActions();
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
@@ -123,6 +124,7 @@ export const UserMessageRow = memo(function UserMessageRow({
           <TooltipIconButton
             tooltip="Edit prompt"
             size="icon-xs"
+            disabled={isStreaming}
             onClick={() => {
               setDraft(message.content);
               setEditing(true);

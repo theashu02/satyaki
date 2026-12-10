@@ -3,8 +3,13 @@
 import { Eye, EyeOff, RefreshCw, Scale } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { ARENA_MODEL_OPTIONS, getArenaModelLabel } from "@/lib/arena/constants";
+import {
+  ARENA_MODEL_OPTIONS,
+  getArenaModelLabel,
+  getNextArenaModelId,
+} from "@/lib/arena/constants";
 import {
   setSelectedModel,
   setSingleModelId,
@@ -14,11 +19,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 import { getSlotLetter, getSlotTone } from "./arenaTypes";
 
-interface ArenaMatchupStripProps {
-  imageMode?: boolean;
-}
-
-export function ArenaMatchupStrip({ imageMode }: ArenaMatchupStripProps = {}) {
+export function ArenaMatchupStrip() {
   const dispatch = useAppDispatch();
   const responseMode = useAppSelector(
     (state) => state.arenaConfig.responseMode,
@@ -31,31 +32,22 @@ export function ArenaMatchupStrip({ imageMode }: ArenaMatchupStripProps = {}) {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const storeIsImageMode = useAppSelector(selectIsImageMode);
-  const isImageMode = imageMode ?? storeIsImageMode;
+  const isImageMode = useAppSelector(selectIsImageMode);
   const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   const cycleSingleModel = () => {
     if (isStreaming || ARENA_MODEL_OPTIONS.length === 0) return;
-    const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
-      (opt) => opt.id === singleModelId,
-    );
-    const nextOption =
-      ARENA_MODEL_OPTIONS[(currentIdx + 1) % ARENA_MODEL_OPTIONS.length];
-    if (nextOption) {
-      dispatch(setSingleModelId(nextOption.id));
+    const nextModelId = getNextArenaModelId(singleModelId);
+    if (nextModelId) {
+      dispatch(setSingleModelId(nextModelId));
     }
   };
 
   const cycleModelForSlot = (slotIndex: number, currentModelId: string) => {
     if (isStreaming || ARENA_MODEL_OPTIONS.length === 0) return;
-    const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
-      (opt) => opt.id === currentModelId,
-    );
-    const nextIdx = (currentIdx + 1) % ARENA_MODEL_OPTIONS.length;
-    const nextOption = ARENA_MODEL_OPTIONS[nextIdx];
-    if (nextOption && (slotIndex === 0 || slotIndex === 1 || slotIndex === 2)) {
-      dispatch(setSelectedModel({ index: slotIndex, modelId: nextOption.id }));
+    const nextModelId = getNextArenaModelId(currentModelId);
+    if (nextModelId && (slotIndex === 0 || slotIndex === 1 || slotIndex === 2)) {
+      dispatch(setSelectedModel({ index: slotIndex, modelId: nextModelId }));
     }
   };
 
@@ -81,54 +73,70 @@ export function ArenaMatchupStrip({ imageMode }: ArenaMatchupStripProps = {}) {
           </span>
         </Badge>
       ) : responseMode === "single" ? (
-        <Button
-          variant="outline"
-          size="xs"
-          disabled={isStreaming}
-          onClick={cycleSingleModel}
-          title="Click to switch single-mode model"
-          className="group h-7 rounded-full border-gemini-border/80 bg-gemini-surface-elevated/80 px-3 text-xs font-normal text-gemini-text shadow-none hover:border-gemini-outline hover:bg-gemini-surface dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface"
-        >
-          <span className="size-2 rounded-full bg-gemini-accent" />
-          <span className="font-medium">
-            {getArenaModelLabel(singleModelId)}
-          </span>
-          <RefreshCw className="size-3 text-gemini-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="outline"
+                size="xs"
+                disabled={isStreaming}
+                onClick={cycleSingleModel}
+                className="group h-7 rounded-full border-gemini-border/80 bg-gemini-surface-elevated/80 px-3 text-xs font-normal text-gemini-text shadow-none hover:border-gemini-outline hover:bg-gemini-surface dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface"
+              >
+                <span className="size-2 rounded-full bg-gemini-accent" />
+                <span className="font-medium">
+                  {getArenaModelLabel(singleModelId)}
+                </span>
+                <RefreshCw className="size-3 text-gemini-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+              </Button>
+            }
+          />
+          <TooltipContent>Click to switch single-mode model</TooltipContent>
+        </Tooltip>
       ) : (
         <>
           {selectedModels.map((modelId, index) => {
             const tone = getSlotTone(index);
             return (
-              <Button
-                key={`${index}-${modelId}`}
-                variant="outline"
-                size="sm"
-                disabled={isStreaming}
-                onClick={() => cycleModelForSlot(index, modelId)}
-                title={`Click to switch Slot ${getSlotLetter(index)} contender`}
-                className="group h-7 rounded-full border-gemini-border/80 bg-gemini-surface-elevated/80 px-2.5 text-xs font-normal text-gemini-text shadow-none hover:border-gemini-outline hover:bg-gemini-surface dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface"
-              >
-                <span
-                  className={cn(
-                    "inline-flex size-4 items-center justify-center rounded-full border text-xs font-semibold",
-                    tone.badgeClass,
-                  )}
-                >
-                  {getSlotLetter(index)}
-                </span>
-                <span className="max-w-36 truncate font-medium">
-                  {getArenaModelLabel(modelId)}
-                </span>
-                <RefreshCw className="size-3 text-gemini-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
-              </Button>
+              <Tooltip key={`${index}-${modelId}`}>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isStreaming}
+                      onClick={() => cycleModelForSlot(index, modelId)}
+                      className="group h-7 rounded-full border-gemini-border/80 bg-gemini-surface-elevated/80 px-2.5 text-xs font-normal text-gemini-text shadow-none hover:border-gemini-outline hover:bg-gemini-surface dark:border-gemini-border/80 dark:bg-gemini-surface-elevated/80 dark:hover:bg-gemini-surface"
+                    >
+                      <span
+                        className={cn(
+                          "inline-flex size-4 items-center justify-center rounded-full border text-xs font-semibold",
+                          tone.badgeClass,
+                        )}
+                      >
+                        {getSlotLetter(index)}
+                      </span>
+                      <span className="max-w-36 truncate font-medium">
+                        {getArenaModelLabel(modelId)}
+                      </span>
+                      <RefreshCw className="size-3 text-gemini-text-subtle opacity-0 transition-opacity group-hover:opacity-100" />
+                    </Button>
+                  }
+                />
+                <TooltipContent>
+                  Click to switch Slot {getSlotLetter(index)} contender
+                </TooltipContent>
+              </Tooltip>
             );
           })}
 
-          <span className="inline-flex h-7 items-center gap-1 rounded-full border border-gemini-border/70 bg-gemini-surface/75 px-2.5 text-xs text-gemini-text-muted">
+          <Badge
+            variant="outline"
+            className="h-7 gap-1 border-gemini-border/70 bg-gemini-surface/75 px-2.5 text-xs font-normal text-gemini-text-muted"
+          >
             <Scale className="size-3 text-gemini-text-subtle" />
             <span>Judge: {getArenaModelLabel(judgeModel)}</span>
-          </span>
+          </Badge>
 
           <Button
             variant="outline"

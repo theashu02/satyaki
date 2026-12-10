@@ -42,6 +42,7 @@ export function useCarouselMomentum({
   const lastCenteredRef = useRef(0);
   const scrollRafRef = useRef<number | null>(null);
   const glideRafRef = useRef<number | null>(null);
+  const clickResetRafRef = useRef<number | null>(null);
   const wheelSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const suppressClickRef = useRef(false);
 
@@ -337,7 +338,11 @@ export function useCarouselMomentum({
       const targetIndex = Math.round(currentCards + flingCards);
       scrollToIndex(targetIndex, "smooth");
 
-      requestAnimationFrame(() => {
+      if (clickResetRafRef.current !== null) {
+        cancelAnimationFrame(clickResetRafRef.current);
+      }
+      clickResetRafRef.current = requestAnimationFrame(() => {
+        clickResetRafRef.current = null;
         suppressClickRef.current = false;
       });
     };
@@ -387,6 +392,10 @@ export function useCarouselMomentum({
       if (scrollRafRef.current !== null) {
         cancelAnimationFrame(scrollRafRef.current);
         scrollRafRef.current = null;
+      }
+      if (clickResetRafRef.current !== null) {
+        cancelAnimationFrame(clickResetRafRef.current);
+        clickResetRafRef.current = null;
       }
       cancelGlide();
     };

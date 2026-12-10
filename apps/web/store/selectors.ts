@@ -8,13 +8,12 @@ import type { RootState } from "./index";
 
 export type ChatFilterMode = "all" | "pinned" | "tasks";
 
-export interface LibraryAssetItem {
+interface LibraryAssetItem {
   conversationId: string;
   conversationTitle: string;
   artifact?: GeminiCanvasArtifact;
   visualTitle?: string;
   visualPrompt?: string;
-  palette?: [string, string, string];
   imageUrl?: string;
 }
 
@@ -26,10 +25,10 @@ export const selectSettings = (state: RootState) =>
 export const selectWorkspaceHydrated = (state: RootState) =>
   state.conversations.hydrated;
 
-export const selectWorkspaceUi = (state: RootState) => state.workspaceUi;
-export const selectComposer = (state: RootState) => state.composer;
 export const selectIsImageMode = (state: RootState) =>
   state.composer.activeTool === "create-images";
+export const selectComposerCanSend = (state: RootState) =>
+  state.composer.draft.trim().length > 0;
 export const selectIsAnyStreaming = (state: RootState) =>
   state.arenaStream.isStreaming || state.composer.isStreaming;
 
@@ -38,6 +37,17 @@ export const selectActiveConversation = createSelector(
   (conversations, activeId) =>
     activeId ? (conversations.find((conv) => conv.id === activeId) ?? null) : null,
 );
+
+export const selectActiveConversationHeader = (state: RootState) => {
+  const conv = selectActiveConversation(state);
+  if (!conv) return null;
+  return {
+    id: conv.id,
+    title: conv.title,
+    isTemporary: conv.isTemporary,
+    pinned: conv.pinned,
+  };
+};
 
 export const selectActiveConversationMessageIds = createSelector(
   [selectActiveConversation],
@@ -54,7 +64,7 @@ export const selectMessageById = (
   return conv?.messages.find((msg) => msg.id === messageId);
 };
 
-export const selectLatestGeneratedImage = createSelector(
+const selectLatestGeneratedImage = createSelector(
   [selectActiveConversation],
   (conv): GeminiGeneratedImage | null => {
     if (!conv) return null;
@@ -114,21 +124,50 @@ export const selectShowActiveChat = createSelector(
     activeConversation.messages.length > 0,
 );
 
-export const selectVisibleConversations = createSelector(
-  [selectConversations, (_state: RootState, filter: ChatFilterMode) => filter],
-  (conversations, filter) =>
-    conversations
-      .filter((conv) => !conv.isTemporary)
-      .filter((conv) => {
-        if (filter === "pinned") return conv.pinned;
-        if (filter === "tasks") return Boolean(conv.isTask);
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-        return b.updatedAt - a.updatedAt;
-      }),
-);
+export interface VisibleConversationSummary {
+  id: string;
+  title: string;
+  pinned: boolean;
+}
+
+export function areVisibleConversationListsEqual(
+  prev: VisibleConversationSummary[],
+  next: VisibleConversationSummary[],
+): boolean {
+  if (prev === next) return true;
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    const a = prev[i];
+    const b = next[i];
+    if (!a || !b || a.id !== b.id || a.title !== b.title || a.pinned !== b.pinned) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function makeSelectVisibleConversations() {
+  return createSelector(
+    [selectConversations, (_state: RootState, filter: ChatFilterMode) => filter],
+    (conversations, filter): VisibleConversationSummary[] =>
+      conversations
+        .filter((conv) => !conv.isTemporary)
+        .filter((conv) => {
+          if (filter === "pinned") return conv.pinned;
+          if (filter === "tasks") return Boolean(conv.isTask);
+          return true;
+        })
+        .sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.updatedAt - a.updatedAt;
+        })
+        .map((conv) => ({
+          id: conv.id,
+          title: conv.title,
+          pinned: conv.pinned,
+        })),
+  );
+}
 
 export const selectLibraryAssets = createSelector(
   [selectConversations],
@@ -141,15 +180,6 @@ export const selectLibraryAssets = createSelector(
             conversationId: conv.id,
             conversationTitle: conv.title,
             artifact: msg.canvasArtifact,
-          });
-        }
-        if (msg.generatedVisual) {
-          items.push({
-            conversationId: conv.id,
-            conversationTitle: conv.title,
-            visualTitle: msg.generatedVisual.title,
-            visualPrompt: msg.generatedVisual.prompt,
-            palette: msg.generatedVisual.palette,
           });
         }
         if (

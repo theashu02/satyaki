@@ -1,8 +1,9 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
 import { BarChart3, Eye, EyeOff, Layers, LayoutGrid, Rows3 } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { cn } from "@repo/ui/utils";
 import type { ArenaLensMode } from "./arenaTypes";
 
@@ -35,50 +36,31 @@ export function ArenaLensToolbar({
   mobileStackMode,
   onToggleMobileStackMode,
 }: ArenaLensToolbarProps) {
-  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-      return;
-    }
-    event.preventDefault();
-    const delta = event.key === "ArrowRight" ? 1 : -1;
-    const nextIndex = (index + delta + LENS_OPTIONS.length) % LENS_OPTIONS.length;
-    const nextLens = LENS_OPTIONS[nextIndex]?.id;
-    if (nextLens) {
-      onLensChange(nextLens);
-    }
-  };
-
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div
-        role="tablist"
-        aria-label="Arena comparison view lens"
-        className="inline-flex items-center gap-1 rounded-full border border-gemini-border/80 bg-gemini-surface p-1"
+      <Tabs
+        value={lens}
+        onValueChange={(next) => onLensChange(next as ArenaLensMode)}
       >
-        {LENS_OPTIONS.map((option, index) => {
-          const Icon = option.icon;
-          const active = lens === option.id;
-          return (
-            <button
-              key={option.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onLensChange(option.id)}
-              onKeyDown={(e) => handleTabKeyDown(e, index)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                active
-                  ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-              )}
-            >
-              <Icon className="size-3.5" />
-              <span>{option.label}</span>
-            </button>
-          );
-        })}
-      </div>
+        <TabsList
+          aria-label="Arena comparison view lens"
+          className="h-auto rounded-full border border-gemini-border/80 bg-gemini-surface p-1"
+        >
+          {LENS_OPTIONS.map((option) => {
+            const Icon = option.icon;
+            return (
+              <TabsTrigger
+                key={option.id}
+                value={option.id}
+                className="h-auto rounded-full px-3 py-1 text-xs font-medium text-gemini-text-muted data-active:border-transparent data-active:bg-gemini-surface-active data-active:text-gemini-surface-active-fg data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-gemini-surface-active"
+              >
+                <Icon className="size-3.5" />
+                <span>{option.label}</span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
 
       <div className="flex flex-wrap items-center gap-2">
         {lens === "stage" && (
@@ -95,9 +77,10 @@ export function ArenaLensToolbar({
         )}
 
         {blindMode && (
-          <div
+          <Badge
+            variant="outline"
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
+              "h-6 gap-1.5 px-2.5 text-xs font-medium",
               judgeDone
                 ? "border-gemini-brand-purple/40 bg-gemini-brand-purple/12 text-gemini-brand-purple"
                 : "border-gemini-border bg-gemini-surface text-gemini-text-muted",
@@ -114,7 +97,7 @@ export function ArenaLensToolbar({
                 <span>Blind Sealed</span>
               </>
             )}
-          </div>
+          </Badge>
         )}
       </div>
     </div>

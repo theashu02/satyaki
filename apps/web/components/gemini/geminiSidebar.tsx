@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   BookMarked,
@@ -54,7 +55,7 @@ const NAV_DESTINATIONS: Array<{
   { id: "students", label: "Students", Icon: GraduationCap },
 ];
 
-function SidebarContent({
+const SidebarContent = memo(function SidebarContent({
   expanded,
   isMobile,
 }: {
@@ -114,17 +115,18 @@ function SidebarContent({
       >
         {expanded ? (
           <>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={handleNewChat}
               aria-label="Satyaki – new chat"
-              className="flex items-center gap-2.5 rounded-full px-2 py-1.5 outline-none transition-colors hover:bg-gemini-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-auto gap-2.5 rounded-full px-2 py-1.5 font-normal hover:bg-gemini-surface-hover"
             >
               <GeminiSparkleIcon className="size-6" />
               <span className="text-[19px] font-medium tracking-[-0.02em] text-gemini-text">
                 Satyaki
               </span>
-            </button>
+            </Button>
 
             <div className="flex items-center gap-0.5">
               <TooltipIconButton
@@ -329,7 +331,7 @@ function SidebarContent({
       <SidebarFooter expanded={expanded} />
     </div>
   );
-}
+});
 
 export function GeminiSidebar() {
   const dispatch = useAppDispatch();

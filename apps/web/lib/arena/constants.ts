@@ -1,4 +1,4 @@
-export interface ArenaModelOption {
+interface ArenaModelOption {
   id: string;
   label: string;
   provider: string;
@@ -60,5 +60,16 @@ export function getArenaModelLabel(modelId: string): string {
   }
   return (
     ARENA_MODEL_OPTIONS.find((item) => item.id === modelId)?.label ?? modelId
+  );
+}
+
+export function getNextArenaModelId(currentModelId: string): string | null {
+  if (ARENA_MODEL_OPTIONS.length === 0) return null;
+  const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
+    (opt) => opt.id === currentModelId,
+  );
+  return (
+    ARENA_MODEL_OPTIONS[(currentIdx + 1) % ARENA_MODEL_OPTIONS.length]?.id ??
+    null
   );
 }

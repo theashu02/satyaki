@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState, type TouchEvent } from "react";
+import { useCallback, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Trophy } from "lucide-react";
 import { Skeleton } from "@repo/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { useHorizontalSwipe } from "@/hooks/useHorizontalSwipe";
 import type { ArenaTurnSnapshot } from "@/types/gemini";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppSelector } from "@/store/hooks";
@@ -74,7 +76,6 @@ export function ArenaTurnView({
   const [lens, setLens] = useState<ArenaLensMode>("stage");
   const [focusedModelId, setFocusedModelId] = useState<string | null>(null);
   const [mobileStackMode, setMobileStackMode] = useState(false);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const resolvedFocusedModelId = useMemo(() => {
     if (focusedModelId && models.includes(focusedModelId)) {
@@ -104,34 +105,26 @@ export function ArenaTurnView({
     setLens("deck");
   };
 
-  const handleStageSwipeStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (mobileStackMode || event.touches.length !== 1) return;
-    const touch = event.touches[0];
-    if (!touch) return;
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY };
-  };
-
-  const handleStageSwipeEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (mobileStackMode || !touchStartRef.current || slots.length < 2) return;
-    const touch = event.changedTouches[0];
-    const start = touchStartRef.current;
-    touchStartRef.current = null;
-    if (!touch) return;
-
-    const dx = touch.clientX - start.x;
-    const dy = touch.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+  const handleStageSwipe = useCallback(
+    (delta: 1 | -1) => {
+      if (slots.length < 2) return;
       const currentIdx = Math.max(
         0,
         slots.findIndex((item) => item.modelId === resolvedFocusedModelId),
       );
-      const delta = dx < 0 ? 1 : -1;
       const nextSlot = slots[(currentIdx + delta + slots.length) % slots.length];
       if (nextSlot) {
         setFocusedModelId(nextSlot.modelId);
       }
-    }
-  };
+    },
+    [resolvedFocusedModelId, slots],
+  );
+
+  const { onTouchStart: handleStageSwipeStart, onTouchEnd: handleStageSwipeEnd } =
+    useHorizontalSwipe({
+      enabled: !mobileStackMode && slots.length >= 2,
+      onSwipe: handleStageSwipe,
+    });
 
   const snapshotWinnerText =
     !isLive && effectiveJudge.verdict
@@ -180,46 +173,44 @@ export function ArenaTurnView({
               onTouchStart={handleStageSwipeStart}
               onTouchEnd={handleStageSwipeEnd}
             >
-              <div
-                className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
-                role="tablist"
-                aria-label="Mobile contender switcher"
+              <Tabs
+                value={activeMobileSlot.modelId}
+                onValueChange={(nextModelId) => setFocusedModelId(nextModelId)}
               >
-                {slots.map((slot) => {
-                  const selected = slot.modelId === activeMobileSlot.modelId;
-                  const title = hideIdentity
-                    ? slot.blindLabel
-                    : getArenaModelLabel(slot.modelId);
-                  return (
-                    <button
-                      key={slot.modelId}
-                      type="button"
-                      role="tab"
-                      aria-selected={selected}
-                      onClick={() => setFocusedModelId(slot.modelId)}
-                      className={cn(
-                        "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                        selected
-                          ? slot.rank === 1
-                            ? "border-gemini-success/50 bg-gemini-success/15 text-gemini-success"
-                            : "border-gemini-accent/40 bg-gemini-surface-active text-gemini-surface-active-fg"
-                          : "border-gemini-border bg-gemini-surface text-gemini-text-muted",
-                      )}
-                    >
-                      {slot.rank === 1 ? (
-                        <Trophy className="size-3" />
-                      ) : (
-                        <span>
-                          {slot.rank !== null
-                            ? `#${slot.rank}`
-                            : getSlotLetter(slot.slotIndex)}
-                        </span>
-                      )}
-                      <span className="max-w-36 truncate">{title}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                <TabsList
+                  className="no-scrollbar flex h-auto w-full justify-start gap-1.5 overflow-x-auto bg-transparent p-0 pb-0.5"
+                  aria-label="Mobile contender switcher"
+                >
+                  {slots.map((slot) => {
+                    const title = hideIdentity
+                      ? slot.blindLabel
+                      : getArenaModelLabel(slot.modelId);
+                    return (
+                      <TabsTrigger
+                        key={slot.modelId}
+                        value={slot.modelId}
+                        className={cn(
+                          "h-auto flex-none shrink-0 gap-1.5 rounded-full border border-gemini-border bg-gemini-surface px-3 py-1.5 text-xs font-medium text-gemini-text-muted",
+                          slot.rank === 1
+                            ? "data-active:border-gemini-success/50 data-active:bg-gemini-success/15 data-active:text-gemini-success dark:data-active:border-gemini-success/50 dark:data-active:bg-gemini-success/15 dark:data-active:text-gemini-success"
+                            : "data-active:border-gemini-accent/40 data-active:bg-gemini-surface-active data-active:text-gemini-surface-active-fg dark:data-active:border-gemini-accent/40 dark:data-active:bg-gemini-surface-active",
+                        )}
+                      >
+                        {slot.rank === 1 ? (
+                          <Trophy className="size-3" />
+                        ) : (
+                          <span>
+                            {slot.rank !== null
+                              ? `#${slot.rank}`
+                              : getSlotLetter(slot.slotIndex)}
+                          </span>
+                        )}
+                        <span className="max-w-36 truncate">{title}</span>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+              </Tabs>
 
               <ArenaModelCard
                 modelId={activeMobileSlot.modelId}

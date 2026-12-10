@@ -14,7 +14,7 @@ import {
   type SlotToneConfig,
 } from "./arenaTypes";
 
-export interface UseArenaContenderStateParams {
+interface UseArenaContenderStateParams {
   modelId: string;
   slotIndex: number;
   blindLabel: string;
@@ -25,12 +25,11 @@ export interface UseArenaContenderStateParams {
   snapshotJudgeStatus?: JudgeStatus;
 }
 
-export interface ArenaContenderViewState {
+interface ArenaContenderViewState {
   stream: ModelStream;
   blindMode: boolean;
   judgeStatus: JudgeStatus;
   hideIdentity: boolean;
-  realModelName: string;
   displayName: string;
   tone: SlotToneConfig;
   isWinner: boolean;
@@ -74,7 +73,6 @@ export function useArenaContenderState({
     blindMode,
     judgeStatus,
     hideIdentity,
-    realModelName,
     displayName,
     tone,
     isWinner: rank === 1,

@@ -41,13 +41,6 @@ export interface GeminiCanvasArtifact {
   updatedAt: number;
 }
 
-export interface GeminiGeneratedVisual {
-  title: string;
-  prompt: string;
-  palette: [string, string, string];
-  aspectRatio: "16:9" | "1:1" | "4:3";
-}
-
 export interface GeminiGeneratedImage {
   id: string;
   originalPrompt: string;
@@ -97,7 +90,6 @@ export interface GeminiMessage {
   thinkingSummary?: string;
   thinkingDurationSec?: number;
   canvasArtifact?: GeminiCanvasArtifact;
-  generatedVisual?: GeminiGeneratedVisual;
   generatedImage?: GeminiGeneratedImage;
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;

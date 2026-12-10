@@ -14,9 +14,10 @@ import {
   Trophy,
   Zap,
 } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import { Skeleton } from "@repo/ui/skeleton";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
-import { getArenaModelLabel } from "@/lib/arena/constants";
 import { pinResponse } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
@@ -27,7 +28,7 @@ import { TooltipIconButton } from "../shared/tooltipIconButton";
 import { formatMsToSeconds, getSlotLetter } from "./arenaTypes";
 import { useArenaContenderState } from "./useArenaContenderState";
 
-export type ArenaCardVariant = "grid" | "crown" | "spotlight";
+type ArenaCardVariant = "grid" | "crown" | "spotlight";
 
 interface ArenaModelCardProps {
   modelId: string;
@@ -41,7 +42,6 @@ interface ArenaModelCardProps {
   variant?: ArenaCardVariant;
   isFocused?: boolean;
   judgeSummary?: string;
-  onFocusModel?: (modelId: string) => void;
   onOpenCodeInCanvas?: (code: string, language: string) => void;
 }
 
@@ -189,46 +189,64 @@ export const ArenaModelCard = memo(function ArenaModelCard({
             </h3>
 
             {hideIdentity && (
-              <span className="relative inline-flex items-center gap-1 overflow-hidden rounded-full border border-gemini-border bg-gemini-surface px-2 py-0.5 text-xs text-gemini-text-muted">
+              <Badge
+                variant="outline"
+                className="relative h-5 gap-1 overflow-hidden border-gemini-border bg-gemini-surface px-2 text-xs font-normal text-gemini-text-muted"
+              >
                 <span
                   aria-hidden="true"
                   className="animate-gemini-shimmer pointer-events-none absolute inset-0 w-1/2 bg-linear-to-r from-transparent via-gemini-accent/15 to-transparent"
                 />
                 <EyeOff className="relative size-3" />
                 <span className="relative">Sealed</span>
-              </span>
+              </Badge>
             )}
 
             {blindMode && judgeStatus === "done" && (
-              <span className="hidden rounded-full bg-gemini-brand-purple/12 px-2 py-0.5 text-xs font-medium text-gemini-brand-purple sm:inline-flex">
+              <Badge
+                variant="secondary"
+                className="hidden h-5 bg-gemini-brand-purple/12 px-2 text-xs font-medium text-gemini-brand-purple sm:inline-flex"
+              >
                 Was {blindLabel}
-              </span>
+              </Badge>
             )}
           </div>
 
           {stream.status === "streaming" && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-gemini-surface-active px-2 py-0.5 text-xs font-medium text-gemini-surface-active-fg">
+            <Badge
+              variant="secondary"
+              className="h-5 gap-1.5 bg-gemini-surface-active px-2 text-xs font-medium text-gemini-surface-active-fg"
+            >
               <span className="size-1.5 animate-pulse rounded-full bg-gemini-accent" />
               Streaming
-            </span>
+            </Badge>
           )}
           {stream.status === "error" && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-gemini-brand-red/15 px-2 py-0.5 text-xs font-medium text-gemini-brand-red">
+            <Badge
+              variant="secondary"
+              className="h-5 gap-1 bg-gemini-brand-red/15 px-2 text-xs font-medium text-gemini-brand-red"
+            >
               <AlertCircle className="size-3" />
               Failed
-            </span>
+            </Badge>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="hidden items-center gap-1 rounded-full border border-gemini-border/70 bg-gemini-surface px-2 py-0.5 text-xs tabular-nums text-gemini-text-muted sm:inline-flex">
+          <Badge
+            variant="outline"
+            className="hidden h-5 gap-1 border-gemini-border/70 bg-gemini-surface px-2 text-xs font-normal tabular-nums text-gemini-text-muted sm:inline-flex"
+          >
             <Zap className="size-3 text-gemini-brand-yellow" />
             {stream.ttftMs !== null ? `${Math.round(stream.ttftMs)}ms` : "—"}
-          </span>
+          </Badge>
 
-          <span className="rounded-full border border-gemini-border/70 bg-gemini-surface px-2 py-0.5 text-xs tabular-nums text-gemini-text-muted">
+          <Badge
+            variant="outline"
+            className="h-5 border-gemini-border/70 bg-gemini-surface px-2 text-xs font-normal tabular-nums text-gemini-text-muted"
+          >
             {formatMsToSeconds(stream.totalMs)}
-          </span>
+          </Badge>
 
           {onOpenCodeInCanvas && stream.text.length > 0 && (
             <TooltipIconButton
@@ -329,8 +347,8 @@ export const ArenaModelCard = memo(function ArenaModelCard({
                   : "Standby..."}
               </span>
             </div>
-            <div className="h-3 w-4/5 rounded-full bg-gemini-surface" />
-            <div className="h-3 w-3/5 rounded-full bg-gemini-surface" />
+            <Skeleton className="h-3 w-4/5 rounded-full bg-gemini-surface" />
+            <Skeleton className="h-3 w-3/5 rounded-full bg-gemini-surface" />
           </div>
         )}
       </div>
@@ -355,12 +373,18 @@ export const ArenaModelCard = memo(function ArenaModelCard({
           <div className="flex flex-wrap items-center gap-2 tabular-nums">
             {ranking && judgeStatus === "done" && (
               <>
-                <span className="rounded-full bg-gemini-surface-active/70 px-2 py-0.5 font-medium text-gemini-surface-active-fg">
+                <Badge
+                  variant="secondary"
+                  className="h-5 bg-gemini-surface-active/70 px-2 text-xs font-medium text-gemini-surface-active-fg"
+                >
                   Acc {ranking.accuracyScore}/10
-                </span>
-                <span className="rounded-full bg-gemini-surface px-2 py-0.5 font-medium text-gemini-text">
+                </Badge>
+                <Badge
+                  variant="secondary"
+                  className="h-5 bg-gemini-surface px-2 text-xs font-medium text-gemini-text"
+                >
                   Clr {ranking.clarityScore}/10
-                </span>
+                </Badge>
               </>
             )}
 

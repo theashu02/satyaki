@@ -7,6 +7,7 @@ import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
+import { ImageGenerationCard } from "@/components/images/imageGenerationCard";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectMessageById } from "@/store/selectors";
@@ -18,7 +19,6 @@ import { openCanvasArtifact } from "@/store/workspaceUiSlice";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { AssistantMessageActions } from "./assistantMessageActions";
-import { LumaVeilLoader } from "@/components/images/lumaVeilLoader";
 
 const MarkdownContent = dynamic(
   () =>
@@ -35,21 +35,6 @@ const MarkdownContent = dynamic(
   },
 );
 
-const ImageGenerationCard = dynamic(
-  () =>
-    import("@/components/images/imageGenerationCard").then(
-      (mod) => mod.ImageGenerationCard,
-    ),
-  {
-    loading: () => (
-      <LumaVeilLoader
-        phase="loading"
-        className="aspect-square w-full max-w-md"
-      />
-    ),
-  },
-);
-
 const ArenaTurnView = dynamic(
   () => import("../arena/arenaTurnView").then((mod) => mod.ArenaTurnView),
   {
@@ -60,13 +45,6 @@ const ArenaTurnView = dynamic(
         <Skeleton className="h-48 rounded-2xl" />
       </div>
     ),
-  },
-);
-
-const GeneratedVisualCard = dynamic(
-  () => import("./generatedVisualCard").then((mod) => mod.GeneratedVisualCard),
-  {
-    loading: () => <Skeleton className="h-56 w-full max-w-lg rounded-2xl" />,
   },
 );
 
@@ -190,10 +168,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
               </div>
             ) : null}
           </div>
-        ) : null}
-
-        {message.generatedVisual ? (
-          <GeneratedVisualCard visual={message.generatedVisual} />
         ) : null}
 
         {message.generatedImage ? (

@@ -3,9 +3,6 @@
 import { useCallback } from "react";
 import { useTransientFlag } from "./useTransientState";
 
-/**
- * Shared clipboard write hook with automatic copied indicator reset and unmount timer cleanup.
- */
 export function useClipboardCopy(durationMs = 1800) {
   const { active: copied, trigger } = useTransientFlag(durationMs);
 
@@ -25,5 +22,5 @@ export function useClipboardCopy(durationMs = 1800) {
     [trigger],
   );
 
-  return { copied, copyText };
+  return { copied, copyText, markCopied: trigger };
 }

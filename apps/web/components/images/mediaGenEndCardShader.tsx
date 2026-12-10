@@ -2,15 +2,16 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@repo/ui/utils";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import {
   createEndCardRenderer,
   smoothstep01,
   type CursorUniformState,
 } from "./endCardShaderEngine";
 
-export type EndCardShaderPhase = "off" | "intro" | "edge";
+type EndCardShaderPhase = "off" | "intro" | "edge";
 
-export interface MediaGenEndCardShaderProps {
+interface MediaGenEndCardShaderProps {
   active?: boolean;
   reducedMotion?: boolean;
   focusTargetRef?: React.RefObject<HTMLElement | null>;
@@ -25,24 +26,6 @@ const DEFAULT_CURSOR_STATE: CursorUniformState = {
   velY: 0,
   presence: 0,
 };
-
-function usePrefersReducedMotion(override?: boolean): boolean {
-  const [systemReduced, setSystemReduced] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const onChange = () => setSystemReduced(media.matches);
-    onChange();
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-
-  return Boolean(override || systemReduced);
-}
 
 export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
   active = true,

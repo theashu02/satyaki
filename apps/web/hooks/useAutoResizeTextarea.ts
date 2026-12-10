@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
 
 const MIN_TEXTAREA_HEIGHT_PX = 32;
 const MAX_TEXTAREA_HEIGHT_PX = 184;
 
-export function useAutoResizeTextarea(value: string) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+export function useAutoResizeTextarea(
+  value: string,
+  externalRef?: RefObject<HTMLTextAreaElement | null>,
+) {
+  const internalRef = useRef<HTMLTextAreaElement>(null);
+  const textareaRef = externalRef ?? internalRef;
 
   const syncHeight = useCallback(() => {
     const el = textareaRef.current;

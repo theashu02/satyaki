@@ -14,13 +14,14 @@ import ReactMarkdown, {
   type Components,
 } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 
 const REMARK_PLUGINS = [remarkGfm];
 
-export interface MarkdownContentProps {
+interface MarkdownContentProps {
   content: string;
   className?: string;
   onOpenCodeInCanvas?: (code: string, language: string) => void;
@@ -183,10 +184,13 @@ const STATIC_MARKDOWN_COMPONENTS: Components = {
     const label = alt?.trim() || "Image attachment";
     if (!safeSrc) {
       return (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-gemini-border bg-gemini-surface px-2.5 py-0.5 text-xs text-gemini-text-muted">
+        <Badge
+          variant="outline"
+          className="h-5 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text-muted"
+        >
           <ImageIcon className="size-3" />
           <span>{label}</span>
-        </span>
+        </Badge>
       );
     }
     return (
@@ -345,5 +349,3 @@ export const MarkdownContent = memo(function MarkdownContent({
     </div>
   );
 });
-
-export default MarkdownContent;

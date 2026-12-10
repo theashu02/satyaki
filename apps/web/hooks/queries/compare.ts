@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
   CompareEvent,
   CompareRequest,
@@ -89,7 +85,7 @@ function parseRankings(value: unknown): JudgeRanking[] {
   });
 }
 
-export function parseCompareEvent(value: unknown): CompareEvent {
+function parseCompareEvent(value: unknown): CompareEvent {
   if (!isRecord(value) || typeof value.event !== "string") {
     throw new TypeError("Compare stream returned an invalid event");
   }
@@ -254,25 +250,5 @@ export function useCompareMutation() {
         completedAt: Date.now(),
       });
     },
-    onSettled: async (_summary, _error, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.health }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.leaderboard }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.quotas }),
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.conversation(variables.conversationId),
-        }),
-      ]);
-    },
-  });
-}
-
-export function useLastCompareRunQuery() {
-  return useQuery<CompareRunSummary | null>({
-    queryKey: queryKeys.compare.lastRun(),
-    queryFn: () => null,
-    enabled: false,
-    initialData: null,
-    staleTime: Infinity,
   });
 }
