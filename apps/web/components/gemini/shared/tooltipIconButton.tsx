@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactNode } from "react";
+import { memo, type ComponentProps, type ReactNode } from "react";
 import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 
@@ -10,7 +10,7 @@ interface TooltipIconButtonProps extends ComponentProps<typeof Button> {
   tooltipSideOffset?: number;
 }
 
-export function TooltipIconButton({
+export const TooltipIconButton = memo(function TooltipIconButton({
   tooltip,
   tooltipSide = "top",
   tooltipSideOffset,
@@ -33,4 +33,4 @@ export function TooltipIconButton({
       </TooltipContent>
     </Tooltip>
   );
-}
+});

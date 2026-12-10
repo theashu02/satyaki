@@ -2,9 +2,6 @@ import { revokePendingDownloads } from "@/lib/gemini/download";
 import type { GeminiMessage } from "@/types/gemini";
 
 export interface WorkspaceRuntime {
-  createStreamController: () => AbortController;
-  isCurrentController: (controller: AbortController) => boolean;
-  clearControllerIfCurrent: (controller: AbortController) => void;
   registerExternalAbort: (handler: () => void) => () => void;
   abortStream: () => void;
   trackObjectUrl: (url: string) => string;
@@ -15,7 +12,6 @@ export interface WorkspaceRuntime {
 }
 
 export function createWorkspaceRuntime(): WorkspaceRuntime {
-  let activeStreamController: AbortController | null = null;
   const externalAbortHandlers = new Set<() => void>();
   const objectUrls = new Set<string>();
 
@@ -35,30 +31,12 @@ export function createWorkspaceRuntime(): WorkspaceRuntime {
   };
 
   const abortStream = () => {
-    if (activeStreamController) {
-      activeStreamController.abort();
-      activeStreamController = null;
-    }
     for (const handler of [...externalAbortHandlers]) {
       handler();
     }
   };
 
   return {
-    createStreamController() {
-      abortStream();
-      const controller = new AbortController();
-      activeStreamController = controller;
-      return controller;
-    },
-    isCurrentController(controller) {
-      return activeStreamController === controller;
-    },
-    clearControllerIfCurrent(controller) {
-      if (activeStreamController === controller) {
-        activeStreamController = null;
-      }
-    },
     registerExternalAbort(handler) {
       externalAbortHandlers.add(handler);
       return () => {

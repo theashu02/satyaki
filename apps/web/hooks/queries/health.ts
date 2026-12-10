@@ -1,15 +1,13 @@
 "use client";
 
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getApiHealth } from "@/lib/api";
 import { queryKeys } from "./keys";
 
-export const healthQueryOptions = () =>
-  queryOptions({
+export function useApiHealthQuery(enabled = true) {
+  return useQuery({
     queryKey: queryKeys.health,
     queryFn: ({ signal }) => getApiHealth(signal),
+    enabled,
   });
-
-export function useApiHealthQuery() {
-  return useQuery(healthQueryOptions());
 }

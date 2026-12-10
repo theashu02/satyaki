@@ -29,7 +29,7 @@ interface SpeechRecognitionInstance {
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
 export function useSpeechDictation(params: {
-  currentValue: string;
+  getCurrentValue: () => string;
   onTranscript: (nextValue: string) => void;
   onUnsupported: (message: string) => void;
 }) {
@@ -83,7 +83,7 @@ export function useSpeechDictation(params: {
     recognition.interimResults = true;
     recognition.lang = "en-US";
 
-    const currentText = latestParamsRef.current.currentValue.trim();
+    const currentText = latestParamsRef.current.getCurrentValue().trim();
     const baseText = currentText ? `${currentText} ` : "";
 
     recognition.onresult = (event) => {

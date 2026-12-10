@@ -48,16 +48,16 @@ export interface GeminiToolOption {
 
 export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
   {
-    id: "deep-research",
-    label: "Deep Research",
-    description: "Get in-depth reports",
+    id: "web-search",
+    label: "Web Search",
+    description: "Find real time news and info",
     placeholder: "What would you like to research?",
   },
   {
     id: "create-images",
     label: "Create images",
     description: "Powered by Imagen",
-    placeholder: "Describe the image you want to create...",
+    placeholder: "Describe your image",
   },
   {
     id: "canvas",
@@ -138,12 +138,12 @@ export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
     toolId: "canvas",
   },
   {
-    id: "deep-research-skill",
-    label: "Deep Research",
-    token: "@Deep Research",
+    id: "web-search-skill",
+    label: "Web Search",
+    token: "@Web Search",
     category: "Skill",
-    description: "Run multi-step comparative analysis",
-    toolId: "deep-research",
+    description: "Find real time news and info",
+    toolId: "web-search",
   },
 ];
 

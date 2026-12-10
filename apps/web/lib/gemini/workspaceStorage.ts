@@ -42,6 +42,17 @@ export function serializeConversationsForStorage(
       messages: conv.messages.map((msg) => ({
         ...msg,
         isStreaming: false,
+        generatedImage:
+          msg.generatedImage &&
+          (msg.generatedImage.stage === "refining" ||
+            msg.generatedImage.stage === "generating" ||
+            msg.generatedImage.stage === "uploading")
+            ? {
+                ...msg.generatedImage,
+                stage: "error",
+                error: "Generation interrupted before completion.",
+              }
+            : msg.generatedImage,
         attachments: msg.attachments?.map((att) => ({
           id: att.id,
           name: att.name,

@@ -1,55 +1,52 @@
 "use client";
 
 import { memo, useCallback, useState } from "react";
-import {
-  Check,
-  ChevronDown,
-  Code2,
-  Copy,
-  MoreVertical,
-  PanelRightOpen,
-  RotateCw,
-  ThumbsDown,
-  ThumbsUp,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import dynamic from "next/dynamic";
+import { ChevronDown, Code2 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
-import { useClipboardCopy } from "@/hooks/useClipboardCopy";
-import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
+import { ImageGenerationCard } from "@/components/images/imageGenerationCard";
 import { getArenaModelLabel } from "@/lib/arena/constants";
-import type { ResponseRewriteStyle } from "@/lib/gemini/response-engine";
-import {
-  rewriteAssistantMessageContent,
-  toggleMessageFeedback,
-} from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectMessageById } from "@/store/selectors";
-import { openCodeInCanvasThunk } from "@/store/workspaceThunks";
+import {
+  editImagePromptThunk,
+  openCodeInCanvasThunk,
+} from "@/store/workspaceThunks";
 import { openCanvasArtifact } from "@/store/workspaceUiSlice";
-import { ArenaTurnView } from "../arena/arenaTurnView";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { GeminiSparkleIcon } from "../geminiIcons";
-import { MarkdownContent } from "@/components/arena/MarkdownContent";
-import { TooltipIconButton } from "../shared/tooltipIconButton";
-import { GeneratedVisualCard } from "./generatedVisualCard";
+import { AssistantMessageActions } from "./assistantMessageActions";
 
-const REWRITE_OPTIONS: Array<{ style: ResponseRewriteStyle; label: string }> = [
-  { style: "shorter", label: "Shorter" },
-  { style: "longer", label: "Longer" },
-  { style: "simpler", label: "Simpler" },
-  { style: "professional", label: "More professional" },
-];
+const MarkdownContent = dynamic(
+  () =>
+    import("@/components/arena/MarkdownContent").then(
+      (mod) => mod.MarkdownContent,
+    ),
+  {
+    loading: () => (
+      <div className="space-y-2 py-1">
+        <Skeleton className="h-4 w-3/4 rounded" />
+        <Skeleton className="h-4 w-1/2 rounded" />
+      </div>
+    ),
+  },
+);
+
+const ArenaTurnView = dynamic(
+  () => import("../arena/arenaTurnView").then((mod) => mod.ArenaTurnView),
+  {
+    loading: () => (
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+        <Skeleton className="h-48 rounded-2xl" />
+      </div>
+    ),
+  },
+);
 
 export const AssistantMessageRow = memo(function AssistantMessageRow({
   messageId,
@@ -71,8 +68,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   );
 
   const [thinkingExpanded, setThinkingExpanded] = useState(false);
-  const { copied, copyText } = useClipboardCopy(1800);
-  const { isSpeaking, toggleSpeak } = useSpeechSynthesis();
 
   const handleOpenCodeInCanvas = useCallback(
     (code: string, language: string) => {
@@ -81,7 +76,31 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     [dispatch],
   );
 
+  const originalImagePrompt = message?.generatedImage?.originalPrompt;
+  const canvasArtifact = message?.canvasArtifact;
+
+  const handleRedo = useCallback(() => {
+    void regenerateAssistantMessage(messageId);
+  }, [messageId, regenerateAssistantMessage]);
+
+  const handleEditImagePrompt = useCallback(() => {
+    if (originalImagePrompt) {
+      dispatch(editImagePromptThunk(originalImagePrompt));
+    }
+  }, [dispatch, originalImagePrompt]);
+
+  const handleOpenCanvasArtifact = useCallback(() => {
+    if (canvasArtifact) {
+      dispatch(openCanvasArtifact(canvasArtifact));
+    }
+  }, [canvasArtifact, dispatch]);
+
   if (!message) return null;
+
+  const isImageMessage = Boolean(message.generatedImage);
+  const isImageComplete = message.generatedImage?.stage === "complete";
+  const showFooterActions =
+    !message.isStreaming && (Boolean(message.content) || isImageComplete);
 
   const isCanvasSelected =
     Boolean(message.canvasArtifact) &&
@@ -90,32 +109,44 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   return (
     <article
       className={cn(
-        "animate-gemini-enter mx-auto flex w-full min-w-0 items-start gap-3.5 sm:gap-4",
-        message.isArena ? "max-w-272" : "max-w-190",
+        "animate-gemini-enter mx-auto flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-4",
+        message.isArena ? "max-w-272" : "max-w-177",
       )}
     >
-      <div className="mt-1 shrink-0">
+      <div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
         <GeminiSparkleIcon
           className="size-6 sm:size-6.5"
           isStreaming={Boolean(message.isStreaming)}
         />
+        {!message.isArena && message.singleModelId ? (
+          <Badge
+            variant="secondary"
+            className="h-6 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted sm:hidden"
+          >
+            {getArenaModelLabel(message.singleModelId)}
+          </Badge>
+        ) : null}
       </div>
 
       <div className="min-w-0 flex-1">
         {!message.isArena && message.singleModelId ? (
-          <div className="mb-2 flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-gemini-border/70 bg-gemini-surface px-2.5 py-0.5 text-xs font-medium text-gemini-text-muted">
-              <span className="size-1.5 rounded-full bg-gemini-accent" />
-              <span>{getArenaModelLabel(message.singleModelId)}</span>
-            </span>
+          <div className="mb-2 hidden items-center gap-2 sm:flex">
+            <Badge
+              variant="secondary"
+              className="h-6 gap-1.5 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted"
+            >
+              {getArenaModelLabel(message.singleModelId)}
+            </Badge>
           </div>
         ) : null}
+
         {message.thinkingSummary ? (
           <div className="mb-3">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="xs"
               onClick={() => setThinkingExpanded((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-full py-1 text-xs font-medium text-gemini-text-muted transition-colors hover:text-gemini-text"
+              className="h-auto px-0 py-1 text-xs font-medium text-gemini-text-muted hover:bg-transparent hover:text-gemini-text"
             >
               <span>
                 {thinkingExpanded ? "Hide thinking" : "Show thinking"}
@@ -129,7 +160,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
                   thinkingExpanded && "rotate-180",
                 )}
               />
-            </button>
+            </Button>
 
             {thinkingExpanded ? (
               <div className="mt-1.5 rounded-2xl border border-gemini-border bg-gemini-surface/70 px-4 py-3 text-[13px] leading-relaxed text-gemini-text-muted">
@@ -139,8 +170,13 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           </div>
         ) : null}
 
-        {message.generatedVisual ? (
-          <GeneratedVisualCard visual={message.generatedVisual} />
+        {message.generatedImage ? (
+          <ImageGenerationCard
+            item={message.generatedImage}
+            aspectRatio={message.generatedImage.aspectRatio}
+            onRetry={handleRedo}
+            onEdit={handleEditImagePrompt}
+          />
         ) : null}
 
         {message.isArena ? (
@@ -154,7 +190,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             content={message.content}
             onOpenCodeInCanvas={handleOpenCodeInCanvas}
           />
-        ) : message.isStreaming ? (
+        ) : message.isStreaming && !isImageMessage ? (
           <div className="flex items-center gap-2 py-1.5 text-sm text-gemini-text-muted">
             <span>Thinking...</span>
           </div>
@@ -162,15 +198,14 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
 
         {message.canvasArtifact ? (
           <div className="mt-3">
-            <button
+            <Button
               type="button"
-              onClick={() =>
-                dispatch(openCanvasArtifact(message.canvasArtifact!))
-              }
+              variant="outline"
+              onClick={handleOpenCanvasArtifact}
               className={cn(
-                "flex w-full max-w-sm items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors",
+                "h-auto w-full max-w-sm justify-between gap-3 rounded-2xl p-3.5 text-left font-normal",
                 isCanvasSelected
-                  ? "border-gemini-accent bg-gemini-surface-active/40"
+                  ? "border-gemini-accent bg-gemini-surface-active/40 hover:bg-gemini-surface-active/50"
                   : "border-gemini-border bg-gemini-surface hover:bg-gemini-surface-hover",
               )}
             >
@@ -193,159 +228,20 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
               >
                 Open
               </Badge>
-            </button>
+            </Button>
           </div>
         ) : null}
 
-        {!message.isStreaming && message.content ? (
-          <div className="mt-2.5 flex items-center gap-0.5 text-gemini-text-muted">
-            <TooltipIconButton
-              tooltip="Good response"
-              size="icon-sm"
-              onClick={() => {
-                if (activeConversationId) {
-                  dispatch(
-                    toggleMessageFeedback({
-                      conversationId: activeConversationId,
-                      messageId: message.id,
-                      feedback: "up",
-                    }),
-                  );
-                }
-              }}
-              aria-label="Good response"
-              className={cn(
-                "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
-                message.feedback === "up" && "text-gemini-accent",
-              )}
-            >
-              <ThumbsUp className="size-4" />
-            </TooltipIconButton>
-
-            <TooltipIconButton
-              tooltip="Bad response"
-              size="icon-sm"
-              onClick={() => {
-                if (activeConversationId) {
-                  dispatch(
-                    toggleMessageFeedback({
-                      conversationId: activeConversationId,
-                      messageId: message.id,
-                      feedback: "down",
-                    }),
-                  );
-                }
-              }}
-              aria-label="Bad response"
-              className={cn(
-                "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
-                message.feedback === "down" && "text-destructive",
-              )}
-            >
-              <ThumbsDown className="size-4" />
-            </TooltipIconButton>
-
-            <TooltipIconButton
-              tooltip="Redo"
-              size="icon-sm"
-              onClick={() => void regenerateAssistantMessage(message.id)}
-              aria-label="Redo response"
-              className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
-            >
-              <RotateCw className="size-4" />
-            </TooltipIconButton>
-
-            {!message.isArena ? (
-              <TooltipIconButton
-                tooltip="Open response in Canvas"
-                size="icon-sm"
-                onClick={() =>
-                  handleOpenCodeInCanvas(message.content, "markdown")
-                }
-                aria-label="Open response in Canvas"
-                className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
-              >
-                <PanelRightOpen className="size-4" />
-              </TooltipIconButton>
-            ) : null}
-
-            <TooltipIconButton
-              tooltip={copied ? "Copied" : "Copy"}
-              size="icon-sm"
-              onClick={() => void copyText(message.content)}
-              aria-label="Copy response"
-              className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
-            >
-              {copied ? (
-                <Check className="size-4 text-gemini-success" />
-              ) : (
-                <Copy className="size-4" />
-              )}
-            </TooltipIconButton>
-
-            <TooltipIconButton
-              tooltip={isSpeaking ? "Stop" : "Listen"}
-              size="icon-sm"
-              onClick={() => toggleSpeak(message.content)}
-              aria-label={isSpeaking ? "Stop listening" : "Listen"}
-              className={cn(
-                "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
-                isSpeaking && "text-gemini-accent",
-              )}
-            >
-              {isSpeaking ? (
-                <VolumeX className="size-4" />
-              ) : (
-                <Volume2 className="size-4" />
-              )}
-            </TooltipIconButton>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="More response actions"
-                    className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
-                  >
-                    <MoreVertical className="size-4" />
-                  </Button>
-                }
-              />
-              <DropdownMenuContent
-                side="top"
-                align="start"
-                className="w-48 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
-              >
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-                    Modify response
-                  </DropdownMenuLabel>
-                  {REWRITE_OPTIONS.map(({ style, label }) => (
-                    <DropdownMenuItem
-                      key={style}
-                      onClick={() => {
-                        if (activeConversationId) {
-                          dispatch(
-                            rewriteAssistantMessageContent({
-                              conversationId: activeConversationId,
-                              messageId: message.id,
-                              style,
-                            }),
-                          );
-                        }
-                      }}
-                      className="rounded-xl px-3 py-2 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-                    >
-                      {label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+        {showFooterActions ? (
+          <AssistantMessageActions
+            conversationId={activeConversationId}
+            messageId={message.id}
+            content={message.content}
+            feedback={message.feedback}
+            isArena={Boolean(message.isArena)}
+            onRedo={handleRedo}
+            onOpenCanvas={handleOpenCodeInCanvas}
+          />
         ) : null}
       </div>
     </article>

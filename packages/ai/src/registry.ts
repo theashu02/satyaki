@@ -12,6 +12,15 @@ export const DEFAULT_ARENA_MODELS = [
 
 export const DEFAULT_JUDGE_MODEL = "openrouter/free";
 
+export const DEFAULT_IMAGE_REFINER_MODEL = DEFAULT_JUDGE_MODEL;
+
+export function getImageRefinerModelId(): string {
+  return (
+    process.env.OPENROUTER_IMAGE_REFINER_MODEL?.trim() ||
+    DEFAULT_IMAGE_REFINER_MODEL
+  );
+}
+
 let cachedProvider: OpenRouterProvider | null = null;
 let cachedApiKey: string | null = null;
 

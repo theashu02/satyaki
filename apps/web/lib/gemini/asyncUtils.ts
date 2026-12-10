@@ -1,35 +1,10 @@
 /**
- * Pure asynchronous scheduling and cancellation helpers.
- * All timers and AbortSignal listeners detach cleanly to avoid leaks.
+ * Pure asynchronous scheduling helpers.
+ * All idle/timeout callbacks detach cleanly to avoid leaks.
  */
 
 export function createEntityId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-/**
- * Resolves `true` after `ms` or `false` immediately if `signal` aborts.
- * Removes both timer and abort listener once settled so zero handles leak.
- */
-export function waitCancelable(
-  ms: number,
-  signal: AbortSignal,
-): Promise<boolean> {
-  if (signal.aborted) return Promise.resolve(false);
-
-  return new Promise<boolean>((resolve) => {
-    const onAbort = () => {
-      window.clearTimeout(timerId);
-      resolve(false);
-    };
-
-    const timerId = window.setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve(true);
-    }, ms);
-
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 /**

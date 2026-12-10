@@ -1,6 +1,6 @@
 /**
- * Triggers a browser file download from an in-memory string/blob and schedules
- * URL revocation so object URLs do not leak across interactions.
+ * Triggers browser file downloads from Blobs/strings and tracks pending object URLs
+ * so they can be revoked deterministically on timeout or store disposal.
  */
 const pendingDownloads = new Map<string, number>();
 
@@ -13,13 +13,8 @@ export function revokePendingDownloads(): void {
   pendingDownloads.clear();
 }
 
-export function downloadTextFile(
-  filename: string,
-  content: string,
-  mimeType = "text/plain;charset=utf-8",
-): void {
+export function downloadBlobFile(filename: string, blob: Blob): void {
   if (typeof window === "undefined") return;
-  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -28,9 +23,54 @@ export function downloadTextFile(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+
   const timerId = window.setTimeout(() => {
     pendingDownloads.delete(url);
     URL.revokeObjectURL(url);
   }, 1500);
   pendingDownloads.set(url, timerId);
+}
+
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mimeType = "text/plain;charset=utf-8",
+): void {
+  downloadBlobFile(filename, new Blob([content], { type: mimeType }));
+}
+
+export async function convertImageBlobToPng(blob: Blob): Promise<Blob> {
+  if (blob.type === "image/png") {
+    return blob;
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new window.Image();
+      element.crossOrigin = "anonymous";
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("Image decode failed"));
+      element.src = objectUrl;
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("Canvas 2D context is unavailable");
+    }
+
+    context.drawImage(img, 0, 0);
+    return await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (png) =>
+          png ? resolve(png) : reject(new Error("PNG conversion failed")),
+        "image/png",
+      );
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 }

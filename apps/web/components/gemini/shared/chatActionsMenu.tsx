@@ -1,12 +1,10 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
-import {
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@repo/ui/dropdown-menu";
+import { DropdownMenuContent, DropdownMenuItem } from "@repo/ui/dropdown-menu";
 import { togglePinConversation } from "@/store/conversationsSlice";
-import { useAppDispatch } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { deleteConversationThunk } from "@/store/workspaceThunks";
 
 interface ChatActionsMenuContentProps {
@@ -23,6 +21,11 @@ export function ChatActionsMenuContent({
   onStartRename,
 }: ChatActionsMenuContentProps) {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
+  const activeConversationId = useAppSelector(
+    (state) => state.workspaceUi.activeConversationId,
+  );
 
   return (
     <DropdownMenuContent
@@ -45,7 +48,13 @@ export function ChatActionsMenuContent({
       </DropdownMenuItem>
       <DropdownMenuItem
         variant="destructive"
-        onClick={() => dispatch(deleteConversationThunk(conversationId))}
+        onClick={() => {
+          const isDeletingActive = activeConversationId === conversationId;
+          dispatch(deleteConversationThunk(conversationId));
+          if (isDeletingActive && pathname !== "/") {
+            router.push("/");
+          }
+        }}
         className="gap-2.5 rounded-xl px-3 py-2 text-[13px]"
       >
         <Trash2 className="size-4" />

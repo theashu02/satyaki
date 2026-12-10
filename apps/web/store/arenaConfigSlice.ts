@@ -3,6 +3,7 @@ import {
   DEFAULT_ARENA_JUDGE_MODEL,
   DEFAULT_ARENA_SELECTED_MODELS,
 } from "@/lib/arena/constants";
+import { setActiveTool } from "./composerSlice";
 
 export type ResponseMode = "single" | "arena";
 
@@ -31,9 +32,6 @@ const arenaConfigSlice = createSlice({
     setResponseMode(state, action: PayloadAction<ResponseMode>) {
       state.responseMode = action.payload;
     },
-    toggleResponseMode(state) {
-      state.responseMode = state.responseMode === "single" ? "arena" : "single";
-    },
     setSingleModelId(state, action: PayloadAction<string>) {
       state.singleModelId = action.payload;
     },
@@ -49,38 +47,32 @@ const arenaConfigSlice = createSlice({
       }
       state.selectedModels[index] = modelId;
     },
-    setSelectedModels(state, action: PayloadAction<[string, string, string]>) {
-      state.selectedModels = action.payload;
-    },
     setJudgeModel(state, action: PayloadAction<string>) {
       state.judgeModel = action.payload;
     },
     toggleBlindMode(state) {
       state.blindMode = !state.blindMode;
     },
-    setBlindMode(state, action: PayloadAction<boolean>) {
-      state.blindMode = action.payload;
-    },
     pinResponse(state, action: PayloadAction<string>) {
       state.pinnedResponseId =
         state.pinnedResponseId === action.payload ? null : action.payload;
     },
-    clearPinnedResponse(state) {
-      state.pinnedResponseId = null;
-    },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(setActiveTool, (state, action) => {
+      if (action.payload === "create-images") {
+        state.responseMode = "single";
+      }
+    });
   },
 });
 
 export const {
-  clearPinnedResponse,
   pinResponse,
-  setBlindMode,
   setJudgeModel,
   setResponseMode,
   setSelectedModel,
-  setSelectedModels,
   setSingleModelId,
   toggleBlindMode,
-  toggleResponseMode,
 } = arenaConfigSlice.actions;
 export default arenaConfigSlice.reducer;

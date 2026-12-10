@@ -1,12 +1,17 @@
 "use client";
 
+import { memo } from "react";
 import { Columns3, MessageSquare } from "lucide-react";
+import { Button } from "@repo/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
+import { cn } from "@repo/ui/utils";
 import { setResponseMode, type ResponseMode } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { cn } from "@repo/ui/utils";
+import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 
 interface ResponseModeToggleProps {
   variant?: "compact" | "segmented";
+  imageMode?: boolean;
   className?: string;
 }
 
@@ -33,19 +38,20 @@ const MODE_OPTIONS: readonly {
   },
 ] as const;
 
-export function ResponseModeToggle({
+export const ResponseModeToggle = memo(function ResponseModeToggle({
   variant = "compact",
+  imageMode,
   className,
 }: ResponseModeToggleProps) {
   const dispatch = useAppDispatch();
   const responseMode = useAppSelector(
     (state) => state.arenaConfig.responseMode,
   );
-  const isStreaming = useAppSelector(
-    (state) => state.arenaStream.isStreaming || state.composer.isStreaming,
-  );
-
   const isCompact = variant === "compact";
+  const storeIsImageMode = useAppSelector(selectIsImageMode);
+  const isImageMode = imageMode ?? storeIsImageMode;
+  const isStreaming = useAppSelector(selectIsAnyStreaming);
+  const effectiveMode = isImageMode ? "single" : responseMode;
 
   return (
     <div
@@ -60,35 +66,52 @@ export function ResponseModeToggle({
     >
       {MODE_OPTIONS.map((option) => {
         const Icon = option.icon;
-        const active = responseMode === option.id;
+        const active = effectiveMode === option.id;
+        const disabledByImageMode = isImageMode && option.id === "arena";
+        const optionDisabled = isStreaming || disabledByImageMode;
         return (
-          <button
-            key={option.id}
-            type="button"
-            disabled={isStreaming}
-            aria-pressed={active}
-            title={option.description}
-            onClick={() => dispatch(setResponseMode(option.id))}
-            className={cn(
-              "inline-flex items-center justify-center gap-1 rounded-full font-medium transition-colors disabled:cursor-not-allowed",
-              isCompact ? "h-7 px-2.5 text-xs" : "flex-1 px-3 py-1.5 text-xs",
-              active
-                ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs"
-                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-            )}
-          >
-            <Icon className="size-3.5 shrink-0" />
-            {isCompact ? (
-              <>
-                <span className="sm:hidden">{option.compactLabel}</span>
-                <span className="hidden sm:inline">{option.label}</span>
-              </>
-            ) : (
-              <span>{option.label}</span>
-            )}
-          </button>
+          <Tooltip key={option.id}>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={optionDisabled}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (!optionDisabled) {
+                      dispatch(setResponseMode(option.id));
+                    }
+                  }}
+                  className={cn(
+                    "rounded-full disabled:cursor-not-allowed disabled:opacity-45",
+                    isCompact ? "h-7 px-2.5 text-xs" : "flex-1 px-3 py-1.5 text-xs",
+                    active
+                      ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs hover:bg-gemini-surface-active"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  {isCompact ? (
+                    <>
+                      <span className="sm:hidden">{option.compactLabel}</span>
+                      <span className="hidden sm:inline">{option.label}</span>
+                    </>
+                  ) : (
+                    <span>{option.label}</span>
+                  )}
+                </Button>
+              }
+            />
+            <TooltipContent>
+              {disabledByImageMode
+                ? "3-model comparison is disabled in Create images mode"
+                : option.description}
+            </TooltipContent>
+          </Tooltip>
         );
       })}
     </div>
   );
-}
+});

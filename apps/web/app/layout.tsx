@@ -1,29 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
-import { Google_Sans, Google_Sans_Code, Ubuntu } from "next/font/google";
+import { Ubuntu } from "next/font/google";
 import { cn } from "@repo/ui/utils";
 
 const ubuntu = Ubuntu({
   subsets: ["latin"],
   variable: "--font-google-sans",
-  weight: ["300", "400", "500", "700"],
+  weight: ["400", "500", "700"],
+  display: "swap",
   adjustFontFallback: false,
 });
-
-// const googleSansCode = Google_Sans_Code({
-//   subsets: ["latin"],
-//   variable: "--font-google-sans-code",
-//   weight: ["400", "500", "600"],
-//   adjustFontFallback: false,
-// });
-
-// const googleSans = Google_Sans({
-//   subsets: ["latin"],
-//   variable: "--font-google-sans",
-//   weight: ["400", "500", "600", "700"],
-//   adjustFontFallback: false,
-// });
 
 export const metadata: Metadata = {
   title: "Google Gemini",

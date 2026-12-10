@@ -14,41 +14,25 @@ export interface StageDisplaySlot {
 
 export interface SlotToneConfig {
   badgeClass: string;
-  borderClass: string;
   activeBorderClass: string;
   barClass: string;
-  dotClass: string;
-  textClass: string;
-  glowClass: string;
 }
 
-export const SLOT_TONES: readonly SlotToneConfig[] = [
+const SLOT_TONES: readonly SlotToneConfig[] = [
   {
     badgeClass: "bg-gemini-brand-blue/12 text-gemini-brand-blue border-gemini-brand-blue/30",
-    borderClass: "border-gemini-border",
     activeBorderClass: "border-gemini-brand-blue/50",
     barClass: "bg-gemini-brand-blue",
-    dotClass: "bg-gemini-brand-blue",
-    textClass: "text-gemini-brand-blue",
-    glowClass: "bg-gemini-brand-blue/8",
   },
   {
     badgeClass: "bg-gemini-brand-purple/12 text-gemini-brand-purple border-gemini-brand-purple/30",
-    borderClass: "border-gemini-border",
     activeBorderClass: "border-gemini-brand-purple/50",
     barClass: "bg-gemini-brand-purple",
-    dotClass: "bg-gemini-brand-purple",
-    textClass: "text-gemini-brand-purple",
-    glowClass: "bg-gemini-brand-purple/8",
   },
   {
     badgeClass: "bg-gemini-brand-cyan/12 text-gemini-brand-cyan border-gemini-brand-cyan/30",
-    borderClass: "border-gemini-border",
     activeBorderClass: "border-gemini-brand-cyan/50",
     barClass: "bg-gemini-brand-cyan",
-    dotClass: "bg-gemini-brand-cyan",
-    textClass: "text-gemini-brand-cyan",
-    glowClass: "bg-gemini-brand-cyan/8",
   },
 ] as const;
 

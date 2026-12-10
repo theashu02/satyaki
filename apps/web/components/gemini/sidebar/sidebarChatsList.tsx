@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
@@ -20,8 +21,10 @@ import { cn } from "@repo/ui/utils";
 import { renameConversation } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
-  selectVisibleConversations,
+  areVisibleConversationListsEqual,
+  makeSelectVisibleConversations,
   type ChatFilterMode,
+  type VisibleConversationSummary,
 } from "@/store/selectors";
 import { selectConversationThunk } from "@/store/workspaceThunks";
 import { setMobileSidebarOpen } from "@/store/workspaceUiSlice";
@@ -34,8 +37,88 @@ const FILTER_OPTIONS: ReadonlyArray<{ id: ChatFilterMode; label: string }> = [
   { id: "tasks", label: "Tasks" },
 ];
 
+const SidebarChatRow = memo(function SidebarChatRow({
+  conv,
+  isActive,
+  isEditing,
+  onSelect,
+  onStartRename,
+  onCommitRename,
+  onCancelRename,
+}: {
+  conv: VisibleConversationSummary;
+  isActive: boolean;
+  isEditing: boolean;
+  onSelect: (id: string) => void;
+  onStartRename: (id: string) => void;
+  onCommitRename: (id: string, nextTitle: string) => void;
+  onCancelRename: () => void;
+}) {
+  return (
+    <li className="group relative">
+      {isEditing ? (
+        <InlineRenameForm
+          initialTitle={conv.title}
+          ariaLabel="Rename conversation"
+          formClassName="px-1 py-0.5"
+          inputClassName="px-3 text-[13px]"
+          onCommit={(nextTitle) => onCommitRename(conv.id, nextTitle)}
+          onCancel={onCancelRename}
+        />
+      ) : (
+        <div
+          className={cn(
+            "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
+            isActive
+              ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+              : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+          )}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => onSelect(conv.id)}
+            className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-full pl-3.5 pr-1 text-left text-[13px] font-normal hover:bg-transparent hover:text-inherit"
+          >
+            {conv.pinned ? <Pin className="size-3 shrink-0 opacity-75" /> : null}
+            <span className="truncate">{conv.title}</span>
+          </Button>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`Options for ${conv.title}`}
+                  className={cn(
+                    "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
+                    isActive
+                      ? "opacity-100"
+                      : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                  )}
+                >
+                  <MoreVertical className="size-3.5" />
+                </Button>
+              }
+            />
+            <ChatActionsMenuContent
+              conversationId={conv.id}
+              pinned={conv.pinned}
+              onStartRename={() => onStartRename(conv.id)}
+            />
+          </DropdownMenu>
+        </div>
+      )}
+    </li>
+  );
+});
+
 export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
@@ -44,25 +127,50 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
   const [chatFilter, setChatFilter] = useState<ChatFilterMode>("all");
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
 
-  const visibleConversations = useAppSelector((state) =>
-    selectVisibleConversations(state, chatFilter),
+  const selectVisible = useMemo(makeSelectVisibleConversations, []);
+  const visibleConversations = useAppSelector(
+    (state) => selectVisible(state, chatFilter),
+    areVisibleConversationListsEqual,
   );
 
-  const handleSelectConversation = (id: string) => {
-    dispatch(selectConversationThunk(id));
-    if (isMobile) {
-      dispatch(setMobileSidebarOpen(false));
-    }
-  };
+  const handleSelectConversation = useCallback(
+    (id: string) => {
+      const targetPath = `/app/${encodeURIComponent(id)}`;
+      if (activeConversationId !== id || pathname !== targetPath) {
+        dispatch(selectConversationThunk(id));
+        if (pathname !== targetPath) {
+          router.push(targetPath);
+        }
+      }
+      if (isMobile) {
+        dispatch(setMobileSidebarOpen(false));
+      }
+    },
+    [activeConversationId, dispatch, isMobile, pathname, router],
+  );
+
+  const handleCommitRename = useCallback(
+    (id: string, nextTitle: string) => {
+      dispatch(renameConversation({ id, title: nextTitle }));
+      setEditingChatId(null);
+    },
+    [dispatch],
+  );
+
+  const handleCancelRename = useCallback(() => {
+    setEditingChatId(null);
+  }, []);
 
   return (
     <div className="mt-4 pt-2">
       <div className="flex items-center justify-between px-2 pb-1">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="xs"
           onClick={() => setChatsExpanded((prev) => !prev)}
           aria-expanded={chatsExpanded}
-          className="flex items-center gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text"
+          className="h-auto gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
         >
           <span>All</span>
           {chatsExpanded ? (
@@ -70,7 +178,7 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
           ) : (
             <ChevronRight className="size-3.5" />
           )}
-        </button>
+        </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -120,75 +228,20 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
           </p>
         ) : (
           <ul className="space-y-0.5">
-            {visibleConversations.map((conv) => {
-              const isActive =
-                activeView === "chat" && activeConversationId === conv.id;
-              const isEditing = editingChatId === conv.id;
-
-              return (
-                <li key={conv.id} className="group relative">
-                  {isEditing ? (
-                    <InlineRenameForm
-                      initialTitle={conv.title}
-                      ariaLabel="Rename conversation"
-                      formClassName="px-1 py-0.5"
-                      inputClassName="px-3 text-[13px]"
-                      onCommit={(nextTitle) => {
-                        dispatch(renameConversation({ id: conv.id, title: nextTitle }));
-                        setEditingChatId(null);
-                      }}
-                      onCancel={() => setEditingChatId(null)}
-                    />
-                  ) : (
-                    <div
-                      className={cn(
-                        "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
-                        isActive
-                          ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                          : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                      )}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleSelectConversation(conv.id)}
-                        className="flex min-w-0 flex-1 items-center gap-2 pl-3.5 pr-1 text-left text-[13px]"
-                      >
-                        {conv.pinned ? (
-                          <Pin className="size-3 shrink-0 opacity-75" />
-                        ) : null}
-                        <span className="truncate">{conv.title}</span>
-                      </button>
-
-                      <DropdownMenu>
-                        <DropdownMenuTrigger
-                          render={
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon-xs"
-                              aria-label={`Options for ${conv.title}`}
-                              className={cn(
-                                "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
-                                isActive
-                                  ? "opacity-100"
-                                  : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
-                              )}
-                            >
-                              <MoreVertical className="size-3.5" />
-                            </Button>
-                          }
-                        />
-                        <ChatActionsMenuContent
-                          conversationId={conv.id}
-                          pinned={conv.pinned}
-                          onStartRename={() => setEditingChatId(conv.id)}
-                        />
-                      </DropdownMenu>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
+            {visibleConversations.map((conv) => (
+              <SidebarChatRow
+                key={conv.id}
+                conv={conv}
+                isActive={
+                  activeView === "chat" && activeConversationId === conv.id
+                }
+                isEditing={editingChatId === conv.id}
+                onSelect={handleSelectConversation}
+                onStartRename={setEditingChatId}
+                onCommitRename={handleCommitRename}
+                onCancelRename={handleCancelRename}
+              />
+            ))}
           </ul>
         )
       ) : null}

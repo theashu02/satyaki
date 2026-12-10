@@ -1,4 +1,8 @@
-import type { JudgeVerdict } from "@satyaki/types";
+import type {
+  ImageAspectRatio,
+  ImageGenerationStage,
+  JudgeVerdict,
+} from "@satyaki/types";
 
 export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
 
@@ -6,7 +10,7 @@ export type GeminiComposerMode = "chat" | "task";
 
 export type GeminiToolId =
   | "create-images"
-  | "deep-research"
+  | "web-search"
   | "canvas"
   | "guided-learning"
   | "create-videos";
@@ -37,11 +41,17 @@ export interface GeminiCanvasArtifact {
   updatedAt: number;
 }
 
-export interface GeminiGeneratedVisual {
-  title: string;
-  prompt: string;
-  palette: [string, string, string];
-  aspectRatio: "16:9" | "1:1" | "4:3";
+export interface GeminiGeneratedImage {
+  id: string;
+  originalPrompt: string;
+  refinedPrompt: string | null;
+  stage: ImageGenerationStage;
+  imageUrl: string | null;
+  key: string | null;
+  error: string | null;
+  aspectRatio?: ImageAspectRatio;
+  parentImageId?: string;
+  sourceAttachmentName?: string;
 }
 
 export interface ArenaModelSnapshot {
@@ -80,7 +90,7 @@ export interface GeminiMessage {
   thinkingSummary?: string;
   thinkingDurationSec?: number;
   canvasArtifact?: GeminiCanvasArtifact;
-  generatedVisual?: GeminiGeneratedVisual;
+  generatedImage?: GeminiGeneratedImage;
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
   isArena?: boolean;

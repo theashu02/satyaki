@@ -1,20 +1,17 @@
 "use client";
 
 import { memo } from "react";
-import { AlertCircle, CheckCircle2, EyeOff, Trophy, Zap } from "lucide-react";
-import { getArenaModelLabel } from "@/lib/arena/constants";
-import { useAppSelector } from "@/store/hooks";
-import { selectModelStream, type JudgeStatus, type ModelStream } from "@/store/arenaStreamSlice";
+import { AlertCircle, CheckCircle2, EyeOff, Zap } from "lucide-react";
+import { Badge } from "@repo/ui/badge";
+import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import { cn } from "@repo/ui/utils";
+import { ArenaRankBadge } from "./arenaRankBadge";
 import {
-  IDLE_MODEL_STREAM,
   estimateStreamProgress,
   formatMsCompact,
-  getSlotLetter,
-  getSlotTone,
-  isContenderIdentityHidden,
   type StageDisplaySlot,
 } from "./arenaTypes";
+import { useArenaContenderState } from "./useArenaContenderState";
 
 interface TelemetryLaneNodeProps {
   slot: StageDisplaySlot;
@@ -35,25 +32,17 @@ const TelemetryLaneNode = memo(function TelemetryLaneNode({
   isFocused,
   onFocusModel,
 }: TelemetryLaneNodeProps) {
-  // Isolate stream subscription to this slot leaf so sibling lanes never re-render on token chunks
-  const liveStream = useAppSelector((state) =>
-    isLive ? selectModelStream(slot.modelId)(state) : undefined,
-  );
-  const liveBlindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const liveJudgeStatus = useAppSelector((state) => state.arenaStream.judge.status);
-
-  const stream =
-    (isLive ? liveStream : snapshotStream) ?? IDLE_MODEL_STREAM;
-  const blindMode = isLive ? liveBlindMode : (snapshotBlindMode ?? false);
-  const judgeStatus = isLive ? liveJudgeStatus : (snapshotJudgeStatus ?? "idle");
-
-  const hideIdentity = isContenderIdentityHidden(blindMode, judgeStatus);
-  const displayName = hideIdentity
-    ? slot.blindLabel
-    : getArenaModelLabel(slot.modelId);
-
-  const tone = getSlotTone(slot.slotIndex);
-  const isWinner = slot.rank === 1;
+  const { stream, hideIdentity, displayName, tone, isWinner } =
+    useArenaContenderState({
+      modelId: slot.modelId,
+      slotIndex: slot.slotIndex,
+      blindLabel: slot.blindLabel,
+      rank: slot.rank,
+      isLive,
+      snapshotStream,
+      snapshotBlindMode,
+      snapshotJudgeStatus,
+    });
   const progress = estimateStreamProgress(stream);
   const outputTokens = stream.usage?.outputTokens ?? null;
 
@@ -75,22 +64,7 @@ const TelemetryLaneNode = memo(function TelemetryLaneNode({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold",
-              isWinner
-                ? "border-gemini-success/40 bg-gemini-success/15 text-gemini-success"
-                : tone.badgeClass,
-            )}
-          >
-            {isWinner ? (
-              <Trophy className="size-3.5" />
-            ) : slot.rank !== null ? (
-              `#${slot.rank}`
-            ) : (
-              getSlotLetter(slot.slotIndex)
-            )}
-          </span>
+          <ArenaRankBadge rank={slot.rank} slotIndex={slot.slotIndex} tone={tone} />
 
           <span className="truncate text-xs font-medium text-gemini-text">
             {displayName}
@@ -133,9 +107,12 @@ const TelemetryLaneNode = memo(function TelemetryLaneNode({
         </div>
 
         {outputTokens !== null && (
-          <span className="rounded-full bg-gemini-surface px-2 py-0.5 tabular-nums text-gemini-text-muted">
+          <Badge
+            variant="secondary"
+            className="h-5 bg-gemini-surface px-2 text-xs font-normal tabular-nums text-gemini-text-muted"
+          >
             {outputTokens} tok
-          </span>
+          </Badge>
         )}
       </div>
 

@@ -46,3 +46,60 @@ export type CompareEvent =
   | SseEvent<"judge_result", JudgeVerdict>
   | SseEvent<"judge_error", { error: string }>
   | SseEvent<"done", Record<string, never>>;
+
+export type ImageAspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
+
+export interface GenerateImageRequest {
+  prompt: string;
+  steps?: number;
+  aspectRatio?: ImageAspectRatio;
+}
+
+export interface ImageEditHistoryTurn {
+  role: "user" | "model";
+  prompt?: string;
+  imageUrl?: string | null;
+}
+
+export interface ImageEditRequest {
+  prompt: string;
+  aspectRatio?: ImageAspectRatio;
+  sourceImage?: {
+    base64: string;
+    mimeType: string;
+  };
+  sourceImageUrl?: string;
+  previousInteractionId?: string;
+  history?: ImageEditHistoryTurn[];
+}
+
+export interface ImageEditResponse {
+  id: string;
+  imageUrl?: string;
+  base64?: string;
+  mimeType: string;
+  interactionId?: string;
+  model: string;
+  refinedPrompt?: string;
+}
+
+export type ImageGenerationStage =
+  | "refining"
+  | "generating"
+  | "uploading"
+  | "complete"
+  | "error";
+
+export type ImageStreamEvent =
+  | { stage: "refining"; id: string }
+  | { stage: "generating"; id: string; refinedPrompt: string }
+  | { stage: "uploading"; id: string }
+  | {
+      stage: "complete";
+      id: string;
+      imageUrl: string;
+      key: string;
+      originalPrompt: string;
+      refinedPrompt: string;
+    }
+  | { stage: "error"; id: string; message: string };

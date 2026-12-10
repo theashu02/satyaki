@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Settings } from "lucide-react";
 import { Avatar, AvatarFallback } from "@repo/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { SettingsPopoverBody } from "../shared/settingsPopoverBody";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
@@ -21,37 +22,45 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
             : "flex flex-col items-center gap-2",
         )}
       >
-        <PopoverTrigger
-          render={
-            <button
-              type="button"
-              title="Workspace Account"
-              aria-label="Workspace Account"
-              className={cn(
-                "flex items-center gap-2.5 rounded-full transition-colors hover:bg-gemini-surface-hover",
-                expanded ? "min-w-0 flex-1 p-1 pr-3" : "p-0.5",
-              )}
-            >
-              <span className="gemini-avatar-ring flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]">
-                <Avatar className="size-full after:border-0">
-                  <AvatarFallback className="bg-gemini-sidebar text-xs font-semibold text-gemini-text">
-                    A
-                  </AvatarFallback>
-                </Avatar>
-              </span>
-              {expanded ? (
-                <span className="min-w-0 text-left">
-                  <span className="block truncate text-xs font-medium text-gemini-text">
-                    Workspace
-                  </span>
-                  <span className="block truncate text-[11px] text-gemini-text-subtle">
-                    Gemini Neon
-                  </span>
-                </span>
-              ) : null}
-            </button>
-          }
-        />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <PopoverTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label="Workspace Account"
+                    className={cn(
+                      "flex items-center gap-2.5 rounded-full transition-colors hover:bg-gemini-surface-hover",
+                      expanded ? "min-w-0 flex-1 p-1 pr-3" : "p-0.5",
+                    )}
+                  >
+                    <span className="gemini-avatar-ring flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]">
+                      <Avatar className="size-full after:border-0">
+                        <AvatarFallback className="bg-gemini-sidebar text-xs font-semibold text-gemini-text">
+                          A
+                        </AvatarFallback>
+                      </Avatar>
+                    </span>
+                    {expanded ? (
+                      <span className="min-w-0 text-left">
+                        <span className="block truncate text-xs font-medium text-gemini-text">
+                          Workspace
+                        </span>
+                        <span className="block truncate text-[11px] text-gemini-text-subtle">
+                          Satyaki AI
+                        </span>
+                      </span>
+                    ) : null}
+                  </button>
+                }
+              />
+            }
+          />
+          <TooltipContent side="right" sideOffset={8}>
+            Workspace Account
+          </TooltipContent>
+        </Tooltip>
 
         <TooltipIconButton
           tooltip="Settings"

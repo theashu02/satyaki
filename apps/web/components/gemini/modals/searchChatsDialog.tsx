@@ -1,8 +1,10 @@
 "use client";
 
 import { useDeferredValue, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
+import { Button } from "@repo/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +19,8 @@ import { setSearchOpen } from "@/store/workspaceUiSlice";
 
 export function SearchChatsDialog() {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
   const open = useAppSelector((state) => state.workspaceUi.isSearchOpen);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -66,13 +70,18 @@ export function SearchChatsDialog() {
             <ul className="space-y-1">
               {matches.map((conv) => (
                 <li key={conv.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={() => {
+                      const targetPath = `/app/${encodeURIComponent(conv.id)}`;
                       dispatch(selectConversationThunk(conv.id));
+                      if (pathname !== targetPath) {
+                        router.push(targetPath);
+                      }
                       handleClose();
                     }}
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors hover:bg-gemini-surface-hover"
+                    className="h-auto w-full justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left font-normal hover:bg-gemini-surface-hover"
                   >
                     <span className="truncate text-sm font-medium text-gemini-text">
                       {conv.title}
@@ -83,7 +92,7 @@ export function SearchChatsDialog() {
                     >
                       {conv.messages.length} msgs
                     </Badge>
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
