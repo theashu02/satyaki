@@ -34,7 +34,7 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
   switch (toolId) {
     case "create-images":
       return <ImageIcon className="size-4" />;
-    case "deep-research":
+    case "web-search":
       return <Compass className="size-4" />;
     case "canvas":
       return <Code2 className="size-4" />;

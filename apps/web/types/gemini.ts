@@ -10,7 +10,7 @@ export type GeminiComposerMode = "chat" | "task";
 
 export type GeminiToolId =
   | "create-images"
-  | "deep-research"
+  | "web-search"
   | "canvas"
   | "guided-learning"
   | "create-videos";
