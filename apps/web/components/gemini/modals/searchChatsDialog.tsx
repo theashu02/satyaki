@@ -72,9 +72,10 @@ export function SearchChatsDialog() {
                   <button
                     type="button"
                     onClick={() => {
+                      const targetPath = `/app/${encodeURIComponent(conv.id)}`;
                       dispatch(selectConversationThunk(conv.id));
-                      if (pathname !== "/") {
-                        router.push("/");
+                      if (pathname !== targetPath) {
+                        router.push(targetPath);
                       }
                       handleClose();
                     }}

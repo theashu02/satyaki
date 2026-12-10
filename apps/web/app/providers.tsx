@@ -6,6 +6,9 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider as ReduxProvider } from "react-redux";
 import { ThemeProvider } from "next-themes";
 import { TooltipProvider } from "@repo/ui/tooltip";
+import { CompareStreamProvider } from "../components/gemini/arena/compareStreamContext";
+import { useWorkspacePersistence } from "../hooks/useWorkspacePersistence";
+import { useWorkspaceShortcuts } from "../hooks/useWorkspaceShortcuts";
 import { getQueryClient } from "../lib/query-client";
 import { disposeStoreResources, makeStore } from "../store";
 
@@ -20,6 +23,12 @@ const ReactQueryDevtools =
       )
     : null;
 
+function WorkspaceRuntimeBridge({ children }: { children: ReactNode }) {
+  useWorkspacePersistence();
+  useWorkspaceShortcuts();
+  return <CompareStreamProvider>{children}</CompareStreamProvider>;
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   const [store] = useState(makeStore);
   const [queryClient] = useState(getQueryClient);
@@ -30,8 +39,12 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
       <ReduxProvider store={store}>
         <QueryClientProvider client={queryClient}>
-          <TooltipProvider delay={250}>{children}</TooltipProvider>
-          {ReactQueryDevtools ? <ReactQueryDevtools initialIsOpen={false} /> : null}
+          <TooltipProvider delay={250}>
+            <WorkspaceRuntimeBridge>{children}</WorkspaceRuntimeBridge>
+          </TooltipProvider>
+          {ReactQueryDevtools ? (
+            <ReactQueryDevtools initialIsOpen={false} />
+          ) : null}
         </QueryClientProvider>
       </ReduxProvider>
     </ThemeProvider>

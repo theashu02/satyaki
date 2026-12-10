@@ -27,8 +27,10 @@ import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 
 export function ModelPickerMenu({
   menuPlacement,
+  imageMode,
 }: {
   menuPlacement: "up" | "down";
+  imageMode?: boolean;
 }) {
   const dispatch = useAppDispatch();
   const responseMode = useAppSelector(
@@ -41,7 +43,8 @@ export function ModelPickerMenu({
     (state) => state.arenaConfig.selectedModels,
   );
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isImageMode = useAppSelector(selectIsImageMode);
+  const storeIsImageMode = useAppSelector(selectIsImageMode);
+  const isImageMode = imageMode ?? storeIsImageMode;
   const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   if (isImageMode) {

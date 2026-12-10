@@ -38,10 +38,10 @@ export const UserMessageRow = memo(function UserMessageRow({
     };
 
     return (
-      <div className="mx-auto flex w-full max-w-190 justify-end">
+      <div className="mx-auto flex w-full max-w-177 justify-end">
         <form
           onSubmit={handleSubmit}
-          className="w-full max-w-[85%] space-y-2 rounded-3xl border border-gemini-border bg-gemini-surface p-3 sm:max-w-[75%]"
+          className="w-full max-w-[85%] space-y-2 rounded-3xl border border-gemini-border bg-gemini-surface p-3.5 sm:max-w-[78%]"
         >
           <Textarea
             autoFocus
@@ -77,7 +77,7 @@ export const UserMessageRow = memo(function UserMessageRow({
   }
 
   return (
-    <div className="group mx-auto flex w-full max-w-190 flex-col items-end gap-1.5">
+    <div className="group mx-auto flex w-full max-w-177 flex-col items-end gap-1.5">
       {message.attachments?.length ? (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[72%]">
           {message.attachments.map((file) => (
@@ -105,7 +105,7 @@ export const UserMessageRow = memo(function UserMessageRow({
       ) : null}
 
       <div className="flex items-start justify-end gap-1.5">
-        <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <div className="mt-1 flex items-center gap-0.5 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
           <TooltipIconButton
             tooltip={copied ? "Copied" : "Copy prompt"}
             size="icon-xs"
@@ -134,7 +134,7 @@ export const UserMessageRow = memo(function UserMessageRow({
           </TooltipIconButton>
         </div>
 
-        <div className="max-w-[85vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-3 text-[15.5px] leading-[1.6] text-gemini-text sm:max-w-135">
+        <div className="max-w-[86vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-2.5 text-[15px] leading-[1.55] text-gemini-text sm:max-w-135 sm:text-[15.5px]">
           <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
         </div>
       </div>

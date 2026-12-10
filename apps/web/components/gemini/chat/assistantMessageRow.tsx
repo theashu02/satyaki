@@ -131,23 +131,31 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   return (
     <article
       className={cn(
-        "animate-gemini-enter mx-auto flex w-full min-w-0 items-start gap-3.5 sm:gap-4",
-        message.isArena ? "max-w-272" : "max-w-190",
+        "animate-gemini-enter mx-auto flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-4",
+        message.isArena ? "max-w-272" : "max-w-177",
       )}
     >
-      <div className="mt-1 shrink-0">
+      <div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
         <GeminiSparkleIcon
           className="size-6 sm:size-6.5"
           isStreaming={Boolean(message.isStreaming)}
         />
+        {!message.isArena && message.singleModelId ? (
+          <Badge
+            variant="secondary"
+            className="h-6 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted sm:hidden"
+          >
+            {getArenaModelLabel(message.singleModelId)}
+          </Badge>
+        ) : null}
       </div>
 
       <div className="min-w-0 flex-1">
         {!message.isArena && message.singleModelId ? (
-          <div className="mb-2 flex items-center gap-2">
+          <div className="mb-2 hidden items-center gap-2 sm:flex">
             <Badge
               variant="secondary"
-              className="h-6 gap-1.5  px-2.5 text-xs font-medium text-gemini-text-muted tracking-wider"
+              className="h-6 gap-1.5 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted"
             >
               {getArenaModelLabel(message.singleModelId)}
             </Badge>
@@ -191,6 +199,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         {message.generatedImage ? (
           <ImageGenerationCard
             item={message.generatedImage}
+            aspectRatio={message.generatedImage.aspectRatio}
             onRetry={handleRedo}
             onEdit={handleEditImagePrompt}
           />

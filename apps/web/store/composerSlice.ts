@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { ImageAspectRatio } from "@satyaki/types";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
 import type {
   GeminiAttachment,
@@ -14,6 +15,9 @@ export interface ComposerState {
   draft: string;
   attachments: GeminiAttachment[];
   isStreaming: boolean;
+  imageAspectRatio: ImageAspectRatio;
+  imageSteps: number;
+  unlinkedEditConversationId: string | null;
 }
 
 const initialState: ComposerState = {
@@ -23,6 +27,9 @@ const initialState: ComposerState = {
   draft: "",
   attachments: [],
   isStreaming: false,
+  imageAspectRatio: "1:1",
+  imageSteps: 4,
+  unlinkedEditConversationId: null,
 };
 
 const composerSlice = createSlice({
@@ -62,10 +69,20 @@ const composerSlice = createSlice({
     setIsStreaming(state, action: PayloadAction<boolean>) {
       state.isStreaming = action.payload;
     },
+    setImageAspectRatio(state, action: PayloadAction<ImageAspectRatio>) {
+      state.imageAspectRatio = action.payload;
+    },
+    setImageSteps(state, action: PayloadAction<number>) {
+      state.imageSteps = Math.min(8, Math.max(1, Math.trunc(action.payload)));
+    },
+    setUnlinkedEditConversationId(state, action: PayloadAction<string | null>) {
+      state.unlinkedEditConversationId = action.payload;
+    },
     resetComposerInput(state) {
       state.activeTool = null;
       state.draft = "";
       state.attachments = [];
+      state.unlinkedEditConversationId = null;
     },
   },
 });
@@ -79,8 +96,11 @@ export const {
   setActiveTool,
   setComposerMode,
   setDraft,
+  setImageAspectRatio,
+  setImageSteps,
   setIsStreaming,
   setSelectedModel,
+  setUnlinkedEditConversationId,
 } = composerSlice.actions;
 
 export default composerSlice.reducer;

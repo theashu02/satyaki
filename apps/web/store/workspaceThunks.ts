@@ -9,6 +9,7 @@ import type {
   GeminiCanvasArtifact,
   GeminiGem,
 } from "@/types/gemini";
+import { setResponseMode } from "./arenaConfigSlice";
 import { resetStream } from "./arenaStreamSlice";
 import {
   addAttachments,
@@ -17,6 +18,7 @@ import {
   setActiveTool,
   setDraft,
   setIsStreaming,
+  setUnlinkedEditConversationId,
 } from "./composerSlice";
 import {
   addGem,
@@ -78,7 +80,20 @@ export const selectConversationThunk =
     dispatch(setActiveView("chat"));
     dispatch(setIsTemporaryMode(false));
 
-    const target = getState().conversations.items.find((conv) => conv.id === id);
+    const target = getState().conversations.items.find(
+      (conv) => conv.id === id,
+    );
+    const lastMsg = target?.messages[target.messages.length - 1];
+    const isImageThread =
+      lastMsg?.toolId === "create-images" || Boolean(lastMsg?.generatedImage);
+    if (isImageThread) {
+      dispatch(setResponseMode("single"));
+      dispatch(setActiveTool("create-images"));
+    } else if (getState().composer.activeTool === "create-images") {
+      dispatch(setActiveTool(null));
+    }
+
+    dispatch(setUnlinkedEditConversationId(null));
     const lastArtifact = [...(target?.messages ?? [])]
       .reverse()
       .find((msg) => msg.canvasArtifact)?.canvasArtifact;
@@ -86,15 +101,27 @@ export const selectConversationThunk =
     dispatch(setCanvasOpen(false));
   };
 
-export const selectGemThunk = (gemId: string): AppThunk => (dispatch) => {
+export const enterCreateImageModeThunk = (): AppThunk => (dispatch) => {
   dispatch(stopStreamingThunk());
   dispatch(resetStream());
-  dispatch(setActiveConversationId(null));
-  dispatch(setActiveGemId(gemId));
-  dispatch(setActiveView("chat"));
+  dispatch(resetForNewChat());
   dispatch(setIsTemporaryMode(false));
-  dispatch(setCanvasOpen(false));
+  dispatch(setResponseMode("single"));
+  dispatch(setActiveTool("create-images"));
+  dispatch(setUnlinkedEditConversationId(null));
 };
+
+export const selectGemThunk =
+  (gemId: string): AppThunk =>
+  (dispatch) => {
+    dispatch(stopStreamingThunk());
+    dispatch(resetStream());
+    dispatch(setActiveConversationId(null));
+    dispatch(setActiveGemId(gemId));
+    dispatch(setActiveView("chat"));
+    dispatch(setIsTemporaryMode(false));
+    dispatch(setCanvasOpen(false));
+  };
 
 export const createAndSelectGemThunk =
   (gemInput: Omit<GeminiGem, "id">): AppThunk =>
@@ -208,7 +235,9 @@ export const editImagePromptThunk =
   (prompt: string): AppThunk =>
   (dispatch) => {
     dispatch(setActiveView("chat"));
+    dispatch(setResponseMode("single"));
     dispatch(setActiveTool("create-images"));
+    dispatch(setUnlinkedEditConversationId(null));
     dispatch(setDraft(prompt));
   };
 

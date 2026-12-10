@@ -57,7 +57,7 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
     id: "create-images",
     label: "Create images",
     description: "Powered by Imagen",
-    placeholder: "Describe the image you want to create...",
+    placeholder: "Describe your image",
   },
   {
     id: "canvas",
@@ -97,6 +97,27 @@ export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
     text: "System design & interview prep plan",
     icon: "journal",
     toolId: "guided-learning",
+  },
+];
+
+export const IMAGE_MODE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
+  {
+    id: "img-sug-terrarium",
+    text: "A sunlit glass terrarium on an oak desk",
+    icon: "person",
+    toolId: "create-images",
+  },
+  {
+    id: "img-sug-ramen",
+    text: "Isometric cozy ramen shop on a rainy evening",
+    icon: "dynamic",
+    toolId: "create-images",
+  },
+  {
+    id: "img-sug-vase",
+    text: "Minimalist ceramic vase with warm morning shadows",
+    icon: "journal",
+    toolId: "create-images",
   },
 ];
 

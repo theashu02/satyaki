@@ -117,7 +117,7 @@ function ModelSlotDropdown({
   );
 }
 
-export function ArenaControlsPopover() {
+export function ArenaControlsPopover({ imageMode }: { imageMode?: boolean }) {
   const dispatch = useAppDispatch();
   const responseMode = useAppSelector(
     (state) => state.arenaConfig.responseMode,
@@ -130,7 +130,8 @@ export function ArenaControlsPopover() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isImageMode = useAppSelector(selectIsImageMode);
+  const storeIsImageMode = useAppSelector(selectIsImageMode);
+  const isImageMode = imageMode ?? storeIsImageMode;
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const [open, setOpen] = useState(false);
   const healthQuery = useApiHealthQuery(open);
@@ -203,7 +204,7 @@ export function ArenaControlsPopover() {
             ) : null}
           </div>
 
-          <ResponseModeToggle variant="segmented" />
+          <ResponseModeToggle variant="segmented" imageMode={isImageMode} />
 
           {isImageMode ? (
             <div className="rounded-xl border border-gemini-border/70 bg-gemini-bg px-3 py-2 text-xs text-gemini-text-muted">

@@ -66,8 +66,17 @@ const conversationsSlice = createSlice({
         settings?: GeminiSettings;
       }>,
     ) {
+      if (state.hydrated) return;
       if (action.payload.conversations) {
-        state.items = action.payload.conversations;
+        const persistedIds = new Set(
+          action.payload.conversations.map((conv) => conv.id),
+        );
+        const unsavedInMemory = state.items.filter(
+          (conv) =>
+            !persistedIds.has(conv.id) &&
+            !INITIAL_DEMO_CONVERSATIONS.some((demo) => demo.id === conv.id),
+        );
+        state.items = [...unsavedInMemory, ...action.payload.conversations];
       }
       if (action.payload.gems) {
         state.gems = action.payload.gems;
@@ -125,9 +134,7 @@ const conversationsSlice = createSlice({
       }>,
     ) {
       const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find(
-        (m) => m.id === action.payload.messageId,
-      );
+      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
       if (!conv || !msg) return;
       conv.updatedAt = action.payload.updatedAt;
       msg.content += action.payload.delta;
@@ -182,9 +189,7 @@ const conversationsSlice = createSlice({
       }>,
     ) {
       const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find(
-        (m) => m.id === action.payload.messageId,
-      );
+      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
       if (!conv || !msg) return;
 
       const { event, updatedAt } = action.payload;
@@ -228,8 +233,9 @@ const conversationsSlice = createSlice({
           break;
         case "complete":
           msg.generatedImage = {
+            ...base,
             id: event.id,
-            originalPrompt: event.originalPrompt,
+            originalPrompt: base.originalPrompt || event.originalPrompt,
             refinedPrompt: event.refinedPrompt,
             stage: "complete",
             imageUrl: event.imageUrl,
@@ -333,9 +339,7 @@ const conversationsSlice = createSlice({
       }>,
     ) {
       const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find(
-        (m) => m.id === action.payload.messageId,
-      );
+      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
       if (!conv || !msg) return;
       msg.isArena = true;
       msg.arenaSnapshot = action.payload.snapshot;

@@ -1,5 +1,9 @@
 import { createSelector } from "@reduxjs/toolkit";
-import type { GeminiCanvasArtifact, GeminiMessage } from "@/types/gemini";
+import type {
+  GeminiCanvasArtifact,
+  GeminiGeneratedImage,
+  GeminiMessage,
+} from "@/types/gemini";
 import type { RootState } from "./index";
 
 export type ChatFilterMode = "all" | "pinned" | "tasks";
@@ -49,6 +53,34 @@ export const selectMessageById = (
   const conv = state.conversations.items.find((item) => item.id === activeId);
   return conv?.messages.find((msg) => msg.id === messageId);
 };
+
+export const selectLatestGeneratedImage = createSelector(
+  [selectActiveConversation],
+  (conv): GeminiGeneratedImage | null => {
+    if (!conv) return null;
+    for (let i = conv.messages.length - 1; i >= 0; i -= 1) {
+      const candidate = conv.messages[i]?.generatedImage;
+      if (candidate?.stage === "complete" && candidate.imageUrl) {
+        return candidate;
+      }
+    }
+    return null;
+  },
+);
+
+export const selectActiveEditTargetImage = createSelector(
+  [
+    selectActiveConversation,
+    selectLatestGeneratedImage,
+    (state: RootState) => state.composer.unlinkedEditConversationId,
+    (state: RootState) => state.composer.attachments.length,
+  ],
+  (conv, latestImage, unlinkedConversationId, attachmentCount) => {
+    if (!latestImage || !conv || attachmentCount > 0) return null;
+    if (unlinkedConversationId === conv.id) return null;
+    return latestImage;
+  },
+);
 
 export const selectActiveGem = createSelector(
   [

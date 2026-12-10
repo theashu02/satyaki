@@ -22,9 +22,13 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { startNewChatThunk } from "@/store/workspaceThunks";
+import {
+  enterCreateImageModeThunk,
+  startNewChatThunk,
+} from "@/store/workspaceThunks";
 import {
   setActiveView,
   setMobileSidebarOpen,
@@ -85,6 +89,7 @@ function SidebarContent({
 
   const handleSelectView = (view: GeminiViewMode) => {
     if (view === "images") {
+      dispatch(enterCreateImageModeThunk());
       if (!isImageRoute) {
         router.push("/image");
       }
@@ -99,12 +104,12 @@ function SidebarContent({
   };
 
   return (
-    <div className="flex h-full flex-col bg-gemini-sidebar text-gemini-text select-none">
-      {/* Top Sparkle / Expand-Collapse Row (lr26) */}
+    <div className="flex h-full flex-col border-r border-gemini-border/60 bg-gemini-sidebar text-gemini-text select-none">
+      {/* Top Sparkle / Search / Expand-Collapse Row (lr26) */}
       <div
         className={cn(
-          "flex h-14 shrink-0 items-center px-3",
-          expanded ? "justify-between" : "justify-center",
+          "flex h-14 shrink-0 items-center",
+          expanded ? "justify-between px-3" : "justify-center px-2",
         )}
       >
         {expanded ? (
@@ -112,29 +117,45 @@ function SidebarContent({
             <button
               type="button"
               onClick={handleNewChat}
-              aria-label="Gemini – new chat"
-              className="flex items-center gap-2.5 rounded-full px-2 py-1.5 transition-colors hover:bg-gemini-surface-hover"
+              aria-label="Satyaki – new chat"
+              className="flex items-center gap-2.5 rounded-full px-2 py-1.5 outline-none transition-colors hover:bg-gemini-surface-hover focus-visible:ring-2 focus-visible:ring-ring"
             >
               <GeminiSparkleIcon className="size-6" />
               <span className="text-[19px] font-medium tracking-[-0.02em] text-gemini-text">
-                Gemini
+                Satyaki
               </span>
             </button>
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={
-                isMobile
-                  ? () => dispatch(setMobileSidebarOpen(false))
-                  : () => dispatch(toggleDesktopSidebar())
-              }
-              aria-label="Collapse sidebar"
-              className="size-9 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
-            >
-              <PanelLeftClose className="size-4.75" />
-            </Button>
+            <div className="flex items-center gap-0.5">
+              <TooltipIconButton
+                tooltip="Search chats (Ctrl+K)"
+                tooltipSide="bottom"
+                size="icon"
+                onClick={() => {
+                  dispatch(setSearchOpen(true));
+                  closeMobileIfNeeded();
+                }}
+                aria-label="Search chats"
+                className="size-9 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+              >
+                <Search className="size-4.5" />
+              </TooltipIconButton>
+
+              <TooltipIconButton
+                tooltip="Collapse sidebar"
+                tooltipSide="bottom"
+                size="icon"
+                onClick={
+                  isMobile
+                    ? () => dispatch(setMobileSidebarOpen(false))
+                    : () => dispatch(toggleDesktopSidebar())
+                }
+                aria-label="Collapse sidebar"
+                className="size-9 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+              >
+                <PanelLeftClose className="size-4.75" />
+              </TooltipIconButton>
+            </div>
           </>
         ) : (
           <TooltipIconButton
@@ -193,15 +214,17 @@ function SidebarContent({
           </TooltipIconButton>
         )}
 
-        <SidebarRailButton
-          label="Search chats"
-          expanded={expanded}
-          onClick={() => {
-            dispatch(setSearchOpen(true));
-            closeMobileIfNeeded();
-          }}
-          icon={<Search className="size-4.5 shrink-0" />}
-        />
+        {!expanded ? (
+          <SidebarRailButton
+            label="Search chats"
+            expanded={false}
+            onClick={() => {
+              dispatch(setSearchOpen(true));
+              closeMobileIfNeeded();
+            }}
+            icon={<Search className="size-4.5 shrink-0" />}
+          />
+        ) : null}
 
         {NAV_DESTINATIONS.map(({ id, label, Icon }) => (
           <SidebarRailButton
@@ -220,27 +243,53 @@ function SidebarContent({
 
         {/* More (Gems & Connected Apps) */}
         <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                aria-label="More"
-                title={expanded ? undefined : "More"}
-                className={cn(
-                  expanded
-                    ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
-                    : "size-10 justify-center rounded-full p-0",
-                  activeView === "gems" && !isImageRoute
-                    ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                    : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                )}
-              >
-                <MoreHorizontal className="size-4.5 shrink-0" />
-                {expanded ? <span className="truncate">More</span> : null}
-              </Button>
-            }
-          />
+          {expanded ? (
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-label="More"
+                  className={cn(
+                    "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal",
+                    activeView === "gems" && !isImageRoute
+                      ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                  )}
+                >
+                  <MoreHorizontal className="size-4.5 shrink-0" />
+                  <span className="truncate">More</span>
+                </Button>
+              }
+            />
+          ) : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        aria-label="More"
+                        className={cn(
+                          "size-10 justify-center rounded-full p-0",
+                          activeView === "gems" && !isImageRoute
+                            ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                            : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                        )}
+                      >
+                        <MoreHorizontal className="size-4.5 shrink-0" />
+                      </Button>
+                    }
+                  />
+                }
+              />
+              <TooltipContent side="right" sideOffset={8}>
+                More
+              </TooltipContent>
+            </Tooltip>
+          )}
           <DropdownMenuContent
             side={expanded ? "bottom" : "right"}
             align="start"
@@ -296,8 +345,8 @@ export function GeminiSidebar() {
       <aside
         aria-label="Side navigation"
         className={cn(
-          "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] md:block",
-          isDesktopExpanded ? "w-70" : "w-17",
+          "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none motion-reduce:duration-0 md:block",
+          isDesktopExpanded ? "w-72" : "w-13",
         )}
       >
         <SidebarContent expanded={isDesktopExpanded} isMobile={false} />

@@ -52,9 +52,12 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
   );
 
   const handleSelectConversation = (id: string) => {
-    dispatch(selectConversationThunk(id));
-    if (pathname !== "/") {
-      router.push("/");
+    const targetPath = `/app/${encodeURIComponent(id)}`;
+    if (activeConversationId !== id || pathname !== targetPath) {
+      dispatch(selectConversationThunk(id));
+      if (pathname !== targetPath) {
+        router.push(targetPath);
+      }
     }
     if (isMobile) {
       dispatch(setMobileSidebarOpen(false));
@@ -140,7 +143,9 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
                       formClassName="px-1 py-0.5"
                       inputClassName="px-3 text-[13px]"
                       onCommit={(nextTitle) => {
-                        dispatch(renameConversation({ id: conv.id, title: nextTitle }));
+                        dispatch(
+                          renameConversation({ id: conv.id, title: nextTitle }),
+                        );
                         setEditingChatId(null);
                       }}
                       onCancel={() => setEditingChatId(null)}

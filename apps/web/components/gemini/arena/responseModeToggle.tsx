@@ -9,6 +9,7 @@ import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 
 interface ResponseModeToggleProps {
   variant?: "compact" | "segmented";
+  imageMode?: boolean;
   className?: string;
 }
 
@@ -37,6 +38,7 @@ const MODE_OPTIONS: readonly {
 
 export function ResponseModeToggle({
   variant = "compact",
+  imageMode,
   className,
 }: ResponseModeToggleProps) {
   const dispatch = useAppDispatch();
@@ -44,7 +46,8 @@ export function ResponseModeToggle({
     (state) => state.arenaConfig.responseMode,
   );
   const isCompact = variant === "compact";
-  const isImageMode = useAppSelector(selectIsImageMode);
+  const storeIsImageMode = useAppSelector(selectIsImageMode);
+  const isImageMode = imageMode ?? storeIsImageMode;
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const effectiveMode = isImageMode ? "single" : responseMode;
 

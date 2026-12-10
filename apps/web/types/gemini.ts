@@ -1,4 +1,8 @@
-import type { ImageGenerationStage, JudgeVerdict } from "@satyaki/types";
+import type {
+  ImageAspectRatio,
+  ImageGenerationStage,
+  JudgeVerdict,
+} from "@satyaki/types";
 
 export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
 
@@ -52,6 +56,9 @@ export interface GeminiGeneratedImage {
   imageUrl: string | null;
   key: string | null;
   error: string | null;
+  aspectRatio?: ImageAspectRatio;
+  parentImageId?: string;
+  sourceAttachmentName?: string;
 }
 
 export interface ArenaModelSnapshot {

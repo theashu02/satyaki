@@ -14,7 +14,11 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
 import { getSlotLetter, getSlotTone } from "./arenaTypes";
 
-export function ArenaMatchupStrip() {
+interface ArenaMatchupStripProps {
+  imageMode?: boolean;
+}
+
+export function ArenaMatchupStrip({ imageMode }: ArenaMatchupStripProps = {}) {
   const dispatch = useAppDispatch();
   const responseMode = useAppSelector(
     (state) => state.arenaConfig.responseMode,
@@ -27,7 +31,8 @@ export function ArenaMatchupStrip() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isImageMode = useAppSelector(selectIsImageMode);
+  const storeIsImageMode = useAppSelector(selectIsImageMode);
+  const isImageMode = imageMode ?? storeIsImageMode;
   const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   const cycleSingleModel = () => {
@@ -56,7 +61,12 @@ export function ArenaMatchupStrip() {
 
   return (
     <div
-      className="order-4 mx-auto mt-4 flex w-full max-w-190 flex-wrap items-center justify-center gap-2 sm:order-5 sm:mt-5"
+      className={cn(
+        "no-scrollbar order-4 mx-auto mt-3 flex w-full max-w-165 flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:order-5 sm:mt-4 sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0",
+        responseMode === "single" || isImageMode
+          ? "justify-center"
+          : "justify-start sm:justify-center",
+      )}
       aria-label="Active chat mode and model setup"
     >
       {isImageMode ? (

@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import { ImageStudioWorkspace } from "@/components/images/imageStudioWorkspace";
+import { GeminiWorkspace } from "@/components/gemini/geminiWorkspace";
 
 export const metadata: Metadata = {
-  title: "Images · Google Gemini",
-  description:
-    "Create, edit, and refine images interactively in Gemini Image Studio.",
+  title: "Images · Satyaki",
+  description: "Create images in the Satyaki chat workspace.",
 };
 
-export default function ImageStudioPage() {
-  return <ImageStudioWorkspace />;
+export default function ImagePage() {
+  return <GeminiWorkspace routeMode="image" />;
 }

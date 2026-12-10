@@ -45,7 +45,7 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
                     Workspace
                   </span>
                   <span className="block truncate text-[11px] text-gemini-text-subtle">
-                    Gemini Neon
+                    Satyaki AI
                   </span>
                 </span>
               ) : null}

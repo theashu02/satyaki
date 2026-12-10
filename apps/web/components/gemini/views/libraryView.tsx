@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BookMarked,
   Clock,
@@ -74,9 +75,15 @@ const NOTEBOOK_STARTERS = [
 
 export function LibraryView({ mode }: { mode: LibraryMode }) {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const { sendPrompt } = useCompareStreamActions();
   const allItems = useAppSelector(selectLibraryAssets);
   const scheduledConvs = useAppSelector(selectScheduledConversations);
+
+  const openConversation = (conversationId: string) => {
+    dispatch(selectConversationThunk(conversationId));
+    router.push(`/app/${encodeURIComponent(conversationId)}`);
+  };
 
   const filteredItems = useMemo(
     () =>
@@ -110,7 +117,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
             )}
           >
             <ImagePlus className="size-4" />
-            <span>Open Image Studio</span>
+            <span>Create images</span>
           </Link>
         </div>
 
@@ -118,7 +125,8 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
           scheduledConvs.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-gemini-border p-10 text-center">
               <p className="text-sm text-gemini-text-muted">
-                Switch to the <strong>Task</strong> toggle below the prompt bar to create a scheduled workflow.
+                Switch to the <strong>Task</strong> toggle below the prompt bar
+                to create a scheduled workflow.
               </p>
             </div>
           ) : (
@@ -127,7 +135,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                 <button
                   key={conv.id}
                   type="button"
-                  onClick={() => dispatch(selectConversationThunk(conv.id))}
+                  onClick={() => openConversation(conv.id)}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <div>
@@ -172,7 +180,8 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
         ) : filteredItems.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-gemini-border p-10 text-center">
             <p className="text-sm text-gemini-text-muted">
-              Create something using Canvas or Create images to see it collected here.
+              Create something using Canvas or Create images to see it collected
+              here.
             </p>
           </div>
         ) : (
@@ -182,14 +191,15 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                 <button
                   key={`${item.artifact.id}-${idx}`}
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
                     dispatch(
                       openArtifactFromLibraryThunk(
                         item.conversationId,
                         item.artifact!,
                       ),
-                    )
-                  }
+                    );
+                    router.push(`/app/${encodeURIComponent(item.conversationId)}`);
+                  }}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <div>
@@ -219,9 +229,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                 <button
                   key={`visual-${idx}`}
                   type="button"
-                  onClick={() =>
-                    dispatch(selectConversationThunk(item.conversationId))
-                  }
+                  onClick={() => openConversation(item.conversationId)}
                   className="overflow-hidden rounded-3xl border border-gemini-border bg-gemini-surface/70 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   {item.imageUrl ? (

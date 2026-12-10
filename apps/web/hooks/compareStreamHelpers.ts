@@ -1,7 +1,9 @@
+import type { ImageAspectRatio } from "@satyaki/types";
 import { CLOUDFLARE_FLUX_MODEL_ID } from "@/lib/arena/constants";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
 import type { ArenaStreamState } from "@/store/arenaStreamSlice";
 import type {
+  GeminiAttachment,
   GeminiComposerMode,
   GeminiGem,
   GeminiGeneratedImage,
@@ -17,6 +19,11 @@ export function getStreamErrorMessage(error: unknown): string {
 export function createPendingImageState(
   id: string,
   originalPrompt: string,
+  options?: {
+    aspectRatio?: ImageAspectRatio;
+    parentImageId?: string;
+    sourceAttachmentName?: string;
+  },
 ): GeminiGeneratedImage {
   return {
     id,
@@ -26,7 +33,37 @@ export function createPendingImageState(
     imageUrl: null,
     key: null,
     error: null,
+    aspectRatio: options?.aspectRatio,
+    parentImageId: options?.parentImageId,
+    sourceAttachmentName: options?.sourceAttachmentName,
   };
+}
+
+export function buildImageGenerationPrompt(params: {
+  prompt: string;
+  attachments?: readonly GeminiAttachment[];
+  previousImage?: GeminiGeneratedImage | null;
+}): string {
+  const cleanPrompt = params.prompt.trim();
+  const imageAttachments = (params.attachments ?? []).filter(
+    (file) => file.mimeType.startsWith("image/") || Boolean(file.previewUrl),
+  );
+
+  if (imageAttachments.length > 0) {
+    const attachmentNames = imageAttachments.map((f) => f.name).join(", ");
+    return `Create an edited image based on the uploaded reference image (${attachmentNames}) according to this instruction: ${cleanPrompt}`;
+  }
+
+  if (params.previousImage) {
+    const baseDescription =
+      params.previousImage.refinedPrompt?.trim() ||
+      params.previousImage.originalPrompt.trim();
+    if (baseDescription) {
+      return `Edit the previously generated scene (${baseDescription}) while preserving the main subject, framing, and core visual identity, applying this change: ${cleanPrompt}`;
+    }
+  }
+
+  return cleanPrompt;
 }
 
 export interface TurnTarget {
@@ -62,6 +99,9 @@ export function buildPendingAssistantMessage(params: {
   isImageTurn: boolean;
   isArenaTurn: boolean;
   singleModelId: string | undefined;
+  aspectRatio?: ImageAspectRatio;
+  parentImageId?: string;
+  sourceAttachmentName?: string;
 }): GeminiMessage {
   return {
     id: params.id,
@@ -75,7 +115,11 @@ export function buildPendingAssistantMessage(params: {
     isArena: params.isArenaTurn,
     singleModelId: params.singleModelId,
     generatedImage: params.isImageTurn
-      ? createPendingImageState(params.id, params.prompt)
+      ? createPendingImageState(params.id, params.prompt, {
+          aspectRatio: params.aspectRatio,
+          parentImageId: params.parentImageId,
+          sourceAttachmentName: params.sourceAttachmentName,
+        })
       : undefined,
   };
 }

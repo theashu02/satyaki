@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Code2, Grip, MessageCircleDashed } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  ChevronDown,
+  Code2,
+  Grip,
+  Menu,
+  MessageCircleDashed,
+} from "lucide-react";
 import { Avatar, AvatarFallback } from "@repo/ui/avatar";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
@@ -32,14 +39,18 @@ import { InlineRenameForm } from "./shared/inlineRenameForm";
 import { SettingsPopoverBody } from "./shared/settingsPopoverBody";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
-export function GeminiHeader() {
+export function GeminiHeader({ imageMode }: { imageMode?: boolean }) {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
   const activeConversation = useAppSelector(selectActiveConversation);
   const isTemporaryMode = useAppSelector(
     (state) => state.workspaceUi.isTemporaryMode,
   );
   const hasCanvasArtifact = useAppSelector(selectHasCanvasInActiveConversation);
-  const isCanvasOpen = useAppSelector((state) => state.workspaceUi.isCanvasOpen);
+  const isCanvasOpen = useAppSelector(
+    (state) => state.workspaceUi.isCanvasOpen,
+  );
 
   const [appsOpen, setAppsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -47,28 +58,34 @@ export function GeminiHeader() {
 
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-5">
-      {/* Left section: mobile sparkle button + optional temporary badge */}
-      <div className="flex min-w-0 items-center gap-2">
+      {/* Left section: mobile menu drawer button + brand/title + temporary chat badge */}
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={() => dispatch(setMobileSidebarOpen(true))}
           aria-label="Open sidebar"
-          className="size-10 rounded-full hover:bg-gemini-surface-hover md:hidden"
+          className="size-9.5 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden"
         >
-          <GeminiSparkleIcon className="size-6" />
+          <Menu className="size-5" />
         </Button>
 
-        {activeConversation ? (
-          <button
-            type="button"
-            onClick={() => dispatch(startNewChatThunk())}
-            className="rounded-xl px-2 py-1 text-[18px] font-medium tracking-[-0.02em] text-gemini-text-muted transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden"
-          >
-            Gemini
-          </button>
-        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            dispatch(startNewChatThunk());
+            if (pathname !== "/") {
+              router.push("/");
+            }
+          }}
+          className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-[17px] font-medium tracking-[-0.02em] text-gemini-text transition-colors hover:bg-gemini-surface-hover md:hidden"
+        >
+          <GeminiSparkleIcon className="size-4.5 shrink-0" />
+          <span className="max-w-28 truncate">
+            {activeConversation ? activeConversation.title : "Satyaki"}
+          </span>
+        </button>
 
         {isTemporaryMode ? (
           <Badge
@@ -76,7 +93,8 @@ export function GeminiHeader() {
             className="h-7 gap-1.5 border-gemini-border bg-gemini-surface px-3 text-xs font-medium text-gemini-text-muted"
           >
             <MessageCircleDashed className="size-3.5" />
-            <span>Temporary chat</span>
+            <span className="hidden sm:inline">Temporary chat</span>
+            <span className="sm:hidden">Temp</span>
           </Badge>
         ) : null}
       </div>
@@ -127,7 +145,7 @@ export function GeminiHeader() {
 
       {/* Right section: Arena Controls, Canvas toggle, Temporary chat, Google Apps 9-dots, Mobile Avatar */}
       <div className="flex shrink-0 items-center gap-1.5">
-        <ArenaControlsPopover />
+        <ArenaControlsPopover imageMode={imageMode} />
 
         {hasCanvasArtifact ? (
           <Button
@@ -153,7 +171,12 @@ export function GeminiHeader() {
           tooltipSide="bottom"
           tooltipSideOffset={6}
           size="icon"
-          onClick={() => dispatch(toggleTemporaryModeThunk())}
+          onClick={() => {
+            dispatch(toggleTemporaryModeThunk());
+            if (pathname !== "/") {
+              router.push("/");
+            }
+          }}
           aria-label="Turn on temporary chat"
           aria-pressed={isTemporaryMode}
           className={cn(
@@ -212,9 +235,7 @@ export function GeminiHeader() {
                   >
                     {app.label.slice(0, 1)}
                   </span>
-                  <span className="text-xs text-gemini-text">
-                    {app.label}
-                  </span>
+                  <span className="text-xs text-gemini-text">{app.label}</span>
                 </button>
               ))}
             </div>

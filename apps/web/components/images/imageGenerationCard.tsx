@@ -48,6 +48,9 @@ export interface ImageCardData {
   imageUrl: string | null;
   key: string | null;
   error: string | null;
+  aspectRatio?: ImageAspectRatio;
+  parentImageId?: string;
+  sourceAttachmentName?: string;
 }
 
 interface ImageGenerationCardProps {
@@ -94,6 +97,19 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
 
   return (
     <div className="w-full max-w-md space-y-2">
+      {item.sourceAttachmentName || item.parentImageId ? (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge
+            variant="outline"
+            className="h-6 border-gemini-border/75 bg-gemini-surface/75 px-2.5 text-[11px] font-normal text-gemini-text-muted"
+          >
+            {item.sourceAttachmentName
+              ? `Edited from upload: ${item.sourceAttachmentName}`
+              : "Edited from previous result"}
+          </Badge>
+        </div>
+      ) : null}
+
       <div
         className={cn(
           "group relative w-full overflow-hidden rounded-3xl",
