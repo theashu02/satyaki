@@ -198,9 +198,9 @@ export function ImageZeroStateView({
               aria-label="Start with an idea or upload a photo"
               className={cn(
                 "group relative flex h-68 w-56 shrink-0 snap-center flex-col items-center justify-center overflow-hidden rounded-[36px] p-6 text-center transition-[background-color,box-shadow,transform] duration-200 motion-reduce:transition-none sm:h-96 sm:w-80 sm:rounded-[40px]",
-                "bg-transparent text-gemini-text hover:bg-white/[0.04] focus-visible:bg-white/[0.04]",
+                "bg-transparent text-gemini-text hover:bg-white/4 focus-visible:bg-white/4",
                 (isCardDragging || hasUploadedAttachment) &&
-                  "bg-white/[0.06] ring-2 ring-gemini-accent/80",
+                  "bg-white/6 ring-2 ring-gemini-accent/80",
               )}
             >
               {/* Soft hover/drag dot-matrix sheen without heavy box border */}
@@ -220,7 +220,7 @@ export function ImageZeroStateView({
                     "radial-gradient(circle at 50% 45%, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.95) 75%)",
                 }}
               />
-              <span className="relative mb-3.5 flex size-10 items-center justify-center rounded-full bg-white/[0.09] text-gemini-text backdrop-blur-sm transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none">
+              <span className="relative mb-3.5 flex size-10 items-center justify-center rounded-full bg-white/9 text-gemini-text backdrop-blur-sm transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none">
                 <ImagePlus className="size-4.5" />
               </span>
               <h1 className="relative text-[19px] font-normal leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[20px]">

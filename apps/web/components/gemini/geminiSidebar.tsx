@@ -176,8 +176,8 @@ function SidebarContent({
       {/* Scrollable Rail Actions & Chats */}
       <div
         className={cn(
-          "gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-2",
-          !expanded && "flex flex-col items-center gap-1 pt-1",
+          "gemini-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2",
+          expanded ? "px-3" : "flex flex-col items-center gap-1 px-1 pt-1",
         )}
       >
         {expanded ? (
