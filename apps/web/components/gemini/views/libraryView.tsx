@@ -198,7 +198,9 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                         item.artifact!,
                       ),
                     );
-                    router.push(`/app/${encodeURIComponent(item.conversationId)}`);
+                    router.push(
+                      `/app/${encodeURIComponent(item.conversationId)}`,
+                    );
                   }}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >

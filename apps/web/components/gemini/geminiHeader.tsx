@@ -39,7 +39,7 @@ import { InlineRenameForm } from "./shared/inlineRenameForm";
 import { SettingsPopoverBody } from "./shared/settingsPopoverBody";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
-export function GeminiHeader({ imageMode }: { imageMode?: boolean }) {
+export function GeminiHeader() {
   const dispatch = useAppDispatch();
   const pathname = usePathname();
   const router = useRouter();
@@ -145,7 +145,7 @@ export function GeminiHeader({ imageMode }: { imageMode?: boolean }) {
 
       {/* Right section: Arena Controls, Canvas toggle, Temporary chat, Google Apps 9-dots, Mobile Avatar */}
       <div className="flex shrink-0 items-center gap-1.5">
-        <ArenaControlsPopover imageMode={imageMode} />
+        <ArenaControlsPopover />
 
         {hasCanvasArtifact ? (
           <Button
