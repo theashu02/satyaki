@@ -89,7 +89,7 @@ export function ChatHomeWelcome() {
             ) : (
               <div className="flex flex-col items-center gap-2.5">
                 <GeminiSparkleIcon className="size-7 sm:size-8" />
-                <h1 className="text-[28px] font-normal leading-[1.18] tracking-[-0.025em] text-gemini-text sm:text-[36px] md:text-[40px]">
+                <h1 className="text-[28px] font-normal leading-[1.18] tracking-tight text-gemini-text sm:text-[36px] md:text-[40px]">
                   Where should we start?
                 </h1>
               </div>
