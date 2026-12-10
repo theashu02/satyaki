@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   BookOpen,
   LayoutGrid,
@@ -9,8 +9,15 @@ import {
   User,
   X,
 } from "lucide-react";
+import {
+  ImageMeshBackdrop,
+  type ImageMeshBackdropHandle,
+} from "@/components/images/imageMeshBackdrop";
 import { ImageZeroStateView } from "@/components/images/imageZeroStateView";
-import type { ImageInspirationCard } from "@/components/images/imageTemplates";
+import type {
+  ImageInspirationCard,
+  ImageMeshPalette,
+} from "@/components/images/imageTemplates";
 import { ZERO_STATE_SUGGESTIONS } from "@/lib/gemini/constants";
 import { setDraft } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -58,6 +65,7 @@ export function HomeWelcome({ imageMode }: HomeWelcomeProps) {
     null,
   );
   const [composerFocusTick, setComposerFocusTick] = useState(0);
+  const meshBackdropRef = useRef<ImageMeshBackdropHandle>(null);
 
   const visibleSuggestions = ZERO_STATE_SUGGESTIONS.filter(
     (item) => !dismissedIds.includes(item.id),
@@ -70,19 +78,37 @@ export function HomeWelcome({ imageMode }: HomeWelcomeProps) {
     setComposerFocusTick((tick) => tick + 1);
   };
 
+  const handleClearImageTemplate = useCallback(() => {
+    setSelectedTemplateId(null);
+  }, []);
+
+  const handleCarouselScrollBlend = useCallback(
+    (
+      leftPalette: ImageMeshPalette,
+      rightPalette: ImageMeshPalette,
+      weight: number,
+    ) => {
+      meshBackdropRef.current?.setScrollBlend(
+        leftPalette,
+        rightPalette,
+        weight,
+      );
+    },
+    [],
+  );
+
   if (isImageMode) {
     return (
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-gemini-bg">
-        <div
-          aria-hidden="true"
-          className="gemini-image-mesh-backdrop pointer-events-none absolute inset-0"
-        />
+        <ImageMeshBackdrop ref={meshBackdropRef} />
 
         <ImageZeroStateView
           selectedTemplateId={selectedTemplateId}
           hasUploadedAttachment={attachments.length > 0}
           onAttachFiles={(files) => dispatch(addAttachmentsThunk(files))}
           onSelectTemplate={handleSelectImageTemplate}
+          onClearTemplateSelection={handleClearImageTemplate}
+          onScrollBlend={handleCarouselScrollBlend}
         />
 
         <div

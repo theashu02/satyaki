@@ -653,6 +653,286 @@
   box-shadow: none;
 }
 
+/* Reactive Gemini ambient background mesh crossfading smoothly with centered card */
+.image-mesh-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+}
+
+.image-mesh-slots {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.image-mesh-slot {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  contain: strict;
+  background-color: transparent;
+}
+
+.dark .image-mesh-slot {
+  background-color: var(--mesh-base, #101d36);
+}
+
+.image-mesh-container {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.28;
+  mix-blend-mode: normal;
+  filter: blur(84px);
+  transform: scale(1.15) translateZ(0);
+}
+
+.dark .image-mesh-container {
+  opacity: 0.65;
+  mix-blend-mode: screen;
+}
+
+.image-mesh-node {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.image-mesh-node-1 {
+  top: -10%;
+  left: -10%;
+  width: 70%;
+  height: 55%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mesh-primary, #80aaff) 90%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+.image-mesh-node-2 {
+  top: 5%;
+  right: -15%;
+  width: 65%;
+  height: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mesh-surface, #9093ff) 85%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+.image-mesh-node-3 {
+  bottom: -15%;
+  left: 15%;
+  width: 75%;
+  height: 60%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mesh-cluster, #c68cff) 80%, transparent) 0%,
+    transparent 70%
+  );
+}
+
+.image-mesh-node-4 {
+  top: 35%;
+  right: 10%;
+  width: 50%;
+  height: 45%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mesh-xdc, #e4e8f8) 53%, transparent) 0%,
+    transparent 65%
+  );
+}
+
+.image-mesh-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: multiply;
+}
+
+.dark .image-mesh-vignette {
+  opacity: 1;
+  background:
+    radial-gradient(
+      67% 59% at 50% 50%,
+      hsla(0, 0%, 100%, 0.038) 0%,
+      transparent 26.5%,
+      rgba(8, 8, 12, 0.455) 100%
+    ),
+    linear-gradient(180deg, rgba(8, 8, 12, 0.07), rgba(8, 8, 12, 0.315));
+}
+
+/* Gemini /image horizontal scroll-position driven focus, scale, blur & push */
+.image-carousel-stage {
+  container-type: size;
+}
+
+.image-carousel-track {
+  --scroll-position: 0;
+  --center-scale: 1.15;
+  --wing-scale: 0.9;
+  --wing-opacity: 0.72;
+  --wing-blur: 2.6px;
+  --gap: 24px;
+  --card-width: clamp(
+    196px,
+    min(calc((100cqh - 56px) * 0.75 / 1.15), calc(100cqw - 112px), 312px),
+    312px
+  );
+  --selected-push: calc(
+    (var(--center-scale) - var(--wing-scale)) / 2 * var(--card-width)
+  );
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+.dark .image-carousel-track {
+  --wing-opacity: 0.52;
+}
+
+.image-carousel-track.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+@media (max-width: 767.98px) {
+  .image-carousel-track {
+    --center-scale: 1.08;
+    --wing-scale: 0.87;
+    --wing-blur: 2.2px;
+    --gap: 14px;
+    --card-width: clamp(
+      180px,
+      min(calc((100cqh - 32px) * 0.75 / 1.08), 58cqw),
+      250px
+    );
+  }
+}
+
+@media (min-width: 768px) {
+  .image-carousel-track {
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.06) 1.125rem,
+      rgba(0, 0, 0, 0.24) 2.375rem,
+      rgba(0, 0, 0, 0.54) 3.75rem,
+      rgba(0, 0, 0, 0.82) 5.25rem,
+      rgba(0, 0, 0, 0.96) 6.25rem,
+      #000 7.125rem,
+      #000 calc(100% - 7.125rem),
+      rgba(0, 0, 0, 0.96) calc(100% - 6.25rem),
+      rgba(0, 0, 0, 0.82) calc(100% - 5.25rem),
+      rgba(0, 0, 0, 0.54) calc(100% - 3.75rem),
+      rgba(0, 0, 0, 0.24) calc(100% - 2.375rem),
+      rgba(0, 0, 0, 0.06) calc(100% - 1.125rem),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(0, 0, 0, 0.06) 1.125rem,
+      rgba(0, 0, 0, 0.24) 2.375rem,
+      rgba(0, 0, 0, 0.54) 3.75rem,
+      rgba(0, 0, 0, 0.82) 5.25rem,
+      rgba(0, 0, 0, 0.96) 6.25rem,
+      #000 7.125rem,
+      #000 calc(100% - 7.125rem),
+      rgba(0, 0, 0, 0.96) calc(100% - 6.25rem),
+      rgba(0, 0, 0, 0.82) calc(100% - 5.25rem),
+      rgba(0, 0, 0, 0.54) calc(100% - 3.75rem),
+      rgba(0, 0, 0, 0.24) calc(100% - 2.375rem),
+      rgba(0, 0, 0, 0.06) calc(100% - 1.125rem),
+      transparent 100%
+    );
+  }
+}
+
+.image-carousel-content {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  min-width: 100%;
+  width: max-content;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.image-carousel-content::before,
+.image-carousel-content::after {
+  content: "";
+  flex: 0 0 auto;
+  width: max(0px, calc(50cqw - var(--card-width) / 2 - var(--gap)));
+}
+
+.image-carousel-card {
+  --cards-from-center: calc(var(--card-index, 0) - var(--scroll-position, 0));
+  --distance-from-center: max(
+    var(--cards-from-center),
+    calc(-1 * var(--cards-from-center))
+  );
+  --nearness: max(0, calc(1 - var(--distance-from-center)));
+  --placed-scale: calc(
+    var(--wing-scale) + (var(--center-scale) - var(--wing-scale)) *
+      var(--nearness)
+  );
+  --placed-shift: calc(
+    clamp(-1, var(--cards-from-center), 1) * var(--selected-push)
+  );
+  --card-blur: clamp(
+    0px,
+    calc((1 - var(--nearness)) * var(--wing-blur)),
+    4px
+  );
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--card-width);
+  aspect-ratio: 3 / 4;
+  border-radius: min(40px, calc(var(--card-width) / 7.8));
+  scroll-snap-align: center;
+  scroll-snap-stop: normal;
+  transform: translateX(var(--placed-shift)) scale(var(--placed-scale));
+  opacity: calc(
+    var(--wing-opacity) + (1 - var(--wing-opacity)) * var(--nearness)
+  );
+  z-index: calc(10 - round(nearest, min(var(--distance-from-center), 10), 1));
+  will-change: transform, opacity;
+  contain: layout style;
+}
+
+.image-carousel-card-blur {
+  filter: blur(var(--card-blur));
+  will-change: filter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-mesh-slot,
+  .image-mesh-node {
+    transition: none;
+  }
+
+  .image-carousel-card-blur {
+    filter: blur(clamp(0px, calc((1 - var(--nearness)) * 1px), 1px));
+  }
+}
+
 .gemini-avatar-ring {
   background: conic-gradient(
     var(--gemini-brand-red) 0deg 90deg,

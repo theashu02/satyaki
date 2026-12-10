@@ -18,6 +18,23 @@ export const IMAGE_TEMPLATE_CATEGORIES: readonly ImageTemplateCategoryTab[] = [
   { id: "creators", label: "By creators" },
 ];
 
+export interface ImageMeshPalette {
+  base: string;
+  primary: string;
+  surface: string;
+  cluster: string;
+  xdc: string;
+}
+
+/** Default Gemini start-card atmospheric palette (indigo / periwinkle / violet). */
+export const DEFAULT_IMAGE_MESH_PALETTE: ImageMeshPalette = {
+  base: "#101D36",
+  primary: "#80AAFF",
+  surface: "#9093FF",
+  cluster: "#C68CFF",
+  xdc: "#E4E8F8",
+};
+
 export interface ImageInspirationCard {
   id: string;
   title: string;
@@ -29,6 +46,7 @@ export interface ImageInspirationCard {
   backdropClass: string;
   accentGradient: string;
   badgeBg: string;
+  meshPalette: ImageMeshPalette;
   motif: "poster" | "grid" | "bloom" | "flash" | "typographic" | "ceramic" | "atrium" | "isometric";
 }
 
@@ -48,6 +66,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 52% 40%, rgba(255, 118, 56, 0.55), transparent 62%)",
     badgeBg: "bg-amber-500/90 text-slate-950",
+    meshPalette: {
+      base: "#33150C",
+      primary: "#FF8B6C",
+      surface: "#3A1E17",
+      cluster: "#696692",
+      xdc: "#FFEDE9",
+    },
     motif: "poster",
   },
   {
@@ -65,6 +90,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 50% 50%, rgba(226, 232, 240, 0.34), transparent 65%)",
     badgeBg: "bg-zinc-200 text-zinc-900",
+    meshPalette: {
+      base: "#171A1F",
+      primary: "#94A3B8",
+      surface: "#2D333D",
+      cluster: "#64748B",
+      xdc: "#E2E8F0",
+    },
     motif: "grid",
   },
   {
@@ -82,6 +114,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 55% 42%, rgba(251, 146, 60, 0.5), rgba(56, 189, 248, 0.25) 48%, transparent 72%)",
     badgeBg: "bg-sky-400/90 text-slate-950",
+    meshPalette: {
+      base: "#121E2C",
+      primary: "#FB923C",
+      surface: "#1E3A5F",
+      cluster: "#38BDF8",
+      xdc: "#FDE68A",
+    },
     motif: "bloom",
   },
   {
@@ -99,6 +138,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 46% 36%, rgba(244, 114, 182, 0.42), transparent 64%)",
     badgeBg: "bg-rose-400/90 text-slate-950",
+    meshPalette: {
+      base: "#24121E",
+      primary: "#F472B6",
+      surface: "#3B1F3A",
+      cluster: "#A855F7",
+      xdc: "#FCE7F3",
+    },
     motif: "flash",
   },
   {
@@ -115,6 +161,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 38% 35%, rgba(96, 165, 250, 0.55), transparent 62%)",
     badgeBg: "bg-blue-400/90 text-slate-950",
+    meshPalette: {
+      base: "#101E3A",
+      primary: "#60A5FA",
+      surface: "#1D3A72",
+      cluster: "#818CF8",
+      xdc: "#DBEAFE",
+    },
     motif: "typographic",
   },
   {
@@ -131,6 +184,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 60% 35%, rgba(251, 191, 36, 0.4), transparent 66%)",
     badgeBg: "bg-amber-300/90 text-slate-950",
+    meshPalette: {
+      base: "#241C14",
+      primary: "#F59E0B",
+      surface: "#443425",
+      cluster: "#D97706",
+      xdc: "#FEF3C7",
+    },
     motif: "ceramic",
   },
   {
@@ -147,6 +207,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 50% 38%, rgba(52, 211, 153, 0.42), transparent 64%)",
     badgeBg: "bg-emerald-400/90 text-slate-950",
+    meshPalette: {
+      base: "#0F261F",
+      primary: "#34D399",
+      surface: "#184136",
+      cluster: "#2DD4BF",
+      xdc: "#D1FAE5",
+    },
     motif: "atrium",
   },
   {
@@ -163,6 +230,13 @@ export const IMAGE_INSPIRATION_CARDS: readonly ImageInspirationCard[] = [
     accentGradient:
       "radial-gradient(circle at 50% 42%, rgba(167, 139, 250, 0.45), transparent 64%)",
     badgeBg: "bg-violet-400/90 text-slate-950",
+    meshPalette: {
+      base: "#1B1733",
+      primary: "#A78BFA",
+      surface: "#32275A",
+      cluster: "#F472B6",
+      xdc: "#EDE9FE",
+    },
     motif: "isometric",
   },
 ];
