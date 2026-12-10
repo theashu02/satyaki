@@ -19,9 +19,14 @@ import { Badge } from "@repo/ui/badge";
 import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import type { ImageGenerationStage } from "@satyaki/types";
+import type { ImageAspectRatio, ImageGenerationStage } from "@satyaki/types";
 import { useGeneratedImageActions } from "@/hooks/useGeneratedImageActions";
 import { TooltipIconButton } from "@/components/gemini/shared/tooltipIconButton";
+import {
+  getAspectRatioClass,
+  OVERLAY_CONTROL_CLASS,
+  shouldBypassNextImageOptimization,
+} from "./imageUtils";
 import { LumaVeilLoader } from "./lumaVeilLoader";
 
 const ImagePreviewDialog = dynamic(
@@ -35,9 +40,6 @@ const LOADING_STAGE_LABELS: Partial<Record<ImageGenerationStage, string>> = {
   uploading: "Uploading to storage...",
 };
 
-const OVERLAY_CONTROL_CLASS =
-  "rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65 hover:text-white focus-visible:ring-white/80";
-
 export interface ImageCardData {
   id: string;
   originalPrompt: string;
@@ -50,12 +52,16 @@ export interface ImageCardData {
 
 interface ImageGenerationCardProps {
   item: ImageCardData;
+  aspectRatio?: ImageAspectRatio;
+  errorTitle?: string;
   onRetry: () => void;
   onEdit?: () => void;
 }
 
 export const ImageGenerationCard = memo(function ImageGenerationCard({
   item,
+  aspectRatio,
+  errorTitle = "Image generation failed",
   onRetry,
   onEdit,
 }: ImageGenerationCardProps) {
@@ -90,7 +96,8 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
     <div className="w-full max-w-md space-y-2">
       <div
         className={cn(
-          "group relative aspect-square w-full overflow-hidden rounded-2xl",
+          "group relative w-full overflow-hidden rounded-3xl",
+          getAspectRatioClass(aspectRatio),
           showErrorSurface ? "bg-gemini-surface" : "bg-transparent",
         )}
       >
@@ -101,7 +108,7 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
             </span>
             <div className="space-y-1">
               <p className="text-sm font-medium text-gemini-text">
-                Image generation failed
+                {errorTitle}
               </p>
               <p className="line-clamp-4 text-xs leading-relaxed text-gemini-text-muted">
                 {item.error ??
@@ -170,6 +177,9 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
                       src={item.imageUrl}
                       alt={item.originalPrompt}
                       fill
+                      unoptimized={shouldBypassNextImageOptimization(
+                        item.imageUrl,
+                      )}
                       sizes="(max-width: 640px) 100vw, 448px"
                       onLoad={markLoaded}
                       onError={markFailed}
@@ -303,6 +313,7 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
           onOpenChange={setPreviewOpen}
           imageUrl={item.imageUrl}
           prompt={item.originalPrompt}
+          aspectRatio={aspectRatio}
           isDownloading={isDownloading}
           onDownload={() => void downloadImage()}
         />

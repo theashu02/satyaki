@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   BookMarked,
   Clock,
@@ -11,6 +12,8 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
+import { buttonVariants } from "@repo/ui/button";
+import { cn } from "@repo/ui/utils";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectLibraryAssets,
@@ -88,14 +91,27 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
   return (
     <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
       <div className="mx-auto max-w-230 space-y-6">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-2xl bg-gemini-surface text-gemini-accent">
-            <HeaderIcon className="size-5" />
-          </span>
-          <div>
-            <h1 className="text-2xl font-normal text-gemini-text">{title}</h1>
-            <p className="text-sm text-gemini-text-muted">{subtitle}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex size-10 items-center justify-center rounded-2xl bg-gemini-surface text-gemini-accent">
+              <HeaderIcon className="size-5" />
+            </span>
+            <div>
+              <h1 className="text-2xl font-normal text-gemini-text">{title}</h1>
+              <p className="text-sm text-gemini-text-muted">{subtitle}</p>
+            </div>
           </div>
+
+          <Link
+            href="/image"
+            className={cn(
+              buttonVariants({ variant: "secondary", size: "sm" }),
+              "h-9 gap-2 rounded-full px-4 text-xs font-medium",
+            )}
+          >
+            <ImagePlus className="size-4" />
+            <span>Open Image Studio</span>
+          </Link>
         </div>
 
         {mode === "scheduled" ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
@@ -36,6 +37,8 @@ const FILTER_OPTIONS: ReadonlyArray<{ id: ChatFilterMode; label: string }> = [
 
 export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
@@ -50,6 +53,9 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
 
   const handleSelectConversation = (id: string) => {
     dispatch(selectConversationThunk(id));
+    if (pathname !== "/") {
+      router.push("/");
+    }
     if (isMobile) {
       dispatch(setMobileSidebarOpen(false));
     }

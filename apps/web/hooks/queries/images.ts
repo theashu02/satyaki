@@ -5,8 +5,13 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { GenerateImageRequest, ImageStreamEvent } from "@satyaki/types";
-import { postImageGenerateStream } from "@/lib/api";
+import type {
+  GenerateImageRequest,
+  ImageEditRequest,
+  ImageEditResponse,
+  ImageStreamEvent,
+} from "@satyaki/types";
+import { postImageEdit, postImageGenerateStream } from "@/lib/api";
 import { isAbortError, isRecord } from "./compare";
 import { queryKeys } from "./keys";
 
@@ -217,5 +222,65 @@ export function useLastImageRunQuery() {
     enabled: false,
     initialData: null,
     staleTime: Infinity,
+  });
+}
+
+export interface ImageEditMutationVariables {
+  turnId: string;
+  payload: ImageEditRequest;
+  signal: AbortSignal;
+}
+
+export interface ImageEditRunSummary {
+  turnId: string;
+  prompt: string;
+  aborted: boolean;
+  imageUrl?: string;
+  interactionId?: string;
+  error?: string;
+  completedAt: number;
+}
+
+export function useImageEditMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<ImageEditResponse, Error, ImageEditMutationVariables>({
+    mutationKey: queryKeys.images.edit,
+    mutationFn: async ({ payload, signal }) =>
+      postImageEdit({ body: payload, signal }),
+    onSuccess: (response, variables) => {
+      const resolvedUrl =
+        response.imageUrl ??
+        (response.base64
+          ? `data:${response.mimeType};base64,${response.base64}`
+          : undefined);
+      queryClient.setQueryData<ImageEditRunSummary>(
+        queryKeys.images.lastEditRun(),
+        {
+          turnId: variables.turnId,
+          prompt: variables.payload.prompt,
+          aborted: false,
+          imageUrl: resolvedUrl,
+          interactionId: response.interactionId,
+          completedAt: Date.now(),
+        },
+      );
+    },
+    onError: (error, variables) => {
+      if (isAbortError(error, variables.signal)) return;
+      queryClient.setQueryData<ImageEditRunSummary>(
+        queryKeys.images.lastEditRun(),
+        {
+          turnId: variables.turnId,
+          prompt: variables.payload.prompt,
+          aborted: false,
+          error: error.message,
+          completedAt: Date.now(),
+        },
+      );
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.health });
+    },
   });
 }

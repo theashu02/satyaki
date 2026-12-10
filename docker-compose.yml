@@ -37,5 +37,36 @@ services:
     command: ["--config-dir", "/tmp/.mc", "anonymous", "set", "download", "local/generated-images"]
     restart: "no"
 
+  isolated-browser:
+    build:
+      context: ./docker/isolated-browser
+    container_name: local-isolated-browser
+    profiles:
+      - browser
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${ISOLATED_BROWSER_CDP_PORT:-9223}:9222"
+      - "127.0.0.1:${ISOLATED_BROWSER_VNC_PORT:-6080}:6080"
+    environment:
+      DISPLAY: ":99"
+      SCREEN_WIDTH: "1440"
+      SCREEN_HEIGHT: "900"
+      BROWSER_START_URL: "${BROWSER_START_URL:-https://www.google.com}"
+      FORWARD_HOST_PORTS: "3000,4000,9000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    shm_size: "2gb"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - isolated_browser_profile:/data/chrome-profile
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9223/json/version >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   minio_data:
+  isolated_browser_profile:

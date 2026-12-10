@@ -11,14 +11,19 @@ import {
 } from "@repo/ui/dialog";
 import { cn } from "@repo/ui/utils";
 
-const OVERLAY_CONTROL_CLASS =
-  "rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65 hover:text-white focus-visible:ring-white/80";
+import type { ImageAspectRatio } from "@satyaki/types";
+import {
+  getAspectRatioClass,
+  OVERLAY_CONTROL_CLASS,
+  shouldBypassNextImageOptimization,
+} from "./imageUtils";
 
 export interface ImagePreviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   imageUrl: string;
   prompt: string;
+  aspectRatio?: ImageAspectRatio;
   isDownloading: boolean;
   onDownload: () => void;
 }
@@ -28,6 +33,7 @@ export function ImagePreviewDialog({
   onOpenChange,
   imageUrl,
   prompt,
+  aspectRatio,
   isDownloading,
   onDownload,
 }: ImagePreviewDialogProps) {
@@ -38,7 +44,12 @@ export function ImagePreviewDialog({
         className="w-auto max-w-[92vw] border-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-xl"
       >
         <DialogTitle className="sr-only">{prompt}</DialogTitle>
-        <div className="relative aspect-square w-[min(88vw,70dvh)] max-w-xl overflow-hidden rounded-2xl bg-black/90">
+        <div
+          className={cn(
+            "relative w-[min(88vw,70dvh)] max-w-xl overflow-hidden rounded-2xl bg-black/90",
+            getAspectRatioClass(aspectRatio),
+          )}
+        >
           <DialogClose
             render={
               <Button
@@ -60,6 +71,7 @@ export function ImagePreviewDialog({
             src={imageUrl}
             alt={prompt}
             fill
+            unoptimized={shouldBypassNextImageOptimization(imageUrl)}
             sizes="(max-width: 640px) 88vw, 576px"
             className="object-contain"
           />

@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import {
   BookMarked,
   Clock,
@@ -57,13 +58,16 @@ function SidebarContent({
   isMobile: boolean;
 }) {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
+  const isImageRoute = pathname === "/image";
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
   const activeView = useAppSelector((state) => state.workspaceUi.activeView);
 
   const isZeroStateActive =
-    activeView === "chat" && activeConversationId === null;
+    !isImageRoute && activeView === "chat" && activeConversationId === null;
 
   const closeMobileIfNeeded = () => {
     if (isMobile) {
@@ -73,11 +77,24 @@ function SidebarContent({
 
   const handleNewChat = () => {
     dispatch(startNewChatThunk());
+    if (pathname !== "/") {
+      router.push("/");
+    }
     closeMobileIfNeeded();
   };
 
   const handleSelectView = (view: GeminiViewMode) => {
+    if (view === "images") {
+      if (!isImageRoute) {
+        router.push("/image");
+      }
+      closeMobileIfNeeded();
+      return;
+    }
     dispatch(setActiveView(view));
+    if (pathname !== "/") {
+      router.push("/");
+    }
     closeMobileIfNeeded();
   };
 
@@ -190,7 +207,11 @@ function SidebarContent({
           <SidebarRailButton
             key={id}
             label={label}
-            active={activeView === id}
+            active={
+              id === "images"
+                ? isImageRoute
+                : !isImageRoute && activeView === id
+            }
             expanded={expanded}
             onClick={() => handleSelectView(id)}
             icon={<Icon className="size-4.5 shrink-0" />}
@@ -210,7 +231,7 @@ function SidebarContent({
                   expanded
                     ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
                     : "size-10 justify-center rounded-full p-0",
-                  activeView === "gems"
+                  activeView === "gems" && !isImageRoute
                     ? "bg-gemini-surface-active text-gemini-surface-active-fg"
                     : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                 )}
@@ -247,7 +268,7 @@ function SidebarContent({
 
         <SidebarRailButton
           label="Notebooks"
-          active={activeView === "notebooks"}
+          active={activeView === "notebooks" && !isImageRoute}
           expanded={expanded}
           onClick={() => handleSelectView("notebooks")}
           icon={<BookMarked className="size-4.5 shrink-0" />}

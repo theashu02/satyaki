@@ -1,6 +1,7 @@
 "use client";
 
 import { useDeferredValue, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import {
@@ -17,6 +18,8 @@ import { setSearchOpen } from "@/store/workspaceUiSlice";
 
 export function SearchChatsDialog() {
   const dispatch = useAppDispatch();
+  const pathname = usePathname();
+  const router = useRouter();
   const open = useAppSelector((state) => state.workspaceUi.isSearchOpen);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -70,6 +73,9 @@ export function SearchChatsDialog() {
                     type="button"
                     onClick={() => {
                       dispatch(selectConversationThunk(conv.id));
+                      if (pathname !== "/") {
+                        router.push("/");
+                      }
                       handleClose();
                     }}
                     className="flex w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors hover:bg-gemini-surface-hover"

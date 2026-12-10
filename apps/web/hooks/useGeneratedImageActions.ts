@@ -4,6 +4,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { convertImageBlobToPng, downloadBlobFile } from "@/lib/gemini/download";
 import { useTransientFlag } from "./useTransientState";
 
+function resolveImageExtension(mimeType: string | undefined, url: string): string {
+  const normalized = (mimeType ?? "").toLowerCase();
+  if (normalized.includes("png")) return "png";
+  if (normalized.includes("webp")) return "webp";
+  if (normalized.includes("gif")) return "gif";
+  if (normalized.includes("jpeg") || normalized.includes("jpg")) return "jpg";
+
+  const match = /\.([a-z0-9]{3,4})(?:$|[?#])/i.exec(url);
+  if (match?.[1]) {
+    const ext = match[1].toLowerCase();
+    if (ext === "jpeg") return "jpg";
+    if (ext === "png" || ext === "webp" || ext === "gif" || ext === "jpg") {
+      return ext;
+    }
+  }
+  return "jpg";
+}
+
 function isAbortLike(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
@@ -57,7 +75,8 @@ export function useGeneratedImageActions(params: {
       }
       const blob = await response.blob();
       if (!controller.signal.aborted) {
-        downloadBlobFile(`generated-${id}.jpg`, blob);
+        const ext = resolveImageExtension(blob.type, imageUrl);
+        downloadBlobFile(`generated-${id}.${ext}`, blob);
       }
     } catch (error) {
       if (!isAbortLike(error)) {

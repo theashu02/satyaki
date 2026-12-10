@@ -13,5 +13,7 @@ export const queryKeys = {
   images: {
     all: ["images"] as const,
     lastRun: () => ["images", "last-run"] as const,
+    edit: ["images", "edit"] as const,
+    lastEditRun: () => ["images", "last-edit-run"] as const,
   },
 } as const;
