@@ -14,7 +14,6 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectActiveGem } from "@/store/selectors";
 import { dismissSuggestion } from "@/store/workspaceUiSlice";
 import type { ZeroStateSuggestion } from "@/types/gemini";
-import { ArenaMatchupStrip } from "./arena/arenaMatchupStrip";
 import { useCompareStreamActions } from "./arena/compareStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
 import { GeminiSparkleIcon } from "./geminiIcons";
@@ -49,18 +48,18 @@ export function ChatHomeWelcome() {
   );
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pb-3 pt-4 sm:justify-center sm:px-6 sm:pb-8">
-      {/* Luminous ambient background glow (lm-glow) */}
+    <div className="relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pb-3 pt-4 sm:justify-center sm:px-6 sm:pb-12">
+      {/* Subtle luminous ambient backdrop */}
       <div
         aria-hidden="true"
         className="lm-glow-backdrop pointer-events-none absolute inset-0"
       />
 
-      {/* Centered Gemini-inspired hero stack on desktop, thumb-reachable composer on mobile */}
-      <div className="relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-center sm:flex-initial">
-        <div className="flex w-full flex-1 flex-col items-center justify-center pb-4 sm:contents sm:pb-0">
-          {/* Heading */}
-          <div className="animate-gemini-enter order-1 mb-5 text-center sm:mb-6">
+      {/* Centered Gemini-inspired stack on desktop, thumb-reachable bottom composer on mobile */}
+      <div className="relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-between sm:flex-initial sm:justify-center">
+        {/* Heading + suggestions */}
+        <div className="flex w-full flex-1 flex-col items-center justify-center sm:contents">
+          <div className="animate-gemini-enter order-1 mb-6 text-center sm:mb-7">
             {activeGem ? (
               <div className="flex flex-col items-center gap-2.5">
                 <span
@@ -69,7 +68,7 @@ export function ChatHomeWelcome() {
                 >
                   <Sparkles className="size-5" />
                 </span>
-                <h1 className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[36px]">
+                <h1 className="text-[30px] font-normal leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[36px]">
                   {activeGem.name}
                 </h1>
                 <p className="max-w-md text-sm text-gemini-text-muted">
@@ -79,7 +78,7 @@ export function ChatHomeWelcome() {
             ) : isTemporaryMode ? (
               <div className="flex flex-col items-center gap-2">
                 <MessageCircleDashed className="size-7 text-gemini-text-muted" />
-                <h1 className="text-[28px] font-normal leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[36px]">
+                <h1 className="text-[30px] font-normal leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[36px]">
                   Temporary chat
                 </h1>
                 <p className="text-sm text-gemini-text-subtle">
@@ -87,31 +86,26 @@ export function ChatHomeWelcome() {
                 </p>
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-2.5">
-                <GeminiSparkleIcon className="size-7 sm:size-8" />
-                <h1 className="text-[28px] font-normal leading-[1.18] tracking-tight text-gemini-text sm:text-[36px] md:text-[40px]">
+              <div className="flex flex-col items-center gap-3">
+                <GeminiSparkleIcon className="size-8 sm:hidden" />
+                <h1 className="text-[32px] font-normal leading-[1.22] tracking-[-0.015em] text-gemini-text sm:text-[36px]">
                   Where should we start?
                 </h1>
               </div>
             )}
           </div>
 
-          {/* Chat / Task Segmented Toggle */}
-          <div className="order-2 mb-4 sm:order-3 sm:mb-0 sm:mt-3.5">
-            <ChatSparkToggle />
-          </div>
-
-          {/* Dismissible Suggested Prompt Pills */}
+          {/* Left-aligned vertical borderless suggestion rows (Gemini LR26 pattern) */}
           {!activeGem && visibleSuggestions.length > 0 ? (
             <div
               role="group"
               aria-label="Suggested prompts"
-              className="animate-gemini-enter order-3 mt-1 flex w-full max-w-165 flex-wrap items-center justify-center gap-2 sm:order-4 sm:mt-5"
+              className="animate-gemini-enter order-2 mt-6 flex w-full max-w-160 flex-col sm:order-4 sm:mt-6"
             >
               {visibleSuggestions.map((suggestion) => (
                 <div
                   key={suggestion.id}
-                  className="group flex max-w-full items-center gap-1 rounded-full border border-gemini-border/75 bg-gemini-surface-elevated/85 pl-3.5 pr-1.5 shadow-xs backdrop-blur-sm transition-all duration-150 hover:border-gemini-outline/50 hover:bg-gemini-surface-hover"
+                  className="group flex h-12 w-full items-center justify-between gap-2 rounded-full pl-4 pr-2 transition-colors duration-200 hover:bg-gemini-surface-hover"
                 >
                   <button
                     type="button"
@@ -121,7 +115,7 @@ export function ChatHomeWelcome() {
                         suggestion.toolId ?? null,
                       )
                     }
-                    className="flex min-w-0 items-center gap-2 py-2 text-left text-[13px] font-medium text-gemini-text"
+                    className="flex h-full min-w-0 flex-1 items-center gap-3 text-left text-[14px] font-normal text-gemini-text"
                   >
                     {renderSuggestionIcon(suggestion.icon)}
                     <span className="truncate">{suggestion.text}</span>
@@ -131,7 +125,7 @@ export function ChatHomeWelcome() {
                     size="icon-xs"
                     onClick={() => dispatch(dismissSuggestion(suggestion.id))}
                     aria-label="Dismiss suggestion"
-                    className="size-6 shrink-0 rounded-full text-gemini-text-subtle opacity-65 transition-opacity hover:bg-foreground/10 hover:text-gemini-text group-hover:opacity-100"
+                    className="size-7 shrink-0 rounded-full text-gemini-text-subtle opacity-0 transition-opacity hover:bg-foreground/10 hover:text-gemini-text group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <X className="size-3.5" />
                   </TooltipIconButton>
@@ -139,12 +133,15 @@ export function ChatHomeWelcome() {
               ))}
             </div>
           ) : null}
+        </div>
 
-          <ArenaMatchupStrip />
+        {/* Chat / Task Segmented Toggle: above composer on mobile, below composer on sm+ */}
+        <div className="order-3 mb-3 shrink-0 sm:mb-0 sm:mt-3.5">
+          <ChatSparkToggle />
         </div>
 
         {/* Single mounted PromptComposer: bottom-docked on mobile, centered below heading on sm+ */}
-        <div className="pb-safe order-4 w-full shrink-0 pt-2 sm:order-2 sm:pb-0 sm:pt-0">
+        <div className="pb-safe order-4 w-full shrink-0 sm:order-2 sm:pb-0">
           <PromptComposer menuPlacement="up" autoFocus />
         </div>
       </div>

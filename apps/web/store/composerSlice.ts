@@ -13,6 +13,7 @@ export interface ComposerState {
   composerMode: GeminiComposerMode;
   activeTool: GeminiToolId | null;
   draft: string;
+  draftRevision: number;
   attachments: GeminiAttachment[];
   isStreaming: boolean;
   imageAspectRatio: ImageAspectRatio;
@@ -26,6 +27,7 @@ const initialState: ComposerState = {
   composerMode: "chat",
   activeTool: null,
   draft: "",
+  draftRevision: 0,
   attachments: [],
   isStreaming: false,
   imageAspectRatio: "1:1",
@@ -53,6 +55,7 @@ const composerSlice = createSlice({
     },
     setDraft(state, action: PayloadAction<string>) {
       state.draft = action.payload;
+      state.draftRevision += 1;
     },
     addAttachments(state, action: PayloadAction<GeminiAttachment[]>) {
       state.attachments.push(...action.payload);
@@ -83,6 +86,7 @@ const composerSlice = createSlice({
     resetComposerInput(state) {
       state.activeTool = null;
       state.draft = "";
+      state.draftRevision += 1;
       state.attachments = [];
       state.unlinkedEditConversationId = null;
     },

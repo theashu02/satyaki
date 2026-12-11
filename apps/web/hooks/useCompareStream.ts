@@ -75,7 +75,7 @@ import {
 import { isAbortError, useCompareMutation } from "./queries/compare";
 import { useImageGenerateMutation } from "./queries/images";
 
-const DELTA_FLUSH_INTERVAL_MS = 20;
+const DELTA_FLUSH_INTERVAL_MS = 32;
 
 interface TurnDispatchInput {
   prompt: string;
@@ -215,14 +215,36 @@ export function useCompareStream() {
         }),
       );
 
-      const flushTimer = window.setInterval(
-        flushPendingAll,
-        DELTA_FLUSH_INTERVAL_MS,
-      );
-      const stopFlushTimer = () => {
-        window.clearInterval(flushTimer);
+      let flushTimerId: number | null = null;
+      let flushRafId: number | null = null;
+
+      const stopFlushScheduler = () => {
+        if (flushTimerId !== null) {
+          window.clearTimeout(flushTimerId);
+          flushTimerId = null;
+        }
+        if (flushRafId !== null) {
+          window.cancelAnimationFrame(flushRafId);
+          flushRafId = null;
+        }
       };
-      controller.signal.addEventListener("abort", stopFlushTimer, { once: true });
+
+      const scheduleDeltaFlush = () => {
+        if (flushTimerId !== null || flushRafId !== null) return;
+        flushTimerId = window.setTimeout(() => {
+          flushTimerId = null;
+          flushRafId = window.requestAnimationFrame(() => {
+            flushRafId = null;
+            if (!controller.signal.aborted && mountedRef.current) {
+              flushPendingAll();
+            }
+          });
+        }, DELTA_FLUSH_INTERVAL_MS);
+      };
+
+      controller.signal.addEventListener("abort", stopFlushScheduler, {
+        once: true,
+      });
 
       try {
         await runCompareMutation({
@@ -287,6 +309,8 @@ export function useCompareStream() {
                 pendingDeltas[modelId] = (pendingDeltas[modelId] ?? "") + delta;
                 if (isFirstToken) {
                   flushSingleModel(modelId);
+                } else {
+                  scheduleDeltaFlush();
                 }
                 break;
               }
@@ -358,9 +382,9 @@ export function useCompareStream() {
           }
         }
       } finally {
-        controller.signal.removeEventListener("abort", stopFlushTimer);
+        controller.signal.removeEventListener("abort", stopFlushScheduler);
         unregisterAbort();
-        stopFlushTimer();
+        stopFlushScheduler();
 
         if (mountedRef.current && controllerRef.current === controller) {
           controllerRef.current = null;

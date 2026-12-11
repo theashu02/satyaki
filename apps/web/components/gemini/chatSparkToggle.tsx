@@ -18,17 +18,17 @@ export function ChatSparkToggle() {
     >
       <TabsList
         aria-label="Workspace mode"
-        className="h-9 rounded-full border border-gemini-border/60 bg-gemini-surface/75 p-0.5 shadow-xs backdrop-blur-sm"
+        className="h-9 gap-1 rounded-full bg-transparent p-0"
       >
         <TabsTrigger
           value="chat"
-          className="h-8 min-w-18 rounded-full px-4 text-[13px] font-medium text-gemini-text-muted data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
+          className="h-9 min-w-14 rounded-full border-0 px-3.5 text-[13.5px] font-normal text-gemini-text-muted transition-colors duration-200 hover:text-gemini-text data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-none dark:data-active:bg-[#333537]"
         >
           Chat
         </TabsTrigger>
         <TabsTrigger
           value="task"
-          className="h-8 min-w-18 rounded-full px-4 text-[13px] font-medium text-gemini-text-muted data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
+          className="h-9 min-w-14 rounded-full border-0 px-3.5 text-[13.5px] font-normal text-gemini-text-muted transition-colors duration-200 hover:text-gemini-text data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-none dark:data-active:bg-[#333537]"
         >
           Task
         </TabsTrigger>

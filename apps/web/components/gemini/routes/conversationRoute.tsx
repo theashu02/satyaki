@@ -27,7 +27,7 @@ export function ConversationRoute({
 
   const hydrated = useAppSelector(selectWorkspaceHydrated);
   const conversationExists = useAppSelector((state) =>
-    state.conversations.items.some((conv) => conv.id === conversationId),
+    Boolean(state.conversations?.byId?.[conversationId]),
   );
 
   useEffect(() => {
@@ -37,12 +37,13 @@ export function ConversationRoute({
       return;
     }
 
-    const targetConv = state.conversations.items.find(
-      (conv) => conv.id === conversationId,
-    );
+    const targetConv = state.conversations.byId[conversationId];
     if (!targetConv) return;
 
-    const lastMsg = targetConv.messages[targetConv.messages.length - 1];
+    const lastMsgId = targetConv.messageIds[targetConv.messageIds.length - 1];
+    const lastMsg = lastMsgId
+      ? state.conversations.messagesById[lastMsgId]
+      : undefined;
     if (
       isImageMessageOrThread(lastMsg) &&
       state.composer.activeTool !== "create-images"
@@ -52,11 +53,15 @@ export function ConversationRoute({
     }
 
     if (!state.workspaceUi.activeCanvas) {
-      const lastArtifact = [...targetConv.messages]
-        .reverse()
-        .find((msg) => msg.canvasArtifact)?.canvasArtifact;
-      if (lastArtifact) {
-        dispatch(setActiveCanvas(lastArtifact));
+      for (let i = targetConv.messageIds.length - 1; i >= 0; i -= 1) {
+        const msgId = targetConv.messageIds[i];
+        const artifact = msgId
+          ? state.conversations.messagesById[msgId]?.canvasArtifact
+          : undefined;
+        if (artifact) {
+          dispatch(setActiveCanvas(artifact));
+          break;
+        }
       }
     }
   }, [conversationId, dispatch, hydrated, store]);

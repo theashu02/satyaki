@@ -396,6 +396,43 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Gemini-inspired single-line pill to multiline composer grid (no textarea remount) */
+.satyaki-composer-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "chips chips chips"
+    "leading text trailing";
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 0px;
+}
+
+.satyaki-composer-grid[data-multiline="true"] {
+  grid-template-areas:
+    "chips chips chips"
+    "text text text"
+    "leading leading trailing";
+  align-items: end;
+  row-gap: 8px;
+}
+
+.satyaki-composer-chips {
+  grid-area: chips;
+}
+
+.satyaki-composer-text {
+  grid-area: text;
+}
+
+.satyaki-composer-leading {
+  grid-area: leading;
+}
+
+.satyaki-composer-trailing {
+  grid-area: trailing;
+}
+
 @property --m4-spread {
   syntax: "<number>";
   inherits: true;

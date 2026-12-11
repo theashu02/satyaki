@@ -3,7 +3,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LandingPage } from "../components/landing/landingPage";
 import { makeStore } from "../store";
-import { prependConversation } from "../store/conversationsSlice";
+import conversationsReducer, {
+  appendAssistantDelta,
+  prependConversation,
+} from "../store/conversationsSlice";
+import {
+  selectActiveConversationMessageIds,
+  selectMessageById,
+} from "../store/selectors";
 import {
   clearAllHistoryThunk,
   startNewChatThunk,
@@ -71,13 +78,19 @@ describe("workspace routes & cleanup", () => {
     );
     store.dispatch(setActiveConversationId("conv-temp-1"));
 
+    expect(Boolean(store.getState().conversations.byId["conv-temp-1"])).toBe(
+      true,
+    );
     expect(
-      store.getState().conversations.items.some((c) => c.id === "conv-temp-1"),
+      Boolean(store.getState().conversations.messagesById["msg-temp-1"]),
     ).toBe(true);
 
     store.dispatch(toggleTemporaryModeThunk());
+    expect(Boolean(store.getState().conversations.byId["conv-temp-1"])).toBe(
+      false,
+    );
     expect(
-      store.getState().conversations.items.some((c) => c.id === "conv-temp-1"),
+      Boolean(store.getState().conversations.messagesById["msg-temp-1"]),
     ).toBe(false);
     expect(store.getState().workspaceUi.activeConversationId).toBeNull();
 
@@ -93,12 +106,90 @@ describe("workspace routes & cleanup", () => {
       }),
     );
     store.dispatch(startNewChatThunk());
-    expect(
-      store.getState().conversations.items.some((c) => c.id === "conv-temp-2"),
-    ).toBe(false);
+    expect(Boolean(store.getState().conversations.byId["conv-temp-2"])).toBe(
+      false,
+    );
 
     store.dispatch(clearAllHistoryThunk());
-    expect(store.getState().conversations.items).toEqual([]);
+    expect(store.getState().conversations.order).toEqual([]);
+    expect(store.getState().conversations.byId).toEqual({});
+    expect(store.getState().conversations.messagesById).toEqual({});
     expect(store.getState().composer.attachments).toEqual([]);
+  });
+
+  test("appendAssistantDelta updates keyed message in O(1) without invalidating order, byId, or sibling messages", () => {
+    const store = makeStore();
+    store.dispatch(
+      prependConversation({
+        id: "conv-stream-test",
+        title: "Stream test",
+        updatedAt: 5000,
+        pinned: false,
+        isTemporary: false,
+        gemId: null,
+        messages: [
+          { id: "m-user", role: "user", content: "Hi", createdAt: 5000 },
+          {
+            id: "m-asst",
+            role: "assistant",
+            content: "Hello",
+            createdAt: 5001,
+            isStreaming: true,
+          },
+        ],
+      }),
+    );
+    store.dispatch(setActiveConversationId("conv-stream-test"));
+
+    const before = store.getState();
+    const beforeOrder = before.conversations.order;
+    const beforeById = before.conversations.byId;
+    const beforeMessageIds = selectActiveConversationMessageIds(before);
+    const beforeUserMsg = selectMessageById(before, "m-user");
+
+    store.dispatch(
+      appendAssistantDelta({
+        conversationId: "conv-stream-test",
+        messageId: "m-asst",
+        delta: " world",
+      }),
+    );
+
+    const after = store.getState();
+    expect(after.conversations.order).toBe(beforeOrder);
+    expect(after.conversations.byId).toBe(beforeById);
+    expect(selectActiveConversationMessageIds(after)).toBe(beforeMessageIds);
+    expect(selectMessageById(after, "m-user")).toBe(beforeUserMsg);
+    expect(selectMessageById(after, "m-asst")?.content).toBe("Hello world");
+  });
+
+  test("conversationsReducer migrates legacy { items } HMR state cleanly to keyed { order, byId, messagesById }", () => {
+    const legacyState = {
+      items: [
+        {
+          id: "conv-legacy-1",
+          title: "Legacy HMR chat",
+          updatedAt: 9000,
+          pinned: true,
+          isTemporary: false,
+          gemId: null,
+          messages: [
+            { id: "m-legacy-1", role: "user" as const, content: "Still here", createdAt: 9000 },
+          ],
+        },
+      ],
+      gems: [],
+      settings: { customInstructions: "Keep brief", connectedApps: [] },
+      hydrated: true,
+    };
+
+    const migrated = conversationsReducer(
+      legacyState as unknown as Parameters<typeof conversationsReducer>[0],
+      { type: "@@redux/REPLACE" },
+    );
+
+    expect(migrated.order).toEqual(["conv-legacy-1"]);
+    expect(migrated.byId["conv-legacy-1"]?.title).toBe("Legacy HMR chat");
+    expect(migrated.messagesById["m-legacy-1"]?.content).toBe("Still here");
   });
 });

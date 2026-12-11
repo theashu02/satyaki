@@ -50,17 +50,33 @@ type AppThunk<ReturnType = void> = ThunkAction<
   UnknownAction
 >;
 
+function getConversationMessages(
+  state: RootState,
+  messageIds: readonly string[],
+): GeminiMessage[] {
+  const messages: GeminiMessage[] = [];
+  for (const msgId of messageIds) {
+    const msg = state.conversations.messagesById[msgId];
+    if (msg) messages.push(msg);
+  }
+  return messages;
+}
+
 function cleanupInactiveTemporaryConversations(
   dispatch: (action: UnknownAction) => void,
   getState: () => RootState,
   runtime: WorkspaceRuntime,
   keepConversationId?: string | null,
 ): void {
+  const state = getState();
   let hasStaleTemp = false;
-  for (const conv of getState().conversations.items) {
-    if (conv.isTemporary && conv.id !== keepConversationId) {
+  for (const id of state.conversations.order) {
+    const conv = state.conversations.byId[id];
+    if (conv?.isTemporary && conv.id !== keepConversationId) {
       hasStaleTemp = true;
-      runtime.revokeMessageAttachmentUrls(conv.messages);
+      runtime.revokeMessageAttachmentUrls(
+        getConversationMessages(state, conv.messageIds),
+      );
     }
   }
   if (hasStaleTemp) {
@@ -112,23 +128,30 @@ export const selectConversationThunk =
     dispatch(setActiveConversationId(id));
     dispatch(setIsTemporaryMode(false));
 
-    const target = getState().conversations.items.find(
-      (conv) => conv.id === id,
-    );
-    const lastMsg = target?.messages[target.messages.length - 1];
+    const stateAfter = getState();
+    const target = stateAfter.conversations.byId[id];
+    const targetMessages = target
+      ? getConversationMessages(stateAfter, target.messageIds)
+      : [];
+    const lastMsg = targetMessages[targetMessages.length - 1];
     const isImageThread = isImageMessageOrThread(lastMsg);
     if (isImageThread) {
       dispatch(setResponseMode("single"));
       dispatch(setActiveTool("create-images"));
-    } else if (getState().composer.activeTool === "create-images") {
+    } else if (stateAfter.composer.activeTool === "create-images") {
       dispatch(setActiveTool(null));
     }
 
     dispatch(setUnlinkedEditConversationId(null));
-    const lastArtifact = [...(target?.messages ?? [])]
-      .reverse()
-      .find((msg) => msg.canvasArtifact)?.canvasArtifact;
-    dispatch(setActiveCanvas(lastArtifact ?? null));
+    let lastArtifact: GeminiCanvasArtifact | null = null;
+    for (let i = targetMessages.length - 1; i >= 0; i -= 1) {
+      const candidate = targetMessages[i]?.canvasArtifact;
+      if (candidate) {
+        lastArtifact = candidate;
+        break;
+      }
+    }
+    dispatch(setActiveCanvas(lastArtifact));
     dispatch(setCanvasOpen(false));
   };
 
@@ -199,9 +222,11 @@ export const deleteConversationThunk =
   (id: string): AppThunk =>
   (dispatch, getState, runtime) => {
     const state = getState();
-    const target = state.conversations.items.find((conv) => conv.id === id);
+    const target = state.conversations.byId[id];
     if (target) {
-      runtime.revokeMessageAttachmentUrls(target.messages);
+      runtime.revokeMessageAttachmentUrls(
+        getConversationMessages(state, target.messageIds),
+      );
     }
 
     if (state.workspaceUi.activeConversationId === id) {

@@ -363,9 +363,7 @@ describe("compareStreamHelpers", () => {
       convState,
       stopAllStreamingMessages(),
     );
-    const stoppedMsg = convState.items
-      .find((c) => c.id === "conv-sse-architecture")
-      ?.messages.find((m) => m.id === "msg-ws-test");
+    const stoppedMsg = convState.messagesById["msg-ws-test"];
     expect(stoppedMsg?.isStreaming).toBe(false);
     expect(stoppedMsg?.webSearch?.status).toBe("cancelled");
 
@@ -381,9 +379,7 @@ describe("compareStreamHelpers", () => {
         },
       }),
     );
-    const emptyMsg = convState.items
-      .find((c) => c.id === "conv-sse-architecture")
-      ?.messages.find((m) => m.id === "msg-ws-test");
+    const emptyMsg = convState.messagesById["msg-ws-test"];
     expect(emptyMsg?.webSearch?.status).toBe("empty");
 
     const serialized = serializeConversationsForStorage([

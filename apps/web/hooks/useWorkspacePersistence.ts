@@ -8,13 +8,13 @@ import {
   STORAGE_KEYS,
   writeStoredJson,
 } from "@/lib/gemini/workspaceStorage";
-import { hydrateWorkspaceData } from "@/store/conversationsSlice";
+import {
+  hydrateWorkspaceData,
+  materializeConversations,
+  type ConversationRecord,
+} from "@/store/conversationsSlice";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import type {
-  GeminiConversation,
-  GeminiGem,
-  GeminiSettings,
-} from "@/types/gemini";
+import type { GeminiGem, GeminiMessage, GeminiSettings } from "@/types/gemini";
 
 function createIdleJsonWriter<T>(storageKey: string) {
   let lastReference: T | null = null;
@@ -56,7 +56,9 @@ export function useWorkspacePersistence(): void {
   }, [dispatch]);
 
   useEffect(() => {
-    let savedConversations: GeminiConversation[] | null = null;
+    let savedOrder: string[] | null = null;
+    let savedById: Record<string, ConversationRecord> | null = null;
+    let savedMessagesById: Record<string, GeminiMessage> | null = null;
     let convTimerId: number | null = null;
     let cancelConvIdle: (() => void) | null = null;
     let hasPendingConvWrite = false;
@@ -75,12 +77,17 @@ export function useWorkspacePersistence(): void {
       cancelConvIdle = null;
     };
 
-    const writeConversations = (conversations: GeminiConversation[]) => {
+    const writeCurrentConversations = () => {
+      const { order, byId, messagesById } = store.getState().conversations;
       writeStoredJson(
         STORAGE_KEYS.conversations,
-        serializeConversationsForStorage(conversations),
+        serializeConversationsForStorage(
+          materializeConversations({ order, byId, messagesById }),
+        ),
       );
-      savedConversations = conversations;
+      savedOrder = order;
+      savedById = byId;
+      savedMessagesById = messagesById;
       hasPendingConvWrite = false;
     };
 
@@ -88,12 +95,24 @@ export function useWorkspacePersistence(): void {
       clearPendingConversationTimers();
       const state = store.getState();
       if (!state.conversations.hydrated) return;
-      const current = state.conversations.items;
-      if (current === savedConversations && !hasPendingConvWrite) return;
-      writeConversations(current);
+      const { order, byId, messagesById } = state.conversations;
+      if (!Array.isArray(order) || !byId || !messagesById) return;
+      if (
+        order === savedOrder &&
+        byId === savedById &&
+        messagesById === savedMessagesById &&
+        !hasPendingConvWrite
+      ) {
+        return;
+      }
+      writeCurrentConversations();
     };
 
-    const scheduleConversationWrite = (conversations: GeminiConversation[]) => {
+    const scheduleConversationWrite = (
+      order: string[],
+      byId: Record<string, ConversationRecord>,
+      messagesById: Record<string, GeminiMessage>,
+    ) => {
       hasPendingConvWrite = true;
       clearPendingConversationTimers();
 
@@ -101,25 +120,34 @@ export function useWorkspacePersistence(): void {
         convTimerId = null;
         cancelConvIdle = scheduleIdleTask(() => {
           cancelConvIdle = null;
-          writeConversations(store.getState().conversations.items);
+          writeCurrentConversations();
         });
       }, 220);
-      savedConversations = conversations;
+      savedOrder = order;
+      savedById = byId;
+      savedMessagesById = messagesById;
     };
 
     const syncFromStore = () => {
       const state = store.getState();
-      const { hydrated, items: conversations, gems, settings } =
+      const { hydrated, order, byId, messagesById, gems, settings } =
         state.conversations;
-      if (!hydrated) return;
+      if (!hydrated || !Array.isArray(order) || !byId || !messagesById) return;
 
       const isStreaming =
         state.composer.isStreaming || state.arenaStream.isStreaming;
 
-      if (savedConversations === null) {
-        savedConversations = conversations;
-      } else if (!isStreaming && conversations !== savedConversations) {
-        scheduleConversationWrite(conversations);
+      if (savedOrder === null) {
+        savedOrder = order;
+        savedById = byId;
+        savedMessagesById = messagesById;
+      } else if (
+        !isStreaming &&
+        (order !== savedOrder ||
+          byId !== savedById ||
+          messagesById !== savedMessagesById)
+      ) {
+        scheduleConversationWrite(order, byId, messagesById);
       }
 
       gemsWriter.sync(gems);

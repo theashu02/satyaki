@@ -24,15 +24,102 @@ import type {
   GeminiWebSearchState,
 } from "@/types/gemini";
 
+export interface ConversationRecord {
+  id: string;
+  title: string;
+  updatedAt: number;
+  pinned: boolean;
+  isTemporary: boolean;
+  isTask?: boolean;
+  gemId: string | null;
+  messageIds: string[];
+}
+
 export interface ConversationsState {
-  items: GeminiConversation[];
+  order: string[];
+  byId: Record<string, ConversationRecord>;
+  messagesById: Record<string, GeminiMessage>;
   gems: GeminiGem[];
   settings: GeminiSettings;
   hydrated: boolean;
 }
 
+const DEMO_CONVERSATION_IDS = new Set(
+  INITIAL_DEMO_CONVERSATIONS.map((conv) => conv.id),
+);
+
+function normalizeConversations(conversations: GeminiConversation[]): {
+  order: string[];
+  byId: Record<string, ConversationRecord>;
+  messagesById: Record<string, GeminiMessage>;
+} {
+  const order: string[] = [];
+  const byId: Record<string, ConversationRecord> = {};
+  const messagesById: Record<string, GeminiMessage> = {};
+
+  for (const conv of conversations) {
+    if (byId[conv.id]) continue;
+    order.push(conv.id);
+    const messageIds: string[] = [];
+    for (const msg of conv.messages) {
+      messageIds.push(msg.id);
+      messagesById[msg.id] = msg;
+    }
+    byId[conv.id] = {
+      id: conv.id,
+      title: conv.title,
+      updatedAt: conv.updatedAt,
+      pinned: conv.pinned,
+      isTemporary: conv.isTemporary,
+      isTask: conv.isTask,
+      gemId: conv.gemId,
+      messageIds,
+    };
+  }
+
+  return { order, byId, messagesById };
+}
+
+export function materializeConversation(
+  record: ConversationRecord,
+  messagesById: Record<string, GeminiMessage>,
+): GeminiConversation {
+  const messages: GeminiMessage[] = [];
+  for (const id of record.messageIds) {
+    const msg = messagesById[id];
+    if (msg) messages.push(msg);
+  }
+  return {
+    id: record.id,
+    title: record.title,
+    updatedAt: record.updatedAt,
+    pinned: record.pinned,
+    isTemporary: record.isTemporary,
+    isTask: record.isTask,
+    gemId: record.gemId,
+    messages,
+  };
+}
+
+export function materializeConversations(
+  state: Pick<ConversationsState, "order" | "byId" | "messagesById">,
+): GeminiConversation[] {
+  const result: GeminiConversation[] = [];
+  for (const id of state.order) {
+    const record = state.byId[id];
+    if (record) {
+      result.push(materializeConversation(record, state.messagesById));
+    }
+  }
+  return result;
+}
+
+const initialNormalized = normalizeConversations(INITIAL_DEMO_CONVERSATIONS);
+
 const initialState: ConversationsState = {
-  items: INITIAL_DEMO_CONVERSATIONS,
+  order: initialNormalized.order,
+  byId: initialNormalized.byId,
+  messagesById: initialNormalized.messagesById,
   gems: [...DEFAULT_GEMS],
   settings: {
     customInstructions: "",
@@ -41,21 +128,14 @@ const initialState: ConversationsState = {
   hydrated: false,
 };
 
-function findConversation(
-  state: ConversationsState,
-  conversationId: string,
-): GeminiConversation | undefined {
-  return state.items.find((conv) => conv.id === conversationId);
-}
-
-function findMessage(
-  state: ConversationsState,
-  conversationId: string,
-  messageId: string,
-): GeminiMessage | undefined {
-  return findConversation(state, conversationId)?.messages.find(
-    (msg) => msg.id === messageId,
-  );
+function removeConversationById(state: ConversationsState, id: string): void {
+  const record = state.byId[id];
+  if (!record) return;
+  for (const msgId of record.messageIds) {
+    delete state.messagesById[msgId];
+  }
+  delete state.byId[id];
+  state.order = state.order.filter((existingId) => existingId !== id);
 }
 
 const conversationsSlice = createSlice({
@@ -75,12 +155,24 @@ const conversationsSlice = createSlice({
         const persistedIds = new Set(
           action.payload.conversations.map((conv) => conv.id),
         );
-        const unsavedInMemory = state.items.filter(
-          (conv) =>
-            !persistedIds.has(conv.id) &&
-            !INITIAL_DEMO_CONVERSATIONS.some((demo) => demo.id === conv.id),
-        );
-        state.items = [...unsavedInMemory, ...action.payload.conversations];
+        const unsavedInMemory: GeminiConversation[] = [];
+        for (const id of state.order) {
+          if (!persistedIds.has(id) && !DEMO_CONVERSATION_IDS.has(id)) {
+            const record = state.byId[id];
+            if (record) {
+              unsavedInMemory.push(
+                materializeConversation(record, state.messagesById),
+              );
+            }
+          }
+        }
+        const merged = normalizeConversations([
+          ...unsavedInMemory,
+          ...action.payload.conversations,
+        ]);
+        state.order = merged.order;
+        state.byId = merged.byId;
+        state.messagesById = merged.messagesById;
       }
       if (action.payload.gems) {
         state.gems = action.payload.gems;
@@ -91,7 +183,26 @@ const conversationsSlice = createSlice({
       state.hydrated = true;
     },
     prependConversation(state, action: PayloadAction<GeminiConversation>) {
-      state.items.unshift(action.payload);
+      const conv = action.payload;
+      const messageIds: string[] = [];
+      for (const msg of conv.messages) {
+        messageIds.push(msg.id);
+        state.messagesById[msg.id] = msg;
+      }
+      state.byId[conv.id] = {
+        id: conv.id,
+        title: conv.title,
+        updatedAt: conv.updatedAt,
+        pinned: conv.pinned,
+        isTemporary: conv.isTemporary,
+        isTask: conv.isTask,
+        gemId: conv.gemId,
+        messageIds,
+      };
+      state.order = [
+        conv.id,
+        ...state.order.filter((existingId) => existingId !== conv.id),
+      ];
     },
     appendConversationTurn(
       state,
@@ -101,10 +212,13 @@ const conversationsSlice = createSlice({
         updatedAt: number;
       }>,
     ) {
-      const conv = findConversation(state, action.payload.conversationId);
+      const conv = state.byId[action.payload.conversationId];
       if (!conv) return;
       conv.updatedAt = action.payload.updatedAt;
-      conv.messages.push(...action.payload.messages);
+      for (const msg of action.payload.messages) {
+        state.messagesById[msg.id] = msg;
+        conv.messageIds.push(msg.id);
+      }
     },
     appendAssistantDelta(
       state,
@@ -114,11 +228,8 @@ const conversationsSlice = createSlice({
         delta: string;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      // O(1) keyed update: touches ONLY messagesById[messageId]; order & byId keep stable references.
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       msg.content += action.payload.delta;
     },
@@ -130,8 +241,8 @@ const conversationsSlice = createSlice({
         finalContent?: string;
       }>,
     ) {
-      const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
+      const conv = state.byId[action.payload.conversationId];
+      const msg = state.messagesById[action.payload.messageId];
       if (!conv || !msg) return;
       if (action.payload.finalContent !== undefined) {
         msg.content = action.payload.finalContent;
@@ -158,11 +269,7 @@ const conversationsSlice = createSlice({
         error?: string;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       const current = msg.webSearch ?? {
         status: action.payload.status,
@@ -196,11 +303,7 @@ const conversationsSlice = createSlice({
         data: WebSearchResultData;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       const { data } = action.payload;
       const hasResults =
@@ -216,33 +319,31 @@ const conversationsSlice = createSlice({
       };
     },
     stopAllStreamingMessages(state) {
-      for (const conv of state.items) {
-        for (const msg of conv.messages) {
-          if (msg.isStreaming) {
-            msg.isStreaming = false;
-          }
-          if (
-            msg.webSearch &&
-            (msg.webSearch.status === "preparing" ||
-              msg.webSearch.status === "searching")
-          ) {
-            msg.webSearch = {
-              ...msg.webSearch,
-              status: "cancelled",
-            };
-          }
-          if (
-            msg.generatedImage &&
-            (msg.generatedImage.stage === "refining" ||
-              msg.generatedImage.stage === "generating" ||
-              msg.generatedImage.stage === "uploading")
-          ) {
-            msg.generatedImage = {
-              ...msg.generatedImage,
-              stage: "error",
-              error: "Generation cancelled.",
-            };
-          }
+      for (const msg of Object.values(state.messagesById)) {
+        if (msg.isStreaming) {
+          msg.isStreaming = false;
+        }
+        if (
+          msg.webSearch &&
+          (msg.webSearch.status === "preparing" ||
+            msg.webSearch.status === "searching")
+        ) {
+          msg.webSearch = {
+            ...msg.webSearch,
+            status: "cancelled",
+          };
+        }
+        if (
+          msg.generatedImage &&
+          (msg.generatedImage.stage === "refining" ||
+            msg.generatedImage.stage === "generating" ||
+            msg.generatedImage.stage === "uploading")
+        ) {
+          msg.generatedImage = {
+            ...msg.generatedImage,
+            stage: "error",
+            error: "Generation cancelled.",
+          };
         }
       }
     },
@@ -255,8 +356,8 @@ const conversationsSlice = createSlice({
         updatedAt: number;
       }>,
     ) {
-      const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
+      const conv = state.byId[action.payload.conversationId];
+      const msg = state.messagesById[action.payload.messageId];
       if (!conv || !msg) return;
 
       const { event, updatedAt } = action.payload;
@@ -335,11 +436,7 @@ const conversationsSlice = createSlice({
         onlyIfPending?: boolean;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg?.generatedImage) return;
       if (
         action.payload.onlyIfPending &&
@@ -364,13 +461,19 @@ const conversationsSlice = createSlice({
         updatedAt: number;
       }>,
     ) {
-      const conv = findConversation(state, action.payload.conversationId);
+      const conv = state.byId[action.payload.conversationId];
       if (!conv) return;
+      const removedIds = conv.messageIds.slice(action.payload.truncateFromIndex);
+      for (const removedId of removedIds) {
+        delete state.messagesById[removedId];
+      }
+      const nextIds = conv.messageIds.slice(0, action.payload.truncateFromIndex);
+      for (const msg of action.payload.replacementMessages) {
+        state.messagesById[msg.id] = msg;
+        nextIds.push(msg.id);
+      }
+      conv.messageIds = nextIds;
       conv.updatedAt = action.payload.updatedAt;
-      conv.messages = [
-        ...conv.messages.slice(0, action.payload.truncateFromIndex),
-        ...action.payload.replacementMessages,
-      ];
     },
     resetAssistantMessageForRegenerate(
       state,
@@ -383,11 +486,7 @@ const conversationsSlice = createSlice({
         webSearch?: GeminiWebSearchState;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       msg.content = "";
       msg.isStreaming = true;
@@ -409,8 +508,8 @@ const conversationsSlice = createSlice({
         winningContent: string;
       }>,
     ) {
-      const conv = findConversation(state, action.payload.conversationId);
-      const msg = conv?.messages.find((m) => m.id === action.payload.messageId);
+      const conv = state.byId[action.payload.conversationId];
+      const msg = state.messagesById[action.payload.messageId];
       if (!conv || !msg) return;
       msg.isArena = true;
       msg.arenaSnapshot = action.payload.snapshot;
@@ -426,11 +525,7 @@ const conversationsSlice = createSlice({
         style: ResponseRewriteStyle;
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       msg.content = rewriteResponseContent(msg.content, action.payload.style);
     },
@@ -442,11 +537,7 @@ const conversationsSlice = createSlice({
         feedback: "up" | "down";
       }>,
     ) {
-      const msg = findMessage(
-        state,
-        action.payload.conversationId,
-        action.payload.messageId,
-      );
+      const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       msg.feedback =
         msg.feedback === action.payload.feedback
@@ -460,16 +551,17 @@ const conversationsSlice = createSlice({
         artifact: GeminiCanvasArtifact;
       }>,
     ) {
-      const conv = findConversation(state, action.payload.conversationId);
+      const conv = state.byId[action.payload.conversationId];
       if (!conv) return;
-      for (const msg of conv.messages) {
-        if (msg.canvasArtifact?.id === action.payload.artifact.id) {
+      for (const msgId of conv.messageIds) {
+        const msg = state.messagesById[msgId];
+        if (msg?.canvasArtifact?.id === action.payload.artifact.id) {
           msg.canvasArtifact = action.payload.artifact;
         }
       }
     },
     togglePinConversation(state, action: PayloadAction<string>) {
-      const conv = findConversation(state, action.payload);
+      const conv = state.byId[action.payload];
       if (conv) {
         conv.pinned = !conv.pinned;
       }
@@ -478,25 +570,34 @@ const conversationsSlice = createSlice({
       state,
       action: PayloadAction<{ id: string; title: string }>,
     ) {
-      const conv = findConversation(state, action.payload.id);
+      const conv = state.byId[action.payload.id];
       if (conv) {
         conv.title = action.payload.title;
       }
     },
     deleteConversation(state, action: PayloadAction<string>) {
-      state.items = state.items.filter((conv) => conv.id !== action.payload);
+      removeConversationById(state, action.payload);
     },
     pruneTemporaryConversations(
       state,
       action: PayloadAction<string | null | undefined>,
     ) {
       const keepId = action.payload ?? null;
-      state.items = state.items.filter(
-        (conv) => !conv.isTemporary || conv.id === keepId,
-      );
+      const toRemove: string[] = [];
+      for (const id of state.order) {
+        const conv = state.byId[id];
+        if (conv?.isTemporary && conv.id !== keepId) {
+          toRemove.push(id);
+        }
+      }
+      for (const id of toRemove) {
+        removeConversationById(state, id);
+      }
     },
     clearAllConversations(state) {
-      state.items = [];
+      state.order = [];
+      state.byId = {};
+      state.messagesById = {};
     },
     addGem(state, action: PayloadAction<GeminiGem>) {
       state.gems.unshift(action.payload);
@@ -542,4 +643,34 @@ export const {
   togglePinConversation,
 } = conversationsSlice.actions;
 
-export default conversationsSlice.reducer;
+export default function conversationsReducer(
+  state: ConversationsState | undefined,
+  action: Parameters<typeof conversationsSlice.reducer>[1],
+): ConversationsState {
+  if (
+    state &&
+    (!Array.isArray(state.order) || !state.byId || !state.messagesById)
+  ) {
+    const legacy = state as unknown as {
+      items?: GeminiConversation[];
+      gems?: GeminiGem[];
+      settings?: GeminiSettings;
+      hydrated?: boolean;
+    };
+    const migrated = normalizeConversations(
+      Array.isArray(legacy.items) ? legacy.items : INITIAL_DEMO_CONVERSATIONS,
+    );
+    return conversationsSlice.reducer(
+      {
+        order: migrated.order,
+        byId: migrated.byId,
+        messagesById: migrated.messagesById,
+        gems: Array.isArray(legacy.gems) ? legacy.gems : [...DEFAULT_GEMS],
+        settings: legacy.settings ?? initialState.settings,
+        hydrated: Boolean(legacy.hydrated),
+      },
+      action,
+    );
+  }
+  return conversationsSlice.reducer(state, action);
+}

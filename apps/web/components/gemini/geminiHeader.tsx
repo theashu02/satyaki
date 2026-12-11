@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { shallowEqual } from "react-redux";
 import {
   ChevronDown,
   Code2,
-  Grip,
   Menu,
   MessageCircleDashed,
 } from "lucide-react";
@@ -16,9 +16,7 @@ import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { GOOGLE_APPS_SHORTCUTS } from "@/lib/gemini/constants";
 import { APP_ROUTES, NON_CHAT_WORKSPACE_SEGMENTS } from "@/lib/routes";
 import { renameConversation } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -32,15 +30,33 @@ import {
 } from "@/store/workspaceThunks";
 import {
   setMobileSidebarOpen,
-  setSettingsTab,
   toggleCanvasOpen,
 } from "@/store/workspaceUiSlice";
 import { ArenaControlsPopover } from "./arena/arenaControlsPopover";
-import { GeminiSparkleIcon } from "./geminiIcons";
-import { ChatActionsMenuContent } from "./shared/chatActionsMenu";
-import { InlineRenameForm } from "./shared/inlineRenameForm";
-import { SettingsPopoverBody } from "./shared/settingsPopoverBody";
+import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
+
+const ChatActionsMenuContent = dynamic(
+  () =>
+    import("./shared/chatActionsMenu").then(
+      (mod) => mod.ChatActionsMenuContent,
+    ),
+  { ssr: false, loading: () => null },
+);
+
+const InlineRenameForm = dynamic(
+  () =>
+    import("./shared/inlineRenameForm").then((mod) => mod.InlineRenameForm),
+  { ssr: false, loading: () => null },
+);
+
+const SettingsPopoverBody = dynamic(
+  () =>
+    import("./shared/settingsPopoverBody").then(
+      (mod) => mod.SettingsPopoverBody,
+    ),
+  { ssr: false, loading: () => null },
+);
 
 export function GeminiHeader() {
   const dispatch = useAppDispatch();
@@ -61,37 +77,41 @@ export function GeminiHeader() {
     (state) => state.workspaceUi.isCanvasOpen,
   );
 
-  const [appsOpen, setAppsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [titleMenuOpen, setTitleMenuOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
 
   const visibleConversation = isChatRoute ? activeConversation : null;
 
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-5">
-      {/* Left section: mobile menu drawer button + brand/title + temporary chat badge */}
-      <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+      {/* Left section: mobile menu drawer button + brand/model switcher + temporary chat badge */}
+      <div className="flex min-w-0 items-center gap-1 sm:gap-2">
         <Button
           type="button"
           variant="ghost"
           size="icon"
           onClick={() => dispatch(setMobileSidebarOpen(true))}
           aria-label="Open sidebar"
-          className="size-9.5 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden"
+          className="size-10 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden"
         >
           <Menu className="size-5" />
         </Button>
 
-        <Link
-          href={APP_ROUTES.chat}
-          onClick={() => dispatch(startNewChatThunk())}
-          className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-[17px] font-medium tracking-[-0.02em] text-gemini-text transition-colors hover:bg-gemini-surface-hover md:hidden"
-        >
-          <GeminiSparkleIcon className="size-4.5 shrink-0" />
-          <span className="max-w-28 truncate">
-            {visibleConversation ? visibleConversation.title : "Satyaki"}
-          </span>
-        </Link>
+        <div className="flex min-w-0 items-center gap-0.5 md:hidden">
+          <Link
+            href={APP_ROUTES.chat}
+            onClick={() => dispatch(startNewChatThunk())}
+            className="flex min-w-0 items-center rounded-full px-1.5 py-1 text-[17px] font-medium tracking-[-0.02em] text-gemini-text transition-colors hover:bg-gemini-surface-hover"
+          >
+            <span className="max-w-28 truncate">
+              {visibleConversation ? visibleConversation.title : "Satyaki"}
+            </span>
+          </Link>
+          {!visibleConversation ? (
+            <ModelPickerMenu menuPlacement="down" />
+          ) : null}
+        </div>
 
         {isTemporaryMode && segment === null ? (
           <Badge
@@ -125,7 +145,7 @@ export function GeminiHeader() {
               onCancel={() => setIsRenaming(false)}
             />
           ) : (
-            <DropdownMenu>
+            <DropdownMenu open={titleMenuOpen} onOpenChange={setTitleMenuOpen}>
               <DropdownMenuTrigger
                 render={
                   <Button
@@ -138,21 +158,21 @@ export function GeminiHeader() {
                   </Button>
                 }
               />
-              <ChatActionsMenuContent
-                conversationId={visibleConversation.id}
-                align="center"
-                pinned={visibleConversation.pinned}
-                onStartRename={() => setIsRenaming(true)}
-              />
+              {titleMenuOpen ? (
+                <ChatActionsMenuContent
+                  conversationId={visibleConversation.id}
+                  align="center"
+                  pinned={visibleConversation.pinned}
+                  onStartRename={() => setIsRenaming(true)}
+                />
+              ) : null}
             </DropdownMenu>
           )}
         </div>
       ) : null}
 
-      {/* Right section: Arena Controls, Canvas toggle, Temporary chat, Google Apps 9-dots, Mobile Avatar */}
-      <div className="flex shrink-0 items-center gap-1.5">
-        <ArenaControlsPopover />
-
+      {/* Right section: calm Gemini-style minimal actions */}
+      <div className="flex shrink-0 items-center gap-1">
         {isChatRoute && hasCanvasArtifact ? (
           <Button
             type="button"
@@ -170,6 +190,10 @@ export function GeminiHeader() {
           </Button>
         ) : null}
 
+        <div className="hidden sm:block">
+          <ArenaControlsPopover />
+        </div>
+
         <TooltipIconButton
           tooltip={
             isTemporaryMode ? "Exit temporary chat" : "Turn on temporary chat"
@@ -186,7 +210,7 @@ export function GeminiHeader() {
           aria-label="Turn on temporary chat"
           aria-pressed={isTemporaryMode}
           className={cn(
-            "size-10 rounded-full",
+            "size-9.5 rounded-full",
             isTemporaryMode
               ? "bg-gemini-surface-active text-gemini-surface-active-fg"
               : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
@@ -195,66 +219,13 @@ export function GeminiHeader() {
           <MessageCircleDashed className="size-4.75" />
         </TooltipIconButton>
 
-        {/* Google Apps 9-dots launcher */}
-        <Popover open={appsOpen} onOpenChange={setAppsOpen}>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <PopoverTrigger
-                  render={
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label="Google apps"
-                      className="size-10 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
-                    >
-                      <Grip className="size-5" />
-                    </Button>
-                  }
-                />
-              }
-            />
-            <TooltipContent side="bottom" sideOffset={6}>
-              Google apps
-            </TooltipContent>
-          </Tooltip>
-          <PopoverContent
-            align="end"
-            sideOffset={8}
-            className="w-72 rounded-3xl border border-gemini-border bg-gemini-surface-elevated p-3 shadow-2xl ring-0"
-          >
-            <div className="grid grid-cols-3 gap-1.5">
-              {GOOGLE_APPS_SHORTCUTS.map((app) => (
-                <button
-                  key={app.id}
-                  type="button"
-                  onClick={() => {
-                    setAppsOpen(false);
-                    dispatch(setSettingsTab("apps"));
-                  }}
-                  className="flex flex-col items-center gap-1.5 rounded-2xl p-2.5 text-center transition-colors hover:bg-gemini-surface-hover"
-                >
-                  <span
-                    className="flex size-9 items-center justify-center rounded-full text-xs font-semibold text-gemini-on-brand"
-                    style={{ backgroundColor: app.color }}
-                  >
-                    {app.label.slice(0, 1)}
-                  </span>
-                  <span className="text-xs text-gemini-text">{app.label}</span>
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
-
         {/* Mobile account avatar */}
         <Popover open={accountOpen} onOpenChange={setAccountOpen}>
           <PopoverTrigger
             render={
               <button
                 type="button"
-                aria-label="Google Account"
+                aria-label="Workspace Account"
                 className="gemini-avatar-ring flex size-9 items-center justify-center rounded-full p-[1.5px] md:hidden"
               >
                 <Avatar className="size-full after:border-0">
@@ -270,10 +241,12 @@ export function GeminiHeader() {
             sideOffset={8}
             className="w-60 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
           >
-            <SettingsPopoverBody
-              compact
-              onAfterSelect={() => setAccountOpen(false)}
-            />
+            {accountOpen ? (
+              <SettingsPopoverBody
+                compact
+                onAfterSelect={() => setAccountOpen(false)}
+              />
+            ) : null}
           </PopoverContent>
         </Popover>
       </div>

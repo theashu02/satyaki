@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import dynamic from "next/dynamic";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { selectIsAnyStreaming, selectShowActiveChat } from "@/store/selectors";
@@ -11,7 +12,12 @@ import {
   setCanvasOpen,
 } from "@/store/workspaceUiSlice";
 import { ChatHomeWelcome } from "../chatHomeWelcome";
-import { ChatThreadView } from "../chatThreadView";
+
+// Lazy-load ChatThreadView on /app so zero-state never ships thread/markdown/image/web-search JS upfront.
+const ChatThreadView = dynamic(
+  () => import("../chatThreadView").then((mod) => mod.ChatThreadView),
+  { loading: () => null },
+);
 
 export function ChatHomeRoute() {
   const dispatch = useAppDispatch();

@@ -1,13 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Settings } from "lucide-react";
 import { Avatar, AvatarFallback } from "@repo/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { SettingsPopoverBody } from "../shared/settingsPopoverBody";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
+
+const SettingsPopoverBody = dynamic(
+  () =>
+    import("../shared/settingsPopoverBody").then(
+      (mod) => mod.SettingsPopoverBody,
+    ),
+  { ssr: false, loading: () => null },
+);
 
 export function SidebarFooter({ expanded }: { expanded: boolean }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -16,12 +24,26 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
     <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
       <div
         className={cn(
-          "shrink-0 px-3 pb-3 pt-2",
+          "shrink-0 px-2.5 pb-3 pt-2",
           expanded
             ? "flex items-center justify-between gap-2"
             : "flex flex-col items-center gap-2",
         )}
       >
+        {!expanded ? (
+          <TooltipIconButton
+            tooltip="Settings"
+            tooltipSide="right"
+            tooltipSideOffset={8}
+            size="icon"
+            aria-label="Settings"
+            onClick={() => setSettingsOpen((prev) => !prev)}
+            className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+          >
+            <Settings className="size-4.5" />
+          </TooltipIconButton>
+        ) : null}
+
         <Tooltip>
           <TooltipTrigger
             render={
@@ -62,17 +84,19 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
           </TooltipContent>
         </Tooltip>
 
-        <TooltipIconButton
-          tooltip="Settings"
-          tooltipSide="right"
-          tooltipSideOffset={8}
-          size="icon"
-          aria-label="Settings"
-          onClick={() => setSettingsOpen((prev) => !prev)}
-          className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
-        >
-          <Settings className="size-4.75" />
-        </TooltipIconButton>
+        {expanded ? (
+          <TooltipIconButton
+            tooltip="Settings"
+            tooltipSide="right"
+            tooltipSideOffset={8}
+            size="icon"
+            aria-label="Settings"
+            onClick={() => setSettingsOpen((prev) => !prev)}
+            className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+          >
+            <Settings className="size-4.5" />
+          </TooltipIconButton>
+        ) : null}
       </div>
 
       <PopoverContent
@@ -81,7 +105,9 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
         sideOffset={8}
         className="w-64 gap-1 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-2 shadow-2xl ring-0"
       >
-        <SettingsPopoverBody onAfterSelect={() => setSettingsOpen(false)} />
+        {settingsOpen ? (
+          <SettingsPopoverBody onAfterSelect={() => setSettingsOpen(false)} />
+        ) : null}
       </PopoverContent>
     </Popover>
   );

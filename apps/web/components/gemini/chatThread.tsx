@@ -2,11 +2,9 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
-import { shallowEqual } from "react-redux";
 import { Button } from "@repo/ui/button";
 import { useAppSelector } from "@/store/hooks";
 import {
-  selectActiveConversation,
   selectActiveConversationMessageIds,
   selectIsAnyStreaming,
   selectMessageById,
@@ -43,26 +41,12 @@ export function ChatThread() {
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
-  const messageIds = useAppSelector(
-    selectActiveConversationMessageIds,
-    shallowEqual,
-  );
+  // Keyed normalized store keeps messageIds reference-stable across token deltas.
+  const messageIds = useAppSelector(selectActiveConversationMessageIds);
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const judgeStatus = useAppSelector(
     (state) => state.arenaStream.judge.status,
   );
-  const lastContentLength = useAppSelector((state) => {
-    const conv = selectActiveConversation(state);
-    const last = conv?.messages[conv.messages.length - 1];
-    if (!last || last.isArena) return 0;
-    return (
-      last.content.length +
-      (last.generatedImage?.stage.length ?? 0) +
-      (last.generatedImage?.refinedPrompt?.length ?? 0) +
-      (last.webSearch?.status.length ?? 0) +
-      (last.webSearch?.sources.length ?? 0)
-    );
-  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -91,7 +75,11 @@ export function ChatThread() {
     programmaticScrollRef.current = true;
     el.scrollTop = el.scrollHeight;
     lastScrollTopRef.current = el.scrollTop;
-    setScrollDownState({ conversationId: activeConversationId, visible: false });
+    setScrollDownState((prev) =>
+      prev.conversationId === activeConversationId && !prev.visible
+        ? prev
+        : { conversationId: activeConversationId, visible: false },
+    );
   };
 
   useEffect(() => {
@@ -116,7 +104,7 @@ export function ChatThread() {
       autoScrollRafRef.current = null;
       pinScrollToBottom(el);
     });
-  }, [activeConversationId, isStreaming, judgeStatus, messageIds.length, lastContentLength]);
+  }, [activeConversationId, isStreaming, judgeStatus, messageIds.length]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -200,7 +188,6 @@ export function ChatThread() {
           stickToBottomRef.current = false;
           setShowScrollDown(true);
         } else if (stickToBottomRef.current) {
-          // Restore scroll position if layout/media swap briefly shifted scrollTop
           pinScrollToBottom(el);
         }
       } else if (distanceFromBottom <= 40) {
@@ -223,9 +210,9 @@ export function ChatThread() {
             pinScrollToBottom(scrollRef.current);
           }
         }}
-        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-6 pt-3 [overflow-anchor:none] sm:px-6 sm:pb-8 sm:pt-4"
+        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-6 pt-4 [overflow-anchor:none] sm:px-6 sm:pb-8 sm:pt-5"
       >
-        <div ref={contentRef} className="w-full space-y-6">
+        <div ref={contentRef} className="w-full space-y-7">
           {messageIds.map((messageId, index) => {
             const entranceClassName =
               messageIds.length <= 2

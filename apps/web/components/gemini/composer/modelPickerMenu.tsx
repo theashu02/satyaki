@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Check, ChevronDown, EyeOff, Globe, Zap } from "lucide-react";
+import { Check, ChevronDown, Columns3, EyeOff, Globe, MessageSquare, Zap } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
@@ -24,6 +24,7 @@ import {
   getWebSearchModeLabel,
 } from "@/lib/arena/constants";
 import {
+  setResponseMode,
   setSelectedModel,
   setSingleModelId,
   toggleBlindMode,
@@ -204,6 +205,42 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
         sideOffset={8}
         className="w-76 max-w-[calc(100vw-2rem)] rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-2xl ring-0"
       >
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-3 py-1.5 text-xs uppercase tracking-wider text-gemini-text-subtle">
+            Response mode
+          </DropdownMenuLabel>
+          <div className="grid grid-cols-2 gap-1 px-1.5 pb-1">
+            <button
+              type="button"
+              onClick={() => dispatch(setResponseMode("single"))}
+              className={cn(
+                "flex h-8 items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-colors",
+                isSingle
+                  ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+              )}
+            >
+              <MessageSquare className="size-3.5" />
+              <span>Single</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch(setResponseMode("arena"))}
+              className={cn(
+                "flex h-8 items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-colors",
+                !isSingle
+                  ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+              )}
+            >
+              <Columns3 className="size-3.5" />
+              <span>3 Models</span>
+            </button>
+          </div>
+        </DropdownMenuGroup>
+
+        <DropdownMenuSeparator className="my-1 bg-gemini-border/70" />
+
         {isSingle ? (
           <DropdownMenuGroup>
             <DropdownMenuLabel className="px-3 py-1.5 text-xs uppercase tracking-wider text-gemini-text-subtle">

@@ -1,4 +1,4 @@
-import { configureStore } from "@reduxjs/toolkit";
+import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import arenaConfigReducer from "./arenaConfigSlice";
 import arenaStreamReducer from "./arenaStreamSlice";
 import composerReducer from "./composerSlice";
@@ -11,17 +11,19 @@ import workspaceUiReducer from "./workspaceUiSlice";
 
 const storeRuntimes = new WeakMap<object, WorkspaceRuntime>();
 
+export const rootReducer = combineReducers({
+  workspaceUi: workspaceUiReducer,
+  composer: composerReducer,
+  conversations: conversationsReducer,
+  arenaConfig: arenaConfigReducer,
+  arenaStream: arenaStreamReducer,
+});
+
 export function makeStore() {
   const runtime = createWorkspaceRuntime();
 
   const store = configureStore({
-    reducer: {
-      workspaceUi: workspaceUiReducer,
-      composer: composerReducer,
-      conversations: conversationsReducer,
-      arenaConfig: arenaConfigReducer,
-      arenaStream: arenaStreamReducer,
-    },
+    reducer: rootReducer,
     middleware: (getDefaultMiddleware) =>
       getDefaultMiddleware({
         thunk: {

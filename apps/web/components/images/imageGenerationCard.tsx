@@ -19,7 +19,7 @@ import { Badge } from "@repo/ui/badge";
 import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import type { ImageAspectRatio, ImageGenerationStage } from "@satyaki/types";
+import type { ImageAspectRatio } from "@satyaki/types";
 import type { GeminiGeneratedImage } from "@/types/gemini";
 import { useGeneratedImageActions } from "@/hooks/useGeneratedImageActions";
 import { TooltipIconButton } from "@/components/gemini/shared/tooltipIconButton";
@@ -34,12 +34,6 @@ const ImagePreviewDialog = dynamic(
   () => import("./imagePreviewDialog").then((mod) => mod.ImagePreviewDialog),
   { ssr: false, loading: () => null },
 );
-
-const LOADING_STAGE_LABELS: Partial<Record<ImageGenerationStage, string>> = {
-  refining: "Refining your prompt...",
-  generating: "Generating image...",
-  uploading: "Uploading to storage...",
-};
 
 interface ImageGenerationCardProps {
   item: GeminiGeneratedImage;
@@ -77,8 +71,10 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
     imageUrl: item.imageUrl,
   });
 
-  const stageLabel = LOADING_STAGE_LABELS[item.stage] ?? null;
-  const isLoadingStage = stageLabel !== null;
+  const isLoadingStage =
+    item.stage === "refining" ||
+    item.stage === "generating" ||
+    item.stage === "uploading";
   const isComplete = item.stage === "complete" && item.imageUrl !== null;
   const showErrorSurface =
     item.stage === "error" || (isComplete && isImageFailed);
@@ -135,18 +131,6 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
             {(!isComplete || (!isImageLoaded && !isImageFailed)) && (
               <LumaVeilLoader phase={isLoadingStage ? "loading" : "revealing"} />
             )}
-
-            {isLoadingStage && stageLabel ? (
-              <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
-                <Badge
-                  variant="secondary"
-                  className="h-8 gap-2 rounded-full bg-gemini-surface-elevated/90 px-3.5 text-xs font-medium text-gemini-text shadow-sm backdrop-blur-md"
-                >
-                  <Loader2 className="size-3.5 animate-spin text-gemini-accent" />
-                  <span>{stageLabel}</span>
-                </Badge>
-              </div>
-            ) : null}
 
             {isComplete && item.imageUrl ? (
               isImageFailed ? (

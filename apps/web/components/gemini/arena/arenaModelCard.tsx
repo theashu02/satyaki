@@ -19,14 +19,14 @@ import { Button } from "@repo/ui/button";
 import { Skeleton } from "@repo/ui/skeleton";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { pinResponse } from "@/store/arenaConfigSlice";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import type { JudgeStatus, ModelStream } from "@/store/arenaStreamSlice";
 import type { JudgeRanking } from "@satyaki/types";
 import { cn } from "@repo/ui/utils";
 import { MarkdownContent } from "@/components/arena/MarkdownContent";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import { formatMsToSeconds, getSlotLetter } from "./arenaTypes";
-import { useArenaContenderState } from "./useArenaContenderState";
+import { useArenaContenderMetaState } from "./useArenaContenderState";
 
 type ArenaCardVariant = "grid" | "crown" | "spotlight";
 
@@ -45,56 +45,31 @@ interface ArenaModelCardProps {
   onOpenCodeInCanvas?: (code: string, language: string) => void;
 }
 
-export const ArenaModelCard = memo(function ArenaModelCard({
+/**
+ * Isolated streaming body leaf so live token updates only re-render the
+ * markdown viewport and never re-render card headers, badges, or tooltips.
+ */
+const ArenaModelCardBody = memo(function ArenaModelCardBody({
   modelId,
-  slotIndex,
-  blindLabel,
   isLive,
-  snapshotStream,
-  snapshotBlindMode,
-  snapshotJudgeStatus,
-  snapshotRanking,
-  variant = "grid",
-  isFocused = false,
-  judgeSummary,
+  status,
+  error,
+  snapshotText,
+  bodyHeightClass,
   onOpenCodeInCanvas,
-}: ArenaModelCardProps) {
-  const dispatch = useAppDispatch();
-  const { copied, copyText } = useClipboardCopy(1600);
-  const [expanded, setExpanded] = useState(false);
-
-  const liveRanking = useAppSelector((state) =>
-    isLive
-      ? state.arenaStream.judge.verdict?.rankings.find(
-          (item) => item.modelId === modelId,
-        )
-      : undefined,
+}: {
+  modelId: string;
+  isLive: boolean;
+  status: ModelStream["status"];
+  error?: string;
+  snapshotText?: string;
+  bodyHeightClass: string;
+  onOpenCodeInCanvas?: (code: string, language: string) => void;
+}) {
+  const liveText = useAppSelector((state) =>
+    isLive ? (state.arenaStream.byModel[modelId]?.text ?? "") : undefined,
   );
-  const pinnedResponseId = useAppSelector(
-    (state) => state.arenaConfig.pinnedResponseId,
-  );
-
-  const ranking = isLive ? liveRanking : snapshotRanking;
-  const {
-    stream,
-    blindMode,
-    judgeStatus,
-    hideIdentity,
-    displayName,
-    tone,
-    isWinner,
-  } = useArenaContenderState({
-    modelId,
-    slotIndex,
-    blindLabel,
-    rank: ranking?.rank ?? null,
-    isLive,
-    snapshotStream,
-    snapshotBlindMode,
-    snapshotJudgeStatus,
-  });
-
-  const isPinned = pinnedResponseId === modelId;
+  const text = isLive ? (liveText ?? "") : (snapshotText ?? "");
 
   const scrollBodyRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollRef = useRef(true);
@@ -109,7 +84,7 @@ export const ArenaModelCard = memo(function ArenaModelCard({
   }, []);
 
   useEffect(() => {
-    if (!isLive || stream.status !== "streaming" || !shouldAutoScrollRef.current) {
+    if (!isLive || status !== "streaming" || !shouldAutoScrollRef.current) {
       return;
     }
     const container = scrollBodyRef.current;
@@ -128,12 +103,122 @@ export const ArenaModelCard = memo(function ArenaModelCard({
         rafIdRef.current = null;
       }
     };
-  }, [isLive, stream.status, stream.text]);
+  }, [isLive, status, text]);
+
+  return (
+    <div
+      ref={scrollBodyRef}
+      onScroll={handleBodyScroll}
+      className={cn(
+        "gemini-scrollbar min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3.5",
+        bodyHeightClass,
+      )}
+    >
+      {status === "error" ? (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-gemini-brand-red/30 bg-gemini-brand-red/10 px-3.5 py-3 text-sm text-gemini-text">
+          <AlertCircle className="mt-0.5 size-4 shrink-0 text-gemini-brand-red" />
+          <span>{error ?? "Model failed to complete response."}</span>
+        </div>
+      ) : text ? (
+        <MarkdownContent
+          content={text}
+          onOpenCodeInCanvas={onOpenCodeInCanvas}
+        />
+      ) : (
+        <div className="space-y-2.5 py-2" aria-label="Waiting for tokens">
+          <div className="flex items-center gap-2 text-xs text-gemini-text-muted">
+            <span className="size-2 animate-pulse rounded-full bg-gemini-accent" />
+            <span>
+              {status === "streaming"
+                ? "Receiving first tokens..."
+                : "Standby..."}
+            </span>
+          </div>
+          <Skeleton className="h-3 w-4/5 rounded-full bg-gemini-surface" />
+          <Skeleton className="h-3 w-3/5 rounded-full bg-gemini-surface" />
+        </div>
+      )}
+    </div>
+  );
+});
+
+export const ArenaModelCard = memo(function ArenaModelCard({
+  modelId,
+  slotIndex,
+  blindLabel,
+  isLive,
+  snapshotStream,
+  snapshotBlindMode,
+  snapshotJudgeStatus,
+  snapshotRanking,
+  variant = "grid",
+  isFocused = false,
+  judgeSummary,
+  onOpenCodeInCanvas,
+}: ArenaModelCardProps) {
+  const dispatch = useAppDispatch();
+  const store = useAppStore();
+  const { copied, copyText } = useClipboardCopy(1600);
+  const [expanded, setExpanded] = useState(false);
+
+  const liveRanking = useAppSelector((state) =>
+    isLive
+      ? state.arenaStream.judge.verdict?.rankings.find(
+          (item) => item.modelId === modelId,
+        )
+      : undefined,
+  );
+  const pinnedResponseId = useAppSelector(
+    (state) => state.arenaConfig.pinnedResponseId,
+  );
+
+  const ranking = isLive ? liveRanking : snapshotRanking;
+  const {
+    status,
+    ttftMs,
+    totalMs,
+    usage,
+    error,
+    hasText,
+    blindMode,
+    judgeStatus,
+    hideIdentity,
+    displayName,
+    tone,
+    isWinner,
+  } = useArenaContenderMetaState({
+    modelId,
+    slotIndex,
+    blindLabel,
+    rank: ranking?.rank ?? null,
+    isLive,
+    snapshotStream,
+    snapshotBlindMode,
+    snapshotJudgeStatus,
+  });
+
+  const isPinned = pinnedResponseId === modelId;
+
+  const readCurrentText = useCallback(
+    () =>
+      isLive
+        ? (store.getState().arenaStream.byModel[modelId]?.text ?? "")
+        : (snapshotStream?.text ?? ""),
+    [isLive, modelId, snapshotStream?.text, store],
+  );
 
   const handleOpenInCanvas = useCallback(() => {
-    if (!stream.text || !onOpenCodeInCanvas) return;
-    onOpenCodeInCanvas(stream.text, "markdown");
-  }, [onOpenCodeInCanvas, stream.text]);
+    const currentText = readCurrentText();
+    if (!currentText || !onOpenCodeInCanvas) return;
+    onOpenCodeInCanvas(currentText, "markdown");
+  }, [onOpenCodeInCanvas, readCurrentText]);
+
+  const handleCopy = useCallback(() => {
+    const currentText = readCurrentText();
+    if (currentText) {
+      void copyText(currentText);
+    }
+  }, [copyText, readCurrentText]);
 
   const handleTogglePin = useCallback(() => {
     dispatch(pinResponse(modelId));
@@ -154,7 +239,10 @@ export const ArenaModelCard = memo(function ArenaModelCard({
         variant === "crown"
           ? "border-gemini-success/50 bg-gemini-surface shadow-gemini-elevated"
           : isFocused
-            ? cn("bg-gemini-surface-elevated shadow-gemini-composer", tone.activeBorderClass)
+            ? cn(
+                "bg-gemini-surface-elevated shadow-gemini-composer",
+                tone.activeBorderClass,
+              )
             : "border-gemini-border bg-gemini-surface-elevated/90 shadow-gemini-composer hover:border-gemini-outline/70",
       )}
     >
@@ -212,7 +300,7 @@ export const ArenaModelCard = memo(function ArenaModelCard({
             )}
           </div>
 
-          {stream.status === "streaming" && (
+          {status === "streaming" && (
             <Badge
               variant="secondary"
               className="h-5 gap-1.5 bg-gemini-surface-active px-2 text-xs font-medium text-gemini-surface-active-fg"
@@ -221,7 +309,7 @@ export const ArenaModelCard = memo(function ArenaModelCard({
               Streaming
             </Badge>
           )}
-          {stream.status === "error" && (
+          {status === "error" && (
             <Badge
               variant="secondary"
               className="h-5 gap-1 bg-gemini-brand-red/15 px-2 text-xs font-medium text-gemini-brand-red"
@@ -238,17 +326,17 @@ export const ArenaModelCard = memo(function ArenaModelCard({
             className="hidden h-5 gap-1 border-gemini-border/70 bg-gemini-surface px-2 text-xs font-normal tabular-nums text-gemini-text-muted sm:inline-flex"
           >
             <Zap className="size-3 text-gemini-brand-yellow" />
-            {stream.ttftMs !== null ? `${Math.round(stream.ttftMs)}ms` : "—"}
+            {ttftMs !== null ? `${Math.round(ttftMs)}ms` : "—"}
           </Badge>
 
           <Badge
             variant="outline"
             className="h-5 border-gemini-border/70 bg-gemini-surface px-2 text-xs font-normal tabular-nums text-gemini-text-muted"
           >
-            {formatMsToSeconds(stream.totalMs)}
+            {formatMsToSeconds(totalMs)}
           </Badge>
 
-          {onOpenCodeInCanvas && stream.text.length > 0 && (
+          {onOpenCodeInCanvas && hasText && (
             <TooltipIconButton
               tooltip="Open response in Canvas"
               size="icon-sm"
@@ -260,12 +348,14 @@ export const ArenaModelCard = memo(function ArenaModelCard({
             </TooltipIconButton>
           )}
 
-          {canExpand && stream.text.length > 0 && (
+          {canExpand && hasText && (
             <TooltipIconButton
               tooltip={expanded ? "Compact height" : "Expand full response"}
               size="icon-sm"
               onClick={() => setExpanded((prev) => !prev)}
-              aria-label={expanded ? "Compact response height" : "Expand response height"}
+              aria-label={
+                expanded ? "Compact response height" : "Expand response height"
+              }
               className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
             >
               {expanded ? (
@@ -279,8 +369,8 @@ export const ArenaModelCard = memo(function ArenaModelCard({
           <TooltipIconButton
             tooltip={copied ? "Copied" : "Copy response"}
             size="icon-sm"
-            disabled={!stream.text}
-            onClick={() => void copyText(stream.text)}
+            disabled={!hasText}
+            onClick={handleCopy}
             aria-label={`Copy ${displayName} response`}
             className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
           >
@@ -313,47 +403,25 @@ export const ArenaModelCard = memo(function ArenaModelCard({
         <div className="flex items-start gap-2.5 border-b border-gemini-success/20 bg-gemini-success/8 px-4 py-2.5 text-xs text-gemini-text">
           <Sparkles className="mt-0.5 size-3.5 shrink-0 text-gemini-success" />
           <p className="leading-relaxed text-gemini-text-muted">
-            <span className="font-medium text-gemini-text">Judge crown note: </span>
+            <span className="font-medium text-gemini-text">
+              Judge crown note:{" "}
+            </span>
             {judgeSummary}
           </p>
         </div>
       )}
 
-      <div
-        ref={scrollBodyRef}
-        onScroll={handleBodyScroll}
-        className={cn(
-          "gemini-scrollbar min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3.5",
-          bodyHeightClass,
-        )}
-      >
-        {stream.status === "error" ? (
-          <div className="flex items-start gap-2.5 rounded-2xl border border-gemini-brand-red/30 bg-gemini-brand-red/10 px-3.5 py-3 text-sm text-gemini-text">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-gemini-brand-red" />
-            <span>{stream.error ?? "Model failed to complete response."}</span>
-          </div>
-        ) : stream.text ? (
-          <MarkdownContent
-            content={stream.text}
-            onOpenCodeInCanvas={onOpenCodeInCanvas}
-          />
-        ) : (
-          <div className="space-y-2.5 py-2" aria-label="Waiting for tokens">
-            <div className="flex items-center gap-2 text-xs text-gemini-text-muted">
-              <span className="size-2 animate-pulse rounded-full bg-gemini-accent" />
-              <span>
-                {stream.status === "streaming"
-                  ? "Receiving first tokens..."
-                  : "Standby..."}
-              </span>
-            </div>
-            <Skeleton className="h-3 w-4/5 rounded-full bg-gemini-surface" />
-            <Skeleton className="h-3 w-3/5 rounded-full bg-gemini-surface" />
-          </div>
-        )}
-      </div>
+      <ArenaModelCardBody
+        modelId={modelId}
+        isLive={isLive}
+        status={status}
+        error={error}
+        snapshotText={snapshotStream?.text}
+        bodyHeightClass={bodyHeightClass}
+        onOpenCodeInCanvas={onOpenCodeInCanvas}
+      />
 
-      {(ranking || stream.usage || (variant === "crown" && onOpenCodeInCanvas)) && (
+      {(ranking || usage || (variant === "crown" && onOpenCodeInCanvas)) && (
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-gemini-border/70 bg-gemini-surface/60 px-4 py-2.5 text-xs text-gemini-text-muted">
           <div className="min-w-0 flex-1">
             {ranking && judgeStatus === "done" ? (
@@ -363,7 +431,7 @@ export const ArenaModelCard = memo(function ArenaModelCard({
               </p>
             ) : (
               <span className="text-gemini-text-subtle">
-                {stream.status === "done"
+                {status === "done"
                   ? "Completed generation"
                   : "Streaming response..."}
               </span>
@@ -388,14 +456,13 @@ export const ArenaModelCard = memo(function ArenaModelCard({
               </>
             )}
 
-            {stream.usage && (
+            {usage && (
               <span className="text-gemini-text-subtle">
-                {stream.usage.inputTokens ?? 0} in /{" "}
-                {stream.usage.outputTokens ?? 0} out
+                {usage.inputTokens ?? 0} in / {usage.outputTokens ?? 0} out
               </span>
             )}
 
-            {variant === "crown" && onOpenCodeInCanvas && stream.text.length > 0 && (
+            {variant === "crown" && onOpenCodeInCanvas && hasText && (
               <Button
                 type="button"
                 variant="secondary"

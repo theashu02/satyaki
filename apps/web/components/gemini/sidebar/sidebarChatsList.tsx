@@ -70,9 +70,9 @@ const SidebarChatRow = memo(function SidebarChatRow({
       ) : (
         <div
           className={cn(
-            "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
+            "flex h-8.5 items-center justify-between rounded-full pr-1 transition-colors",
             isActive
-              ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+              ? "bg-gemini-bg/80 text-gemini-text dark:bg-gemini-bg/90"
               : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
           )}
         >
@@ -82,7 +82,7 @@ const SidebarChatRow = memo(function SidebarChatRow({
             aria-current={isActive ? "page" : undefined}
             className={cn(
               buttonVariants({ variant: "ghost" }),
-              "h-9 min-w-0 flex-1 justify-start gap-2 rounded-full pl-3.5 pr-1 text-left text-[13px] font-normal hover:bg-transparent hover:text-inherit",
+              "h-8.5 min-w-0 flex-1 justify-start gap-2 rounded-full pl-3 pr-1 text-left text-[13px] font-normal hover:bg-transparent hover:text-inherit",
             )}
           >
             {conv.pinned ? <Pin className="size-3 shrink-0 opacity-75" /> : null}
@@ -101,7 +101,7 @@ const SidebarChatRow = memo(function SidebarChatRow({
                     "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
                     isActive
                       ? "opacity-100"
-                      : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                      : "opacity-80 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
                   )}
                 >
                   <MoreVertical className="size-3.5" />

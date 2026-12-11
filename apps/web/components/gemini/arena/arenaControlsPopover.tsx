@@ -54,10 +54,10 @@ export function ArenaControlsPopover() {
             variant="ghost"
             aria-label="Chat mode and model configuration"
             className={cn(
-              "h-9 max-w-48 gap-1.5 rounded-full border px-3 text-xs font-medium",
+              "h-9 max-w-44 gap-1.5 rounded-full px-3 text-xs font-medium",
               !isSingle && blindMode
-                ? "border-gemini-accent/40 bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-                : "border-gemini-border/80 bg-gemini-surface text-gemini-text hover:bg-gemini-surface-hover",
+                ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
+                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
             )}
           >
             <SlidersHorizontal className="size-3.5 shrink-0" />
