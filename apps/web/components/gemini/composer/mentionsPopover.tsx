@@ -318,7 +318,7 @@ export const MentionsPopover = memo(function MentionsPopover({
       role="listbox"
       aria-label="Connectors"
       style={style}
-      className="fixed z-50 overflow-hidden rounded-2xl border border-gemini-border/80 bg-gemini-surface-elevated/98 p-2 shadow-[0_18px_48px_-12px_rgba(0,0,0,0.48)] backdrop-blur-xl ring-1 ring-foreground/[0.04]"
+      className="fixed z-50 overflow-hidden rounded-2xl border border-gemini-border/80 bg-gemini-surface-elevated/98 p-2 shadow-[0_18px_48px_-12px_rgba(0,0,0,0.48)] backdrop-blur-xl ring-1 ring-foreground/4"
     >
       <div className="px-3 pb-1.5 pt-1 text-xs font-medium text-gemini-text-subtle">
         Connectors
