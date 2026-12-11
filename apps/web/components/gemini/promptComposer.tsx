@@ -576,8 +576,8 @@ export function PromptComposer({
           ? "px-3.5 pb-2.5 pt-3.5 sm:px-4 sm:pb-3 sm:pt-4"
           : "px-3 py-2.5 sm:px-3.5 sm:py-3",
         isImageMode
-          ? "border-gemini-border/35 bg-gemini-composer/85 shadow-[0_6px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl focus-within:border-gemini-border/65"
-          : "border-gemini-composer-border/75 shadow-gemini-composer focus-within:border-gemini-outline/50 dark:border-transparent dark:focus-within:border-gemini-border/80",
+          ? "border-gemini-border/35 bg-gemini-composer/85 shadow-[0_6px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl"
+          : "border-gemini-composer-border/75 shadow-gemini-composer dark:border-transparent",
         isDragging && "border-gemini-accent ring-2 ring-gemini-accent/25",
       )}
     >
