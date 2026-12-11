@@ -119,11 +119,9 @@ export const selectHasCanvasInActiveConversation = createSelector(
 );
 
 export const selectShowActiveChat = createSelector(
-  [(state: RootState) => state.workspaceUi.activeView, selectActiveConversation],
-  (activeView, activeConversation) =>
-    activeView === "chat" &&
-    activeConversation !== null &&
-    activeConversation.messages.length > 0,
+  [selectActiveConversation],
+  (activeConversation) =>
+    activeConversation !== null && activeConversation.messages.length > 0,
 );
 
 export interface VisibleConversationSummary {

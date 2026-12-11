@@ -26,6 +26,7 @@ import {
   addGem,
   clearAllConversations,
   deleteConversation,
+  pruneTemporaryConversations,
   stopAllStreamingMessages,
   syncCanvasArtifactContent,
 } from "./conversationsSlice";
@@ -37,7 +38,6 @@ import {
   setActiveCanvas,
   setActiveConversationId,
   setActiveGemId,
-  setActiveView,
   setCanvasOpen,
   setIsTemporaryMode,
   updateActiveCanvasDraft,
@@ -49,6 +49,24 @@ type AppThunk<ReturnType = void> = ThunkAction<
   WorkspaceRuntime,
   UnknownAction
 >;
+
+function cleanupInactiveTemporaryConversations(
+  dispatch: (action: UnknownAction) => void,
+  getState: () => RootState,
+  runtime: WorkspaceRuntime,
+  keepConversationId?: string | null,
+): void {
+  let hasStaleTemp = false;
+  for (const conv of getState().conversations.items) {
+    if (conv.isTemporary && conv.id !== keepConversationId) {
+      hasStaleTemp = true;
+      runtime.revokeMessageAttachmentUrls(conv.messages);
+    }
+  }
+  if (hasStaleTemp) {
+    dispatch(pruneTemporaryConversations(keepConversationId));
+  }
+}
 
 export const stopStreamingThunk =
   (): AppThunk => (dispatch, _getState, runtime) => {
@@ -70,26 +88,28 @@ export const startNewChatThunk =
     for (const attachment of getState().composer.attachments) {
       runtime.revokeObjectUrl(attachment.previewUrl);
     }
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
     dispatch(resetComposerInput());
   };
 
 export const toggleTemporaryModeThunk =
-  (): AppThunk => (dispatch, getState) => {
+  (): AppThunk => (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
     dispatch(resetStream());
     const nextTemporary = !getState().workspaceUi.isTemporaryMode;
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
     dispatch(setIsTemporaryMode(nextTemporary));
   };
 
 export const selectConversationThunk =
   (id: string): AppThunk =>
-  (dispatch, getState) => {
+  (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
     dispatch(resetStream());
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, id);
     dispatch(setActiveConversationId(id));
-    dispatch(setActiveView("chat"));
     dispatch(setIsTemporaryMode(false));
 
     const target = getState().conversations.items.find(
@@ -112,24 +132,26 @@ export const selectConversationThunk =
     dispatch(setCanvasOpen(false));
   };
 
-export const enterCreateImageModeThunk = (): AppThunk => (dispatch) => {
-  dispatch(stopStreamingThunk());
-  dispatch(resetStream());
-  dispatch(resetForNewChat());
-  dispatch(setIsTemporaryMode(false));
-  dispatch(setResponseMode("single"));
-  dispatch(setActiveTool("create-images"));
-  dispatch(setUnlinkedEditConversationId(null));
-};
+export const enterCreateImageModeThunk =
+  (): AppThunk => (dispatch, getState, runtime) => {
+    dispatch(stopStreamingThunk());
+    dispatch(resetStream());
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
+    dispatch(resetForNewChat());
+    dispatch(setIsTemporaryMode(false));
+    dispatch(setResponseMode("single"));
+    dispatch(setActiveTool("create-images"));
+    dispatch(setUnlinkedEditConversationId(null));
+  };
 
 export const selectGemThunk =
   (gemId: string): AppThunk =>
-  (dispatch) => {
+  (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
     dispatch(resetStream());
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(setActiveConversationId(null));
     dispatch(setActiveGemId(gemId));
-    dispatch(setActiveView("chat"));
     dispatch(setIsTemporaryMode(false));
     dispatch(setCanvasOpen(false));
   };
@@ -245,7 +267,6 @@ export const updateActiveCanvasContentThunk =
 export const editImagePromptThunk =
   (prompt: string): AppThunk =>
   (dispatch) => {
-    dispatch(setActiveView("chat"));
     dispatch(setResponseMode("single"));
     dispatch(setActiveTool("create-images"));
     dispatch(setUnlinkedEditConversationId(null));
@@ -258,7 +279,6 @@ export const clearAllHistoryThunk =
     dispatch(resetStream());
     runtime.revokeAllObjectUrls();
     dispatch(clearAllConversations());
-    dispatch(setActiveConversationId(null));
-    dispatch(setActiveCanvas(null));
-    dispatch(setCanvasOpen(false));
+    dispatch(resetForNewChat());
+    dispatch(resetComposerInput());
   };

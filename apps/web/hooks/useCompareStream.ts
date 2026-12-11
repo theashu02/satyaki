@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { deriveConversationTitle } from "@/lib/gemini/textTransform";
+import { getConversationPath } from "@/lib/routes";
 import { registerStoreAbortHandler } from "@/store";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
 import { setResponseMode } from "@/store/arenaConfigSlice";
 import {
-  addAttachments,
   clearAttachments,
   setDraft,
   setIsStreaming as setComposerStreaming,
@@ -34,15 +34,13 @@ import {
   selectIsAnyStreaming,
 } from "@/store/selectors";
 import { revokeMessageAttachmentsThunk } from "@/store/workspaceThunks";
-import {
-  setActiveConversationId,
-  setActiveView,
-} from "@/store/workspaceUiSlice";
+import { setActiveConversationId } from "@/store/workspaceUiSlice";
+import type { WebSearchMode } from "@satyaki/types";
 import type {
-  WebSearchMode,
-} from "@satyaki/types";
-import type {
+  GeminiAttachment,
   GeminiConversation,
+  GeminiGem,
+  GeminiGeneratedImage,
   GeminiMessage,
   GeminiToolId,
 } from "@/types/gemini";
@@ -72,11 +70,29 @@ import {
   isImageMessageOrThread,
   resolveTurnTarget,
   selectArenaWinningContent,
+  type TurnTarget,
 } from "./compareStreamHelpers";
 import { isAbortError, useCompareMutation } from "./queries/compare";
 import { useImageGenerateMutation } from "./queries/images";
 
 const DELTA_FLUSH_INTERVAL_MS = 20;
+
+interface TurnDispatchInput {
+  prompt: string;
+  conversationId: string;
+  assistantMessageId: string;
+  isImageTurn: boolean;
+  isWebSearchTurn: boolean;
+  target: TurnTarget;
+  judgeModelId: string;
+  imageSteps: number;
+  webSearchMode: WebSearchMode;
+  attachments?: readonly GeminiAttachment[];
+  previousImage?: GeminiGeneratedImage | null;
+  activeGem: GeminiGem | null | undefined;
+  customInstructions: string;
+  toolUsed: GeminiToolId | null;
+}
 
 export function useCompareStream() {
   const dispatch = useAppDispatch();
@@ -84,6 +100,7 @@ export function useCompareStream() {
   const router = useRouter();
   const controllerRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
+  const mountedRef = useRef(true);
   const {
     mutateAsync: runCompareMutation,
     isPending: isComparePending,
@@ -104,7 +121,9 @@ export function useCompareStream() {
   }, [dispatch]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       controllerRef.current?.abort();
       controllerRef.current = null;
     };
@@ -153,44 +172,37 @@ export function useCompareStream() {
       let webSearchErrorMessage: string | null = null;
       const startedAt = performance.now();
 
+      const dispatchDeltaBatch = (batch: Record<string, string>) => {
+        if (Object.keys(batch).length === 0) return;
+        dispatch(flushDeltas(batch));
+        if (mode === "single") {
+          const singleDelta = batch[singleModelKey];
+          if (singleDelta) {
+            singleAccumulated += singleDelta;
+            dispatch(
+              appendAssistantDelta({
+                conversationId,
+                messageId: assistantMessageId,
+                delta: singleDelta,
+              }),
+            );
+          }
+        }
+      };
+
       const flushPendingAll = () => {
         const batch = { ...pendingDeltas };
         for (const modelId of Object.keys(pendingDeltas)) {
           delete pendingDeltas[modelId];
         }
-        if (Object.keys(batch).length > 0) {
-          dispatch(flushDeltas(batch));
-          if (mode === "single") {
-            const singleDelta = batch[singleModelKey];
-            if (singleDelta) {
-              singleAccumulated += singleDelta;
-              dispatch(
-                appendAssistantDelta({
-                  conversationId,
-                  messageId: assistantMessageId,
-                  delta: singleDelta,
-                }),
-              );
-            }
-          }
-        }
+        dispatchDeltaBatch(batch);
       };
 
       const flushSingleModel = (modelId: string) => {
         const delta = pendingDeltas[modelId];
         if (!delta) return;
         delete pendingDeltas[modelId];
-        dispatch(flushDeltas({ [modelId]: delta }));
-        if (mode === "single" && modelId === singleModelKey) {
-          singleAccumulated += delta;
-          dispatch(
-            appendAssistantDelta({
-              conversationId,
-              messageId: assistantMessageId,
-              delta,
-            }),
-          );
-        }
+        dispatchDeltaBatch({ [modelId]: delta });
       };
 
       dispatch(
@@ -207,6 +219,10 @@ export function useCompareStream() {
         flushPendingAll,
         DELTA_FLUSH_INTERVAL_MS,
       );
+      const stopFlushTimer = () => {
+        window.clearInterval(flushTimer);
+      };
+      controller.signal.addEventListener("abort", stopFlushTimer, { once: true });
 
       try {
         await runCompareMutation({
@@ -227,7 +243,7 @@ export function useCompareStream() {
           },
           signal: controller.signal,
           onEvent: (event) => {
-            if (controller.signal.aborted) return;
+            if (controller.signal.aborted || !mountedRef.current) return;
 
             switch (event.event) {
               case "search_status": {
@@ -308,11 +324,12 @@ export function useCompareStream() {
           },
         });
       } catch (error) {
-        if (!isAbortError(error, controller.signal)) {
+        if (!isAbortError(error, controller.signal) && mountedRef.current) {
           const message = getStreamErrorMessage(error);
           flushPendingAll();
           if (webSearch && !webSearchErrorMessage) {
-            const currentSearchStatus = store.getState().arenaStream.webSearch?.status;
+            const currentSearchStatus =
+              store.getState().arenaStream.webSearch?.status;
             if (
               currentSearchStatus === "preparing" ||
               currentSearchStatus === "searching"
@@ -341,10 +358,11 @@ export function useCompareStream() {
           }
         }
       } finally {
+        controller.signal.removeEventListener("abort", stopFlushTimer);
         unregisterAbort();
-        window.clearInterval(flushTimer);
+        stopFlushTimer();
 
-        if (controllerRef.current === controller) {
+        if (mountedRef.current && controllerRef.current === controller) {
           controllerRef.current = null;
           const preFinishState = store.getState();
           const streamMatchesTurn =
@@ -429,8 +447,13 @@ export function useCompareStream() {
       conversationId: string;
       assistantMessageId: string;
     }) => {
-      const { prompt, apiPrompt, steps = 4, conversationId, assistantMessageId } =
-        params;
+      const {
+        prompt,
+        apiPrompt,
+        steps = 4,
+        conversationId,
+        assistantMessageId,
+      } = params;
 
       controllerRef.current?.abort();
 
@@ -450,7 +473,7 @@ export function useCompareStream() {
           payload: { prompt: apiPrompt ?? prompt, steps },
           signal: controller.signal,
           onEvent: (event) => {
-            if (!controller.signal.aborted) {
+            if (!controller.signal.aborted && mountedRef.current) {
               if (event.stage === "error") {
                 streamErrored = true;
               } else if (event.stage === "complete") {
@@ -472,7 +495,7 @@ export function useCompareStream() {
           streamErrored = true;
         }
       } catch (error) {
-        if (!isAbortError(error, controller.signal)) {
+        if (!isAbortError(error, controller.signal) && mountedRef.current) {
           streamErrored = true;
           dispatch(
             setAssistantImageError({
@@ -485,7 +508,7 @@ export function useCompareStream() {
         }
       } finally {
         unregisterAbort();
-        if (controllerRef.current === controller) {
+        if (mountedRef.current && controllerRef.current === controller) {
           controllerRef.current = null;
           dispatch(setComposerStreaming(false));
 
@@ -511,6 +534,49 @@ export function useCompareStream() {
       }
     },
     [dispatch, runImageMutation, store],
+  );
+
+  const dispatchTurnStream = useCallback(
+    async (input: TurnDispatchInput) => {
+      if (input.isImageTurn) {
+        const apiPrompt = buildImageGenerationPrompt({
+          prompt: input.prompt,
+          attachments: input.attachments,
+          previousImage: input.previousImage,
+        });
+        await streamImageIntoMessage({
+          prompt: input.prompt,
+          apiPrompt,
+          steps: input.imageSteps,
+          conversationId: input.conversationId,
+          assistantMessageId: input.assistantMessageId,
+        });
+        return;
+      }
+
+      const fullPromptForLlm = buildPromptWithContext({
+        userContent: input.prompt,
+        activeGem: input.activeGem,
+        customInstructions: input.customInstructions,
+        toolUsed: input.toolUsed,
+      });
+
+      await streamIntoMessage({
+        prompt: input.prompt,
+        conversationId: input.conversationId,
+        assistantMessageId: input.assistantMessageId,
+        fullPromptForLlm,
+        mode: input.target.isArenaTurn ? "arena" : "single",
+        modelsToRun: input.target.modelsToRun,
+        judgeModelId: input.judgeModelId,
+        webSearch: input.isWebSearchTurn,
+        searchQuery: input.isWebSearchTurn
+          ? cleanSearchQueryText(input.prompt) || input.prompt
+          : undefined,
+        searchMode: input.isWebSearchTurn ? input.webSearchMode : undefined,
+      });
+    },
+    [streamImageIntoMessage, streamIntoMessage],
   );
 
   const sendPrompt = useCallback(
@@ -629,58 +695,36 @@ export function useCompareStream() {
           );
         }
 
-        dispatch(setActiveView("chat"));
         if (overridePrompt === undefined) {
           dispatch(setDraft(""));
         }
         dispatch(clearAttachments());
 
-        if (createdNewConversation && !isTemporaryMode) {
-          router.push(`/app/${encodeURIComponent(targetConversationId)}`);
+        if (createdNewConversation && !isTemporaryMode && mountedRef.current) {
+          router.push(getConversationPath(targetConversationId));
         }
 
-        if (isImageTurn) {
-          const apiPrompt = buildImageGenerationPrompt({
-            prompt: userContent,
-            attachments,
-            previousImage: isFollowUpEdit ? editTargetImage : null,
-          });
-          await streamImageIntoMessage({
-            prompt: userContent,
-            apiPrompt,
-            steps: imageSteps,
-            conversationId: targetConversationId,
-            assistantMessageId: assistantMessage.id,
-          });
-          return;
-        }
-
-        const fullPromptForLlm = buildPromptWithContext({
-          userContent,
-          activeGem,
-          customInstructions: state.conversations.settings.customInstructions,
-          toolUsed,
-        });
-
-        await streamIntoMessage({
+        await dispatchTurnStream({
           prompt: userContent,
           conversationId: targetConversationId,
           assistantMessageId: assistantMessage.id,
-          fullPromptForLlm,
-          mode: target.isArenaTurn ? "arena" : "single",
-          modelsToRun: target.modelsToRun,
+          isImageTurn,
+          isWebSearchTurn,
+          target,
           judgeModelId: configuredJudge,
-          webSearch: isWebSearchTurn,
-          searchQuery: isWebSearchTurn
-            ? cleanSearchQueryText(userContent) || userContent
-            : undefined,
-          searchMode: isWebSearchTurn ? webSearchMode : undefined,
+          imageSteps,
+          webSearchMode,
+          attachments,
+          previousImage: isFollowUpEdit ? editTargetImage : null,
+          activeGem,
+          customInstructions: state.conversations.settings.customInstructions,
+          toolUsed,
         });
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, router, store, streamImageIntoMessage, streamIntoMessage],
+    [dispatch, dispatchTurnStream, router, store],
   );
 
   const editUserMessage = useCallback(
@@ -713,6 +757,7 @@ export function useCompareStream() {
           selectedModels: arenaModels,
           judgeModel: configuredJudge,
         } = state.arenaConfig;
+        const activeGem = selectActiveGem(state);
         const effectiveTool = originalMsg.toolId ?? activeTool;
         const isImageTurn = effectiveTool === "create-images";
         const isWebSearchTurn = !isImageTurn && effectiveTool === "web-search";
@@ -758,42 +803,26 @@ export function useCompareStream() {
           }),
         );
 
-        if (isImageTurn) {
-          const apiPrompt = buildImageGenerationPrompt({
-            prompt: newContent,
-            attachments: originalMsg.attachments,
-          });
-          await streamImageIntoMessage({
-            prompt: newContent,
-            apiPrompt,
-            steps: imageSteps,
-            conversationId: activeConversation.id,
-            assistantMessageId: assistantMsg.id,
-          });
-          return;
-        }
-
-        await streamIntoMessage({
+        await dispatchTurnStream({
           prompt: newContent,
           conversationId: activeConversation.id,
           assistantMessageId: assistantMsg.id,
-          fullPromptForLlm: isWebSearchTurn
-            ? cleanSearchQueryText(newContent) || newContent
-            : newContent,
-          mode: target.isArenaTurn ? "arena" : "single",
-          modelsToRun: target.modelsToRun,
+          isImageTurn,
+          isWebSearchTurn,
+          target,
           judgeModelId: configuredJudge,
-          webSearch: isWebSearchTurn,
-          searchQuery: isWebSearchTurn
-            ? cleanSearchQueryText(newContent) || newContent
-            : undefined,
-          searchMode: isWebSearchTurn ? webSearchMode : undefined,
+          imageSteps,
+          webSearchMode,
+          attachments: originalMsg.attachments,
+          activeGem,
+          customInstructions: state.conversations.settings.customInstructions,
+          toolUsed: effectiveTool,
         });
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, store, streamImageIntoMessage, streamIntoMessage],
+    [dispatch, dispatchTurnStream, store],
   );
 
   const regenerateAssistantMessage = useCallback(
@@ -823,6 +852,7 @@ export function useCompareStream() {
           selectedModels: arenaModels,
           judgeModel: configuredJudge,
         } = state.arenaConfig;
+        const activeGem = selectActiveGem(state);
         const isImageTurn =
           isImageMessageOrThread(targetAssistantMsg) ||
           isImageMessageOrThread(userPromptMsg);
@@ -831,6 +861,11 @@ export function useCompareStream() {
           (targetAssistantMsg?.toolId === "web-search" ||
             userPromptMsg.toolId === "web-search" ||
             Boolean(targetAssistantMsg?.webSearch));
+        const effectiveTool: GeminiToolId | null = isImageTurn
+          ? "create-images"
+          : isWebSearchTurn
+            ? "web-search"
+            : (targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null);
         const resolvedSearchMode =
           targetAssistantMsg?.webSearch?.mode ?? state.composer.webSearchMode;
         const target = resolveTurnTarget({
@@ -876,43 +911,27 @@ export function useCompareStream() {
           }),
         );
 
-        if (isImageTurn) {
-          const apiPrompt = buildImageGenerationPrompt({
-            prompt: userPromptMsg.content,
-            attachments: userPromptMsg.attachments,
-            previousImage: previousCompletedImage,
-          });
-          await streamImageIntoMessage({
-            prompt: userPromptMsg.content,
-            apiPrompt,
-            steps: state.composer.imageSteps,
-            conversationId: activeConversation.id,
-            assistantMessageId,
-          });
-          return;
-        }
-
-        await streamIntoMessage({
+        await dispatchTurnStream({
           prompt: userPromptMsg.content,
           conversationId: activeConversation.id,
           assistantMessageId,
-          fullPromptForLlm: isWebSearchTurn
-            ? cleanSearchQueryText(userPromptMsg.content) || userPromptMsg.content
-            : userPromptMsg.content,
-          mode: target.isArenaTurn ? "arena" : "single",
-          modelsToRun: target.modelsToRun,
+          isImageTurn,
+          isWebSearchTurn,
+          target,
           judgeModelId: configuredJudge,
-          webSearch: isWebSearchTurn,
-          searchQuery: isWebSearchTurn
-            ? cleanSearchQueryText(userPromptMsg.content) || userPromptMsg.content
-            : undefined,
-          searchMode: isWebSearchTurn ? resolvedSearchMode : undefined,
+          imageSteps: state.composer.imageSteps,
+          webSearchMode: resolvedSearchMode,
+          attachments: userPromptMsg.attachments,
+          previousImage: previousCompletedImage,
+          activeGem,
+          customInstructions: state.conversations.settings.customInstructions,
+          toolUsed: effectiveTool,
         });
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, store, streamImageIntoMessage, streamIntoMessage],
+    [dispatch, dispatchTurnStream, store],
   );
 
   const reset = useCallback(() => {

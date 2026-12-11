@@ -1,5 +1,5 @@
-import { GeminiWorkspace } from "@/components/gemini/geminiWorkspace";
+import { LandingPage } from "@/components/landing/landingPage";
 
 export default function Home() {
-  return <GeminiWorkspace routeMode="chat" />;
+  return <LandingPage />;
 }

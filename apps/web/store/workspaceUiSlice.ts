@@ -2,12 +2,10 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
   GeminiCanvasArtifact,
   GeminiSettingsTab,
-  GeminiViewMode,
 } from "@/types/gemini";
 
 export interface WorkspaceUiState {
   activeConversationId: string | null;
-  activeView: GeminiViewMode;
   activeGemId: string | null;
   isTemporaryMode: boolean;
   isDesktopSidebarExpanded: boolean;
@@ -21,7 +19,6 @@ export interface WorkspaceUiState {
 
 const initialState: WorkspaceUiState = {
   activeConversationId: null,
-  activeView: "chat",
   activeGemId: null,
   isTemporaryMode: false,
   isDesktopSidebarExpanded: false,
@@ -39,9 +36,6 @@ const workspaceUiSlice = createSlice({
   reducers: {
     setActiveConversationId(state, action: PayloadAction<string | null>) {
       state.activeConversationId = action.payload;
-    },
-    setActiveView(state, action: PayloadAction<GeminiViewMode>) {
-      state.activeView = action.payload;
     },
     setActiveGemId(state, action: PayloadAction<string | null>) {
       state.activeGemId = action.payload;
@@ -89,7 +83,6 @@ const workspaceUiSlice = createSlice({
     },
     resetForNewChat(state) {
       state.activeConversationId = null;
-      state.activeView = "chat";
       state.activeGemId = null;
       state.isCanvasOpen = false;
       state.activeCanvas = null;
@@ -104,7 +97,6 @@ export const {
   setActiveCanvas,
   setActiveConversationId,
   setActiveGemId,
-  setActiveView,
   setCanvasOpen,
   setIsTemporaryMode,
   setMobileSidebarOpen,

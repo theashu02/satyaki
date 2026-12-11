@@ -1,7 +1,8 @@
 "use client";
 
 import { memo } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useSelectedLayoutSegment } from "next/navigation";
 import {
   BookMarked,
   Clock,
@@ -15,7 +16,7 @@ import {
   Sparkles,
   SquarePen,
 } from "lucide-react";
-import { Button } from "@repo/ui/button";
+import { Button, buttonVariants } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,34 +26,31 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
+import { APP_ROUTES } from "@/lib/routes";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { startNewChatThunk } from "@/store/workspaceThunks";
 import {
-  enterCreateImageModeThunk,
-  startNewChatThunk,
-} from "@/store/workspaceThunks";
-import {
-  setActiveView,
   setMobileSidebarOpen,
   setSearchOpen,
   setSettingsTab,
   toggleDesktopSidebar,
 } from "@/store/workspaceUiSlice";
-import type { GeminiViewMode } from "@/types/gemini";
 import { GeminiSparkleIcon, GemIcon } from "./geminiIcons";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 import { SidebarChatsList } from "./sidebar/sidebarChatsList";
 import { SidebarFooter } from "./sidebar/sidebarFooter";
 import { SidebarRailButton } from "./sidebar/sidebarRailButton";
 
-const NAV_DESTINATIONS: Array<{
-  id: Exclude<GeminiViewMode, "chat" | "gems" | "notebooks">;
+const NAV_DESTINATIONS: ReadonlyArray<{
+  segment: string;
+  href: string;
   label: string;
   Icon: typeof LayoutGrid;
 }> = [
-  { id: "library", label: "Library", Icon: LayoutGrid },
-  { id: "images", label: "Images", Icon: ImagePlus },
-  { id: "scheduled", label: "Scheduled", Icon: Clock },
-  { id: "students", label: "Students", Icon: GraduationCap },
+  { segment: "library", href: APP_ROUTES.library, label: "Library", Icon: LayoutGrid },
+  { segment: "image", href: APP_ROUTES.image, label: "Images", Icon: ImagePlus },
+  { segment: "scheduled", href: APP_ROUTES.scheduled, label: "Scheduled", Icon: Clock },
+  { segment: "students", href: APP_ROUTES.students, label: "Students", Icon: GraduationCap },
 ];
 
 const SidebarContent = memo(function SidebarContent({
@@ -63,16 +61,12 @@ const SidebarContent = memo(function SidebarContent({
   isMobile: boolean;
 }) {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
-  const router = useRouter();
-  const isImageRoute = pathname === "/image";
+  const segment = useSelectedLayoutSegment();
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
-  const activeView = useAppSelector((state) => state.workspaceUi.activeView);
 
-  const isZeroStateActive =
-    !isImageRoute && activeView === "chat" && activeConversationId === null;
+  const isZeroStateActive = segment === null && activeConversationId === null;
 
   const closeMobileIfNeeded = () => {
     if (isMobile) {
@@ -82,25 +76,6 @@ const SidebarContent = memo(function SidebarContent({
 
   const handleNewChat = () => {
     dispatch(startNewChatThunk());
-    if (pathname !== "/") {
-      router.push("/");
-    }
-    closeMobileIfNeeded();
-  };
-
-  const handleSelectView = (view: GeminiViewMode) => {
-    if (view === "images") {
-      dispatch(enterCreateImageModeThunk());
-      if (!isImageRoute) {
-        router.push("/image");
-      }
-      closeMobileIfNeeded();
-      return;
-    }
-    dispatch(setActiveView(view));
-    if (pathname !== "/") {
-      router.push("/");
-    }
     closeMobileIfNeeded();
   };
 
@@ -115,18 +90,20 @@ const SidebarContent = memo(function SidebarContent({
       >
         {expanded ? (
           <>
-            <Button
-              type="button"
-              variant="ghost"
+            <Link
+              href={APP_ROUTES.chat}
               onClick={handleNewChat}
               aria-label="Satyaki – new chat"
-              className="h-auto gap-2.5 rounded-full px-2 py-1.5 font-normal hover:bg-gemini-surface-hover"
+              className={cn(
+                buttonVariants({ variant: "ghost" }),
+                "h-auto gap-2.5 rounded-full px-2 py-1.5 font-normal hover:bg-gemini-surface-hover",
+              )}
             >
               <GeminiSparkleIcon className="size-6" />
               <span className="text-[19px] font-medium tracking-[-0.02em] text-gemini-text">
                 Satyaki
               </span>
-            </Button>
+            </Link>
 
             <div className="flex items-center gap-0.5">
               <TooltipIconButton
@@ -183,11 +160,11 @@ const SidebarContent = memo(function SidebarContent({
         )}
       >
         {expanded ? (
-          <Button
-            type="button"
-            variant="ghost"
+          <Link
+            href={APP_ROUTES.chat}
             onClick={handleNewChat}
             className={cn(
+              buttonVariants({ variant: "ghost" }),
               "mb-1 h-10 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-medium",
               isZeroStateActive
                 ? "bg-gemini-surface-hover text-gemini-text"
@@ -196,24 +173,31 @@ const SidebarContent = memo(function SidebarContent({
           >
             <SquarePen className="size-4.5 shrink-0" />
             <span className="truncate">New chat</span>
-          </Button>
+          </Link>
         ) : (
-          <TooltipIconButton
-            tooltip="New chat"
-            tooltipSide="right"
-            tooltipSideOffset={8}
-            size="icon"
-            onClick={handleNewChat}
-            aria-label="New chat"
-            className={cn(
-              "size-10 rounded-full",
-              isZeroStateActive
-                ? "bg-gemini-surface-hover text-gemini-text"
-                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-            )}
-          >
-            <SquarePen className="size-4.5" />
-          </TooltipIconButton>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Link
+                  href={APP_ROUTES.chat}
+                  onClick={handleNewChat}
+                  aria-label="New chat"
+                  className={cn(
+                    buttonVariants({ variant: "ghost", size: "icon" }),
+                    "size-10 rounded-full",
+                    isZeroStateActive
+                      ? "bg-gemini-surface-hover text-gemini-text"
+                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                  )}
+                >
+                  <SquarePen className="size-4.5" />
+                </Link>
+              }
+            />
+            <TooltipContent side="right" sideOffset={8}>
+              New chat
+            </TooltipContent>
+          </Tooltip>
         )}
 
         {!expanded ? (
@@ -228,17 +212,14 @@ const SidebarContent = memo(function SidebarContent({
           />
         ) : null}
 
-        {NAV_DESTINATIONS.map(({ id, label, Icon }) => (
+        {NAV_DESTINATIONS.map(({ segment: itemSegment, href, label, Icon }) => (
           <SidebarRailButton
-            key={id}
+            key={itemSegment}
             label={label}
-            active={
-              id === "images"
-                ? isImageRoute
-                : !isImageRoute && activeView === id
-            }
+            href={href}
+            active={segment === itemSegment}
             expanded={expanded}
-            onClick={() => handleSelectView(id)}
+            onClick={closeMobileIfNeeded}
             icon={<Icon className="size-4.5 shrink-0" />}
           />
         ))}
@@ -254,7 +235,7 @@ const SidebarContent = memo(function SidebarContent({
                   aria-label="More"
                   className={cn(
                     "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal",
-                    activeView === "gems" && !isImageRoute
+                    segment === "gems"
                       ? "bg-gemini-surface-active text-gemini-surface-active-fg"
                       : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                   )}
@@ -276,7 +257,7 @@ const SidebarContent = memo(function SidebarContent({
                         aria-label="More"
                         className={cn(
                           "size-10 justify-center rounded-full p-0",
-                          activeView === "gems" && !isImageRoute
+                          segment === "gems"
                             ? "bg-gemini-surface-active text-gemini-surface-active-fg"
                             : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                         )}
@@ -298,7 +279,9 @@ const SidebarContent = memo(function SidebarContent({
             className="w-52 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
           >
             <DropdownMenuItem
-              onClick={() => handleSelectView("gems")}
+              render={
+                <Link href={APP_ROUTES.gems} onClick={closeMobileIfNeeded} />
+              }
               className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
             >
               <GemIcon className="size-4 text-gemini-text-muted" />
@@ -319,9 +302,10 @@ const SidebarContent = memo(function SidebarContent({
 
         <SidebarRailButton
           label="Notebooks"
-          active={activeView === "notebooks" && !isImageRoute}
+          href={APP_ROUTES.notebooks}
+          active={segment === "notebooks"}
           expanded={expanded}
-          onClick={() => handleSelectView("notebooks")}
+          onClick={closeMobileIfNeeded}
           icon={<BookMarked className="size-4.5 shrink-0" />}
         />
 

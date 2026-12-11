@@ -16,6 +16,31 @@ import type {
   GeminiSettings,
 } from "@/types/gemini";
 
+function createIdleJsonWriter<T>(storageKey: string) {
+  let lastReference: T | null = null;
+  let cancelIdle: (() => void) | null = null;
+
+  return {
+    sync(nextValue: T) {
+      if (lastReference === null) {
+        lastReference = nextValue;
+        return;
+      }
+      if (nextValue === lastReference) return;
+      lastReference = nextValue;
+      cancelIdle?.();
+      cancelIdle = scheduleIdleTask(() => {
+        cancelIdle = null;
+        writeStoredJson(storageKey, nextValue);
+      });
+    },
+    cancel() {
+      cancelIdle?.();
+      cancelIdle = null;
+    },
+  };
+}
+
 /**
  * Persists conversations, gems, and settings directly via store subscription so
  * streaming tokens and canvas edits never re-render the root provider tree.
@@ -32,47 +57,51 @@ export function useWorkspacePersistence(): void {
 
   useEffect(() => {
     let savedConversations: GeminiConversation[] | null = null;
-    let savedGems: GeminiGem[] | null = null;
-    let savedSettings: GeminiSettings | null = null;
-
     let convTimerId: number | null = null;
     let cancelConvIdle: (() => void) | null = null;
-    let cancelGemsIdle: (() => void) | null = null;
-    let cancelSettingsIdle: (() => void) | null = null;
     let hasPendingConvWrite = false;
 
+    const gemsWriter = createIdleJsonWriter<GeminiGem[]>(STORAGE_KEYS.gems);
+    const settingsWriter = createIdleJsonWriter<GeminiSettings>(
+      STORAGE_KEYS.settings,
+    );
+
+    const clearPendingConversationTimers = () => {
+      if (convTimerId !== null) {
+        window.clearTimeout(convTimerId);
+        convTimerId = null;
+      }
+      cancelConvIdle?.();
+      cancelConvIdle = null;
+    };
+
+    const writeConversations = (conversations: GeminiConversation[]) => {
+      writeStoredJson(
+        STORAGE_KEYS.conversations,
+        serializeConversationsForStorage(conversations),
+      );
+      savedConversations = conversations;
+      hasPendingConvWrite = false;
+    };
+
     const flushConversationsNow = () => {
+      clearPendingConversationTimers();
       const state = store.getState();
       if (!state.conversations.hydrated) return;
       const current = state.conversations.items;
       if (current === savedConversations && !hasPendingConvWrite) return;
-      writeStoredJson(
-        STORAGE_KEYS.conversations,
-        serializeConversationsForStorage(current),
-      );
-      savedConversations = current;
-      hasPendingConvWrite = false;
+      writeConversations(current);
     };
 
     const scheduleConversationWrite = (conversations: GeminiConversation[]) => {
       hasPendingConvWrite = true;
-      if (convTimerId !== null) {
-        window.clearTimeout(convTimerId);
-      }
-      cancelConvIdle?.();
-      cancelConvIdle = null;
+      clearPendingConversationTimers();
 
       convTimerId = window.setTimeout(() => {
         convTimerId = null;
         cancelConvIdle = scheduleIdleTask(() => {
           cancelConvIdle = null;
-          const latest = store.getState().conversations.items;
-          writeStoredJson(
-            STORAGE_KEYS.conversations,
-            serializeConversationsForStorage(latest),
-          );
-          savedConversations = latest;
-          hasPendingConvWrite = false;
+          writeConversations(store.getState().conversations.items);
         });
       }, 220);
       savedConversations = conversations;
@@ -80,7 +109,8 @@ export function useWorkspacePersistence(): void {
 
     const syncFromStore = () => {
       const state = store.getState();
-      const { hydrated, items: conversations, gems, settings } = state.conversations;
+      const { hydrated, items: conversations, gems, settings } =
+        state.conversations;
       if (!hydrated) return;
 
       const isStreaming =
@@ -92,29 +122,8 @@ export function useWorkspacePersistence(): void {
         scheduleConversationWrite(conversations);
       }
 
-      if (savedGems === null) {
-        savedGems = gems;
-      } else if (gems !== savedGems) {
-        const nextGems = gems;
-        cancelGemsIdle?.();
-        cancelGemsIdle = scheduleIdleTask(() => {
-          cancelGemsIdle = null;
-          writeStoredJson(STORAGE_KEYS.gems, nextGems);
-        });
-        savedGems = nextGems;
-      }
-
-      if (savedSettings === null) {
-        savedSettings = settings;
-      } else if (settings !== savedSettings) {
-        const nextSettings = settings;
-        cancelSettingsIdle?.();
-        cancelSettingsIdle = scheduleIdleTask(() => {
-          cancelSettingsIdle = null;
-          writeStoredJson(STORAGE_KEYS.settings, nextSettings);
-        });
-        savedSettings = nextSettings;
-      }
+      gemsWriter.sync(gems);
+      settingsWriter.sync(settings);
     };
 
     syncFromStore();
@@ -129,14 +138,12 @@ export function useWorkspacePersistence(): void {
     return () => {
       unsubscribe();
       window.removeEventListener("pagehide", handlePageHide);
-      if (convTimerId !== null) {
-        window.clearTimeout(convTimerId);
-      }
-      cancelConvIdle?.();
-      cancelGemsIdle?.();
-      cancelSettingsIdle?.();
+      gemsWriter.cancel();
+      settingsWriter.cancel();
       if (hasPendingConvWrite) {
         flushConversationsNow();
+      } else {
+        clearPendingConversationTimers();
       }
     };
   }, [store]);

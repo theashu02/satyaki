@@ -14,7 +14,7 @@ import {
 } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   ArrowUp,
   ChevronDown,
@@ -46,6 +46,7 @@ import {
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
+import { APP_ROUTES } from "@/lib/routes";
 import {
   getArenaModelLabel,
   getWebSearchModeLabel,
@@ -276,8 +277,8 @@ export function PromptComposer({
 }: PromptComposerProps) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
-  const pathname = usePathname();
   const router = useRouter();
+  const segment = useSelectedLayoutSegment();
   const { sendPrompt, stop } = useCompareStreamActions();
   const composerMode = useAppSelector((state) => state.composer.composerMode);
   const responseMode = useAppSelector(
@@ -568,8 +569,8 @@ export function PromptComposer({
                   type="button"
                   onClick={() => {
                     dispatch(setActiveTool(null));
-                    if (pathname === "/image") {
-                      router.push("/");
+                    if (segment === "image") {
+                      router.push(APP_ROUTES.chat);
                     }
                   }}
                   aria-label="Exit Create images mode"

@@ -18,14 +18,11 @@ export type GeminiToolId =
   | "guided-learning"
   | "create-videos";
 
-export type GeminiViewMode =
-  | "chat"
+export type LibrarySectionMode =
   | "library"
-  | "images"
   | "scheduled"
   | "students"
-  | "notebooks"
-  | "gems";
+  | "notebooks";
 
 export interface GeminiAttachment {
   id: string;

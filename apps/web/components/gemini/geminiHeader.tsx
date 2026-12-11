@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { shallowEqual } from "react-redux";
 import {
   ChevronDown,
@@ -18,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GOOGLE_APPS_SHORTCUTS } from "@/lib/gemini/constants";
+import { APP_ROUTES, NON_CHAT_WORKSPACE_SEGMENTS } from "@/lib/routes";
 import { renameConversation } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -42,8 +44,11 @@ import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 export function GeminiHeader() {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
   const router = useRouter();
+  const segment = useSelectedLayoutSegment();
+  const isChatRoute =
+    segment === null || !NON_CHAT_WORKSPACE_SEGMENTS.has(segment);
+
   const activeConversation = useAppSelector(
     selectActiveConversationHeader,
     shallowEqual,
@@ -60,6 +65,8 @@ export function GeminiHeader() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
 
+  const visibleConversation = isChatRoute ? activeConversation : null;
+
   return (
     <header className="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-5">
       {/* Left section: mobile menu drawer button + brand/title + temporary chat badge */}
@@ -75,23 +82,18 @@ export function GeminiHeader() {
           <Menu className="size-5" />
         </Button>
 
-        <button
-          type="button"
-          onClick={() => {
-            dispatch(startNewChatThunk());
-            if (pathname !== "/") {
-              router.push("/");
-            }
-          }}
+        <Link
+          href={APP_ROUTES.chat}
+          onClick={() => dispatch(startNewChatThunk())}
           className="flex min-w-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-[17px] font-medium tracking-[-0.02em] text-gemini-text transition-colors hover:bg-gemini-surface-hover md:hidden"
         >
           <GeminiSparkleIcon className="size-4.5 shrink-0" />
           <span className="max-w-28 truncate">
-            {activeConversation ? activeConversation.title : "Satyaki"}
+            {visibleConversation ? visibleConversation.title : "Satyaki"}
           </span>
-        </button>
+        </Link>
 
-        {isTemporaryMode ? (
+        {isTemporaryMode && segment === null ? (
           <Badge
             variant="outline"
             className="h-7 gap-1.5 border-gemini-border bg-gemini-surface px-3 text-xs font-medium text-gemini-text-muted"
@@ -104,17 +106,17 @@ export function GeminiHeader() {
       </div>
 
       {/* Center section: active chat title dropdown */}
-      {activeConversation && !activeConversation.isTemporary ? (
+      {visibleConversation && !visibleConversation.isTemporary ? (
         <div className="hidden min-w-0 max-w-85 md:block">
           {isRenaming ? (
             <InlineRenameForm
-              initialTitle={activeConversation.title}
+              initialTitle={visibleConversation.title}
               ariaLabel="Rename active chat"
               inputClassName="w-60 px-3.5 text-center text-sm"
               onCommit={(nextTitle) => {
                 dispatch(
                   renameConversation({
-                    id: activeConversation.id,
+                    id: visibleConversation.id,
                     title: nextTitle,
                   }),
                 );
@@ -131,15 +133,15 @@ export function GeminiHeader() {
                     variant="ghost"
                     className="h-9 max-w-full gap-1.5 rounded-full px-3 text-sm font-medium text-gemini-text hover:bg-gemini-surface-hover"
                   >
-                    <span className="truncate">{activeConversation.title}</span>
+                    <span className="truncate">{visibleConversation.title}</span>
                     <ChevronDown className="size-4 shrink-0 text-gemini-text-subtle" />
                   </Button>
                 }
               />
               <ChatActionsMenuContent
-                conversationId={activeConversation.id}
+                conversationId={visibleConversation.id}
                 align="center"
-                pinned={activeConversation.pinned}
+                pinned={visibleConversation.pinned}
                 onStartRename={() => setIsRenaming(true)}
               />
             </DropdownMenu>
@@ -151,7 +153,7 @@ export function GeminiHeader() {
       <div className="flex shrink-0 items-center gap-1.5">
         <ArenaControlsPopover />
 
-        {hasCanvasArtifact ? (
+        {isChatRoute && hasCanvasArtifact ? (
           <Button
             type="button"
             variant="ghost"
@@ -177,8 +179,8 @@ export function GeminiHeader() {
           size="icon"
           onClick={() => {
             dispatch(toggleTemporaryModeThunk());
-            if (pathname !== "/") {
-              router.push("/");
+            if (segment !== null) {
+              router.push(APP_ROUTES.chat);
             }
           }}
           aria-label="Turn on temporary chat"

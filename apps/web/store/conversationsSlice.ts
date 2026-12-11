@@ -486,6 +486,15 @@ const conversationsSlice = createSlice({
     deleteConversation(state, action: PayloadAction<string>) {
       state.items = state.items.filter((conv) => conv.id !== action.payload);
     },
+    pruneTemporaryConversations(
+      state,
+      action: PayloadAction<string | null | undefined>,
+    ) {
+      const keepId = action.payload ?? null;
+      state.items = state.items.filter(
+        (conv) => !conv.isTemporary || conv.id === keepId,
+      );
+    },
     clearAllConversations(state) {
       state.items = [];
     },
@@ -516,6 +525,7 @@ export const {
   finalizeAssistantMessage,
   hydrateWorkspaceData,
   prependConversation,
+  pruneTemporaryConversations,
   renameConversation,
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,

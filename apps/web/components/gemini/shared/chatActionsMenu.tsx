@@ -1,10 +1,11 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { DropdownMenuContent, DropdownMenuItem } from "@repo/ui/dropdown-menu";
+import { APP_ROUTES } from "@/lib/routes";
 import { togglePinConversation } from "@/store/conversationsSlice";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppStore } from "@/store/hooks";
 import { deleteConversationThunk } from "@/store/workspaceThunks";
 
 interface ChatActionsMenuContentProps {
@@ -21,11 +22,18 @@ export function ChatActionsMenuContent({
   onStartRename,
 }: ChatActionsMenuContentProps) {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
+  const store = useAppStore();
   const router = useRouter();
-  const activeConversationId = useAppSelector(
-    (state) => state.workspaceUi.activeConversationId,
-  );
+  const segment = useSelectedLayoutSegment();
+
+  const handleDelete = () => {
+    const isDeletingActive =
+      store.getState().workspaceUi.activeConversationId === conversationId;
+    dispatch(deleteConversationThunk(conversationId));
+    if (isDeletingActive && segment !== null) {
+      router.push(APP_ROUTES.chat);
+    }
+  };
 
   return (
     <DropdownMenuContent
@@ -48,13 +56,7 @@ export function ChatActionsMenuContent({
       </DropdownMenuItem>
       <DropdownMenuItem
         variant="destructive"
-        onClick={() => {
-          const isDeletingActive = activeConversationId === conversationId;
-          dispatch(deleteConversationThunk(conversationId));
-          if (isDeletingActive && pathname !== "/") {
-            router.push("/");
-          }
-        }}
+        onClick={handleDelete}
         className="gap-2.5 rounded-xl px-3 py-2 text-[13px]"
       >
         <Trash2 className="size-4" />

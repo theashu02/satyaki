@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   BookOpen,
   Check,
@@ -25,6 +25,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GEMINI_TOOLS } from "@/lib/gemini/constants";
+import { APP_ROUTES } from "@/lib/routes";
 import { setResponseMode } from "@/store/arenaConfigSlice";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -59,8 +60,8 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
   onAfterSelectTool,
 }: UploadToolsMenuProps) {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
   const router = useRouter();
+  const segment = useSelectedLayoutSegment();
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
@@ -74,18 +75,18 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
     if (toolId === "create-images") {
       if (selected) {
         dispatch(setActiveTool(null));
-        if (pathname === "/image") {
-          router.push("/");
+        if (segment === "image") {
+          router.push(APP_ROUTES.chat);
         }
       } else {
         dispatch(setResponseMode("single"));
         dispatch(setActiveTool("create-images"));
         if (
-          pathname === "/" &&
+          segment === null &&
           activeConversationId === null &&
           !isTemporaryMode
         ) {
-          router.push("/image");
+          router.push(APP_ROUTES.image);
         }
       }
       onAfterSelectTool?.();
@@ -93,8 +94,8 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
     }
 
     dispatch(setActiveTool(selected ? null : toolId));
-    if (pathname === "/image") {
-      router.push("/");
+    if (segment === "image") {
+      router.push(APP_ROUTES.chat);
     }
     onAfterSelectTool?.();
   };

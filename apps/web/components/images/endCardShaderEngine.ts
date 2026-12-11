@@ -1486,11 +1486,17 @@ class EndCardCanvas2DRenderer implements EndCardRenderer {
     }
 
     // 2. 45-deg rotated honeycomb stippled halftone dots (matched to vkvxof lattice)
+    // Quantize dots into 8 opacity buckets to render in ~8 draw calls instead of 5,000+ calls/frame.
     if (envelope > 0.02) {
+      const ALPHA_BUCKETS = 8;
+      const TWO_PI = Math.PI * 2;
+      const INV_SQRT2 = 0.70710678;
       const spacing = 7.4;
       const rowHeight = spacing;
       const diag = Math.hypot(w, h);
       const sweepPhase = 0.5 - 0.5 * Math.cos((Math.PI * time) / 8);
+      const invW = 1 / Math.max(1, w);
+      const invH = 1 / Math.max(1, h);
 
       ctx.translate(w * 0.5, h * 0.5);
       ctx.rotate(-Math.PI / 4);
@@ -1500,21 +1506,25 @@ class EndCardCanvas2DRenderer implements EndCardRenderer {
       const halfCols = cols >> 1;
       const halfRows = rows >> 1;
 
+      const bucketPaths: Path2D[] = [];
+      for (let b = 0; b < ALPHA_BUCKETS; b++) {
+        bucketPaths.push(new Path2D());
+      }
+      const bucketHasDots = new Uint8Array(ALPHA_BUCKETS);
+
       for (let r = -halfRows; r <= halfRows; r++) {
         const offsetX = (r & 1) === 0 ? 0 : spacing * 0.5;
         const y = r * rowHeight;
 
         for (let c = -halfCols; c <= halfCols; c++) {
           const x = c * spacing + offsetX;
-          // Project rotated point back to normalized card space for vertical & radial modulation
-          const normX = 0.5 + (x * 0.7071 + y * 0.7071) / Math.max(1, w);
-          const normY = 0.5 + (-x * 0.7071 + y * 0.7071) / Math.max(1, h);
+          const normX = 0.5 + (x + y) * INV_SQRT2 * invW;
+          const normY = 0.5 + (-x + y) * INV_SQRT2 * invH;
 
           if (normX < -0.04 || normX > 1.04 || normY < -0.04 || normY > 1.04) {
             continue;
           }
 
-          // Edge glow bias toward bottom-right / perimeter like Gemini's contour sweep
           const edgeX = Math.abs(normX - 0.5) * 2;
           const edgeY = Math.abs(normY - 0.42) * 1.75;
           const perimeter = Math.min(1, Math.hypot(edgeX * 0.75, edgeY * 0.95));
@@ -1530,12 +1540,22 @@ class EndCardCanvas2DRenderer implements EndCardRenderer {
 
           if (dotAlpha <= 0.04) continue;
           const dotRadius = 0.75 + dotAlpha * 0.7;
-
-          ctx.fillStyle = `rgba(244, 248, 255, ${dotAlpha.toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
-          ctx.fill();
+          const bucketIndex = Math.min(
+            ALPHA_BUCKETS - 1,
+            Math.max(0, Math.floor((dotAlpha / 0.85) * ALPHA_BUCKETS)),
+          );
+          const path = bucketPaths[bucketIndex]!;
+          path.moveTo(x + dotRadius, y);
+          path.arc(x, y, dotRadius, 0, TWO_PI);
+          bucketHasDots[bucketIndex] = 1;
         }
+      }
+
+      for (let b = 0; b < ALPHA_BUCKETS; b++) {
+        if (!bucketHasDots[b]) continue;
+        const bucketAlpha = (((b + 0.5) / ALPHA_BUCKETS) * 0.82).toFixed(3);
+        ctx.fillStyle = `rgba(244, 248, 255, ${bucketAlpha})`;
+        ctx.fill(bucketPaths[b]!);
       }
     }
 

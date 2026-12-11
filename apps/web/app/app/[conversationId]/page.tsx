@@ -1,4 +1,5 @@
-import { GeminiWorkspace } from "@/components/gemini/geminiWorkspace";
+import { ConversationRoute } from "@/components/gemini/routes/conversationRoute";
+import { decodeRouteParam } from "@/lib/routes";
 
 interface ConversationPageProps {
   params: Promise<{ conversationId: string }>;
@@ -9,10 +10,5 @@ export default async function ConversationPage({
 }: ConversationPageProps) {
   const { conversationId } = await params;
 
-  return (
-    <GeminiWorkspace
-      routeMode="conversation"
-      routeConversationId={decodeURIComponent(conversationId)}
-    />
-  );
+  return <ConversationRoute conversationId={decodeRouteParam(conversationId)} />;
 }

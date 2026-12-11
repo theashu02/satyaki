@@ -1,10 +1,10 @@
 "use client";
 
 import { useDeferredValue, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
 import { Search } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
-import { Button } from "@repo/ui/button";
+import { buttonVariants } from "@repo/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -12,6 +12,8 @@ import {
   DialogTitle,
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
+import { cn } from "@repo/ui/utils";
+import { getConversationPath } from "@/lib/routes";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectSearchMatches } from "@/store/selectors";
 import { selectConversationThunk } from "@/store/workspaceThunks";
@@ -19,8 +21,6 @@ import { setSearchOpen } from "@/store/workspaceUiSlice";
 
 export function SearchChatsDialog() {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
-  const router = useRouter();
   const open = useAppSelector((state) => state.workspaceUi.isSearchOpen);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -70,18 +70,16 @@ export function SearchChatsDialog() {
             <ul className="space-y-1">
               {matches.map((conv) => (
                 <li key={conv.id}>
-                  <Button
-                    type="button"
-                    variant="ghost"
+                  <Link
+                    href={getConversationPath(conv.id)}
                     onClick={() => {
-                      const targetPath = `/app/${encodeURIComponent(conv.id)}`;
                       dispatch(selectConversationThunk(conv.id));
-                      if (pathname !== targetPath) {
-                        router.push(targetPath);
-                      }
                       handleClose();
                     }}
-                    className="h-auto w-full justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left font-normal hover:bg-gemini-surface-hover"
+                    className={cn(
+                      buttonVariants({ variant: "ghost" }),
+                      "h-auto w-full justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left font-normal hover:bg-gemini-surface-hover",
+                    )}
                   >
                     <span className="truncate text-sm font-medium text-gemini-text">
                       {conv.title}
@@ -92,7 +90,7 @@ export function SearchChatsDialog() {
                     >
                       {conv.messages.length} msgs
                     </Badge>
-                  </Button>
+                  </Link>
                 </li>
               ))}
             </ul>

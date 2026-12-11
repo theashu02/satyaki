@@ -40,6 +40,9 @@ const ChatMessageRow = memo(function ChatMessageRow({
 });
 
 export function ChatThread() {
+  const activeConversationId = useAppSelector(
+    (state) => state.workspaceUi.activeConversationId,
+  );
   const messageIds = useAppSelector(
     selectActiveConversationMessageIds,
     shallowEqual,
@@ -71,14 +74,30 @@ export function ChatThread() {
   const lastUserScrollIntentRef = useRef(0);
   const programmaticScrollRef = useRef(false);
   const prevMessageCountRef = useRef(messageIds.length);
-  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [scrollDownState, setScrollDownState] = useState<{
+    conversationId: string | null;
+    visible: boolean;
+  }>({ conversationId: activeConversationId, visible: false });
+
+  const showScrollDown =
+    scrollDownState.conversationId === activeConversationId &&
+    scrollDownState.visible;
+
+  const setShowScrollDown = (visible: boolean) => {
+    setScrollDownState({ conversationId: activeConversationId, visible });
+  };
 
   const pinScrollToBottom = (el: HTMLDivElement) => {
     programmaticScrollRef.current = true;
     el.scrollTop = el.scrollHeight;
     lastScrollTopRef.current = el.scrollTop;
-    setShowScrollDown(false);
+    setScrollDownState({ conversationId: activeConversationId, visible: false });
   };
+
+  useEffect(() => {
+    stickToBottomRef.current = true;
+    prevMessageCountRef.current = 0;
+  }, [activeConversationId]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -97,7 +116,7 @@ export function ChatThread() {
       autoScrollRafRef.current = null;
       pinScrollToBottom(el);
     });
-  }, [isStreaming, judgeStatus, messageIds.length, lastContentLength]);
+  }, [activeConversationId, isStreaming, judgeStatus, messageIds.length, lastContentLength]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -150,7 +169,7 @@ export function ChatThread() {
         autoScrollRafRef.current = null;
       }
     };
-  }, []);
+  }, [activeConversationId]);
 
   const markUserScrollIntent = () => {
     lastUserScrollIntentRef.current = performance.now();
