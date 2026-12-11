@@ -2,6 +2,11 @@ import type {
   ImageAspectRatio,
   ImageGenerationStage,
   JudgeVerdict,
+  McpProviderId,
+  McpToolCallEvent,
+  WebSearchMode,
+  WebSearchSource,
+  WebSearchStatus,
 } from "@satyaki/types";
 
 export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
@@ -15,14 +20,11 @@ export type GeminiToolId =
   | "guided-learning"
   | "create-videos";
 
-export type GeminiViewMode =
-  | "chat"
+export type LibrarySectionMode =
   | "library"
-  | "images"
   | "scheduled"
   | "students"
-  | "notebooks"
-  | "gems";
+  | "notebooks";
 
 export interface GeminiAttachment {
   id: string;
@@ -78,6 +80,17 @@ export interface ArenaTurnSnapshot {
   };
 }
 
+export interface GeminiWebSearchState {
+  status: WebSearchStatus;
+  queries: string[];
+  sources: WebSearchSource[];
+  truncated: boolean;
+  answer?: string;
+  provider?: string;
+  mode?: WebSearchMode;
+  error?: string;
+}
+
 export interface GeminiMessage {
   id: string;
   role: "user" | "assistant";
@@ -91,6 +104,8 @@ export interface GeminiMessage {
   thinkingDurationSec?: number;
   canvasArtifact?: GeminiCanvasArtifact;
   generatedImage?: GeminiGeneratedImage;
+  webSearch?: GeminiWebSearchState;
+  mcpToolCalls?: McpToolCallEvent[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
   isArena?: boolean;
@@ -147,4 +162,6 @@ export interface GeminiMentionOption {
   category: "Connector" | "Skill";
   description: string;
   toolId?: GeminiToolId;
+  connectorId?: string;
+  providerId?: McpProviderId;
 }

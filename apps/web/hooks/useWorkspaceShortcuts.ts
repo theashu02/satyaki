@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
+import { APP_ROUTES } from "@/lib/routes";
 import { cycleSelectedModel } from "@/store/composerSlice";
 import { useAppStore } from "@/store/hooks";
 import { startNewChatThunk } from "@/store/workspaceThunks";
@@ -9,15 +10,15 @@ import { setSearchOpen } from "@/store/workspaceUiSlice";
 
 export function useWorkspaceShortcuts(): void {
   const store = useAppStore();
-  const pathname = usePathname();
   const router = useRouter();
-  const pathnameRef = useRef(pathname);
+  const segment = useSelectedLayoutSegment();
   const routerRef = useRef(router);
+  const segmentRef = useRef(segment);
 
   useEffect(() => {
-    pathnameRef.current = pathname;
     routerRef.current = router;
-  }, [pathname, router]);
+    segmentRef.current = segment;
+  }, [router, segment]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
@@ -31,8 +32,8 @@ export function useWorkspaceShortcuts(): void {
       } else if (event.shiftKey && key === "o") {
         event.preventDefault();
         store.dispatch(startNewChatThunk());
-        if (pathnameRef.current !== "/") {
-          routerRef.current.push("/");
+        if (segmentRef.current !== null) {
+          routerRef.current.push(APP_ROUTES.chat);
         }
       } else if (event.shiftKey && key === "m") {
         event.preventDefault();

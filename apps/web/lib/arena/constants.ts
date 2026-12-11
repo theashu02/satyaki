@@ -1,8 +1,54 @@
+import type { WebSearchMode } from "@satyaki/types";
+
 interface ArenaModelOption {
   id: string;
   label: string;
   provider: string;
   description: string;
+}
+
+export interface ParallelSearchModeOption {
+  id: WebSearchMode;
+  label: string;
+  badge: string;
+  description: string;
+}
+
+export const OPENROUTER_FREE_MODEL_ID = "openrouter/free";
+
+export const PARALLEL_WEB_SEARCH_MODE_OPTIONS: readonly ParallelSearchModeOption[] =
+  [
+    {
+      id: "turbo",
+      label: "Turbo",
+      badge: "Fastest",
+      description: "Ultra-fast retrieval for real-time news & lookups",
+    },
+    {
+      id: "fast",
+      label: "Fast",
+      badge: "Default",
+      description: "Balanced quality and speed (~1s search target)",
+    },
+    {
+      id: "basic",
+      label: "Basic",
+      badge: "Keyword",
+      description: "Low-latency keyword search across web sources",
+    },
+    {
+      id: "advanced",
+      label: "Advanced",
+      badge: "Deep",
+      description: "Deep retrieval with thorough excerpt compression",
+    },
+  ];
+
+export function getWebSearchModeLabel(mode?: WebSearchMode | null): string {
+  return (
+    PARALLEL_WEB_SEARCH_MODE_OPTIONS.find((item) => item.id === mode)?.label ??
+    "Fast"
+  );
 }
 
 export const ARENA_MODEL_OPTIONS: readonly ArenaModelOption[] = [

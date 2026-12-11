@@ -45,32 +45,37 @@ export async function convertImageBlobToPng(blob: Blob): Promise<Blob> {
   }
 
   const objectUrl = URL.createObjectURL(blob);
+  const imgElement = new window.Image();
+  const canvasElement = document.createElement("canvas");
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new window.Image();
-      element.crossOrigin = "anonymous";
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error("Image decode failed"));
-      element.src = objectUrl;
+      imgElement.crossOrigin = "anonymous";
+      imgElement.onload = () => resolve(imgElement);
+      imgElement.onerror = () => reject(new Error("Image decode failed"));
+      imgElement.src = objectUrl;
     });
 
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    const context = canvas.getContext("2d");
+    canvasElement.width = img.naturalWidth;
+    canvasElement.height = img.naturalHeight;
+    const context = canvasElement.getContext("2d");
     if (!context) {
       throw new Error("Canvas 2D context is unavailable");
     }
 
     context.drawImage(img, 0, 0);
     return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(
+      canvasElement.toBlob(
         (png) =>
           png ? resolve(png) : reject(new Error("PNG conversion failed")),
         "image/png",
       );
     });
   } finally {
+    imgElement.onload = null;
+    imgElement.onerror = null;
+    imgElement.src = "";
+    canvasElement.width = 0;
+    canvasElement.height = 0;
     URL.revokeObjectURL(objectUrl);
   }
 }

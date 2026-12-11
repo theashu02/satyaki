@@ -383,6 +383,17 @@
   background: var(--gemini-scrollbar-thumb-hover);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .lm-glow-backdrop {
   background: radial-gradient(
     58% 48% at 50% 44%,
@@ -394,6 +405,43 @@
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Gemini-inspired single-line pill to multiline composer grid (no textarea remount) */
+.satyaki-composer-grid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "chips chips chips"
+    "leading text trailing";
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 0px;
+}
+
+.satyaki-composer-grid[data-multiline="true"] {
+  grid-template-areas:
+    "chips chips chips"
+    "text text text"
+    "leading leading trailing";
+  align-items: end;
+  row-gap: 8px;
+}
+
+.satyaki-composer-chips {
+  grid-area: chips;
+}
+
+.satyaki-composer-text {
+  grid-area: text;
+}
+
+.satyaki-composer-leading {
+  grid-area: leading;
+}
+
+.satyaki-composer-trailing {
+  grid-area: trailing;
 }
 
 @property --m4-spread {

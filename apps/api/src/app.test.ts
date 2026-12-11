@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { app, eventHub } from "./index.js";
+import { createApp } from "./app.js";
+import { createCompareRoutes } from "./modules/compare/compare.routes.js";
 
 describe("API routes", () => {
   it("reports health on /api/health", async () => {
@@ -160,5 +162,62 @@ describe("API routes", () => {
     expect(response.headers.get("access-control-allow-origin")).not.toBe(
       "https://untrusted.example.com",
     );
+  });
+
+  it("streams search_status and search_results SSE events on /api/compare when webSearch is true", async () => {
+    const previousMock = process.env.MOCK_STREAM;
+    process.env.MOCK_STREAM = "true";
+
+    try {
+      const testApp = createApp({
+        compareRoutesPlugin: createCompareRoutes({
+          searchProvider: {
+            id: "route-stub",
+            available: () => true,
+            async search({ query }) {
+              return {
+                sources: [
+                  {
+                    url: "https://example.org/spec",
+                    title: `Spec for ${query}`,
+                    snippet: "Verified snippet",
+                    publishedAt: "2026-12-01",
+                  },
+                ],
+                truncated: false,
+              };
+            },
+          },
+        }),
+      });
+
+      const response = await testApp.fetch(
+        new Request("http://localhost/api/compare", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: "Bun SSE streaming",
+            webSearch: true,
+            searchMode: "advanced",
+          }),
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      const body = await response.text();
+      expect(body).toContain("event: search_status");
+      expect(body).toContain("event: search_results");
+      expect(body).toContain('"mode":"advanced"');
+      expect(body).toContain('"modelId":"openrouter/free"');
+      expect(body).toContain("https://example.org/spec");
+      expect(body).toContain("event: model_delta");
+      expect(body).toContain("event: done");
+    } finally {
+      if (previousMock === undefined) {
+        delete process.env.MOCK_STREAM;
+      } else {
+        process.env.MOCK_STREAM = previousMock;
+      }
+    }
   });
 });

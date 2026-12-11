@@ -2,12 +2,12 @@
 
 import { memo, useCallback, useState } from "react";
 import dynamic from "next/dynamic";
+import { shallowEqual } from "react-redux";
 import { ChevronDown, Code2 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
-import { ImageGenerationCard } from "@/components/images/imageGenerationCard";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectMessageById } from "@/store/selectors";
@@ -48,6 +48,112 @@ const ArenaTurnView = dynamic(
   },
 );
 
+const ImageGenerationCard = dynamic(
+  () =>
+    import("@/components/images/imageGenerationCard").then(
+      (mod) => mod.ImageGenerationCard,
+    ),
+  {
+    loading: () => <Skeleton className="h-72 w-full max-w-md rounded-3xl" />,
+  },
+);
+
+const WebSearchCard = dynamic(
+  () => import("./webSearchCard").then((mod) => mod.WebSearchCard),
+  {
+    loading: () => <Skeleton className="mb-3 h-14 w-full rounded-2xl" />,
+  },
+);
+
+const McpToolCard = dynamic(
+  () => import("./mcpToolCard").then((mod) => mod.McpToolCard),
+  {
+    loading: () => <Skeleton className="mb-3 h-14 w-full rounded-2xl" />,
+  },
+);
+
+/**
+ * Isolated leaf that subscribes to live streaming text so token deltas never
+ * re-render the surrounding AssistantMessageRow chrome, badges, or actions.
+ */
+const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
+  messageId,
+  isStreaming,
+  isImageMessage,
+  webSearchStatus,
+  onOpenCodeInCanvas,
+}: {
+  messageId: string;
+  isStreaming: boolean;
+  isImageMessage: boolean;
+  webSearchStatus?: string;
+  onOpenCodeInCanvas: (code: string, language: string) => void;
+}) {
+  const content = useAppSelector(
+    (state) => selectMessageById(state, messageId)?.content ?? "",
+  );
+
+  if (content) {
+    return (
+      <MarkdownContent
+        content={content}
+        onOpenCodeInCanvas={onOpenCodeInCanvas}
+      />
+    );
+  }
+
+  if (isStreaming && !isImageMessage) {
+    return (
+      <div className="flex items-center gap-2 py-1.5 text-sm text-gemini-text-muted">
+        <span className="size-2 animate-pulse rounded-full bg-gemini-accent" />
+        <span>
+          {webSearchStatus === "preparing"
+            ? "Preparing Parallel web search..."
+            : webSearchStatus === "searching"
+              ? "Searching live web sources..."
+              : webSearchStatus === "done"
+                ? "Summarizing sources with AI..."
+                : "Thinking..."}
+        </span>
+      </div>
+    );
+  }
+
+  return null;
+});
+
+const AssistantFooterActions = memo(function AssistantFooterActions({
+  conversationId,
+  messageId,
+  feedback,
+  isArena,
+  onRedo,
+  onOpenCanvas,
+}: {
+  conversationId: string | null;
+  messageId: string;
+  feedback?: "up" | "down" | null;
+  isArena: boolean;
+  onRedo: () => void;
+  onOpenCanvas: (code: string, language: string) => void;
+}) {
+  const content = useAppSelector(
+    (state) => selectMessageById(state, messageId)?.content ?? "",
+  );
+
+  return (
+    <AssistantMessageActions
+      conversationId={conversationId}
+      messageId={messageId}
+      content={content}
+      feedback={feedback}
+      isArena={isArena}
+      onRedo={onRedo}
+      onOpenCanvas={onOpenCanvas}
+    />
+  );
+});
+
 export const AssistantMessageRow = memo(function AssistantMessageRow({
   messageId,
 }: {
@@ -58,8 +164,36 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
-  const message = useAppSelector((state) =>
-    selectMessageById(state, messageId),
+  // Subscribe only to structural message fields (not live `content` string) so streaming tokens stay isolated in AssistantMessageTextBody.
+  const meta = useAppSelector((state) => {
+    const msg = selectMessageById(state, messageId);
+    if (!msg) return null;
+    return {
+      id: msg.id,
+      hasContent: msg.content.length > 0,
+      isStreaming: Boolean(msg.isStreaming),
+      isArena: Boolean(msg.isArena),
+      singleModelId: msg.singleModelId,
+      thinkingSummary: msg.thinkingSummary,
+      thinkingDurationSec: msg.thinkingDurationSec,
+      generatedImage: msg.generatedImage,
+      webSearch: msg.webSearch,
+      mcpToolCalls: msg.mcpToolCalls,
+      arenaSnapshot: msg.arenaSnapshot,
+      canvasArtifact: msg.canvasArtifact,
+      feedback: msg.feedback,
+    };
+  }, shallowEqual);
+
+  const liveWebSearch = useAppSelector((state) =>
+    state.arenaStream.activeMessageId === messageId
+      ? state.arenaStream.webSearch
+      : null,
+  );
+  const liveMcpToolCalls = useAppSelector((state) =>
+    state.arenaStream.activeMessageId === messageId
+      ? state.arenaStream.mcpToolCalls
+      : null,
   );
   const activeCanvasId = useAppSelector((state) =>
     state.workspaceUi.isCanvasOpen
@@ -76,8 +210,8 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     [dispatch],
   );
 
-  const originalImagePrompt = message?.generatedImage?.originalPrompt;
-  const canvasArtifact = message?.canvasArtifact;
+  const originalImagePrompt = meta?.generatedImage?.originalPrompt;
+  const canvasArtifact = meta?.canvasArtifact;
 
   const handleRedo = useCallback(() => {
     void regenerateAssistantMessage(messageId);
@@ -95,52 +229,60 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     }
   }, [canvasArtifact, dispatch]);
 
-  if (!message) return null;
+  if (!meta) return null;
 
-  const isImageMessage = Boolean(message.generatedImage);
-  const isImageComplete = message.generatedImage?.stage === "complete";
+  const isImageMessage = Boolean(meta.generatedImage);
+  const isImageComplete = meta.generatedImage?.stage === "complete";
+  const webSearch = liveWebSearch ?? meta.webSearch;
+  const mcpToolCalls =
+    liveMcpToolCalls && liveMcpToolCalls.length > 0
+      ? liveMcpToolCalls
+      : meta.mcpToolCalls ?? [];
   const showFooterActions =
-    !message.isStreaming && (Boolean(message.content) || isImageComplete);
+    !meta.isStreaming &&
+    (meta.hasContent ||
+      isImageComplete ||
+      Boolean(webSearch) ||
+      mcpToolCalls.length > 0);
 
   const isCanvasSelected =
-    Boolean(message.canvasArtifact) &&
-    activeCanvasId === message.canvasArtifact?.id;
+    Boolean(meta.canvasArtifact) && activeCanvasId === meta.canvasArtifact?.id;
 
   return (
     <article
       className={cn(
-        "animate-gemini-enter mx-auto flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-4",
-        message.isArena ? "max-w-272" : "max-w-177",
+        "animate-gemini-enter mx-auto flex w-full min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3.5",
+        meta.isArena ? "max-w-272" : "max-w-177",
       )}
     >
       <div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
         <GeminiSparkleIcon
-          className="size-6 sm:size-6.5"
-          isStreaming={Boolean(message.isStreaming)}
+          className="size-5.5 sm:size-6"
+          isStreaming={meta.isStreaming}
         />
-        {!message.isArena && message.singleModelId ? (
+        {!meta.isArena && meta.singleModelId ? (
           <Badge
             variant="secondary"
             className="h-6 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted sm:hidden"
           >
-            {getArenaModelLabel(message.singleModelId)}
+            {getArenaModelLabel(meta.singleModelId)}
           </Badge>
         ) : null}
       </div>
 
       <div className="min-w-0 flex-1">
-        {!message.isArena && message.singleModelId ? (
+        {!meta.isArena && meta.singleModelId ? (
           <div className="mb-2 hidden items-center gap-2 sm:flex">
             <Badge
               variant="secondary"
               className="h-6 gap-1.5 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted"
             >
-              {getArenaModelLabel(message.singleModelId)}
+              {getArenaModelLabel(meta.singleModelId)}
             </Badge>
           </div>
         ) : null}
 
-        {message.thinkingSummary ? (
+        {meta.thinkingSummary ? (
           <div className="mb-3">
             <Button
               variant="ghost"
@@ -150,8 +292,8 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             >
               <span>
                 {thinkingExpanded ? "Hide thinking" : "Show thinking"}
-                {message.thinkingDurationSec
-                  ? ` · ${message.thinkingDurationSec}s`
+                {meta.thinkingDurationSec
+                  ? ` · ${meta.thinkingDurationSec}s`
                   : ""}
               </span>
               <ChevronDown
@@ -164,39 +306,44 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
 
             {thinkingExpanded ? (
               <div className="mt-1.5 rounded-2xl border border-gemini-border bg-gemini-surface/70 px-4 py-3 text-[13px] leading-relaxed text-gemini-text-muted">
-                {message.thinkingSummary}
+                {meta.thinkingSummary}
               </div>
             ) : null}
           </div>
         ) : null}
 
-        {message.generatedImage ? (
+        {meta.generatedImage ? (
           <ImageGenerationCard
-            item={message.generatedImage}
-            aspectRatio={message.generatedImage.aspectRatio}
+            item={meta.generatedImage}
+            aspectRatio={meta.generatedImage.aspectRatio}
             onRetry={handleRedo}
             onEdit={handleEditImagePrompt}
           />
         ) : null}
 
-        {message.isArena ? (
-          <ArenaTurnView
-            messageId={message.id}
-            snapshot={message.arenaSnapshot}
-            onOpenCodeInCanvas={handleOpenCodeInCanvas}
-          />
-        ) : message.content ? (
-          <MarkdownContent
-            content={message.content}
-            onOpenCodeInCanvas={handleOpenCodeInCanvas}
-          />
-        ) : message.isStreaming && !isImageMessage ? (
-          <div className="flex items-center gap-2 py-1.5 text-sm text-gemini-text-muted">
-            <span>Thinking...</span>
-          </div>
+        {webSearch ? <WebSearchCard webSearch={webSearch} /> : null}
+
+        {mcpToolCalls.length > 0 ? (
+          <McpToolCard calls={mcpToolCalls} />
         ) : null}
 
-        {message.canvasArtifact ? (
+        {meta.isArena ? (
+          <ArenaTurnView
+            messageId={meta.id}
+            snapshot={meta.arenaSnapshot}
+            onOpenCodeInCanvas={handleOpenCodeInCanvas}
+          />
+        ) : (
+          <AssistantMessageTextBody
+            messageId={meta.id}
+            isStreaming={meta.isStreaming}
+            isImageMessage={isImageMessage}
+            webSearchStatus={webSearch?.status}
+            onOpenCodeInCanvas={handleOpenCodeInCanvas}
+          />
+        )}
+
+        {meta.canvasArtifact ? (
           <div className="mt-3">
             <Button
               type="button"
@@ -215,10 +362,10 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-gemini-text">
-                    {message.canvasArtifact.title}
+                    {meta.canvasArtifact.title}
                   </p>
                   <p className="text-xs text-gemini-text-subtle">
-                    Click to open in Canvas · {message.canvasArtifact.language}
+                    Click to open in Canvas · {meta.canvasArtifact.language}
                   </p>
                 </div>
               </div>
@@ -233,12 +380,11 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         ) : null}
 
         {showFooterActions ? (
-          <AssistantMessageActions
+          <AssistantFooterActions
             conversationId={activeConversationId}
-            messageId={message.id}
-            content={message.content}
-            feedback={message.feedback}
-            isArena={Boolean(message.isArena)}
+            messageId={meta.id}
+            feedback={meta.feedback}
+            isArena={meta.isArena}
             onRedo={handleRedo}
             onOpenCanvas={handleOpenCodeInCanvas}
           />

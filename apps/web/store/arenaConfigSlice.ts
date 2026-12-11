@@ -2,8 +2,9 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import {
   DEFAULT_ARENA_JUDGE_MODEL,
   DEFAULT_ARENA_SELECTED_MODELS,
+  OPENROUTER_FREE_MODEL_ID,
 } from "@/lib/arena/constants";
-import { setActiveTool } from "./composerSlice";
+import { enableConnectorId, setActiveTool } from "./composerSlice";
 
 export type ResponseMode = "single" | "arena";
 
@@ -62,7 +63,13 @@ const arenaConfigSlice = createSlice({
     builder.addCase(setActiveTool, (state, action) => {
       if (action.payload === "create-images") {
         state.responseMode = "single";
+      } else if (action.payload === "web-search") {
+        state.responseMode = "single";
+        state.singleModelId = OPENROUTER_FREE_MODEL_ID;
       }
+    });
+    builder.addCase(enableConnectorId, (state) => {
+      state.responseMode = "single";
     });
   },
 });

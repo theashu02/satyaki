@@ -8,13 +8,38 @@ import {
   STORAGE_KEYS,
   writeStoredJson,
 } from "@/lib/gemini/workspaceStorage";
-import { hydrateWorkspaceData } from "@/store/conversationsSlice";
+import {
+  hydrateWorkspaceData,
+  materializeConversations,
+  type ConversationRecord,
+} from "@/store/conversationsSlice";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import type {
-  GeminiConversation,
-  GeminiGem,
-  GeminiSettings,
-} from "@/types/gemini";
+import type { GeminiGem, GeminiMessage, GeminiSettings } from "@/types/gemini";
+
+function createIdleJsonWriter<T>(storageKey: string) {
+  let lastReference: T | null = null;
+  let cancelIdle: (() => void) | null = null;
+
+  return {
+    sync(nextValue: T) {
+      if (lastReference === null) {
+        lastReference = nextValue;
+        return;
+      }
+      if (nextValue === lastReference) return;
+      lastReference = nextValue;
+      cancelIdle?.();
+      cancelIdle = scheduleIdleTask(() => {
+        cancelIdle = null;
+        writeStoredJson(storageKey, nextValue);
+      });
+    },
+    cancel() {
+      cancelIdle?.();
+      cancelIdle = null;
+    },
+  };
+}
 
 /**
  * Persists conversations, gems, and settings directly via store subscription so
@@ -31,90 +56,102 @@ export function useWorkspacePersistence(): void {
   }, [dispatch]);
 
   useEffect(() => {
-    let savedConversations: GeminiConversation[] | null = null;
-    let savedGems: GeminiGem[] | null = null;
-    let savedSettings: GeminiSettings | null = null;
-
+    let savedOrder: string[] | null = null;
+    let savedById: Record<string, ConversationRecord> | null = null;
+    let savedMessagesById: Record<string, GeminiMessage> | null = null;
     let convTimerId: number | null = null;
     let cancelConvIdle: (() => void) | null = null;
-    let cancelGemsIdle: (() => void) | null = null;
-    let cancelSettingsIdle: (() => void) | null = null;
     let hasPendingConvWrite = false;
 
-    const flushConversationsNow = () => {
-      const state = store.getState();
-      if (!state.conversations.hydrated) return;
-      const current = state.conversations.items;
-      if (current === savedConversations && !hasPendingConvWrite) return;
-      writeStoredJson(
-        STORAGE_KEYS.conversations,
-        serializeConversationsForStorage(current),
-      );
-      savedConversations = current;
-      hasPendingConvWrite = false;
-    };
+    const gemsWriter = createIdleJsonWriter<GeminiGem[]>(STORAGE_KEYS.gems);
+    const settingsWriter = createIdleJsonWriter<GeminiSettings>(
+      STORAGE_KEYS.settings,
+    );
 
-    const scheduleConversationWrite = (conversations: GeminiConversation[]) => {
-      hasPendingConvWrite = true;
+    const clearPendingConversationTimers = () => {
       if (convTimerId !== null) {
         window.clearTimeout(convTimerId);
+        convTimerId = null;
       }
       cancelConvIdle?.();
       cancelConvIdle = null;
+    };
+
+    const writeCurrentConversations = () => {
+      const { order, byId, messagesById } = store.getState().conversations;
+      writeStoredJson(
+        STORAGE_KEYS.conversations,
+        serializeConversationsForStorage(
+          materializeConversations({ order, byId, messagesById }),
+        ),
+      );
+      savedOrder = order;
+      savedById = byId;
+      savedMessagesById = messagesById;
+      hasPendingConvWrite = false;
+    };
+
+    const flushConversationsNow = () => {
+      clearPendingConversationTimers();
+      const state = store.getState();
+      if (!state.conversations.hydrated) return;
+      const { order, byId, messagesById } = state.conversations;
+      if (!Array.isArray(order) || !byId || !messagesById) return;
+      if (
+        order === savedOrder &&
+        byId === savedById &&
+        messagesById === savedMessagesById &&
+        !hasPendingConvWrite
+      ) {
+        return;
+      }
+      writeCurrentConversations();
+    };
+
+    const scheduleConversationWrite = (
+      order: string[],
+      byId: Record<string, ConversationRecord>,
+      messagesById: Record<string, GeminiMessage>,
+    ) => {
+      hasPendingConvWrite = true;
+      clearPendingConversationTimers();
 
       convTimerId = window.setTimeout(() => {
         convTimerId = null;
         cancelConvIdle = scheduleIdleTask(() => {
           cancelConvIdle = null;
-          const latest = store.getState().conversations.items;
-          writeStoredJson(
-            STORAGE_KEYS.conversations,
-            serializeConversationsForStorage(latest),
-          );
-          savedConversations = latest;
-          hasPendingConvWrite = false;
+          writeCurrentConversations();
         });
       }, 220);
-      savedConversations = conversations;
+      savedOrder = order;
+      savedById = byId;
+      savedMessagesById = messagesById;
     };
 
     const syncFromStore = () => {
       const state = store.getState();
-      const { hydrated, items: conversations, gems, settings } = state.conversations;
-      if (!hydrated) return;
+      const { hydrated, order, byId, messagesById, gems, settings } =
+        state.conversations;
+      if (!hydrated || !Array.isArray(order) || !byId || !messagesById) return;
 
       const isStreaming =
         state.composer.isStreaming || state.arenaStream.isStreaming;
 
-      if (savedConversations === null) {
-        savedConversations = conversations;
-      } else if (!isStreaming && conversations !== savedConversations) {
-        scheduleConversationWrite(conversations);
+      if (savedOrder === null) {
+        savedOrder = order;
+        savedById = byId;
+        savedMessagesById = messagesById;
+      } else if (
+        !isStreaming &&
+        (order !== savedOrder ||
+          byId !== savedById ||
+          messagesById !== savedMessagesById)
+      ) {
+        scheduleConversationWrite(order, byId, messagesById);
       }
 
-      if (savedGems === null) {
-        savedGems = gems;
-      } else if (gems !== savedGems) {
-        const nextGems = gems;
-        cancelGemsIdle?.();
-        cancelGemsIdle = scheduleIdleTask(() => {
-          cancelGemsIdle = null;
-          writeStoredJson(STORAGE_KEYS.gems, nextGems);
-        });
-        savedGems = nextGems;
-      }
-
-      if (savedSettings === null) {
-        savedSettings = settings;
-      } else if (settings !== savedSettings) {
-        const nextSettings = settings;
-        cancelSettingsIdle?.();
-        cancelSettingsIdle = scheduleIdleTask(() => {
-          cancelSettingsIdle = null;
-          writeStoredJson(STORAGE_KEYS.settings, nextSettings);
-        });
-        savedSettings = nextSettings;
-      }
+      gemsWriter.sync(gems);
+      settingsWriter.sync(settings);
     };
 
     syncFromStore();
@@ -129,14 +166,12 @@ export function useWorkspacePersistence(): void {
     return () => {
       unsubscribe();
       window.removeEventListener("pagehide", handlePageHide);
-      if (convTimerId !== null) {
-        window.clearTimeout(convTimerId);
-      }
-      cancelConvIdle?.();
-      cancelGemsIdle?.();
-      cancelSettingsIdle?.();
+      gemsWriter.cancel();
+      settingsWriter.cancel();
       if (hasPendingConvWrite) {
         flushConversationsNow();
+      } else {
+        clearPendingConversationTimers();
       }
     };
   }, [store]);

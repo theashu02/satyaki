@@ -13,8 +13,9 @@ const ubuntu = Ubuntu({
 });
 
 export const metadata: Metadata = {
-  title: "Google Gemini",
-  description: "Chat with Gemini AI — fast, multimodal, responsive workspace",
+  title: "Satyaki ai",
+  description:
+    "Compare models side by side, run live web search, and create in Canvas and Image Studio.",
 };
 
 export const viewport: Viewport = {

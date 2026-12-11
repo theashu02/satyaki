@@ -1,5 +1,12 @@
-import type { ImageAspectRatio } from "@satyaki/types";
-import { CLOUDFLARE_FLUX_MODEL_ID } from "@/lib/arena/constants";
+import type {
+  ImageAspectRatio,
+  McpConnectionPublic,
+  WebSearchMode,
+} from "@satyaki/types";
+import {
+  CLOUDFLARE_FLUX_MODEL_ID,
+  OPENROUTER_FREE_MODEL_ID,
+} from "@/lib/arena/constants";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
 import type { ArenaStreamState } from "@/store/arenaStreamSlice";
 import type {
@@ -10,6 +17,7 @@ import type {
   GeminiMessage,
   GeminiModelId,
   GeminiToolId,
+  GeminiWebSearchState,
 } from "@/types/gemini";
 
 export function getStreamErrorMessage(error: unknown): string {
@@ -82,21 +90,88 @@ export interface TurnTarget {
   singleModelId: string | undefined;
 }
 
-/** Resolves single-model, 3-model arena, or single-model image generation target configuration. */
+/** Resolves single-model, 3-model arena, connector single-model, web-search free summarizer, or image target configuration. */
 export function resolveTurnTarget(params: {
   isImageTurn: boolean;
+  isWebSearchTurn?: boolean;
+  hasActiveConnectors?: boolean;
   responseMode: ResponseMode;
   singleModelId: string;
   arenaModels: readonly string[];
 }): TurnTarget {
-  const { isImageTurn, responseMode, singleModelId, arenaModels } = params;
-  const isArenaTurn = !isImageTurn && responseMode === "arena";
-  const resolvedSingle = isImageTurn ? CLOUDFLARE_FLUX_MODEL_ID : singleModelId;
+  const {
+    isImageTurn,
+    isWebSearchTurn = false,
+    hasActiveConnectors = false,
+    responseMode,
+    singleModelId,
+    arenaModels,
+  } = params;
+  if (isImageTurn) {
+    return {
+      isArenaTurn: false,
+      modelsToRun: [CLOUDFLARE_FLUX_MODEL_ID],
+      singleModelId: CLOUDFLARE_FLUX_MODEL_ID,
+    };
+  }
+  if (isWebSearchTurn) {
+    return {
+      isArenaTurn: false,
+      modelsToRun: [OPENROUTER_FREE_MODEL_ID],
+      singleModelId: OPENROUTER_FREE_MODEL_ID,
+    };
+  }
+  if (hasActiveConnectors) {
+    return {
+      isArenaTurn: false,
+      modelsToRun: [singleModelId],
+      singleModelId,
+    };
+  }
+  const isArenaTurn = responseMode === "arena";
   return {
     isArenaTurn,
-    modelsToRun: isArenaTurn ? [...arenaModels] : [resolvedSingle],
-    singleModelId: isArenaTurn ? undefined : resolvedSingle,
+    modelsToRun: isArenaTurn ? [...arenaModels] : [singleModelId],
+    singleModelId: isArenaTurn ? undefined : singleModelId,
   };
+}
+
+export function createPendingWebSearchState(
+  mode: WebSearchMode = "fast",
+): GeminiWebSearchState {
+  return {
+    status: "preparing",
+    queries: [],
+    sources: [],
+    truncated: false,
+    mode,
+  };
+}
+
+export function resolveActiveConnectorIds(
+  configuredConnectors: readonly McpConnectionPublic[],
+  excludedConnectorIds: readonly string[],
+  explicitEnabledIds: readonly string[] = [],
+): string[] {
+  const excluded = new Set(excludedConnectorIds);
+  const autoIds = configuredConnectors
+    .filter(
+      (conn) =>
+        conn.enabled && conn.status === "connected" && !excluded.has(conn.id),
+    )
+    .map((conn) => conn.id);
+  const combined = new Set([
+    ...autoIds,
+    ...explicitEnabledIds.filter((id) => !excluded.has(id)),
+  ]);
+  return Array.from(combined);
+}
+
+export function cleanSearchQueryText(rawPrompt: string): string {
+  return rawPrompt
+    .replace(/^\s*@Web Search\b\s*/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function buildPendingAssistantMessage(params: {
@@ -107,6 +182,8 @@ export function buildPendingAssistantMessage(params: {
   composerMode: GeminiComposerMode;
   toolId: GeminiToolId | null;
   isImageTurn: boolean;
+  isWebSearchTurn?: boolean;
+  webSearchMode?: WebSearchMode;
   isArenaTurn: boolean;
   singleModelId: string | undefined;
   aspectRatio?: ImageAspectRatio;
@@ -131,6 +208,10 @@ export function buildPendingAssistantMessage(params: {
           sourceAttachmentName: params.sourceAttachmentName,
         })
       : undefined,
+    webSearch:
+      !params.isImageTurn && params.isWebSearchTurn
+        ? createPendingWebSearchState(params.webSearchMode)
+        : undefined,
   };
 }
 
@@ -141,13 +222,21 @@ export function buildPromptWithContext(params: {
   toolUsed: GeminiToolId | null;
 }): string {
   const instructions = params.customInstructions.trim();
+  const includeToolHint =
+    params.toolUsed &&
+    params.toolUsed !== "create-images" &&
+    params.toolUsed !== "web-search";
+  const content =
+    params.toolUsed === "web-search"
+      ? cleanSearchQueryText(params.userContent) || params.userContent
+      : params.userContent;
   return [
     params.activeGem
       ? `[Persona: ${params.activeGem.name}] ${params.activeGem.instruction}`
       : "",
     instructions ? `[User instructions]: ${instructions}` : "",
-    params.toolUsed ? `[Preferred tool focus: ${params.toolUsed}]` : "",
-    params.userContent,
+    includeToolHint ? `[Preferred tool focus: ${params.toolUsed}]` : "",
+    content,
   ]
     .filter(Boolean)
     .join("\n\n");

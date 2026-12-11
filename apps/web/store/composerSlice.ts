@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { ImageAspectRatio } from "@satyaki/types";
+import type { ImageAspectRatio, WebSearchMode } from "@satyaki/types";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
 import type {
   GeminiAttachment,
@@ -13,10 +13,14 @@ export interface ComposerState {
   composerMode: GeminiComposerMode;
   activeTool: GeminiToolId | null;
   draft: string;
+  draftRevision: number;
   attachments: GeminiAttachment[];
   isStreaming: boolean;
   imageAspectRatio: ImageAspectRatio;
   imageSteps: number;
+  webSearchMode: WebSearchMode;
+  enabledConnectorIds: string[];
+  excludedConnectorIds: string[];
   unlinkedEditConversationId: string | null;
 }
 
@@ -25,10 +29,14 @@ const initialState: ComposerState = {
   composerMode: "chat",
   activeTool: null,
   draft: "",
+  draftRevision: 0,
   attachments: [],
   isStreaming: false,
   imageAspectRatio: "1:1",
   imageSteps: 4,
+  webSearchMode: "fast",
+  enabledConnectorIds: [],
+  excludedConnectorIds: [],
   unlinkedEditConversationId: null,
 };
 
@@ -51,6 +59,7 @@ const composerSlice = createSlice({
     },
     setDraft(state, action: PayloadAction<string>) {
       state.draft = action.payload;
+      state.draftRevision += 1;
     },
     addAttachments(state, action: PayloadAction<GeminiAttachment[]>) {
       state.attachments.push(...action.payload);
@@ -72,12 +81,56 @@ const composerSlice = createSlice({
     setImageSteps(state, action: PayloadAction<number>) {
       state.imageSteps = Math.min(8, Math.max(1, Math.trunc(action.payload)));
     },
+    setWebSearchMode(state, action: PayloadAction<WebSearchMode>) {
+      state.webSearchMode = action.payload;
+    },
+    setEnabledConnectorIds(state, action: PayloadAction<string[]>) {
+      state.enabledConnectorIds = Array.from(new Set(action.payload));
+      if (state.enabledConnectorIds.length > 0 && state.activeTool === "web-search") {
+        state.activeTool = null;
+      }
+    },
+    toggleEnabledConnectorId(state, action: PayloadAction<string>) {
+      const id = action.payload;
+      if (state.enabledConnectorIds.includes(id)) {
+        state.enabledConnectorIds = state.enabledConnectorIds.filter(
+          (item) => item !== id,
+        );
+      } else {
+        state.enabledConnectorIds.push(id);
+        if (state.activeTool === "web-search") {
+          state.activeTool = null;
+        }
+      }
+    },
+    enableConnectorId(state, action: PayloadAction<string>) {
+      const id = action.payload;
+      state.excludedConnectorIds = state.excludedConnectorIds.filter(
+        (item) => item !== id,
+      );
+      if (!state.enabledConnectorIds.includes(id)) {
+        state.enabledConnectorIds.push(id);
+      }
+      if (state.activeTool === "web-search") {
+        state.activeTool = null;
+      }
+    },
+    disableConnectorId(state, action: PayloadAction<string>) {
+      const id = action.payload;
+      state.enabledConnectorIds = state.enabledConnectorIds.filter(
+        (item) => item !== id,
+      );
+      if (!state.excludedConnectorIds.includes(id)) {
+        state.excludedConnectorIds.push(id);
+      }
+    },
     setUnlinkedEditConversationId(state, action: PayloadAction<string | null>) {
       state.unlinkedEditConversationId = action.payload;
     },
     resetComposerInput(state) {
       state.activeTool = null;
       state.draft = "";
+      state.draftRevision += 1;
       state.attachments = [];
       state.unlinkedEditConversationId = null;
     },
@@ -88,15 +141,20 @@ export const {
   addAttachments,
   clearAttachments,
   cycleSelectedModel,
+  disableConnectorId,
+  enableConnectorId,
   removeAttachment,
   resetComposerInput,
   setActiveTool,
   setComposerMode,
   setDraft,
+  setEnabledConnectorIds,
   setImageAspectRatio,
   setImageSteps,
   setIsStreaming,
   setUnlinkedEditConversationId,
+  setWebSearchMode,
+  toggleEnabledConnectorId,
 } = composerSlice.actions;
 
 export default composerSlice.reducer;

@@ -9,18 +9,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/dialog";
-import { Switch } from "@repo/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
-import {
-  setCustomInstructions,
-  toggleConnectedApp,
-} from "@/store/conversationsSlice";
+import { setCustomInstructions } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectSettings } from "@/store/selectors";
 import { clearAllHistoryThunk } from "@/store/workspaceThunks";
 import { setSettingsTab } from "@/store/workspaceUiSlice";
 import type { GeminiSettingsTab } from "@/types/gemini";
+import { McpConnectorsPanel } from "./mcpConnectorsPanel";
 
 const KEYBOARD_SHORTCUTS = [
   { keys: "Ctrl / Cmd + K", action: "Search chats" },
@@ -30,6 +27,9 @@ const KEYBOARD_SHORTCUTS = [
   { keys: "Shift + Enter", action: "Insert new line" },
   { keys: "Escape", action: "Close open menus or panels" },
 ] as const;
+
+const TAB_TRIGGER_CLASS =
+  "rounded-full px-3.5 py-1.5 text-xs font-medium text-gemini-text-muted transition-colors duration-150 hover:text-gemini-text data-active:border-transparent data-active:bg-gemini-surface-active data-active:text-gemini-surface-active-fg data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-gemini-surface-active motion-reduce:transition-none";
 
 function SettingsDialogContent({
   activeTab,
@@ -51,9 +51,9 @@ function SettingsDialogContent({
         if (!nextOpen) handleClose();
       }}
     >
-      <DialogContent className="max-w-lg gap-0 overflow-hidden rounded-3xl border border-gemini-border bg-gemini-surface-elevated p-0 shadow-2xl ring-0 sm:max-w-lg">
-        <DialogHeader className="border-b border-gemini-border px-5 py-4">
-          <DialogTitle className="text-lg font-medium text-gemini-text">
+      <DialogContent className="flex max-h-[82vh] max-w-xl flex-col gap-0 overflow-hidden rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-0 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.5)] backdrop-blur-xl ring-1 ring-foreground/4 sm:max-w-xl">
+        <DialogHeader className="px-5 pb-3 pt-4">
+          <DialogTitle className="text-base font-medium text-gemini-text">
             Settings
           </DialogTitle>
         </DialogHeader>
@@ -63,35 +63,27 @@ function SettingsDialogContent({
           onValueChange={(val) =>
             dispatch(setSettingsTab(val as GeminiSettingsTab))
           }
-          className="gap-0"
+          className="flex min-h-0 flex-1 flex-col gap-0"
         >
-          <div className="border-b border-gemini-border px-5 py-2.5">
+          <div className="border-b border-gemini-border/70 px-5 pb-3">
             <TabsList className="h-auto gap-1 bg-transparent p-0">
-              <TabsTrigger
-                value="instructions"
-                className="rounded-full px-3.5 py-1.5 text-xs data-active:border-transparent data-active:bg-gemini-surface-active data-active:text-gemini-surface-active-fg data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-gemini-surface-active"
-              >
+              <TabsTrigger value="instructions" className={TAB_TRIGGER_CLASS}>
                 Saved info
               </TabsTrigger>
-              <TabsTrigger
-                value="apps"
-                className="rounded-full px-3.5 py-1.5 text-xs data-active:border-transparent data-active:bg-gemini-surface-active data-active:text-gemini-surface-active-fg data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-gemini-surface-active"
-              >
+              <TabsTrigger value="apps" className={TAB_TRIGGER_CLASS}>
                 Connected apps
               </TabsTrigger>
-              <TabsTrigger
-                value="shortcuts"
-                className="rounded-full px-3.5 py-1.5 text-xs data-active:border-transparent data-active:bg-gemini-surface-active data-active:text-gemini-surface-active-fg data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-gemini-surface-active"
-              >
+              <TabsTrigger value="shortcuts" className={TAB_TRIGGER_CLASS}>
                 Shortcuts
               </TabsTrigger>
             </TabsList>
           </div>
 
-          <div className="p-5">
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
             <TabsContent value="instructions" className="space-y-4">
               <p className="text-sm text-gemini-text-muted">
-                Share preferences or context you want Gemini to remember across chats.
+                Share preferences or context you want Satyaki to remember across
+                chats.
               </p>
               <Textarea
                 rows={4}
@@ -127,34 +119,15 @@ function SettingsDialogContent({
               </div>
             </TabsContent>
 
-            <TabsContent value="apps" className="space-y-3">
-              {settings.connectedApps.map((app) => (
-                <div
-                  key={app.id}
-                  className="flex items-center justify-between gap-4 rounded-2xl border border-gemini-border bg-gemini-surface/60 p-3.5"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-gemini-text">
-                      {app.name}
-                    </p>
-                    <p className="text-xs text-gemini-text-muted">
-                      {app.description}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={app.enabled}
-                    onCheckedChange={() => dispatch(toggleConnectedApp(app.id))}
-                    aria-label={`Toggle ${app.name}`}
-                  />
-                </div>
-              ))}
+            <TabsContent value="apps">
+              <McpConnectorsPanel />
             </TabsContent>
 
-            <TabsContent value="shortcuts" className="space-y-2.5 text-sm">
+            <TabsContent value="shortcuts" className="space-y-2 text-sm">
               {KEYBOARD_SHORTCUTS.map((row) => (
                 <div
                   key={row.keys}
-                  className="flex items-center justify-between rounded-2xl bg-gemini-surface px-4 py-2.5"
+                  className="flex items-center justify-between rounded-2xl bg-gemini-surface/60 px-4 py-2.5"
                 >
                   <span className="text-gemini-text">{row.action}</span>
                   <kbd className="rounded-lg border border-gemini-border bg-gemini-bg px-2 py-0.5 font-mono text-xs text-gemini-text-muted">

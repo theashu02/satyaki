@@ -168,10 +168,12 @@ export function ImageZeroStateView({
   );
 
   const palettesRef = useRef(palettes);
-  palettesRef.current = palettes;
-
   const onScrollBlendRef = useRef(onScrollBlend);
-  onScrollBlendRef.current = onScrollBlend;
+
+  useEffect(() => {
+    palettesRef.current = palettes;
+    onScrollBlendRef.current = onScrollBlend;
+  }, [palettes, onScrollBlend]);
 
   const handleScrollProgress = useCallback(
     ({ leftIndex, rightIndex, weight }: CarouselScrollProgress) => {

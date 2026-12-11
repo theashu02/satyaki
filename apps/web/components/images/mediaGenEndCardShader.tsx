@@ -37,6 +37,7 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
   const hostRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lastFocusRef = useRef<{ x: number; y: number }>({ x: 50, y: 39.7 });
+  const phaseRef = useRef<EndCardShaderPhase>("off");
 
   const [isMounted, setIsMounted] = useState(false);
   const [phase, setPhase] = useState<EndCardShaderPhase>("off");
@@ -49,6 +50,10 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
 
   const measureFocusOrigin = useCallback(() => {
     const host = hostRef.current;
@@ -95,14 +100,11 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
 
       if (effectiveReducedMotion) {
         setPhase("edge");
-      } else {
-        setPhase((prev) => {
-          if (prev === "edge") return prev;
-          phaseTimer = setTimeout(() => {
-            setPhase("edge");
-          }, 2400);
-          return "intro";
-        });
+      } else if (phaseRef.current !== "edge") {
+        setPhase("intro");
+        phaseTimer = setTimeout(() => {
+          setPhase("edge");
+        }, 2400);
       }
     } else {
       phaseTimer = setTimeout(
@@ -139,6 +141,13 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
     let rafId: number | null = null;
     let widthState = 0;
     let heightState = 0;
+    let isVisible = true;
+
+    const releaseCanvasMemory = () => {
+      renderer.dispose();
+      canvas.width = 0;
+      canvas.height = 0;
+    };
 
     const syncSize = (): boolean => {
       const w = host.offsetWidth;
@@ -191,7 +200,7 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
         destroyed = true;
         resizeObserver.disconnect();
         canvas.removeEventListener("webglcontextlost", handleContextLost);
-        renderer.dispose();
+        releaseCanvasMemory();
       };
     }
 
@@ -204,7 +213,7 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
         if (!destroyed && renderer.isLost()) handleContextLost();
         return;
       }
-      if (document.hidden) {
+      if (document.hidden || !isVisible) {
         rafId = null;
         return;
       }
@@ -233,9 +242,9 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
       rafId = requestAnimationFrame(tick);
     };
 
-    const handleVisibilityChange = () => {
+    const syncPlayback = () => {
       if (destroyed) return;
-      if (document.hidden) {
+      if (document.hidden || !isVisible) {
         if (rafId !== null) {
           cancelAnimationFrame(rafId);
           rafId = null;
@@ -246,20 +255,33 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
       }
     };
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    if (!document.hidden) {
-      rafId = requestAnimationFrame(tick);
-    }
+    const intersectionObserver =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              const entry = entries[0];
+              if (!entry) return;
+              isVisible = entry.isIntersecting;
+              syncPlayback();
+            },
+            { threshold: 0.01 },
+          )
+        : null;
+    intersectionObserver?.observe(host);
+
+    document.addEventListener("visibilitychange", syncPlayback);
+    syncPlayback();
 
     return () => {
       destroyed = true;
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
       }
+      intersectionObserver?.disconnect();
       resizeObserver.disconnect();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("visibilitychange", syncPlayback);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
-      renderer.dispose();
+      releaseCanvasMemory();
     };
   }, [
     shouldRenderCanvas,

@@ -8,6 +8,8 @@ import { Button } from "@repo/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
+import { resolveActiveConnectorIds } from "@/hooks/compareStreamHelpers";
+import { useConnectorsListQuery } from "@/hooks/queries/connectors";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
@@ -39,11 +41,26 @@ export function ArenaControlsPopover() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
+  const enabledConnectorIds = useAppSelector(
+    (state) => state.composer.enabledConnectorIds,
+  );
+  const excludedConnectorIds = useAppSelector(
+    (state) => state.composer.excludedConnectorIds,
+  );
   const isImageMode = useAppSelector(selectIsImageMode);
   const isStreaming = useAppSelector(selectIsAnyStreaming);
+  const { data: connectors = [] } = useConnectorsListQuery();
   const [open, setOpen] = useState(false);
 
-  const isSingle = isImageMode || responseMode === "single";
+  const hasActiveConnectors =
+    !isImageMode &&
+    resolveActiveConnectorIds(
+      connectors,
+      excludedConnectorIds,
+      enabledConnectorIds,
+    ).length > 0;
+  const isSingle =
+    isImageMode || hasActiveConnectors || responseMode === "single";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -54,10 +71,10 @@ export function ArenaControlsPopover() {
             variant="ghost"
             aria-label="Chat mode and model configuration"
             className={cn(
-              "h-9 max-w-48 gap-1.5 rounded-full border px-3 text-xs font-medium",
+              "h-9 max-w-44 gap-1.5 rounded-full px-3 text-xs font-medium",
               !isSingle && blindMode
-                ? "border-gemini-accent/40 bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-                : "border-gemini-border/80 bg-gemini-surface text-gemini-text hover:bg-gemini-surface-hover",
+                ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
+                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
             )}
           >
             <SlidersHorizontal className="size-3.5 shrink-0" />
@@ -81,7 +98,7 @@ export function ArenaControlsPopover() {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-80 rounded-3xl border border-gemini-border bg-gemini-surface-elevated p-4 shadow-2xl ring-0"
+        className="no-scrollbar max-h-[80vh] w-80 overflow-y-auto rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-4 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/[0.04]"
       >
         {open ? (
           <ArenaControlsBody

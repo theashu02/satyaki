@@ -47,10 +47,12 @@ export function useCarouselMomentum({
   const suppressClickRef = useRef(false);
 
   const onScrollProgressRef = useRef(onScrollProgress);
-  onScrollProgressRef.current = onScrollProgress;
-
   const onCenteredIndexChangeRef = useRef(onCenteredIndexChange);
-  onCenteredIndexChangeRef.current = onCenteredIndexChange;
+
+  useEffect(() => {
+    onScrollProgressRef.current = onScrollProgress;
+    onCenteredIndexChangeRef.current = onCenteredIndexChange;
+  }, [onScrollProgress, onCenteredIndexChange]);
 
   const measureStepWidth = useCallback((): number => {
     const content = contentRef.current;

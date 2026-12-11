@@ -1,4 +1,4 @@
-export { streamText } from "ai";
+export { stepCountIs, streamText, type ToolSet } from "ai";
 export type {
   CompareEvent,
   CompareRequest,
@@ -9,6 +9,10 @@ export type {
   JudgeVerdict,
   ModelUsage,
   SseEvent,
+  WebSearchMode,
+  WebSearchResultData,
+  WebSearchSource,
+  WebSearchStatus,
 } from "@satyaki/types";
 export {
   generateImageWithCloudflare,
@@ -23,3 +27,4 @@ export {
 export * from "./prompts.js";
 export * from "./registry.js";
 export * from "./schemas.js";
+export * from "./web-search.js";

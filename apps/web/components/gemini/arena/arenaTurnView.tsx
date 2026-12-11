@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { Trophy } from "lucide-react";
 import { Skeleton } from "@repo/ui/skeleton";
@@ -38,11 +38,38 @@ interface ArenaTurnViewProps {
   onOpenCodeInCanvas?: (code: string, language: string) => void;
 }
 
+const DESKTOP_MEDIA_QUERY = "(min-width: 768px)";
+
+function subscribeDesktopMedia(onStoreChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return () => {};
+  }
+  const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  mql.addEventListener("change", onStoreChange);
+  return () => mql.removeEventListener("change", onStoreChange);
+}
+
+function getDesktopMediaSnapshot(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    return true;
+  }
+  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
+function getDesktopMediaServerSnapshot(): boolean {
+  return true;
+}
+
 export function ArenaTurnView({
   messageId,
   snapshot,
   onOpenCodeInCanvas,
 }: ArenaTurnViewProps) {
+  const isDesktopViewport = useSyncExternalStore(
+    subscribeDesktopMedia,
+    getDesktopMediaSnapshot,
+    getDesktopMediaServerSnapshot,
+  );
   const isLive = useAppSelector(
     (state) => state.arenaStream.activeMessageId === messageId,
   );
@@ -166,10 +193,10 @@ export function ArenaTurnView({
 
       {lens === "stage" && (
         <>
-          {/* Mobile interactive focus dock + swipe reader (< md) */}
-          {!mobileStackMode && activeMobileSlot && (
+          {/* Mobile interactive focus dock + swipe reader (< md only, prevents duplicate ArenaModelCard mounts) */}
+          {!isDesktopViewport && !mobileStackMode && activeMobileSlot ? (
             <div
-              className="space-y-2.5 md:hidden"
+              className="space-y-2.5"
               onTouchStart={handleStageSwipeStart}
               onTouchEnd={handleStageSwipeEnd}
             >
@@ -231,70 +258,70 @@ export function ArenaTurnView({
                 onOpenCodeInCanvas={onOpenCodeInCanvas}
               />
             </div>
-          )}
-
-          {/* Stacked mobile view OR Adaptive Desktop/Tablet Stage */}
-          <div className={cn(!mobileStackMode && "hidden md:block")}>
-            {winnerSlot ? (
-              <div className="space-y-3.5">
-                <ArenaModelCard
-                  key={winnerSlot.modelId}
-                  modelId={winnerSlot.modelId}
-                  slotIndex={winnerSlot.slotIndex}
-                  blindLabel={winnerSlot.blindLabel}
-                  isLive={isLive}
-                  snapshotStream={snapshot?.byModel[winnerSlot.modelId]}
-                  snapshotBlindMode={effectiveBlindMode}
-                  snapshotJudgeStatus={effectiveJudge.status}
-                  snapshotRanking={winnerSlot.ranking}
-                  variant="crown"
-                  isFocused={resolvedFocusedModelId === winnerSlot.modelId}
-                  judgeSummary={effectiveJudge.verdict?.summary}
-                  onOpenCodeInCanvas={onOpenCodeInCanvas}
-                />
-
-                {runnerUpSlots.length > 0 && (
-                  <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-                    {runnerUpSlots.map((slot) => (
-                      <ArenaModelCard
-                        key={slot.modelId}
-                        modelId={slot.modelId}
-                        slotIndex={slot.slotIndex}
-                        blindLabel={slot.blindLabel}
-                        isLive={isLive}
-                        snapshotStream={snapshot?.byModel[slot.modelId]}
-                        snapshotBlindMode={effectiveBlindMode}
-                        snapshotJudgeStatus={effectiveJudge.status}
-                        snapshotRanking={slot.ranking}
-                        variant="grid"
-                        isFocused={resolvedFocusedModelId === slot.modelId}
-                        onOpenCodeInCanvas={onOpenCodeInCanvas}
-                      />
-                    ))}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
-                {slots.map((slot) => (
+          ) : (
+            /* Stacked mobile view OR Adaptive Desktop/Tablet Stage */
+            <div>
+              {winnerSlot ? (
+                <div className="space-y-3.5">
                   <ArenaModelCard
-                    key={slot.modelId}
-                    modelId={slot.modelId}
-                    slotIndex={slot.slotIndex}
-                    blindLabel={slot.blindLabel}
+                    key={winnerSlot.modelId}
+                    modelId={winnerSlot.modelId}
+                    slotIndex={winnerSlot.slotIndex}
+                    blindLabel={winnerSlot.blindLabel}
                     isLive={isLive}
-                    snapshotStream={snapshot?.byModel[slot.modelId]}
+                    snapshotStream={snapshot?.byModel[winnerSlot.modelId]}
                     snapshotBlindMode={effectiveBlindMode}
                     snapshotJudgeStatus={effectiveJudge.status}
-                    snapshotRanking={slot.ranking}
-                    variant="grid"
-                    isFocused={resolvedFocusedModelId === slot.modelId}
+                    snapshotRanking={winnerSlot.ranking}
+                    variant="crown"
+                    isFocused={resolvedFocusedModelId === winnerSlot.modelId}
+                    judgeSummary={effectiveJudge.verdict?.summary}
                     onOpenCodeInCanvas={onOpenCodeInCanvas}
                   />
-                ))}
-              </div>
-            )}
-          </div>
+
+                  {runnerUpSlots.length > 0 && (
+                    <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                      {runnerUpSlots.map((slot) => (
+                        <ArenaModelCard
+                          key={slot.modelId}
+                          modelId={slot.modelId}
+                          slotIndex={slot.slotIndex}
+                          blindLabel={slot.blindLabel}
+                          isLive={isLive}
+                          snapshotStream={snapshot?.byModel[slot.modelId]}
+                          snapshotBlindMode={effectiveBlindMode}
+                          snapshotJudgeStatus={effectiveJudge.status}
+                          snapshotRanking={slot.ranking}
+                          variant="grid"
+                          isFocused={resolvedFocusedModelId === slot.modelId}
+                          onOpenCodeInCanvas={onOpenCodeInCanvas}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+                  {slots.map((slot) => (
+                    <ArenaModelCard
+                      key={slot.modelId}
+                      modelId={slot.modelId}
+                      slotIndex={slot.slotIndex}
+                      blindLabel={slot.blindLabel}
+                      isLive={isLive}
+                      snapshotStream={snapshot?.byModel[slot.modelId]}
+                      snapshotBlindMode={effectiveBlindMode}
+                      snapshotJudgeStatus={effectiveJudge.status}
+                      snapshotRanking={slot.ranking}
+                      variant="grid"
+                      isFocused={resolvedFocusedModelId === slot.modelId}
+                      onOpenCodeInCanvas={onOpenCodeInCanvas}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
 

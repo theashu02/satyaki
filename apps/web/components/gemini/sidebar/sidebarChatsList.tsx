@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
   ChevronDown,
   ChevronRight,
@@ -9,7 +10,7 @@ import {
   MoreVertical,
   Pin,
 } from "lucide-react";
-import { Button } from "@repo/ui/button";
+import { Button, buttonVariants } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
+import { decodeRouteParam, getConversationPath } from "@/lib/routes";
 import { renameConversation } from "@/store/conversationsSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
@@ -68,21 +70,24 @@ const SidebarChatRow = memo(function SidebarChatRow({
       ) : (
         <div
           className={cn(
-            "flex h-9 items-center justify-between rounded-full pr-1 transition-colors",
+            "flex h-8.5 items-center justify-between rounded-full pr-1 transition-colors",
             isActive
-              ? "bg-gemini-surface-active text-gemini-surface-active-fg"
+              ? "bg-gemini-bg/80 text-gemini-text dark:bg-gemini-bg/90"
               : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
           )}
         >
-          <Button
-            type="button"
-            variant="ghost"
+          <Link
+            href={getConversationPath(conv.id)}
             onClick={() => onSelect(conv.id)}
-            className="h-9 min-w-0 flex-1 justify-start gap-2 rounded-full pl-3.5 pr-1 text-left text-[13px] font-normal hover:bg-transparent hover:text-inherit"
+            aria-current={isActive ? "page" : undefined}
+            className={cn(
+              buttonVariants({ variant: "ghost" }),
+              "h-8.5 min-w-0 flex-1 justify-start gap-2 rounded-full pl-3 pr-1 text-left text-[13px] font-normal hover:bg-transparent hover:text-inherit",
+            )}
           >
             {conv.pinned ? <Pin className="size-3 shrink-0 opacity-75" /> : null}
             <span className="truncate">{conv.title}</span>
-          </Button>
+          </Link>
 
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -96,7 +101,7 @@ const SidebarChatRow = memo(function SidebarChatRow({
                     "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
                     isActive
                       ? "opacity-100"
-                      : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
+                      : "opacity-80 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
                   )}
                 >
                   <MoreVertical className="size-3.5" />
@@ -117,12 +122,14 @@ const SidebarChatRow = memo(function SidebarChatRow({
 
 export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
-  const router = useRouter();
-  const activeConversationId = useAppSelector(
-    (state) => state.workspaceUi.activeConversationId,
-  );
-  const activeView = useAppSelector((state) => state.workspaceUi.activeView);
+  const params = useParams<{ conversationId?: string | string[] }>();
+  const rawConversationId = Array.isArray(params?.conversationId)
+    ? params.conversationId[0]
+    : params?.conversationId;
+  const activeRouteConversationId = rawConversationId
+    ? decodeRouteParam(rawConversationId)
+    : null;
+
   const [chatsExpanded, setChatsExpanded] = useState(true);
   const [chatFilter, setChatFilter] = useState<ChatFilterMode>("all");
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
@@ -135,18 +142,14 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
 
   const handleSelectConversation = useCallback(
     (id: string) => {
-      const targetPath = `/app/${encodeURIComponent(id)}`;
-      if (activeConversationId !== id || pathname !== targetPath) {
+      if (activeRouteConversationId !== id) {
         dispatch(selectConversationThunk(id));
-        if (pathname !== targetPath) {
-          router.push(targetPath);
-        }
       }
       if (isMobile) {
         dispatch(setMobileSidebarOpen(false));
       }
     },
-    [activeConversationId, dispatch, isMobile, pathname, router],
+    [activeRouteConversationId, dispatch, isMobile],
   );
 
   const handleCommitRename = useCallback(
@@ -232,9 +235,7 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
               <SidebarChatRow
                 key={conv.id}
                 conv={conv}
-                isActive={
-                  activeView === "chat" && activeConversationId === conv.id
-                }
+                isActive={activeRouteConversationId === conv.id}
                 isEditing={editingChatId === conv.id}
                 onSelect={handleSelectConversation}
                 onStartRename={setEditingChatId}

@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +14,7 @@ import {
 import { Badge } from "@repo/ui/badge";
 import { buttonVariants } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
+import { APP_ROUTES, getConversationPath } from "@/lib/routes";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectLibraryAssets,
@@ -25,24 +25,14 @@ import {
   selectConversationThunk,
   startNewChatThunk,
 } from "@/store/workspaceThunks";
-import type { GeminiViewMode } from "@/types/gemini";
+import type { LibrarySectionMode } from "@/types/gemini";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
-
-type LibraryMode = Extract<
-  GeminiViewMode,
-  "library" | "images" | "scheduled" | "students" | "notebooks"
->;
 
 const VIEW_METADATA = {
   library: {
     title: "Library",
     subtitle: "Canvas documents, code prototypes, and generated visuals",
     Icon: LayoutGrid,
-  },
-  images: {
-    title: "Images",
-    subtitle: "Visual concepts and artwork generated with Imagen",
-    Icon: ImagePlus,
   },
   scheduled: {
     title: "Scheduled",
@@ -73,25 +63,12 @@ const NOTEBOOK_STARTERS = [
   "Organize research sources for edge caching strategies",
 ] as const;
 
-export function LibraryView({ mode }: { mode: LibraryMode }) {
+export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const { sendPrompt } = useCompareStreamActions();
   const allItems = useAppSelector(selectLibraryAssets);
   const scheduledConvs = useAppSelector(selectScheduledConversations);
-
-  const openConversation = (conversationId: string) => {
-    dispatch(selectConversationThunk(conversationId));
-    router.push(`/app/${encodeURIComponent(conversationId)}`);
-  };
-
-  const filteredItems = useMemo(
-    () =>
-      mode === "images"
-        ? allItems.filter((item) => Boolean(item.visualTitle))
-        : allItems,
-    [allItems, mode],
-  );
 
   const { title, subtitle, Icon: HeaderIcon } = VIEW_METADATA[mode];
 
@@ -110,7 +87,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
           </div>
 
           <Link
-            href="/image"
+            href={APP_ROUTES.image}
             className={cn(
               buttonVariants({ variant: "secondary", size: "sm" }),
               "h-9 gap-2 rounded-full px-4 text-xs font-medium",
@@ -132,10 +109,10 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {scheduledConvs.map((conv) => (
-                <button
+                <Link
                   key={conv.id}
-                  type="button"
-                  onClick={() => openConversation(conv.id)}
+                  href={getConversationPath(conv.id)}
+                  onClick={() => dispatch(selectConversationThunk(conv.id))}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   <div>
@@ -150,7 +127,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                   <span className="mt-4 text-xs font-medium text-gemini-accent">
                     View task details →
                   </span>
-                </button>
+                </Link>
               ))}
             </div>
           )
@@ -177,7 +154,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
               ),
             )}
           </div>
-        ) : filteredItems.length === 0 ? (
+        ) : allItems.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-gemini-border p-10 text-center">
             <p className="text-sm text-gemini-text-muted">
               Create something using Canvas or Create images to see it collected
@@ -186,7 +163,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredItems.map((item, idx) =>
+            {allItems.map((item, idx) =>
               item.artifact ? (
                 <button
                   key={`${item.artifact.id}-${idx}`}
@@ -198,9 +175,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                         item.artifact!,
                       ),
                     );
-                    router.push(
-                      `/app/${encodeURIComponent(item.conversationId)}`,
-                    );
+                    router.push(getConversationPath(item.conversationId));
                   }}
                   className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
@@ -228,10 +203,12 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                   </span>
                 </button>
               ) : (
-                <button
+                <Link
                   key={`visual-${idx}`}
-                  type="button"
-                  onClick={() => openConversation(item.conversationId)}
+                  href={getConversationPath(item.conversationId)}
+                  onClick={() =>
+                    dispatch(selectConversationThunk(item.conversationId))
+                  }
                   className="overflow-hidden rounded-3xl border border-gemini-border bg-gemini-surface/70 text-left transition-colors hover:bg-gemini-surface-hover"
                 >
                   {item.imageUrl ? (
@@ -253,7 +230,7 @@ export function LibraryView({ mode }: { mode: LibraryMode }) {
                       {item.visualPrompt}
                     </p>
                   </div>
-                </button>
+                </Link>
               ),
             )}
           </div>

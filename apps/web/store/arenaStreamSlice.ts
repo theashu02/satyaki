@@ -1,5 +1,11 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { JudgeVerdict } from "@satyaki/types";
+import type {
+  JudgeVerdict,
+  McpToolCallEvent,
+  WebSearchMode,
+  WebSearchResultData,
+} from "@satyaki/types";
+import type { GeminiWebSearchState } from "@/types/gemini";
 
 export type ModelStreamStatus = "idle" | "streaming" | "done" | "error";
 export type JudgeStatus = "idle" | "evaluating" | "done" | "error";
@@ -18,6 +24,10 @@ export interface ModelStream {
   error?: string;
 }
 
+export interface ArenaToolCallEntry extends McpToolCallEvent {
+  modelId: string;
+}
+
 export interface ArenaStreamState {
   isStreaming: boolean;
   activePrompt: string | null;
@@ -25,6 +35,8 @@ export interface ArenaStreamState {
   activeMessageId: string | null;
   models: string[];
   byModel: Record<string, ModelStream>;
+  webSearch: GeminiWebSearchState | null;
+  mcpToolCalls: ArenaToolCallEntry[];
   judge: {
     status: JudgeStatus;
     verdict: JudgeVerdict | null;
@@ -39,6 +51,8 @@ const initialState: ArenaStreamState = {
   activeMessageId: null,
   models: [],
   byModel: {},
+  webSearch: null,
+  mcpToolCalls: [],
   judge: {
     status: "idle",
     verdict: null,
@@ -57,6 +71,7 @@ const arenaStreamSlice = createSlice({
         models: readonly string[];
         conversationId?: string | null;
         messageId?: string | null;
+        webSearch?: GeminiWebSearchState | null;
       }>,
     ) {
       state.isStreaming = true;
@@ -64,6 +79,8 @@ const arenaStreamSlice = createSlice({
       state.activeConversationId = action.payload.conversationId ?? null;
       state.activeMessageId = action.payload.messageId ?? null;
       state.models = [...action.payload.models];
+      state.webSearch = action.payload.webSearch ?? null;
+      state.mcpToolCalls = [];
       state.byModel = Object.fromEntries(
         action.payload.models.map((modelId) => [
           modelId,
@@ -82,6 +99,68 @@ const arenaStreamSlice = createSlice({
         verdict: null,
         error: undefined,
       };
+    },
+    setWebSearchStatus(
+      state,
+      action: PayloadAction<{
+        status: GeminiWebSearchState["status"];
+        queries?: string[];
+        provider?: string;
+        mode?: WebSearchMode;
+        error?: string;
+      }>,
+    ) {
+      const current = state.webSearch ?? {
+        status: action.payload.status,
+        queries: [],
+        sources: [],
+        truncated: false,
+      };
+      state.webSearch = {
+        ...current,
+        status: action.payload.status,
+        queries: action.payload.queries ?? current.queries,
+        ...(action.payload.provider !== undefined
+          ? { provider: action.payload.provider }
+          : {}),
+        ...(action.payload.mode !== undefined
+          ? { mode: action.payload.mode }
+          : {}),
+        ...(action.payload.error !== undefined
+          ? { error: action.payload.error }
+          : {}),
+      };
+    },
+    setWebSearchResults(state, action: PayloadAction<WebSearchResultData>) {
+      const hasResults =
+        action.payload.sources.length > 0 || Boolean(action.payload.answer?.trim());
+      state.webSearch = {
+        status: hasResults ? "done" : "empty",
+        queries: action.payload.queries,
+        sources: action.payload.sources,
+        truncated: action.payload.truncated,
+        ...(action.payload.answer !== undefined
+          ? { answer: action.payload.answer }
+          : {}),
+        ...(action.payload.provider !== undefined
+          ? { provider: action.payload.provider }
+          : {}),
+        ...(action.payload.mode !== undefined
+          ? { mode: action.payload.mode }
+          : {}),
+      };
+    },
+    upsertMcpToolCall(state, action: PayloadAction<ArenaToolCallEntry>) {
+      const idx = state.mcpToolCalls.findIndex(
+        (item) =>
+          item.modelId === action.payload.modelId &&
+          item.callId === action.payload.callId,
+      );
+      if (idx >= 0) {
+        state.mcpToolCalls[idx] = action.payload;
+      } else {
+        state.mcpToolCalls.push(action.payload);
+      }
     },
     flushDeltas(state, action: PayloadAction<Record<string, string>>) {
       for (const [modelId, delta] of Object.entries(action.payload)) {
@@ -148,6 +227,19 @@ const arenaStreamSlice = createSlice({
     },
     finishStream(state) {
       state.isStreaming = false;
+      if (
+        state.webSearch &&
+        (state.webSearch.status === "preparing" ||
+          state.webSearch.status === "searching")
+      ) {
+        state.webSearch.status = "cancelled";
+      }
+      for (const toolCall of state.mcpToolCalls) {
+        if (toolCall.status === "calling") {
+          toolCall.status = "error";
+          toolCall.error = "Cancelled before completion.";
+        }
+      }
       for (const model of Object.values(state.byModel)) {
         if (model.status === "streaming") {
           model.status = model.text.length > 0 ? "done" : "idle";
@@ -170,7 +262,10 @@ export const {
   setModelDone,
   setModelError,
   setModelFirstToken,
+  setWebSearchResults,
+  setWebSearchStatus,
   startStream,
+  upsertMcpToolCall,
 } = arenaStreamSlice.actions;
 
 export const selectModelStream =

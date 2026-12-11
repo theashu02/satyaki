@@ -53,6 +53,24 @@ export function serializeConversationsForStorage(
                 error: "Generation interrupted before completion.",
               }
             : msg.generatedImage,
+        webSearch:
+          msg.webSearch &&
+          (msg.webSearch.status === "preparing" ||
+            msg.webSearch.status === "searching")
+            ? {
+                ...msg.webSearch,
+                status: "cancelled",
+              }
+            : msg.webSearch,
+        mcpToolCalls: msg.mcpToolCalls?.map((call) =>
+          call.status === "calling"
+            ? {
+                ...call,
+                status: "error",
+                error: "Tool call interrupted before completion.",
+              }
+            : call,
+        ),
         attachments: msg.attachments?.map((att) => ({
           id: att.id,
           name: att.name,

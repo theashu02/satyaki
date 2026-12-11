@@ -832,6 +832,8 @@ export const LumaVeilLoader = memo(function LumaVeilLoader({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       reducedMotionQuery.removeEventListener("change", handleMotionChange);
       webgl?.dispose();
+      canvas.width = 0;
+      canvas.height = 0;
     };
   }, []);
 

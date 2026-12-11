@@ -26,6 +26,7 @@ import {
   addGem,
   clearAllConversations,
   deleteConversation,
+  pruneTemporaryConversations,
   stopAllStreamingMessages,
   syncCanvasArtifactContent,
 } from "./conversationsSlice";
@@ -37,7 +38,6 @@ import {
   setActiveCanvas,
   setActiveConversationId,
   setActiveGemId,
-  setActiveView,
   setCanvasOpen,
   setIsTemporaryMode,
   updateActiveCanvasDraft,
@@ -49,6 +49,40 @@ type AppThunk<ReturnType = void> = ThunkAction<
   WorkspaceRuntime,
   UnknownAction
 >;
+
+function getConversationMessages(
+  state: RootState,
+  messageIds: readonly string[],
+): GeminiMessage[] {
+  const messages: GeminiMessage[] = [];
+  for (const msgId of messageIds) {
+    const msg = state.conversations.messagesById[msgId];
+    if (msg) messages.push(msg);
+  }
+  return messages;
+}
+
+function cleanupInactiveTemporaryConversations(
+  dispatch: (action: UnknownAction) => void,
+  getState: () => RootState,
+  runtime: WorkspaceRuntime,
+  keepConversationId?: string | null,
+): void {
+  const state = getState();
+  let hasStaleTemp = false;
+  for (const id of state.conversations.order) {
+    const conv = state.conversations.byId[id];
+    if (conv?.isTemporary && conv.id !== keepConversationId) {
+      hasStaleTemp = true;
+      runtime.revokeMessageAttachmentUrls(
+        getConversationMessages(state, conv.messageIds),
+      );
+    }
+  }
+  if (hasStaleTemp) {
+    dispatch(pruneTemporaryConversations(keepConversationId));
+  }
+}
 
 export const stopStreamingThunk =
   (): AppThunk => (dispatch, _getState, runtime) => {
@@ -70,66 +104,77 @@ export const startNewChatThunk =
     for (const attachment of getState().composer.attachments) {
       runtime.revokeObjectUrl(attachment.previewUrl);
     }
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
     dispatch(resetComposerInput());
   };
 
 export const toggleTemporaryModeThunk =
-  (): AppThunk => (dispatch, getState) => {
+  (): AppThunk => (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
     dispatch(resetStream());
     const nextTemporary = !getState().workspaceUi.isTemporaryMode;
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
     dispatch(setIsTemporaryMode(nextTemporary));
   };
 
 export const selectConversationThunk =
   (id: string): AppThunk =>
-  (dispatch, getState) => {
+  (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
     dispatch(resetStream());
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, id);
     dispatch(setActiveConversationId(id));
-    dispatch(setActiveView("chat"));
     dispatch(setIsTemporaryMode(false));
 
-    const target = getState().conversations.items.find(
-      (conv) => conv.id === id,
-    );
-    const lastMsg = target?.messages[target.messages.length - 1];
+    const stateAfter = getState();
+    const target = stateAfter.conversations.byId[id];
+    const targetMessages = target
+      ? getConversationMessages(stateAfter, target.messageIds)
+      : [];
+    const lastMsg = targetMessages[targetMessages.length - 1];
     const isImageThread = isImageMessageOrThread(lastMsg);
     if (isImageThread) {
       dispatch(setResponseMode("single"));
       dispatch(setActiveTool("create-images"));
-    } else if (getState().composer.activeTool === "create-images") {
+    } else if (stateAfter.composer.activeTool === "create-images") {
       dispatch(setActiveTool(null));
     }
 
     dispatch(setUnlinkedEditConversationId(null));
-    const lastArtifact = [...(target?.messages ?? [])]
-      .reverse()
-      .find((msg) => msg.canvasArtifact)?.canvasArtifact;
-    dispatch(setActiveCanvas(lastArtifact ?? null));
+    let lastArtifact: GeminiCanvasArtifact | null = null;
+    for (let i = targetMessages.length - 1; i >= 0; i -= 1) {
+      const candidate = targetMessages[i]?.canvasArtifact;
+      if (candidate) {
+        lastArtifact = candidate;
+        break;
+      }
+    }
+    dispatch(setActiveCanvas(lastArtifact));
     dispatch(setCanvasOpen(false));
   };
 
-export const enterCreateImageModeThunk = (): AppThunk => (dispatch) => {
-  dispatch(stopStreamingThunk());
-  dispatch(resetStream());
-  dispatch(resetForNewChat());
-  dispatch(setIsTemporaryMode(false));
-  dispatch(setResponseMode("single"));
-  dispatch(setActiveTool("create-images"));
-  dispatch(setUnlinkedEditConversationId(null));
-};
+export const enterCreateImageModeThunk =
+  (): AppThunk => (dispatch, getState, runtime) => {
+    dispatch(stopStreamingThunk());
+    dispatch(resetStream());
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
+    dispatch(resetForNewChat());
+    dispatch(setIsTemporaryMode(false));
+    dispatch(setResponseMode("single"));
+    dispatch(setActiveTool("create-images"));
+    dispatch(setUnlinkedEditConversationId(null));
+  };
 
 export const selectGemThunk =
   (gemId: string): AppThunk =>
-  (dispatch) => {
+  (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
     dispatch(resetStream());
+    cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(setActiveConversationId(null));
     dispatch(setActiveGemId(gemId));
-    dispatch(setActiveView("chat"));
     dispatch(setIsTemporaryMode(false));
     dispatch(setCanvasOpen(false));
   };
@@ -177,9 +222,11 @@ export const deleteConversationThunk =
   (id: string): AppThunk =>
   (dispatch, getState, runtime) => {
     const state = getState();
-    const target = state.conversations.items.find((conv) => conv.id === id);
+    const target = state.conversations.byId[id];
     if (target) {
-      runtime.revokeMessageAttachmentUrls(target.messages);
+      runtime.revokeMessageAttachmentUrls(
+        getConversationMessages(state, target.messageIds),
+      );
     }
 
     if (state.workspaceUi.activeConversationId === id) {
@@ -245,7 +292,6 @@ export const updateActiveCanvasContentThunk =
 export const editImagePromptThunk =
   (prompt: string): AppThunk =>
   (dispatch) => {
-    dispatch(setActiveView("chat"));
     dispatch(setResponseMode("single"));
     dispatch(setActiveTool("create-images"));
     dispatch(setUnlinkedEditConversationId(null));
@@ -258,7 +304,6 @@ export const clearAllHistoryThunk =
     dispatch(resetStream());
     runtime.revokeAllObjectUrls();
     dispatch(clearAllConversations());
-    dispatch(setActiveConversationId(null));
-    dispatch(setActiveCanvas(null));
-    dispatch(setCanvasOpen(false));
+    dispatch(resetForNewChat());
+    dispatch(resetComposerInput());
   };

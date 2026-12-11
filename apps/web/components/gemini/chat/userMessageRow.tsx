@@ -7,7 +7,7 @@ import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
-import { useAppSelector } from "@/store/hooks";
+import { useAppSelector, useAppStore } from "@/store/hooks";
 import { selectIsAnyStreaming, selectMessageById } from "@/store/selectors";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
@@ -17,8 +17,8 @@ export const UserMessageRow = memo(function UserMessageRow({
 }: {
   messageId: string;
 }) {
+  const store = useAppStore();
   const { editUserMessage } = useCompareStreamActions();
-  const isStreaming = useAppSelector(selectIsAnyStreaming);
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
@@ -105,40 +105,39 @@ export const UserMessageRow = memo(function UserMessageRow({
         </div>
       ) : null}
 
-      <div className="flex items-start justify-end gap-1.5">
-        <div className="mt-1 flex items-center gap-0.5 opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
-          <TooltipIconButton
-            tooltip={copied ? "Copied" : "Copy prompt"}
-            size="icon-xs"
-            onClick={() => void copyText(message.content)}
-            aria-label="Copy prompt"
-            className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
-          >
-            {copied ? (
-              <Check className="size-3.5 text-gemini-success" />
-            ) : (
-              <Copy className="size-3.5" />
-            )}
-          </TooltipIconButton>
+      <div className="max-w-[86vw] rounded-[28px] bg-gemini-user-bubble px-5 py-3 text-[15.5px] leading-[1.55] text-gemini-text sm:max-w-115 sm:text-[16px]">
+        <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
+      </div>
 
-          <TooltipIconButton
-            tooltip="Edit prompt"
-            size="icon-xs"
-            disabled={isStreaming}
-            onClick={() => {
-              setDraft(message.content);
-              setEditing(true);
-            }}
-            aria-label="Edit prompt"
-            className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
-          >
-            <Pencil className="size-3.5" />
-          </TooltipIconButton>
-        </div>
+      {/* Gemini-aligned right action row tucked neatly beneath the prompt bubble */}
+      <div className="flex items-center gap-0.5 pr-1 opacity-65 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+        <TooltipIconButton
+          tooltip={copied ? "Copied" : "Copy prompt"}
+          size="icon-xs"
+          onClick={() => void copyText(message.content)}
+          aria-label="Copy prompt"
+          className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
+        >
+          {copied ? (
+            <Check className="size-3.5 text-gemini-success" />
+          ) : (
+            <Copy className="size-3.5" />
+          )}
+        </TooltipIconButton>
 
-        <div className="max-w-[86vw] rounded-[24px] rounded-tr-[6px] bg-gemini-user-bubble px-4.5 py-2.5 text-[15px] leading-[1.55] text-gemini-text sm:max-w-135 sm:text-[15.5px]">
-          <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
-        </div>
+        <TooltipIconButton
+          tooltip="Edit prompt"
+          size="icon-xs"
+          onClick={() => {
+            if (selectIsAnyStreaming(store.getState())) return;
+            setDraft(message.content);
+            setEditing(true);
+          }}
+          aria-label="Edit prompt"
+          className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
+        >
+          <Pencil className="size-3.5" />
+        </TooltipIconButton>
       </div>
     </div>
   );

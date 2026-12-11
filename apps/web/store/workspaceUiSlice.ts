@@ -1,19 +1,19 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { McpProviderId } from "@satyaki/types";
 import type {
   GeminiCanvasArtifact,
   GeminiSettingsTab,
-  GeminiViewMode,
 } from "@/types/gemini";
 
 export interface WorkspaceUiState {
   activeConversationId: string | null;
-  activeView: GeminiViewMode;
   activeGemId: string | null;
   isTemporaryMode: boolean;
   isDesktopSidebarExpanded: boolean;
   isMobileSidebarOpen: boolean;
   isSearchOpen: boolean;
   settingsTab: GeminiSettingsTab | null;
+  pendingConnectorProviderId: McpProviderId | null;
   activeCanvas: GeminiCanvasArtifact | null;
   isCanvasOpen: boolean;
   dismissedSuggestionIds: string[];
@@ -21,13 +21,13 @@ export interface WorkspaceUiState {
 
 const initialState: WorkspaceUiState = {
   activeConversationId: null,
-  activeView: "chat",
   activeGemId: null,
   isTemporaryMode: false,
   isDesktopSidebarExpanded: false,
   isMobileSidebarOpen: false,
   isSearchOpen: false,
   settingsTab: null,
+  pendingConnectorProviderId: null,
   activeCanvas: null,
   isCanvasOpen: false,
   dismissedSuggestionIds: [],
@@ -39,9 +39,6 @@ const workspaceUiSlice = createSlice({
   reducers: {
     setActiveConversationId(state, action: PayloadAction<string | null>) {
       state.activeConversationId = action.payload;
-    },
-    setActiveView(state, action: PayloadAction<GeminiViewMode>) {
-      state.activeView = action.payload;
     },
     setActiveGemId(state, action: PayloadAction<string | null>) {
       state.activeGemId = action.payload;
@@ -60,6 +57,16 @@ const workspaceUiSlice = createSlice({
     },
     setSettingsTab(state, action: PayloadAction<GeminiSettingsTab | null>) {
       state.settingsTab = action.payload;
+      if (action.payload !== "apps") {
+        state.pendingConnectorProviderId = null;
+      }
+    },
+    openConnectorSetup(state, action: PayloadAction<McpProviderId>) {
+      state.settingsTab = "apps";
+      state.pendingConnectorProviderId = action.payload;
+    },
+    clearPendingConnectorProvider(state) {
+      state.pendingConnectorProviderId = null;
     },
     setActiveCanvas(state, action: PayloadAction<GeminiCanvasArtifact | null>) {
       state.activeCanvas = action.payload;
@@ -89,7 +96,6 @@ const workspaceUiSlice = createSlice({
     },
     resetForNewChat(state) {
       state.activeConversationId = null;
-      state.activeView = "chat";
       state.activeGemId = null;
       state.isCanvasOpen = false;
       state.activeCanvas = null;
@@ -98,13 +104,14 @@ const workspaceUiSlice = createSlice({
 });
 
 export const {
+  clearPendingConnectorProvider,
   dismissSuggestion,
   openCanvasArtifact,
+  openConnectorSetup,
   resetForNewChat,
   setActiveCanvas,
   setActiveConversationId,
   setActiveGemId,
-  setActiveView,
   setCanvasOpen,
   setIsTemporaryMode,
   setMobileSidebarOpen,

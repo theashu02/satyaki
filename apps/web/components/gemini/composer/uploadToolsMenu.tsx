@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   BookOpen,
   Check,
@@ -25,6 +25,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GEMINI_TOOLS } from "@/lib/gemini/constants";
+import { APP_ROUTES } from "@/lib/routes";
 import { setResponseMode } from "@/store/arenaConfigSlice";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -48,6 +49,7 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
 interface UploadToolsMenuProps {
   menuPlacement: "up" | "down";
   imageMode?: boolean;
+  connectorsActive?: boolean;
   onTriggerUpload: () => void;
   onAfterSelectTool?: () => void;
 }
@@ -55,12 +57,13 @@ interface UploadToolsMenuProps {
 export const UploadToolsMenu = memo(function UploadToolsMenu({
   menuPlacement,
   imageMode,
+  connectorsActive = false,
   onTriggerUpload,
   onAfterSelectTool,
 }: UploadToolsMenuProps) {
   const dispatch = useAppDispatch();
-  const pathname = usePathname();
   const router = useRouter();
+  const segment = useSelectedLayoutSegment();
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
@@ -74,18 +77,18 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
     if (toolId === "create-images") {
       if (selected) {
         dispatch(setActiveTool(null));
-        if (pathname === "/image") {
-          router.push("/");
+        if (segment === "image") {
+          router.push(APP_ROUTES.chat);
         }
       } else {
         dispatch(setResponseMode("single"));
         dispatch(setActiveTool("create-images"));
         if (
-          pathname === "/" &&
+          segment === null &&
           activeConversationId === null &&
           !isTemporaryMode
         ) {
-          router.push("/image");
+          router.push(APP_ROUTES.image);
         }
       }
       onAfterSelectTool?.();
@@ -93,8 +96,8 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
     }
 
     dispatch(setActiveTool(selected ? null : toolId));
-    if (pathname === "/image") {
-      router.push("/");
+    if (segment === "image") {
+      router.push(APP_ROUTES.chat);
     }
     onAfterSelectTool?.();
   };
@@ -133,7 +136,7 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
         side={menuPlacement === "up" ? "top" : "bottom"}
         align="start"
         sideOffset={8}
-        className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-2xl ring-0"
+        className="no-scrollbar w-64 max-w-[calc(100vw-2rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/4"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
@@ -155,11 +158,18 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
             Tools
           </DropdownMenuLabel>
           {GEMINI_TOOLS.map((tool) => {
-            const selected = effectiveActiveTool === tool.id;
+            const isBlockedByConnectors =
+              tool.id === "web-search" && connectorsActive;
+            const selected =
+              !isBlockedByConnectors && effectiveActiveTool === tool.id;
             return (
               <DropdownMenuItem
                 key={tool.id}
-                onClick={() => handleSelectTool(tool.id, selected)}
+                disabled={isBlockedByConnectors}
+                onClick={() => {
+                  if (isBlockedByConnectors) return;
+                  handleSelectTool(tool.id, selected);
+                }}
                 className={cn(
                   "justify-between gap-3 rounded-xl px-3 py-2",
                   selected
@@ -176,7 +186,9 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                       {tool.label}
                     </span>
                     <span className="block text-[11px] text-gemini-text-subtle">
-                      {tool.description}
+                      {isBlockedByConnectors
+                        ? "Disabled while MCP connectors are active"
+                        : tool.description}
                     </span>
                   </span>
                 </span>

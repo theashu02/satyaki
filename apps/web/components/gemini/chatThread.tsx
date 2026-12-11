@@ -2,11 +2,9 @@
 
 import { memo, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
-import { shallowEqual } from "react-redux";
 import { Button } from "@repo/ui/button";
 import { useAppSelector } from "@/store/hooks";
 import {
-  selectActiveConversation,
   selectActiveConversationMessageIds,
   selectIsAnyStreaming,
   selectMessageById,
@@ -40,24 +38,15 @@ const ChatMessageRow = memo(function ChatMessageRow({
 });
 
 export function ChatThread() {
-  const messageIds = useAppSelector(
-    selectActiveConversationMessageIds,
-    shallowEqual,
+  const activeConversationId = useAppSelector(
+    (state) => state.workspaceUi.activeConversationId,
   );
+  // Keyed normalized store keeps messageIds reference-stable across token deltas.
+  const messageIds = useAppSelector(selectActiveConversationMessageIds);
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const judgeStatus = useAppSelector(
     (state) => state.arenaStream.judge.status,
   );
-  const lastContentLength = useAppSelector((state) => {
-    const conv = selectActiveConversation(state);
-    const last = conv?.messages[conv.messages.length - 1];
-    if (!last || last.isArena) return 0;
-    return (
-      last.content.length +
-      (last.generatedImage?.stage.length ?? 0) +
-      (last.generatedImage?.refinedPrompt?.length ?? 0)
-    );
-  });
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -69,14 +58,34 @@ export function ChatThread() {
   const lastUserScrollIntentRef = useRef(0);
   const programmaticScrollRef = useRef(false);
   const prevMessageCountRef = useRef(messageIds.length);
-  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [scrollDownState, setScrollDownState] = useState<{
+    conversationId: string | null;
+    visible: boolean;
+  }>({ conversationId: activeConversationId, visible: false });
+
+  const showScrollDown =
+    scrollDownState.conversationId === activeConversationId &&
+    scrollDownState.visible;
+
+  const setShowScrollDown = (visible: boolean) => {
+    setScrollDownState({ conversationId: activeConversationId, visible });
+  };
 
   const pinScrollToBottom = (el: HTMLDivElement) => {
     programmaticScrollRef.current = true;
     el.scrollTop = el.scrollHeight;
     lastScrollTopRef.current = el.scrollTop;
-    setShowScrollDown(false);
+    setScrollDownState((prev) =>
+      prev.conversationId === activeConversationId && !prev.visible
+        ? prev
+        : { conversationId: activeConversationId, visible: false },
+    );
   };
+
+  useEffect(() => {
+    stickToBottomRef.current = true;
+    prevMessageCountRef.current = 0;
+  }, [activeConversationId]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -95,7 +104,7 @@ export function ChatThread() {
       autoScrollRafRef.current = null;
       pinScrollToBottom(el);
     });
-  }, [isStreaming, judgeStatus, messageIds.length, lastContentLength]);
+  }, [activeConversationId, isStreaming, judgeStatus, messageIds.length]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -148,7 +157,7 @@ export function ChatThread() {
         autoScrollRafRef.current = null;
       }
     };
-  }, []);
+  }, [activeConversationId]);
 
   const markUserScrollIntent = () => {
     lastUserScrollIntentRef.current = performance.now();
@@ -179,7 +188,6 @@ export function ChatThread() {
           stickToBottomRef.current = false;
           setShowScrollDown(true);
         } else if (stickToBottomRef.current) {
-          // Restore scroll position if layout/media swap briefly shifted scrollTop
           pinScrollToBottom(el);
         }
       } else if (distanceFromBottom <= 40) {
@@ -202,9 +210,9 @@ export function ChatThread() {
             pinScrollToBottom(scrollRef.current);
           }
         }}
-        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-6 pt-3 [overflow-anchor:none] sm:px-6 sm:pb-8 sm:pt-4"
+        className="no-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-6 pt-4 [overflow-anchor:none] sm:px-6 sm:pb-8 sm:pt-5"
       >
-        <div ref={contentRef} className="w-full space-y-6">
+        <div ref={contentRef} className="w-full space-y-7">
           {messageIds.map((messageId, index) => {
             const entranceClassName =
               messageIds.length <= 2

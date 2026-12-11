@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Code2,
   Compass,
@@ -12,6 +14,7 @@ import {
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Textarea } from "@repo/ui/textarea";
+import { APP_ROUTES } from "@/lib/routes";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectGems } from "@/store/selectors";
 import { createAndSelectGemThunk, selectGemThunk } from "@/store/workspaceThunks";
@@ -34,6 +37,7 @@ function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
 
 export function GemsView() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const gems = useAppSelector(selectGems);
 
   const [creating, setCreating] = useState(false);
@@ -60,6 +64,7 @@ export function GemsView() {
     setDescription("");
     setInstruction("");
     setCreating(false);
+    router.push(APP_ROUTES.chat);
   };
 
   return (
@@ -71,7 +76,8 @@ export function GemsView() {
               Gem manager
             </h1>
             <p className="text-sm text-gemini-text-muted">
-              Customize versions of Gemini with specialized instructions for repeat tasks
+              Customize versions of Satyaki with specialized instructions for
+              repeat tasks
             </p>
           </div>
           <Button
@@ -147,9 +153,9 @@ export function GemsView() {
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {gems.map((gem) => (
-            <button
+            <Link
               key={gem.id}
-              type="button"
+              href={APP_ROUTES.chat}
               onClick={() => dispatch(selectGemThunk(gem.id))}
               className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
             >
@@ -170,7 +176,7 @@ export function GemsView() {
               <span className="mt-4 text-xs font-medium text-gemini-accent">
                 Start chat →
               </span>
-            </button>
+            </Link>
           ))}
         </div>
       </div>
