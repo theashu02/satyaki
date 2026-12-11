@@ -8,7 +8,8 @@
     "./image": "./src/image.ts",
     "./registry": "./src/registry.ts",
     "./prompts": "./src/prompts.ts",
-    "./schemas": "./src/schemas.ts"
+    "./schemas": "./src/schemas.ts",
+    "./web-search": "./src/web-search.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit"
@@ -17,10 +18,12 @@
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@satyaki/types": "workspace:*",
     "ai": "^7.1.1",
+    "parallel-web": "^1.8.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@repo/typescript-config": "*",
+    "@types/bun": "1.4.5",
     "@types/node": "26.4.1",
     "typescript": "7.0.2"
   }

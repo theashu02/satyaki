@@ -7,6 +7,8 @@ import type {
   JudgeRanking,
   JudgeVerdict,
   ModelUsage,
+  WebSearchMode,
+  WebSearchSource,
 } from "@satyaki/types";
 import { postCompareStream } from "@/lib/api";
 import type { ResponseMode } from "@/store/arenaConfigSlice";
@@ -85,7 +87,61 @@ function parseRankings(value: unknown): JudgeRanking[] {
   });
 }
 
-function parseCompareEvent(value: unknown): CompareEvent {
+function parseStringArray(value: unknown, field: string): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new TypeError(`${field} must be an array of strings`);
+  }
+  return value;
+}
+
+function normalizeOptionalText(
+  value: unknown,
+  field: string,
+): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "string") return value;
+  throw new TypeError(`search_results source ${field} must be a string`);
+}
+
+function normalizePublishedAt(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "string") return value;
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  throw new TypeError("search_results source publishedAt must be a string");
+}
+
+function parseWebSearchSources(value: unknown): WebSearchSource[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError("search_results sources must be an array");
+  }
+  return value.map((item) => {
+    if (!isRecord(item) || typeof item.url !== "string") {
+      throw new TypeError("search_results source item is malformed");
+    }
+    const title = normalizeOptionalText(item.title, "title");
+    const snippet = normalizeOptionalText(item.snippet, "snippet");
+    const publishedAt = normalizePublishedAt(item.publishedAt);
+    return {
+      url: item.url,
+      ...(title !== undefined ? { title } : {}),
+      ...(snippet !== undefined ? { snippet } : {}),
+      ...(publishedAt !== undefined ? { publishedAt } : {}),
+    };
+  });
+}
+
+function parseWebSearchMode(value: unknown): WebSearchMode | undefined {
+  return value === "turbo" ||
+    value === "fast" ||
+    value === "basic" ||
+    value === "advanced"
+    ? value
+    : undefined;
+}
+
+export function parseCompareEvent(value: unknown): CompareEvent {
   if (!isRecord(value) || typeof value.event !== "string") {
     throw new TypeError("Compare stream returned an invalid event");
   }
@@ -100,6 +156,49 @@ function parseCompareEvent(value: unknown): CompareEvent {
     throw new TypeError(
       `Compare stream event "${value.event}" has invalid data`,
     );
+  }
+
+  if (
+    value.event === "search_status" &&
+    (data.status === "preparing" ||
+      data.status === "searching" ||
+      data.status === "done" ||
+      data.status === "empty" ||
+      data.status === "error")
+  ) {
+    const mode = parseWebSearchMode(data.mode);
+    return {
+      event: "search_status",
+      data: {
+        status: data.status,
+        queries: parseStringArray(data.queries ?? [], "search_status.queries"),
+        ...(typeof data.provider === "string"
+          ? { provider: data.provider }
+          : {}),
+        ...(mode !== undefined ? { mode } : {}),
+        ...(typeof data.error === "string" ? { error: data.error } : {}),
+      },
+    };
+  }
+
+  if (
+    value.event === "search_results" &&
+    typeof data.truncated === "boolean"
+  ) {
+    const mode = parseWebSearchMode(data.mode);
+    return {
+      event: "search_results",
+      data: {
+        queries: parseStringArray(data.queries ?? [], "search_results.queries"),
+        sources: parseWebSearchSources(data.sources),
+        truncated: data.truncated,
+        ...(typeof data.answer === "string" ? { answer: data.answer } : {}),
+        ...(typeof data.provider === "string"
+          ? { provider: data.provider }
+          : {}),
+        ...(mode !== undefined ? { mode } : {}),
+      },
+    };
   }
 
   if (

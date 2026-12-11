@@ -7,7 +7,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { setResponseMode, type ResponseMode } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
+import {
+  selectIsAnyStreaming,
+  selectIsImageMode,
+  selectIsWebSearchMode,
+} from "@/store/selectors";
 
 interface ResponseModeToggleProps {
   variant?: "compact" | "segmented";
@@ -49,9 +53,11 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
   );
   const isCompact = variant === "compact";
   const storeIsImageMode = useAppSelector(selectIsImageMode);
+  const storeIsWebSearchMode = useAppSelector(selectIsWebSearchMode);
   const isImageMode = imageMode ?? storeIsImageMode;
+  const isLockedSingle = isImageMode || storeIsWebSearchMode;
   const isStreaming = useAppSelector(selectIsAnyStreaming);
-  const effectiveMode = isImageMode ? "single" : responseMode;
+  const effectiveMode = isLockedSingle ? "single" : responseMode;
 
   return (
     <div
@@ -67,8 +73,8 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
       {MODE_OPTIONS.map((option) => {
         const Icon = option.icon;
         const active = effectiveMode === option.id;
-        const disabledByImageMode = isImageMode && option.id === "arena";
-        const optionDisabled = isStreaming || disabledByImageMode;
+        const disabledByMode = isLockedSingle && option.id === "arena";
+        const optionDisabled = isStreaming || disabledByMode;
         return (
           <Tooltip key={option.id}>
             <TooltipTrigger
@@ -105,8 +111,10 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
               }
             />
             <TooltipContent>
-              {disabledByImageMode
-                ? "3-model comparison is disabled in Create images mode"
+              {disabledByMode
+                ? isImageMode
+                  ? "3-model comparison is disabled in Create images mode"
+                  : "Web search summarizes live sources using openrouter/free"
                 : option.description}
             </TooltipContent>
           </Tooltip>

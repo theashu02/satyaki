@@ -8,6 +8,7 @@ export const API_URL =
 export const api: Treaty.Create<App> = treaty<App>(API_URL, {
   fetch: { credentials: "include" },
   throwHttpError: true,
+  parseDate: false,
 });
 
 export type ApiHealthData = NonNullable<

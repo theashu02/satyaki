@@ -24,6 +24,8 @@ import {
   resetAssistantMessageForRegenerate,
   saveArenaTurnSnapshot,
   setAssistantImageError,
+  setAssistantWebSearchResults,
+  setAssistantWebSearchStatus,
 } from "@/store/conversationsSlice";
 import {
   selectActiveConversation,
@@ -36,6 +38,9 @@ import {
   setActiveConversationId,
   setActiveView,
 } from "@/store/workspaceUiSlice";
+import type {
+  WebSearchMode,
+} from "@satyaki/types";
 import type {
   GeminiConversation,
   GeminiMessage,
@@ -50,6 +55,8 @@ import {
   setModelDone,
   setModelError,
   setModelFirstToken,
+  setWebSearchResults,
+  setWebSearchStatus,
   startStream,
 } from "../store/arenaStreamSlice";
 import { useAppDispatch, useAppStore } from "../store/hooks";
@@ -57,7 +64,9 @@ import {
   buildImageGenerationPrompt,
   buildPendingAssistantMessage,
   buildPromptWithContext,
+  cleanSearchQueryText,
   createPendingImageState,
+  createPendingWebSearchState,
   getStreamErrorMessage,
   isImageAttachment,
   isImageMessageOrThread,
@@ -67,7 +76,7 @@ import {
 import { isAbortError, useCompareMutation } from "./queries/compare";
 import { useImageGenerateMutation } from "./queries/images";
 
-const DELTA_FLUSH_INTERVAL_MS = 45;
+const DELTA_FLUSH_INTERVAL_MS = 20;
 
 export function useCompareStream() {
   const dispatch = useAppDispatch();
@@ -110,6 +119,9 @@ export function useCompareStream() {
       mode: ResponseMode;
       modelsToRun: readonly string[];
       judgeModelId: string;
+      webSearch?: boolean;
+      searchQuery?: string;
+      searchMode?: WebSearchMode;
     }) => {
       const {
         prompt,
@@ -119,6 +131,9 @@ export function useCompareStream() {
         mode,
         modelsToRun,
         judgeModelId,
+        webSearch = false,
+        searchQuery,
+        searchMode = "fast",
       } = params;
 
       controllerRef.current?.abort();
@@ -135,6 +150,7 @@ export function useCompareStream() {
       const singleModelKey = modelsToRun[0] ?? "";
       let singleAccumulated = "";
       let singleErrorMessage: string | null = null;
+      let webSearchErrorMessage: string | null = null;
       const startedAt = performance.now();
 
       const flushPendingAll = () => {
@@ -183,6 +199,7 @@ export function useCompareStream() {
           models: modelsToRun,
           conversationId,
           messageId: assistantMessageId,
+          webSearch: webSearch ? createPendingWebSearchState(searchMode) : null,
         }),
       );
 
@@ -200,15 +217,49 @@ export function useCompareStream() {
             prompt: fullPromptForLlm,
             models: [...modelsToRun],
             judgeModel: mode === "arena" ? judgeModelId : undefined,
+            ...(webSearch
+              ? {
+                  webSearch: true,
+                  searchQuery: searchQuery ?? prompt,
+                  searchMode,
+                }
+              : {}),
           },
           signal: controller.signal,
           onEvent: (event) => {
             if (controller.signal.aborted) return;
 
             switch (event.event) {
+              case "search_status": {
+                if (event.data.status === "error") {
+                  webSearchErrorMessage =
+                    event.data.error ?? "Web search failed.";
+                }
+                dispatch(setWebSearchStatus(event.data));
+                dispatch(
+                  setAssistantWebSearchStatus({
+                    conversationId,
+                    messageId: assistantMessageId,
+                    ...event.data,
+                  }),
+                );
+                break;
+              }
+              case "search_results": {
+                dispatch(setWebSearchResults(event.data));
+                dispatch(
+                  setAssistantWebSearchResults({
+                    conversationId,
+                    messageId: assistantMessageId,
+                    data: event.data,
+                  }),
+                );
+                break;
+              }
               case "model_delta": {
                 const { modelId, delta } = event.data;
-                if (!firstTokenModels.has(modelId)) {
+                const isFirstToken = !firstTokenModels.has(modelId);
+                if (isFirstToken) {
                   firstTokenModels.add(modelId);
                   dispatch(
                     setModelFirstToken({
@@ -218,6 +269,9 @@ export function useCompareStream() {
                   );
                 }
                 pendingDeltas[modelId] = (pendingDeltas[modelId] ?? "") + delta;
+                if (isFirstToken) {
+                  flushSingleModel(modelId);
+                }
                 break;
               }
               case "model_done": {
@@ -257,6 +311,24 @@ export function useCompareStream() {
         if (!isAbortError(error, controller.signal)) {
           const message = getStreamErrorMessage(error);
           flushPendingAll();
+          if (webSearch && !webSearchErrorMessage) {
+            const currentSearchStatus = store.getState().arenaStream.webSearch?.status;
+            if (
+              currentSearchStatus === "preparing" ||
+              currentSearchStatus === "searching"
+            ) {
+              webSearchErrorMessage = message;
+              dispatch(setWebSearchStatus({ status: "error", error: message }));
+              dispatch(
+                setAssistantWebSearchStatus({
+                  conversationId,
+                  messageId: assistantMessageId,
+                  status: "error",
+                  error: message,
+                }),
+              );
+            }
+          }
           if (mode === "single") {
             singleErrorMessage = message;
           } else {
@@ -292,10 +364,9 @@ export function useCompareStream() {
               );
 
               if (!controller.signal.aborted || hasAnyArenaOutput) {
-                const winningContent = selectArenaWinningContent(
-                  modelsToRun,
-                  arenaState,
-                );
+                const winningContent = webSearchErrorMessage
+                  ? ""
+                  : selectArenaWinningContent(modelsToRun, arenaState);
 
                 const arenaModels: [string, string, string] = [
                   modelsToRun[0] ?? "",
@@ -318,14 +389,22 @@ export function useCompareStream() {
                   }),
                 );
               }
+              dispatch(
+                finalizeAssistantMessage({
+                  conversationId,
+                  messageId: assistantMessageId,
+                }),
+              );
             } else {
               const fallbackContent = singleAccumulated.trim()
                 ? undefined
-                : singleErrorMessage
-                  ? `**Request error:** ${singleErrorMessage}`
-                  : controller.signal.aborted
-                    ? undefined
-                    : "Stream stopped before a response completed.";
+                : webSearchErrorMessage
+                  ? undefined
+                  : singleErrorMessage
+                    ? `**Request error:** ${singleErrorMessage}`
+                    : controller.signal.aborted
+                      ? undefined
+                      : "Stream stopped before a response completed.";
 
               dispatch(
                 finalizeAssistantMessage({
@@ -449,6 +528,7 @@ export function useCompareStream() {
         attachments,
         imageAspectRatio,
         imageSteps,
+        webSearchMode,
       } = state.composer;
       const {
         responseMode,
@@ -464,6 +544,7 @@ export function useCompareStream() {
       const promptText = (overridePrompt ?? draft).trim();
       const toolUsed = overrideTool !== undefined ? overrideTool : activeTool;
       const isImageTurn = toolUsed === "create-images";
+      const isWebSearchTurn = !isImageTurn && toolUsed === "web-search";
 
       if (isImageTurn) {
         if (!promptText) return;
@@ -478,6 +559,7 @@ export function useCompareStream() {
       try {
         const target = resolveTurnTarget({
           isImageTurn,
+          isWebSearchTurn,
           responseMode,
           singleModelId,
           arenaModels,
@@ -507,6 +589,8 @@ export function useCompareStream() {
           composerMode,
           toolId: toolUsed,
           isImageTurn,
+          isWebSearchTurn,
+          webSearchMode: isWebSearchTurn ? webSearchMode : undefined,
           isArenaTurn: target.isArenaTurn,
           singleModelId: target.singleModelId,
           aspectRatio: isImageTurn ? imageAspectRatio : undefined,
@@ -583,9 +667,14 @@ export function useCompareStream() {
           conversationId: targetConversationId,
           assistantMessageId: assistantMessage.id,
           fullPromptForLlm,
-          mode: responseMode,
+          mode: target.isArenaTurn ? "arena" : "single",
           modelsToRun: target.modelsToRun,
           judgeModelId: configuredJudge,
+          webSearch: isWebSearchTurn,
+          searchQuery: isWebSearchTurn
+            ? cleanSearchQueryText(userContent) || userContent
+            : undefined,
+          searchMode: isWebSearchTurn ? webSearchMode : undefined,
         });
       } finally {
         submittingRef.current = false;
@@ -616,6 +705,7 @@ export function useCompareStream() {
           activeTool,
           imageAspectRatio,
           imageSteps,
+          webSearchMode,
         } = state.composer;
         const {
           responseMode,
@@ -625,8 +715,10 @@ export function useCompareStream() {
         } = state.arenaConfig;
         const effectiveTool = originalMsg.toolId ?? activeTool;
         const isImageTurn = effectiveTool === "create-images";
+        const isWebSearchTurn = !isImageTurn && effectiveTool === "web-search";
         const target = resolveTurnTarget({
           isImageTurn,
+          isWebSearchTurn,
           responseMode,
           singleModelId,
           arenaModels,
@@ -645,6 +737,8 @@ export function useCompareStream() {
           composerMode,
           toolId: effectiveTool,
           isImageTurn,
+          isWebSearchTurn,
+          webSearchMode: isWebSearchTurn ? webSearchMode : undefined,
           isArenaTurn: target.isArenaTurn,
           singleModelId: target.singleModelId,
           aspectRatio: isImageTurn ? imageAspectRatio : undefined,
@@ -683,10 +777,17 @@ export function useCompareStream() {
           prompt: newContent,
           conversationId: activeConversation.id,
           assistantMessageId: assistantMsg.id,
-          fullPromptForLlm: newContent,
-          mode: responseMode,
+          fullPromptForLlm: isWebSearchTurn
+            ? cleanSearchQueryText(newContent) || newContent
+            : newContent,
+          mode: target.isArenaTurn ? "arena" : "single",
           modelsToRun: target.modelsToRun,
           judgeModelId: configuredJudge,
+          webSearch: isWebSearchTurn,
+          searchQuery: isWebSearchTurn
+            ? cleanSearchQueryText(newContent) || newContent
+            : undefined,
+          searchMode: isWebSearchTurn ? webSearchMode : undefined,
         });
       } finally {
         submittingRef.current = false;
@@ -725,8 +826,16 @@ export function useCompareStream() {
         const isImageTurn =
           isImageMessageOrThread(targetAssistantMsg) ||
           isImageMessageOrThread(userPromptMsg);
+        const isWebSearchTurn =
+          !isImageTurn &&
+          (targetAssistantMsg?.toolId === "web-search" ||
+            userPromptMsg.toolId === "web-search" ||
+            Boolean(targetAssistantMsg?.webSearch));
+        const resolvedSearchMode =
+          targetAssistantMsg?.webSearch?.mode ?? state.composer.webSearchMode;
         const target = resolveTurnTarget({
           isImageTurn,
+          isWebSearchTurn,
           responseMode,
           singleModelId,
           arenaModels,
@@ -761,6 +870,9 @@ export function useCompareStream() {
                   },
                 )
               : undefined,
+            webSearch: isWebSearchTurn
+              ? createPendingWebSearchState(resolvedSearchMode)
+              : undefined,
           }),
         );
 
@@ -784,10 +896,17 @@ export function useCompareStream() {
           prompt: userPromptMsg.content,
           conversationId: activeConversation.id,
           assistantMessageId,
-          fullPromptForLlm: userPromptMsg.content,
-          mode: responseMode,
+          fullPromptForLlm: isWebSearchTurn
+            ? cleanSearchQueryText(userPromptMsg.content) || userPromptMsg.content
+            : userPromptMsg.content,
+          mode: target.isArenaTurn ? "arena" : "single",
           modelsToRun: target.modelsToRun,
           judgeModelId: configuredJudge,
+          webSearch: isWebSearchTurn,
+          searchQuery: isWebSearchTurn
+            ? cleanSearchQueryText(userPromptMsg.content) || userPromptMsg.content
+            : undefined,
+          searchMode: isWebSearchTurn ? resolvedSearchMode : undefined,
         });
       } finally {
         submittingRef.current = false;

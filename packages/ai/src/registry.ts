@@ -4,13 +4,15 @@ import {
   type OpenRouterProvider,
 } from "@openrouter/ai-sdk-provider";
 
+export const FREE_ROUTER_MODEL_ID = "openrouter/free";
+
 export const DEFAULT_ARENA_MODELS = [
-  "openrouter/free",
-  "openrouter/free",
-  "openrouter/free",
+  FREE_ROUTER_MODEL_ID,
+  FREE_ROUTER_MODEL_ID,
+  FREE_ROUTER_MODEL_ID,
 ] as const;
 
-export const DEFAULT_JUDGE_MODEL = "openrouter/free";
+export const DEFAULT_JUDGE_MODEL = FREE_ROUTER_MODEL_ID;
 
 export const DEFAULT_IMAGE_REFINER_MODEL = DEFAULT_JUDGE_MODEL;
 
@@ -48,6 +50,14 @@ export function getOpenRouter(): OpenRouterProvider {
   return cachedProvider;
 }
 
-export function getModel(modelId: string): LanguageModel {
+export function getModel(
+  modelId: string,
+  options?: { disableReasoning?: boolean },
+): LanguageModel {
+  if (options?.disableReasoning) {
+    return getOpenRouter().chat(modelId, {
+      reasoning: { enabled: false, exclude: true, effort: "minimal" },
+    });
+  }
   return getOpenRouter().chat(modelId);
 }

@@ -1,4 +1,12 @@
+import type { WebSearchMode } from "@satyaki/types";
 import { t } from "elysia";
+
+const WebSearchModeSchema = t.Union([
+  t.Literal("turbo"),
+  t.Literal("fast"),
+  t.Literal("basic"),
+  t.Literal("advanced"),
+]);
 
 export const CompareBodySchema = t.Object({
   prompt: t.String({ minLength: 1 }),
@@ -6,10 +14,16 @@ export const CompareBodySchema = t.Object({
     t.Array(t.String({ minLength: 1 }), { minItems: 1, maxItems: 3 }),
   ),
   judgeModel: t.Optional(t.String({ minLength: 1 })),
+  webSearch: t.Optional(t.Boolean()),
+  searchQuery: t.Optional(t.String()),
+  searchMode: t.Optional(WebSearchModeSchema),
 });
 
 export interface CompareInput {
   prompt: string;
   models?: readonly string[];
   judgeModel?: string;
+  webSearch?: boolean;
+  searchQuery?: string;
+  searchMode?: WebSearchMode;
 }

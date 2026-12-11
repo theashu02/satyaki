@@ -1,6 +1,6 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
-import { compareRoutes } from "./modules/compare/compare.routes.js";
+import { compareRoutes, createCompareRoutes } from "./modules/compare/compare.routes.js";
 import { createEventsRoutes } from "./modules/events/events.routes.js";
 import type { SseHub } from "./modules/events/sseHub.js";
 import { createSseHub } from "./modules/events/sseHub.js";
@@ -10,6 +10,7 @@ import { getCorsOrigins } from "./shared/config.js";
 
 export function createApp(options?: {
   eventHub?: SseHub;
+  compareRoutesPlugin?: ReturnType<typeof createCompareRoutes>;
   imagesRoutesPlugin?: ReturnType<typeof createImagesRoutes>;
 }) {
   const hub = options?.eventHub ?? createSseHub();
@@ -25,6 +26,6 @@ export function createApp(options?: {
     )
     .use(healthRoutes)
     .use(createEventsRoutes(hub))
-    .use(compareRoutes)
+    .use(options?.compareRoutesPlugin ?? compareRoutes)
     .use(options?.imagesRoutesPlugin ?? imagesRoutes);
 }

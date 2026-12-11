@@ -55,7 +55,9 @@ export function ChatThread() {
     return (
       last.content.length +
       (last.generatedImage?.stage.length ?? 0) +
-      (last.generatedImage?.refinedPrompt?.length ?? 0)
+      (last.generatedImage?.refinedPrompt?.length ?? 0) +
+      (last.webSearch?.status.length ?? 0) +
+      (last.webSearch?.sources.length ?? 0)
     );
   });
 

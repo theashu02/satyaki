@@ -24,13 +24,54 @@ export interface JudgeVerdict {
   rankings: JudgeRanking[];
 }
 
+export interface WebSearchSource {
+  url: string;
+  title?: string;
+  snippet?: string;
+  publishedAt?: string;
+}
+
+export type WebSearchMode = "turbo" | "fast" | "basic" | "advanced";
+
+export type WebSearchStatus =
+  | "idle"
+  | "preparing"
+  | "searching"
+  | "done"
+  | "empty"
+  | "error"
+  | "cancelled";
+
+export interface WebSearchResultData {
+  queries: string[];
+  sources: WebSearchSource[];
+  truncated: boolean;
+  answer?: string;
+  provider?: string;
+  mode?: WebSearchMode;
+}
+
 export interface CompareRequest {
   prompt: string;
   models?: string[];
   judgeModel?: string;
+  webSearch?: boolean;
+  searchQuery?: string;
+  searchMode?: WebSearchMode;
 }
 
 export type CompareEvent =
+  | SseEvent<
+      "search_status",
+      {
+        status: "preparing" | "searching" | "done" | "empty" | "error";
+        queries: string[];
+        provider?: string;
+        mode?: WebSearchMode;
+        error?: string;
+      }
+    >
+  | SseEvent<"search_results", WebSearchResultData>
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",

@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type { ImageAspectRatio } from "@satyaki/types";
+import type { ImageAspectRatio, WebSearchMode } from "@satyaki/types";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
 import type {
   GeminiAttachment,
@@ -17,6 +17,7 @@ export interface ComposerState {
   isStreaming: boolean;
   imageAspectRatio: ImageAspectRatio;
   imageSteps: number;
+  webSearchMode: WebSearchMode;
   unlinkedEditConversationId: string | null;
 }
 
@@ -29,6 +30,7 @@ const initialState: ComposerState = {
   isStreaming: false,
   imageAspectRatio: "1:1",
   imageSteps: 4,
+  webSearchMode: "fast",
   unlinkedEditConversationId: null,
 };
 
@@ -72,6 +74,9 @@ const composerSlice = createSlice({
     setImageSteps(state, action: PayloadAction<number>) {
       state.imageSteps = Math.min(8, Math.max(1, Math.trunc(action.payload)));
     },
+    setWebSearchMode(state, action: PayloadAction<WebSearchMode>) {
+      state.webSearchMode = action.payload;
+    },
     setUnlinkedEditConversationId(state, action: PayloadAction<string | null>) {
       state.unlinkedEditConversationId = action.payload;
     },
@@ -97,6 +102,7 @@ export const {
   setImageSteps,
   setIsStreaming,
   setUnlinkedEditConversationId,
+  setWebSearchMode,
 } = composerSlice.actions;
 
 export default composerSlice.reducer;

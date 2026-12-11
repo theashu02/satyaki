@@ -19,6 +19,7 @@ import {
   ArrowUp,
   ChevronDown,
   Frame,
+  Globe,
   Mic,
   Paperclip,
   SlidersHorizontal,
@@ -35,6 +36,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import type { ImageAspectRatio } from "@satyaki/types";
 import {
@@ -44,7 +46,10 @@ import {
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
-import { getArenaModelLabel } from "@/lib/arena/constants";
+import {
+  getArenaModelLabel,
+  getWebSearchModeLabel,
+} from "@/lib/arena/constants";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
 import {
   setActiveTool,
@@ -282,6 +287,7 @@ export function PromptComposer({
     (state) => state.arenaConfig.singleModelId,
   );
   const activeTool = useAppSelector((state) => state.composer.activeTool);
+  const webSearchMode = useAppSelector((state) => state.composer.webSearchMode);
   const attachments = useAppSelector((state) => state.composer.attachments);
   const imageAspectRatio = useAppSelector(
     (state) => state.composer.imageAspectRatio,
@@ -322,7 +328,9 @@ export function PromptComposer({
       : null;
 
   const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
-  const showTopToolChip = Boolean(activeToolMeta) && !isImageMode;
+  const isWebSearchEnabled = !isImageMode && activeTool === "web-search";
+  const showTopToolChip =
+    Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
   const hasAttachments = attachments.length > 0;
   const hasChips =
     hasAttachments ||
@@ -337,6 +345,12 @@ export function PromptComposer({
   const handleAfterSelectTool = useCallback(() => {
     textareaRef.current?.focus();
   }, []);
+
+  const handleToggleWebSearch = useCallback(() => {
+    if (isStreaming || isImageMode) return;
+    dispatch(setActiveTool(isWebSearchEnabled ? null : "web-search"));
+    textareaRef.current?.focus();
+  }, [dispatch, isImageMode, isStreaming, isWebSearchEnabled]);
 
   const handleSend = useCallback(() => {
     void sendPrompt();
@@ -372,14 +386,16 @@ export function PromptComposer({
     ? "Describe how to edit or refine this image..."
     : isImageMode
       ? "Describe your image"
-      : activeToolMeta?.placeholder ??
-        (activeGem
-          ? `Ask ${activeGem.name}...`
-          : composerMode === "task"
-            ? "Describe a task or scheduled workflow..."
-            : responseMode === "single"
-              ? `Ask ${getArenaModelLabel(singleModelId)} · Type @ for tools`
-              : "Compare 3 models · Type @ for tools");
+      : isWebSearchEnabled
+        ? `Search news & web via Parallel (${getWebSearchModeLabel(webSearchMode)}) · Free LLM summary`
+        : activeToolMeta?.placeholder ??
+          (activeGem
+            ? `Ask ${activeGem.name}...`
+            : composerMode === "task"
+              ? "Describe a task or scheduled workflow..."
+              : responseMode === "single"
+                ? `Ask ${getArenaModelLabel(singleModelId)} · Type @ for tools`
+                : "Compare 3 models · Type @ for tools");
 
   const activeQualityLabel =
     IMAGE_QUALITY_PRESETS.find((preset) => preset.steps === imageSteps)?.label ??
@@ -563,7 +579,38 @@ export function PromptComposer({
                 </button>
               </div>
             ) : (
-              <ResponseModeToggle variant="compact" imageMode={isImageMode} />
+              <>
+                <ResponseModeToggle variant="compact" imageMode={isImageMode} />
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        disabled={isStreaming}
+                        aria-pressed={isWebSearchEnabled}
+                        aria-label="Toggle web search"
+                        onClick={handleToggleWebSearch}
+                        className={cn(
+                          "h-8 gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors disabled:opacity-50",
+                          isWebSearchEnabled
+                            ? "border-gemini-accent/40 bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs hover:bg-gemini-surface-active"
+                            : "border-gemini-border/80 bg-gemini-surface text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                        )}
+                      >
+                        <Globe className="size-3.5 shrink-0" />
+                        <span className="hidden sm:inline">Search</span>
+                      </Button>
+                    }
+                  />
+                  <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
+                    {isWebSearchEnabled
+                      ? "Web search enabled (click to disable)"
+                      : "Search the web for live sources"}
+                  </TooltipContent>
+                </Tooltip>
+              </>
             )}
           </div>
 
@@ -571,6 +618,7 @@ export function PromptComposer({
             <ModelPickerMenu
               menuPlacement={menuPlacement}
               imageMode={isImageMode}
+              webSearchMode={isWebSearchEnabled}
             />
 
             <TooltipIconButton

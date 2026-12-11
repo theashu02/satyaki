@@ -8,7 +8,11 @@ import {
   rewriteResponseContent,
   type ResponseRewriteStyle,
 } from "@/lib/gemini/textTransform";
-import type { ImageStreamEvent } from "@satyaki/types";
+import type {
+  ImageStreamEvent,
+  WebSearchMode,
+  WebSearchResultData,
+} from "@satyaki/types";
 import type {
   ArenaTurnSnapshot,
   GeminiCanvasArtifact,
@@ -17,6 +21,7 @@ import type {
   GeminiGeneratedImage,
   GeminiMessage,
   GeminiSettings,
+  GeminiWebSearchState,
 } from "@/types/gemini";
 
 export interface ConversationsState {
@@ -131,14 +136,100 @@ const conversationsSlice = createSlice({
       if (action.payload.finalContent !== undefined) {
         msg.content = action.payload.finalContent;
       }
+      if (
+        msg.webSearch &&
+        (msg.webSearch.status === "preparing" ||
+          msg.webSearch.status === "searching")
+      ) {
+        msg.webSearch.status = "cancelled";
+      }
       msg.isStreaming = false;
       conv.updatedAt = Date.now();
+    },
+    setAssistantWebSearchStatus(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        status: GeminiWebSearchState["status"];
+        queries?: string[];
+        provider?: string;
+        mode?: WebSearchMode;
+        error?: string;
+      }>,
+    ) {
+      const msg = findMessage(
+        state,
+        action.payload.conversationId,
+        action.payload.messageId,
+      );
+      if (!msg) return;
+      const current = msg.webSearch ?? {
+        status: action.payload.status,
+        queries: [],
+        sources: [],
+        truncated: false,
+      };
+      msg.webSearch = {
+        ...current,
+        status: action.payload.status,
+        queries: action.payload.queries ?? current.queries,
+        ...(action.payload.provider !== undefined
+          ? { provider: action.payload.provider }
+          : {}),
+        ...(action.payload.mode !== undefined
+          ? { mode: action.payload.mode }
+          : {}),
+        ...(action.payload.error !== undefined
+          ? { error: action.payload.error }
+          : {}),
+      };
+      if (action.payload.status === "error") {
+        msg.isStreaming = false;
+      }
+    },
+    setAssistantWebSearchResults(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        data: WebSearchResultData;
+      }>,
+    ) {
+      const msg = findMessage(
+        state,
+        action.payload.conversationId,
+        action.payload.messageId,
+      );
+      if (!msg) return;
+      const { data } = action.payload;
+      const hasResults =
+        data.sources.length > 0 || Boolean(data.answer?.trim());
+      msg.webSearch = {
+        status: hasResults ? "done" : "empty",
+        queries: data.queries,
+        sources: data.sources,
+        truncated: data.truncated,
+        ...(data.answer !== undefined ? { answer: data.answer } : {}),
+        ...(data.provider !== undefined ? { provider: data.provider } : {}),
+        ...(data.mode !== undefined ? { mode: data.mode } : {}),
+      };
     },
     stopAllStreamingMessages(state) {
       for (const conv of state.items) {
         for (const msg of conv.messages) {
           if (msg.isStreaming) {
             msg.isStreaming = false;
+          }
+          if (
+            msg.webSearch &&
+            (msg.webSearch.status === "preparing" ||
+              msg.webSearch.status === "searching")
+          ) {
+            msg.webSearch = {
+              ...msg.webSearch,
+              status: "cancelled",
+            };
           }
           if (
             msg.generatedImage &&
@@ -289,6 +380,7 @@ const conversationsSlice = createSlice({
         isArena?: boolean;
         singleModelId?: string;
         generatedImage?: GeminiGeneratedImage;
+        webSearch?: GeminiWebSearchState;
       }>,
     ) {
       const msg = findMessage(
@@ -302,6 +394,7 @@ const conversationsSlice = createSlice({
       msg.feedback = null;
       msg.arenaSnapshot = undefined;
       msg.generatedImage = action.payload.generatedImage;
+      msg.webSearch = action.payload.webSearch;
       if (action.payload.isArena !== undefined) {
         msg.isArena = action.payload.isArena;
       }
@@ -429,6 +522,8 @@ export const {
   rewriteAssistantMessageContent,
   saveArenaTurnSnapshot,
   setAssistantImageError,
+  setAssistantWebSearchResults,
+  setAssistantWebSearchStatus,
   setCustomInstructions,
   stopAllStreamingMessages,
   syncCanvasArtifactContent,

@@ -19,6 +19,7 @@ import { openCanvasArtifact } from "@/store/workspaceUiSlice";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { AssistantMessageActions } from "./assistantMessageActions";
+import { WebSearchCard } from "./webSearchCard";
 
 const MarkdownContent = dynamic(
   () =>
@@ -61,6 +62,11 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
+  const liveWebSearch = useAppSelector((state) =>
+    state.arenaStream.activeMessageId === messageId
+      ? state.arenaStream.webSearch
+      : null,
+  );
   const activeCanvasId = useAppSelector((state) =>
     state.workspaceUi.isCanvasOpen
       ? (state.workspaceUi.activeCanvas?.id ?? null)
@@ -99,8 +105,10 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
 
   const isImageMessage = Boolean(message.generatedImage);
   const isImageComplete = message.generatedImage?.stage === "complete";
+  const webSearch = liveWebSearch ?? message.webSearch;
   const showFooterActions =
-    !message.isStreaming && (Boolean(message.content) || isImageComplete);
+    !message.isStreaming &&
+    (Boolean(message.content) || isImageComplete || Boolean(webSearch));
 
   const isCanvasSelected =
     Boolean(message.canvasArtifact) &&
@@ -179,6 +187,8 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           />
         ) : null}
 
+        {webSearch ? <WebSearchCard webSearch={webSearch} /> : null}
+
         {message.isArena ? (
           <ArenaTurnView
             messageId={message.id}
@@ -192,7 +202,16 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           />
         ) : message.isStreaming && !isImageMessage ? (
           <div className="flex items-center gap-2 py-1.5 text-sm text-gemini-text-muted">
-            <span>Thinking...</span>
+            <span className="size-2 animate-pulse rounded-full bg-gemini-accent" />
+            <span>
+              {webSearch?.status === "preparing"
+                ? "Preparing Parallel web search..."
+                : webSearch?.status === "searching"
+                  ? "Searching live web sources..."
+                  : webSearch?.status === "done"
+                    ? "Summarizing sources with AI..."
+                    : "Thinking..."}
+            </span>
           </div>
         ) : null}
 
