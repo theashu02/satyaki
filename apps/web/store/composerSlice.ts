@@ -19,6 +19,8 @@ export interface ComposerState {
   imageAspectRatio: ImageAspectRatio;
   imageSteps: number;
   webSearchMode: WebSearchMode;
+  enabledConnectorIds: string[];
+  excludedConnectorIds: string[];
   unlinkedEditConversationId: string | null;
 }
 
@@ -33,6 +35,8 @@ const initialState: ComposerState = {
   imageAspectRatio: "1:1",
   imageSteps: 4,
   webSearchMode: "fast",
+  enabledConnectorIds: [],
+  excludedConnectorIds: [],
   unlinkedEditConversationId: null,
 };
 
@@ -80,6 +84,37 @@ const composerSlice = createSlice({
     setWebSearchMode(state, action: PayloadAction<WebSearchMode>) {
       state.webSearchMode = action.payload;
     },
+    setEnabledConnectorIds(state, action: PayloadAction<string[]>) {
+      state.enabledConnectorIds = Array.from(new Set(action.payload));
+    },
+    toggleEnabledConnectorId(state, action: PayloadAction<string>) {
+      const id = action.payload;
+      if (state.enabledConnectorIds.includes(id)) {
+        state.enabledConnectorIds = state.enabledConnectorIds.filter(
+          (item) => item !== id,
+        );
+      } else {
+        state.enabledConnectorIds.push(id);
+      }
+    },
+    enableConnectorId(state, action: PayloadAction<string>) {
+      const id = action.payload;
+      state.excludedConnectorIds = state.excludedConnectorIds.filter(
+        (item) => item !== id,
+      );
+      if (!state.enabledConnectorIds.includes(id)) {
+        state.enabledConnectorIds.push(id);
+      }
+    },
+    disableConnectorId(state, action: PayloadAction<string>) {
+      const id = action.payload;
+      state.enabledConnectorIds = state.enabledConnectorIds.filter(
+        (item) => item !== id,
+      );
+      if (!state.excludedConnectorIds.includes(id)) {
+        state.excludedConnectorIds.push(id);
+      }
+    },
     setUnlinkedEditConversationId(state, action: PayloadAction<string | null>) {
       state.unlinkedEditConversationId = action.payload;
     },
@@ -97,16 +132,20 @@ export const {
   addAttachments,
   clearAttachments,
   cycleSelectedModel,
+  disableConnectorId,
+  enableConnectorId,
   removeAttachment,
   resetComposerInput,
   setActiveTool,
   setComposerMode,
   setDraft,
+  setEnabledConnectorIds,
   setImageAspectRatio,
   setImageSteps,
   setIsStreaming,
   setUnlinkedEditConversationId,
   setWebSearchMode,
+  toggleEnabledConnectorId,
 } = composerSlice.actions;
 
 export default composerSlice.reducer;

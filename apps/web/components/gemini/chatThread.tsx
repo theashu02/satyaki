@@ -210,7 +210,7 @@ export function ChatThread() {
             pinScrollToBottom(scrollRef.current);
           }
         }}
-        className="gemini-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-6 pt-4 [overflow-anchor:none] sm:px-6 sm:pb-8 sm:pt-5"
+        className="no-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 pb-6 pt-4 [overflow-anchor:none] sm:px-6 sm:pb-8 sm:pt-5"
       >
         <div ref={contentRef} className="w-full space-y-7">
           {messageIds.map((messageId, index) => {

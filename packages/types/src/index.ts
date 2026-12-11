@@ -51,6 +51,110 @@ export interface WebSearchResultData {
   mode?: WebSearchMode;
 }
 
+export type McpProviderId =
+  | "database"
+  | "notion"
+  | "linear"
+  | "slack"
+  | "figma"
+  | "github"
+  | "custom";
+
+export type McpTransportKind = "http" | "stdio";
+
+export type McpAuthMode = "oauth" | "token" | "headers" | "stdio";
+
+export type McpConnectionStatus =
+  | "disconnected"
+  | "connecting"
+  | "requires_auth"
+  | "connected"
+  | "error";
+
+export interface McpToolInfo {
+  name: string;
+  publicName: string;
+  title?: string;
+  description?: string;
+  inputSchema?: Record<string, unknown>;
+}
+
+export interface McpConnectorPresetOption {
+  id: string;
+  label: string;
+  description: string;
+  transport: McpTransportKind;
+  authMode: McpAuthMode;
+  url?: string;
+  command?: string;
+  args?: string[];
+  envKeys?: Array<{
+    key: string;
+    label: string;
+    placeholder: string;
+    required?: boolean;
+    secret?: boolean;
+  }>;
+  tokenPlaceholder?: string;
+  tokenHelp?: string;
+}
+
+export interface McpConnectorCatalogItem {
+  providerId: McpProviderId;
+  name: string;
+  description: string;
+  category:
+    | "data"
+    | "productivity"
+    | "engineering"
+    | "design"
+    | "communication"
+    | "custom";
+  defaultTransport: McpTransportKind;
+  defaultUrl?: string;
+  supportedAuthModes: McpAuthMode[];
+  presets: McpConnectorPresetOption[];
+  docsUrl?: string;
+}
+
+export interface McpConnectionPublic {
+  id: string;
+  providerId: McpProviderId;
+  presetId?: string;
+  name: string;
+  slug: string;
+  transport: McpTransportKind;
+  authMode: McpAuthMode;
+  url?: string;
+  command?: string;
+  args?: string[];
+  envKeys?: string[];
+  headerKeys?: string[];
+  hasCredentials: boolean;
+  enabled: boolean;
+  status: McpConnectionStatus;
+  lastError?: string;
+  tools: McpToolInfo[];
+  toolCount: number;
+  lastSyncedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface McpToolCallEvent {
+  callId: string;
+  connectorId: string;
+  connectorName: string;
+  providerId: McpProviderId;
+  toolName: string;
+  publicToolName: string;
+  status: "calling" | "done" | "error";
+  args?: Record<string, unknown>;
+  resultPreview?: string;
+  error?: string;
+  durationMs?: number;
+}
+
 export interface CompareRequest {
   prompt: string;
   models?: string[];
@@ -58,6 +162,7 @@ export interface CompareRequest {
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
+  enabledConnectors?: string[];
 }
 
 export type CompareEvent =
@@ -72,6 +177,12 @@ export type CompareEvent =
       }
     >
   | SseEvent<"search_results", WebSearchResultData>
+  | SseEvent<
+      "mcp_tool_call",
+      {
+        modelId: string;
+      } & McpToolCallEvent
+    >
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",

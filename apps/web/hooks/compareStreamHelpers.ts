@@ -1,4 +1,8 @@
-import type { ImageAspectRatio, WebSearchMode } from "@satyaki/types";
+import type {
+  ImageAspectRatio,
+  McpConnectionPublic,
+  WebSearchMode,
+} from "@satyaki/types";
 import {
   CLOUDFLARE_FLUX_MODEL_ID,
   OPENROUTER_FREE_MODEL_ID,
@@ -86,10 +90,11 @@ export interface TurnTarget {
   singleModelId: string | undefined;
 }
 
-/** Resolves single-model, 3-model arena, web-search free summarizer, or image target configuration. */
+/** Resolves single-model, 3-model arena, connector single-model, web-search free summarizer, or image target configuration. */
 export function resolveTurnTarget(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
+  hasActiveConnectors?: boolean;
   responseMode: ResponseMode;
   singleModelId: string;
   arenaModels: readonly string[];
@@ -97,6 +102,7 @@ export function resolveTurnTarget(params: {
   const {
     isImageTurn,
     isWebSearchTurn = false,
+    hasActiveConnectors = false,
     responseMode,
     singleModelId,
     arenaModels,
@@ -113,6 +119,13 @@ export function resolveTurnTarget(params: {
       isArenaTurn: false,
       modelsToRun: [OPENROUTER_FREE_MODEL_ID],
       singleModelId: OPENROUTER_FREE_MODEL_ID,
+    };
+  }
+  if (hasActiveConnectors) {
+    return {
+      isArenaTurn: false,
+      modelsToRun: [singleModelId],
+      singleModelId,
     };
   }
   const isArenaTurn = responseMode === "arena";
@@ -133,6 +146,25 @@ export function createPendingWebSearchState(
     truncated: false,
     mode,
   };
+}
+
+export function resolveActiveConnectorIds(
+  configuredConnectors: readonly McpConnectionPublic[],
+  excludedConnectorIds: readonly string[],
+  explicitEnabledIds: readonly string[] = [],
+): string[] {
+  const excluded = new Set(excludedConnectorIds);
+  const autoIds = configuredConnectors
+    .filter(
+      (conn) =>
+        conn.enabled && conn.status === "connected" && !excluded.has(conn.id),
+    )
+    .map((conn) => conn.id);
+  const combined = new Set([
+    ...autoIds,
+    ...explicitEnabledIds.filter((id) => !excluded.has(id)),
+  ]);
+  return Array.from(combined);
 }
 
 export function cleanSearchQueryText(rawPrompt: string): string {

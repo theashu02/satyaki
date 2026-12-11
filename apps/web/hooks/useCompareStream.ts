@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { deriveConversationTitle } from "@/lib/gemini/textTransform";
 import { getConversationPath } from "@/lib/routes";
@@ -26,6 +27,7 @@ import {
   setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
+  upsertAssistantMcpToolCall,
 } from "@/store/conversationsSlice";
 import {
   selectActiveConversation,
@@ -35,7 +37,7 @@ import {
 } from "@/store/selectors";
 import { revokeMessageAttachmentsThunk } from "@/store/workspaceThunks";
 import { setActiveConversationId } from "@/store/workspaceUiSlice";
-import type { WebSearchMode } from "@satyaki/types";
+import type { McpConnectionPublic, WebSearchMode } from "@satyaki/types";
 import type {
   GeminiAttachment,
   GeminiConversation,
@@ -56,6 +58,7 @@ import {
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
+  upsertMcpToolCall,
 } from "../store/arenaStreamSlice";
 import { useAppDispatch, useAppStore } from "../store/hooks";
 import {
@@ -68,11 +71,13 @@ import {
   getStreamErrorMessage,
   isImageAttachment,
   isImageMessageOrThread,
+  resolveActiveConnectorIds,
   resolveTurnTarget,
   selectArenaWinningContent,
   type TurnTarget,
 } from "./compareStreamHelpers";
 import { isAbortError, useCompareMutation } from "./queries/compare";
+import { queryKeys } from "./queries/keys";
 import { useImageGenerateMutation } from "./queries/images";
 
 const DELTA_FLUSH_INTERVAL_MS = 32;
@@ -92,15 +97,30 @@ interface TurnDispatchInput {
   activeGem: GeminiGem | null | undefined;
   customInstructions: string;
   toolUsed: GeminiToolId | null;
+  enabledConnectors?: readonly string[];
 }
 
 export function useCompareStream() {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const controllerRef = useRef<AbortController | null>(null);
   const submittingRef = useRef(false);
   const mountedRef = useRef(true);
+
+  const getActiveConnectorIds = useCallback(() => {
+    const { enabledConnectorIds, excludedConnectorIds } = store.getState().composer;
+    const configured =
+      queryClient.getQueryData<McpConnectionPublic[]>(
+        queryKeys.connectors.list(),
+      ) ?? [];
+    return resolveActiveConnectorIds(
+      configured,
+      excludedConnectorIds,
+      enabledConnectorIds,
+    );
+  }, [queryClient, store]);
   const {
     mutateAsync: runCompareMutation,
     isPending: isComparePending,
@@ -141,6 +161,7 @@ export function useCompareStream() {
       webSearch?: boolean;
       searchQuery?: string;
       searchMode?: WebSearchMode;
+      enabledConnectors?: readonly string[];
     }) => {
       const {
         prompt,
@@ -153,6 +174,7 @@ export function useCompareStream() {
         webSearch = false,
         searchQuery,
         searchMode = "fast",
+        enabledConnectors,
       } = params;
 
       controllerRef.current?.abort();
@@ -262,12 +284,26 @@ export function useCompareStream() {
                   searchMode,
                 }
               : {}),
+            ...(enabledConnectors && enabledConnectors.length > 0
+              ? { enabledConnectors: [...enabledConnectors] }
+              : {}),
           },
           signal: controller.signal,
           onEvent: (event) => {
             if (controller.signal.aborted || !mountedRef.current) return;
 
             switch (event.event) {
+              case "mcp_tool_call": {
+                dispatch(upsertMcpToolCall(event.data));
+                dispatch(
+                  upsertAssistantMcpToolCall({
+                    conversationId,
+                    messageId: assistantMessageId,
+                    event: event.data,
+                  }),
+                );
+                break;
+              }
               case "search_status": {
                 if (event.data.status === "error") {
                   webSearchErrorMessage =
@@ -598,6 +634,7 @@ export function useCompareStream() {
           ? cleanSearchQueryText(input.prompt) || input.prompt
           : undefined,
         searchMode: input.isWebSearchTurn ? input.webSearchMode : undefined,
+        enabledConnectors: input.enabledConnectors,
       });
     },
     [streamImageIntoMessage, streamIntoMessage],
@@ -620,6 +657,7 @@ export function useCompareStream() {
         imageSteps,
         webSearchMode,
       } = state.composer;
+      const enabledConnectorIds = getActiveConnectorIds();
       const {
         responseMode,
         singleModelId,
@@ -650,6 +688,7 @@ export function useCompareStream() {
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
+          hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
           arenaModels,
@@ -743,12 +782,13 @@ export function useCompareStream() {
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
           toolUsed,
+          enabledConnectors: enabledConnectorIds,
         });
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, dispatchTurnStream, router, store],
+    [dispatch, dispatchTurnStream, getActiveConnectorIds, router, store],
   );
 
   const editUserMessage = useCallback(
@@ -775,6 +815,7 @@ export function useCompareStream() {
           imageSteps,
           webSearchMode,
         } = state.composer;
+        const enabledConnectorIds = getActiveConnectorIds();
         const {
           responseMode,
           singleModelId,
@@ -788,6 +829,7 @@ export function useCompareStream() {
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
+          hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
           arenaModels,
@@ -841,12 +883,13 @@ export function useCompareStream() {
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
           toolUsed: effectiveTool,
+          enabledConnectors: enabledConnectorIds,
         });
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, dispatchTurnStream, store],
+    [dispatch, dispatchTurnStream, getActiveConnectorIds, store],
   );
 
   const regenerateAssistantMessage = useCallback(
@@ -892,9 +935,11 @@ export function useCompareStream() {
             : (targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null);
         const resolvedSearchMode =
           targetAssistantMsg?.webSearch?.mode ?? state.composer.webSearchMode;
+        const enabledConnectorIds = getActiveConnectorIds();
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
+          hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
           arenaModels,
@@ -950,12 +995,13 @@ export function useCompareStream() {
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
           toolUsed: effectiveTool,
+          enabledConnectors: enabledConnectorIds,
         });
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, dispatchTurnStream, store],
+    [dispatch, dispatchTurnStream, getActiveConnectorIds, store],
   );
 
   const reset = useCallback(() => {

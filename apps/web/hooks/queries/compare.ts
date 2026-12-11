@@ -6,6 +6,7 @@ import type {
   CompareRequest,
   JudgeRanking,
   JudgeVerdict,
+  McpProviderId,
   ModelUsage,
   WebSearchMode,
   WebSearchSource,
@@ -141,6 +142,21 @@ function parseWebSearchMode(value: unknown): WebSearchMode | undefined {
     : undefined;
 }
 
+function parseMcpProviderId(value: unknown): McpProviderId {
+  switch (value) {
+    case "database":
+    case "notion":
+    case "linear":
+    case "slack":
+    case "figma":
+    case "github":
+    case "custom":
+      return value;
+    default:
+      return "custom";
+  }
+}
+
 export function parseCompareEvent(value: unknown): CompareEvent {
   if (!isRecord(value) || typeof value.event !== "string") {
     throw new TypeError("Compare stream returned an invalid event");
@@ -197,6 +213,41 @@ export function parseCompareEvent(value: unknown): CompareEvent {
           ? { provider: data.provider }
           : {}),
         ...(mode !== undefined ? { mode } : {}),
+      },
+    };
+  }
+
+  if (
+    value.event === "mcp_tool_call" &&
+    typeof data.modelId === "string" &&
+    typeof data.callId === "string" &&
+    typeof data.connectorId === "string" &&
+    typeof data.connectorName === "string" &&
+    typeof data.toolName === "string" &&
+    typeof data.publicToolName === "string" &&
+    (data.status === "calling" ||
+      data.status === "done" ||
+      data.status === "error")
+  ) {
+    return {
+      event: "mcp_tool_call",
+      data: {
+        modelId: data.modelId,
+        callId: data.callId,
+        connectorId: data.connectorId,
+        connectorName: data.connectorName,
+        providerId: parseMcpProviderId(data.providerId),
+        toolName: data.toolName,
+        publicToolName: data.publicToolName,
+        status: data.status,
+        ...(isRecord(data.args) ? { args: data.args } : {}),
+        ...(typeof data.resultPreview === "string"
+          ? { resultPreview: data.resultPreview }
+          : {}),
+        ...(typeof data.error === "string" ? { error: data.error } : {}),
+        ...(typeof data.durationMs === "number"
+          ? { durationMs: data.durationMs }
+          : {}),
       },
     };
   }

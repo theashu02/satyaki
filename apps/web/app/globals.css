@@ -383,6 +383,17 @@
   background: var(--gemini-scrollbar-thumb-hover);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .lm-glow-backdrop {
   background: radial-gradient(
     58% 48% at 50% 44%,

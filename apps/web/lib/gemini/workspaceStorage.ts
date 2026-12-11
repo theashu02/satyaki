@@ -62,6 +62,15 @@ export function serializeConversationsForStorage(
                 status: "cancelled",
               }
             : msg.webSearch,
+        mcpToolCalls: msg.mcpToolCalls?.map((call) =>
+          call.status === "calling"
+            ? {
+                ...call,
+                status: "error",
+                error: "Tool call interrupted before completion.",
+              }
+            : call,
+        ),
         attachments: msg.attachments?.map((att) => ({
           id: att.id,
           name: att.name,

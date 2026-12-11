@@ -31,6 +31,8 @@ import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
+import { resolveActiveConnectorIds } from "@/hooks/compareStreamHelpers";
+import { useConnectorsListQuery } from "@/hooks/queries/connectors";
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
@@ -41,6 +43,8 @@ import {
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { APP_ROUTES } from "@/lib/routes";
 import {
+  disableConnectorId,
+  enableConnectorId,
   setActiveTool,
   setDraft,
   setUnlinkedEditConversationId,
@@ -60,6 +64,8 @@ import {
 } from "@/store/workspaceThunks";
 import type { GeminiMentionOption } from "@/types/gemini";
 import { useCompareStreamActions } from "./arena/compareStreamContext";
+import { renderProviderIcon } from "./chat/mcpToolCard";
+import { ConnectorPickerMenu } from "./composer/connectorPickerMenu";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
   renderGeminiToolIcon,
@@ -227,17 +233,31 @@ const ComposerTextInput = memo(function ComposerTextInput({
     }
   }, [autoFocus, focusTrigger, boundRef]);
 
+  const { data: liveConnectors = [] } = useConnectorsListQuery();
+
   const filteredMentions = useMemo(() => {
     if (!value.includes("@")) return [];
     const match = /(?:^|\s)@([a-zA-Z0-9 _-]{0,24})$/.exec(value);
     const mentionQuery = match?.[1]?.toLowerCase() ?? null;
     if (mentionQuery === null || mentionsDismissed) return [];
-    return CONNECTOR_MENTIONS.filter(
+
+    const mcpOptions: GeminiMentionOption[] = liveConnectors
+      .filter((conn) => conn.enabled && conn.status !== "disconnected")
+      .map((conn) => ({
+        id: `mcp-${conn.id}`,
+        label: conn.name,
+        token: `@${conn.name}`,
+        category: "Connector",
+        description: `${conn.providerId.toUpperCase()} MCP · ${conn.toolCount} tools`,
+        connectorId: conn.id,
+      }));
+
+    return [...mcpOptions, ...CONNECTOR_MENTIONS].filter(
       (item) =>
         item.label.toLowerCase().includes(mentionQuery) ||
         item.category.toLowerCase().includes(mentionQuery),
     );
-  }, [mentionsDismissed, value]);
+  }, [liveConnectors, mentionsDismissed, value]);
 
   const canSend =
     (isImageMode
@@ -261,6 +281,9 @@ const ComposerTextInput = memo(function ComposerTextInput({
       syncHasText(replaced);
       if (mention.toolId) {
         dispatch(setActiveTool(mention.toolId));
+      }
+      if (mention.connectorId) {
+        dispatch(enableConnectorId(mention.connectorId));
       }
       boundRef.current?.focus();
     },
@@ -306,7 +329,7 @@ const ComposerTextInput = memo(function ComposerTextInput({
         placeholder={placeholderText}
         aria-label="Enter a prompt for Satyaki"
         className={cn(
-          "gemini-scrollbar block min-h-7 w-full resize-none border-0 bg-transparent py-0.5 text-[15.5px] leading-6 text-gemini-text placeholder:truncate placeholder:text-gemini-text-subtle focus:outline-none sm:text-[16px]",
+          "no-scrollbar block min-h-7 w-full resize-none border-0 bg-transparent py-0.5 text-[15.5px] leading-6 text-gemini-text placeholder:truncate placeholder:text-gemini-text-subtle focus:outline-none sm:text-[16px]",
           showExpandToggle ? "pr-8" : "pr-1",
         )}
       />
@@ -406,6 +429,28 @@ export function PromptComposer({
   );
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const webSearchMode = useAppSelector((state) => state.composer.webSearchMode);
+  const enabledConnectorIds = useAppSelector(
+    (state) => state.composer.enabledConnectorIds,
+  );
+  const excludedConnectorIds = useAppSelector(
+    (state) => state.composer.excludedConnectorIds,
+  );
+  const { data: configuredConnectors = [] } = useConnectorsListQuery();
+  const activeConnectors = useMemo(() => {
+    const activeSet = new Set(
+      resolveActiveConnectorIds(
+        configuredConnectors,
+        excludedConnectorIds,
+        enabledConnectorIds,
+      ),
+    );
+    return configuredConnectors.filter(
+      (conn) =>
+        conn.enabled &&
+        conn.status !== "disconnected" &&
+        activeSet.has(conn.id),
+    );
+  }, [configuredConnectors, enabledConnectorIds, excludedConnectorIds]);
   const attachments = useAppSelector((state) => state.composer.attachments);
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
@@ -454,7 +499,8 @@ export function PromptComposer({
     hasAttachments ||
     showTopToolChip ||
     Boolean(activeGem) ||
-    showEditTargetChip;
+    showEditTargetChip ||
+    (!isImageMode && activeConnectors.length > 0);
 
   // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
   const isMultilineLayout =
@@ -558,7 +604,7 @@ export function PromptComposer({
             ? `Ask ${activeGem.name}...`
             : composerMode === "task"
               ? "Describe a task or workflow..."
-              : responseMode === "single"
+              : responseMode === "single" || activeConnectors.length > 0
                 ? `Ask ${getArenaModelLabel(singleModelId)}`
                 : "Ask Satyaki");
 
@@ -600,7 +646,7 @@ export function PromptComposer({
         data-multiline={isMultilineLayout ? "true" : "false"}
       >
         {hasChips ? (
-          <div className="satyaki-composer-chips flex w-full flex-wrap items-center gap-2 px-1 pb-1">
+          <div className="satyaki-composer-chips no-scrollbar flex w-full flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-1">
             {activeGem ? (
               <Badge
                 variant="secondary"
@@ -638,6 +684,29 @@ export function PromptComposer({
                 </button>
               </Badge>
             ) : null}
+
+            {!isImageMode
+              ? activeConnectors.map((connector) => (
+                  <Badge
+                    key={connector.id}
+                    variant="secondary"
+                    className="h-7 shrink-0 gap-1.5 border border-gemini-accent/30 bg-gemini-surface px-2.5 text-xs font-medium text-gemini-text"
+                  >
+                    <span className="text-gemini-accent">
+                      {renderProviderIcon(connector.providerId, "size-3.5")}
+                    </span>
+                    <span className="max-w-36 truncate">{connector.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => dispatch(disableConnectorId(connector.id))}
+                      aria-label={`Disable ${connector.name} connector`}
+                      className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                ))
+              : null}
 
             {showEditTargetChip && activeEditTargetImage?.imageUrl ? (
               <Badge
@@ -710,6 +779,13 @@ export function PromptComposer({
             onAfterSelectTool={handleAfterSelectTool}
           />
 
+          {!isImageMode ? (
+            <ConnectorPickerMenu
+              menuPlacement={menuPlacement}
+              disabled={isStreaming}
+            />
+          ) : null}
+
           {isImageMode && activeToolMeta ? (
             <div className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gemini-surface-active/80 px-3 text-[13px] font-medium text-gemini-surface-active-fg">
               {renderGeminiToolIcon(activeToolMeta.id)}
@@ -779,6 +855,7 @@ export function PromptComposer({
               menuPlacement={menuPlacement}
               imageMode={isImageMode}
               webSearchMode={isWebSearchEnabled}
+              connectorsActive={activeConnectors.length > 0}
             />
           </div>
 

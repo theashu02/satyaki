@@ -167,7 +167,7 @@ const SidebarContent = memo(function SidebarContent({
       {/* Scrollable Rail Actions & Chats */}
       <div
         className={cn(
-          "gemini-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2",
+          "no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2",
           expanded ? "px-2.5" : "flex flex-col items-center gap-1 px-1.5 pt-1",
         )}
       >

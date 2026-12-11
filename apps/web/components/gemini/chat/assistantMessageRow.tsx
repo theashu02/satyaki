@@ -65,6 +65,13 @@ const WebSearchCard = dynamic(
   },
 );
 
+const McpToolCard = dynamic(
+  () => import("./mcpToolCard").then((mod) => mod.McpToolCard),
+  {
+    loading: () => <Skeleton className="mb-3 h-14 w-full rounded-2xl" />,
+  },
+);
+
 /**
  * Isolated leaf that subscribes to live streaming text so token deltas never
  * re-render the surrounding AssistantMessageRow chrome, badges, or actions.
@@ -171,6 +178,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
       thinkingDurationSec: msg.thinkingDurationSec,
       generatedImage: msg.generatedImage,
       webSearch: msg.webSearch,
+      mcpToolCalls: msg.mcpToolCalls,
       arenaSnapshot: msg.arenaSnapshot,
       canvasArtifact: msg.canvasArtifact,
       feedback: msg.feedback,
@@ -180,6 +188,11 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const liveWebSearch = useAppSelector((state) =>
     state.arenaStream.activeMessageId === messageId
       ? state.arenaStream.webSearch
+      : null,
+  );
+  const liveMcpToolCalls = useAppSelector((state) =>
+    state.arenaStream.activeMessageId === messageId
+      ? state.arenaStream.mcpToolCalls
       : null,
   );
   const activeCanvasId = useAppSelector((state) =>
@@ -221,9 +234,16 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const isImageMessage = Boolean(meta.generatedImage);
   const isImageComplete = meta.generatedImage?.stage === "complete";
   const webSearch = liveWebSearch ?? meta.webSearch;
+  const mcpToolCalls =
+    liveMcpToolCalls && liveMcpToolCalls.length > 0
+      ? liveMcpToolCalls
+      : meta.mcpToolCalls ?? [];
   const showFooterActions =
     !meta.isStreaming &&
-    (meta.hasContent || isImageComplete || Boolean(webSearch));
+    (meta.hasContent ||
+      isImageComplete ||
+      Boolean(webSearch) ||
+      mcpToolCalls.length > 0);
 
   const isCanvasSelected =
     Boolean(meta.canvasArtifact) && activeCanvasId === meta.canvasArtifact?.id;
@@ -302,6 +322,10 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         ) : null}
 
         {webSearch ? <WebSearchCard webSearch={webSearch} /> : null}
+
+        {mcpToolCalls.length > 0 ? (
+          <McpToolCard calls={mcpToolCalls} />
+        ) : null}
 
         {meta.isArena ? (
           <ArenaTurnView

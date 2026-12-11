@@ -2,6 +2,7 @@ import type {
   ImageAspectRatio,
   ImageGenerationStage,
   JudgeVerdict,
+  McpToolCallEvent,
   WebSearchMode,
   WebSearchSource,
   WebSearchStatus,
@@ -103,6 +104,7 @@ export interface GeminiMessage {
   canvasArtifact?: GeminiCanvasArtifact;
   generatedImage?: GeminiGeneratedImage;
   webSearch?: GeminiWebSearchState;
+  mcpToolCalls?: McpToolCallEvent[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
   isArena?: boolean;
@@ -159,4 +161,5 @@ export interface GeminiMentionOption {
   category: "Connector" | "Skill";
   description: string;
   toolId?: GeminiToolId;
+  connectorId?: string;
 }

@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
   JudgeVerdict,
+  McpToolCallEvent,
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
@@ -23,6 +24,10 @@ export interface ModelStream {
   error?: string;
 }
 
+export interface ArenaToolCallEntry extends McpToolCallEvent {
+  modelId: string;
+}
+
 export interface ArenaStreamState {
   isStreaming: boolean;
   activePrompt: string | null;
@@ -31,6 +36,7 @@ export interface ArenaStreamState {
   models: string[];
   byModel: Record<string, ModelStream>;
   webSearch: GeminiWebSearchState | null;
+  mcpToolCalls: ArenaToolCallEntry[];
   judge: {
     status: JudgeStatus;
     verdict: JudgeVerdict | null;
@@ -46,6 +52,7 @@ const initialState: ArenaStreamState = {
   models: [],
   byModel: {},
   webSearch: null,
+  mcpToolCalls: [],
   judge: {
     status: "idle",
     verdict: null,
@@ -73,6 +80,7 @@ const arenaStreamSlice = createSlice({
       state.activeMessageId = action.payload.messageId ?? null;
       state.models = [...action.payload.models];
       state.webSearch = action.payload.webSearch ?? null;
+      state.mcpToolCalls = [];
       state.byModel = Object.fromEntries(
         action.payload.models.map((modelId) => [
           modelId,
@@ -141,6 +149,18 @@ const arenaStreamSlice = createSlice({
           ? { mode: action.payload.mode }
           : {}),
       };
+    },
+    upsertMcpToolCall(state, action: PayloadAction<ArenaToolCallEntry>) {
+      const idx = state.mcpToolCalls.findIndex(
+        (item) =>
+          item.modelId === action.payload.modelId &&
+          item.callId === action.payload.callId,
+      );
+      if (idx >= 0) {
+        state.mcpToolCalls[idx] = action.payload;
+      } else {
+        state.mcpToolCalls.push(action.payload);
+      }
     },
     flushDeltas(state, action: PayloadAction<Record<string, string>>) {
       for (const [modelId, delta] of Object.entries(action.payload)) {
@@ -214,6 +234,12 @@ const arenaStreamSlice = createSlice({
       ) {
         state.webSearch.status = "cancelled";
       }
+      for (const toolCall of state.mcpToolCalls) {
+        if (toolCall.status === "calling") {
+          toolCall.status = "error";
+          toolCall.error = "Cancelled before completion.";
+        }
+      }
       for (const model of Object.values(state.byModel)) {
         if (model.status === "streaming") {
           model.status = model.text.length > 0 ? "done" : "idle";
@@ -239,6 +265,7 @@ export const {
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
+  upsertMcpToolCall,
 } = arenaStreamSlice.actions;
 
 export const selectModelStream =

@@ -4,7 +4,7 @@ import {
   DEFAULT_ARENA_SELECTED_MODELS,
   OPENROUTER_FREE_MODEL_ID,
 } from "@/lib/arena/constants";
-import { setActiveTool } from "./composerSlice";
+import { enableConnectorId, setActiveTool } from "./composerSlice";
 
 export type ResponseMode = "single" | "arena";
 
@@ -67,6 +67,9 @@ const arenaConfigSlice = createSlice({
         state.responseMode = "single";
         state.singleModelId = OPENROUTER_FREE_MODEL_ID;
       }
+    });
+    builder.addCase(enableConnectorId, (state) => {
+      state.responseMode = "single";
     });
   },
 });

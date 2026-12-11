@@ -8,24 +8,36 @@ import {
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
 } from "../lib/arena/constants";
 import { serializeConversationsForStorage } from "../lib/gemini/workspaceStorage";
+import { partitionMcpCatalog } from "../lib/mcp/connectorViews";
 import { makeStore } from "../store";
+import workspaceUiReducer, {
+  clearPendingConnectorProvider,
+  openConnectorSetup,
+  setSettingsTab,
+} from "../store/workspaceUiSlice";
 import arenaConfigReducer from "../store/arenaConfigSlice";
 import arenaStreamReducer, {
   finishStream,
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
+  upsertMcpToolCall,
 } from "../store/arenaStreamSlice";
 import composerReducer, {
+  disableConnectorId,
+  enableConnectorId,
   setActiveTool,
   setWebSearchMode,
+  toggleEnabledConnectorId,
 } from "../store/composerSlice";
 import conversationsReducer, {
   appendConversationTurn,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
   stopAllStreamingMessages,
+  upsertAssistantMcpToolCall,
 } from "../store/conversationsSlice";
+import { McpToolCard } from "../components/gemini/chat/mcpToolCard";
 import {
   WebSearchCard,
   safeWebHref,
@@ -40,6 +52,7 @@ import {
   buildPromptWithContext,
   cleanSearchQueryText,
   createPendingWebSearchState,
+  resolveActiveConnectorIds,
   resolveTurnTarget,
 } from "./compareStreamHelpers";
 
@@ -533,5 +546,267 @@ describe("compareStreamHelpers", () => {
       }),
     );
     expect(turboSearchHtml).toContain("Turbo · Free");
+  });
+
+  test("parses mcp_tool_call events, manages MCP connector state & stop cleanup, and renders McpToolCard", () => {
+    const parsedCalling = parseCompareEvent({
+      event: "mcp_tool_call",
+      data: JSON.stringify({
+        modelId: "google/gemini-2.5-flash",
+        callId: "call_notion_1",
+        connectorId: "mcp_notion",
+        connectorName: "Notion Workspace",
+        providerId: "notion",
+        toolName: "search_pages",
+        publicToolName: "mcp__notion__search_pages",
+        status: "calling",
+        args: { query: "Q4 roadmap" },
+      }),
+    });
+    expect(parsedCalling.event).toBe("mcp_tool_call");
+    if (parsedCalling.event === "mcp_tool_call") {
+      expect(parsedCalling.data.toolName).toBe("search_pages");
+      expect(parsedCalling.data.status).toBe("calling");
+    }
+
+    // Composer enabled connector tracking
+    let composerState = composerReducer(undefined, enableConnectorId("mcp_1"));
+    expect(composerState.enabledConnectorIds).toEqual(["mcp_1"]);
+    composerState = composerReducer(composerState, toggleEnabledConnectorId("mcp_2"));
+    expect(composerState.enabledConnectorIds).toEqual(["mcp_1", "mcp_2"]);
+    composerState = composerReducer(composerState, disableConnectorId("mcp_1"));
+    expect(composerState.enabledConnectorIds).toEqual(["mcp_2"]);
+    expect(composerState.excludedConnectorIds).toEqual(["mcp_1"]);
+
+    // Auto-includes connected & enabled connectors unless excluded per-chat
+    expect(
+      resolveActiveConnectorIds(
+        [
+          {
+            id: "mcp_gh",
+            providerId: "github",
+            name: "GitHub",
+            slug: "github",
+            transport: "http",
+            authMode: "token",
+            hasCredentials: true,
+            enabled: true,
+            status: "connected",
+            tools: [],
+            toolCount: 46,
+            createdAt: "2026-12-11T00:00:00Z",
+            updatedAt: "2026-12-11T00:00:00Z",
+          },
+          {
+            id: "mcp_1",
+            providerId: "notion",
+            name: "Notion",
+            slug: "notion",
+            transport: "http",
+            authMode: "oauth",
+            hasCredentials: true,
+            enabled: true,
+            status: "connected",
+            tools: [],
+            toolCount: 5,
+            createdAt: "2026-12-11T00:00:00Z",
+            updatedAt: "2026-12-11T00:00:00Z",
+          },
+        ],
+        composerState.excludedConnectorIds,
+        composerState.enabledConnectorIds,
+      ),
+    ).toEqual(["mcp_gh", "mcp_2"]);
+
+    // ArenaStream + Conversations slices clear loading state on Stop
+    let streamState = arenaStreamReducer(
+      undefined,
+      startStream({
+        prompt: "Check Notion",
+        models: ["m1"],
+        conversationId: "c1",
+        messageId: "m_asst",
+      }),
+    );
+    streamState = arenaStreamReducer(
+      streamState,
+      upsertMcpToolCall({
+        modelId: "m1",
+        callId: "call_1",
+        connectorId: "mcp_1",
+        connectorName: "Notion",
+        providerId: "notion",
+        toolName: "search",
+        publicToolName: "mcp__notion__search",
+        status: "calling",
+      }),
+    );
+    expect(streamState.mcpToolCalls[0]?.status).toBe("calling");
+    streamState = arenaStreamReducer(streamState, finishStream());
+    expect(streamState.mcpToolCalls[0]?.status).toBe("error");
+
+    let convState = conversationsReducer(
+      undefined,
+      appendConversationTurn({
+        conversationId: "conv-sse-architecture",
+        updatedAt: Date.now(),
+        messages: [
+          {
+            id: "msg-mcp-1",
+            role: "assistant",
+            content: "",
+            createdAt: Date.now(),
+            isStreaming: true,
+          },
+        ],
+      }),
+    );
+    convState = conversationsReducer(
+      convState,
+      upsertAssistantMcpToolCall({
+        conversationId: "conv-sse-architecture",
+        messageId: "msg-mcp-1",
+        event: {
+          callId: "call_db_1",
+          connectorId: "mcp_db",
+          connectorName: "MongoDB Atlas",
+          providerId: "database",
+          toolName: "find",
+          publicToolName: "mcp__database__find",
+          status: "calling",
+        },
+      }),
+    );
+    expect(convState.messagesById["msg-mcp-1"]?.mcpToolCalls?.[0]?.status).toBe(
+      "calling",
+    );
+    convState = conversationsReducer(convState, stopAllStreamingMessages());
+    expect(convState.messagesById["msg-mcp-1"]?.mcpToolCalls?.[0]?.status).toBe(
+      "error",
+    );
+
+    const cardHtml = renderToStaticMarkup(
+      createElement(McpToolCard, {
+        calls: [
+          {
+            callId: "call_done",
+            connectorId: "mcp_slack",
+            connectorName: "Slack Official",
+            providerId: "slack",
+            toolName: "search_messages",
+            publicToolName: "mcp__slack__search_messages",
+            status: "done",
+            args: { channel: "#engineering" },
+            resultPreview: '{"messages":3}',
+            durationMs: 42,
+          },
+        ],
+      }),
+    );
+    expect(cardHtml).toContain("Used 1 MCP tool");
+    expect(cardHtml).toContain("Slack Official");
+    expect(cardHtml).toContain("search_messages");
+    expect(cardHtml).toContain("42ms");
+
+    // Enabling a connector forces single-model mode even when arena mode is selected
+    const connectorTarget = resolveTurnTarget({
+      isImageTurn: false,
+      isWebSearchTurn: false,
+      hasActiveConnectors: true,
+      responseMode: "arena",
+      singleModelId: "openrouter/free",
+      arenaModels: ["model-a", "model-b", "model-c"],
+    });
+    expect(connectorTarget.isArenaTurn).toBe(false);
+    expect(connectorTarget.modelsToRun).toEqual(["openrouter/free"]);
+    expect(connectorTarget.singleModelId).toBe("openrouter/free");
+
+    const configAfterConnector = arenaConfigReducer(
+      undefined,
+      enableConnectorId("mcp_gh"),
+    );
+    expect(configAfterConnector.responseMode).toBe("single");
+
+    const connectorStore = makeStore();
+    connectorStore.dispatch(enableConnectorId("mcp_gh"));
+    const connectorModelPickerHtml = renderToStaticMarkup(
+      createElement(Provider, {
+        store: connectorStore,
+        children: createElement(ModelPickerMenu, {
+          menuPlacement: "up",
+          connectorsActive: true,
+        }),
+      }),
+    );
+    expect(connectorModelPickerHtml).toContain("Gemini 2.5 Flash Lite");
+    expect(connectorModelPickerHtml).not.toContain("3 Models");
+
+    // Catalog partitioning keeps unconnected MCP providers cleanly separated
+    const partitioned = partitionMcpCatalog(
+      [
+        {
+          providerId: "github",
+          name: "GitHub (Official)",
+          description: "Repos",
+          category: "engineering",
+          defaultTransport: "http",
+          supportedAuthModes: ["oauth", "token"],
+          presets: [],
+        },
+        {
+          providerId: "notion",
+          name: "Notion",
+          description: "Docs",
+          category: "productivity",
+          defaultTransport: "http",
+          supportedAuthModes: ["oauth"],
+          presets: [],
+        },
+        {
+          providerId: "linear",
+          name: "Linear",
+          description: "Issues",
+          category: "engineering",
+          defaultTransport: "http",
+          supportedAuthModes: ["oauth"],
+          presets: [],
+        },
+      ],
+      [
+        {
+          id: "mcp_gh",
+          providerId: "github",
+          name: "GitHub",
+          slug: "github",
+          transport: "http",
+          authMode: "token",
+          hasCredentials: true,
+          enabled: true,
+          status: "connected",
+          tools: [],
+          toolCount: 46,
+          createdAt: "2026-12-11T00:00:00Z",
+          updatedAt: "2026-12-11T00:00:00Z",
+        },
+      ],
+    );
+    expect(partitioned.unconnectedCatalog.map((i) => i.providerId)).toEqual([
+      "notion",
+      "linear",
+    ]);
+    expect(partitioned.connectedCatalog.map((i) => i.providerId)).toEqual([
+      "github",
+    ]);
+    expect(partitioned.connectedCountByProvider.get("github")).toBe(1);
+
+    // Deep-link connector setup opens Settings -> apps with provider pre-selected
+    let uiState = workspaceUiReducer(undefined, openConnectorSetup("notion"));
+    expect(uiState.settingsTab).toBe("apps");
+    expect(uiState.pendingConnectorProviderId).toBe("notion");
+    uiState = workspaceUiReducer(uiState, clearPendingConnectorProvider());
+    expect(uiState.pendingConnectorProviderId).toBeNull();
+    uiState = workspaceUiReducer(uiState, openConnectorSetup("linear"));
+    uiState = workspaceUiReducer(uiState, setSettingsTab(null));
+    expect(uiState.pendingConnectorProviderId).toBeNull();
   });
 });

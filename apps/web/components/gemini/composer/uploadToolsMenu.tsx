@@ -134,7 +134,7 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
         side={menuPlacement === "up" ? "top" : "bottom"}
         align="start"
         sideOffset={8}
-        className="w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-2xl ring-0"
+        className="no-scrollbar w-64 max-w-[calc(100vw-2rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/4"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">

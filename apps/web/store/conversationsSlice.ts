@@ -10,6 +10,7 @@ import {
 } from "@/lib/gemini/textTransform";
 import type {
   ImageStreamEvent,
+  McpToolCallEvent,
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
@@ -254,8 +255,37 @@ const conversationsSlice = createSlice({
       ) {
         msg.webSearch.status = "cancelled";
       }
+      if (msg.mcpToolCalls) {
+        for (const call of msg.mcpToolCalls) {
+          if (call.status === "calling") {
+            call.status = "error";
+            call.error = "Cancelled before completion.";
+          }
+        }
+      }
       msg.isStreaming = false;
       conv.updatedAt = Date.now();
+    },
+    upsertAssistantMcpToolCall(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        event: McpToolCallEvent;
+      }>,
+    ) {
+      const msg = state.messagesById[action.payload.messageId];
+      if (!msg) return;
+      const list = msg.mcpToolCalls ?? [];
+      const existingIndex = list.findIndex(
+        (item) => item.callId === action.payload.event.callId,
+      );
+      if (existingIndex >= 0) {
+        list[existingIndex] = action.payload.event;
+      } else {
+        list.push(action.payload.event);
+      }
+      msg.mcpToolCalls = list;
     },
     setAssistantWebSearchStatus(
       state,
@@ -344,6 +374,13 @@ const conversationsSlice = createSlice({
             stage: "error",
             error: "Generation cancelled.",
           };
+        }
+        if (msg.mcpToolCalls) {
+          msg.mcpToolCalls = msg.mcpToolCalls.map((call) =>
+            call.status === "calling"
+              ? { ...call, status: "error", error: "Cancelled." }
+              : call,
+          );
         }
       }
     },
@@ -494,6 +531,7 @@ const conversationsSlice = createSlice({
       msg.arenaSnapshot = undefined;
       msg.generatedImage = action.payload.generatedImage;
       msg.webSearch = action.payload.webSearch;
+      msg.mcpToolCalls = undefined;
       if (action.payload.isArena !== undefined) {
         msg.isArena = action.payload.isArena;
       }
@@ -641,6 +679,7 @@ export const {
   toggleConnectedApp,
   toggleMessageFeedback,
   togglePinConversation,
+  upsertAssistantMcpToolCall,
 } = conversationsSlice.actions;
 
 export default function conversationsReducer(

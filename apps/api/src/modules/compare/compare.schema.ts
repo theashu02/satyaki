@@ -17,6 +17,9 @@ export const CompareBodySchema = t.Object({
   webSearch: t.Optional(t.Boolean()),
   searchQuery: t.Optional(t.String()),
   searchMode: t.Optional(WebSearchModeSchema),
+  enabledConnectors: t.Optional(
+    t.Array(t.String({ minLength: 1 }), { maxItems: 16 }),
+  ),
 });
 
 export interface CompareInput {
@@ -26,4 +29,5 @@ export interface CompareInput {
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
+  enabledConnectors?: readonly string[];
 }
