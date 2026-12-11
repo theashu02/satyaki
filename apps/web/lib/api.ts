@@ -69,6 +69,9 @@ export interface CreateConnectorPayload {
   command?: string;
   args?: string[];
   bearerToken?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthScopes?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
   enabled?: boolean;
@@ -83,8 +86,17 @@ export interface UpdateConnectorPayload {
   args?: string[];
   authMode?: McpAuthMode;
   bearerToken?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthScopes?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
+}
+
+export interface ConnectorsCatalogResponse {
+  catalog: McpConnectorCatalogItem[];
+  oauthCallbackUrl: string;
+  preconfiguredOAuthProviders: McpProviderId[];
 }
 
 function unwrapApiError(error: unknown, fallback: string): Error {
@@ -101,14 +113,28 @@ function unwrapApiError(error: unknown, fallback: string): Error {
   return new Error(fallback);
 }
 
-export async function getConnectorsCatalog(
+export async function getConnectorsCatalogResponse(
   signal?: AbortSignal,
-): Promise<McpConnectorCatalogItem[]> {
+): Promise<ConnectorsCatalogResponse> {
   const response = await api.api.connectors.catalog.get({ fetch: { signal } });
   if (response.error) {
     throw unwrapApiError(response.error, "Failed to load connector catalog");
   }
-  return [...response.data.catalog];
+  const data = response.data;
+  return {
+    catalog: [...data.catalog],
+    oauthCallbackUrl:
+      data.oauthCallbackUrl ??
+      `${API_URL.replace(/\/$/, "")}/api/connectors/oauth/callback`,
+    preconfiguredOAuthProviders: [...(data.preconfiguredOAuthProviders ?? [])],
+  };
+}
+
+export async function getConnectorsCatalog(
+  signal?: AbortSignal,
+): Promise<McpConnectorCatalogItem[]> {
+  const data = await getConnectorsCatalogResponse(signal);
+  return data.catalog;
 }
 
 export async function getConnectorsList(
@@ -165,7 +191,12 @@ export async function startMcpConnectorOAuth(
   callbackOrigin?: string,
 ): Promise<
   | { status: "authorized"; connector: McpConnectionPublic }
-  | { status: "redirect"; authorizationUrl: string; state: string }
+  | {
+      status: "redirect";
+      authorizationUrl: string;
+      state: string;
+      callbackOrigin?: string;
+    }
 > {
   const response = await api.api.connectors({ id }).oauth.start.post({
     callbackOrigin: callbackOrigin ?? API_URL,
@@ -175,5 +206,10 @@ export async function startMcpConnectorOAuth(
   }
   return response.data as
     | { status: "authorized"; connector: McpConnectionPublic }
-    | { status: "redirect"; authorizationUrl: string; state: string };
+    | {
+        status: "redirect";
+        authorizationUrl: string;
+        state: string;
+        callbackOrigin?: string;
+      };
 }

@@ -1,4 +1,5 @@
 import {
+  getPreconfiguredOAuthClientInfo,
   MCP_CONNECTOR_CATALOG,
   scrubMcpSecret,
   type McpConnectorManager,
@@ -115,8 +116,12 @@ export function createConnectorsRoutes(mcpManager: McpConnectorManager) {
     name: "module:connectors",
     prefix: "/connectors",
   })
-    .get("/catalog", () => ({
+    .get("/catalog", ({ request }) => ({
       catalog: MCP_CONNECTOR_CATALOG,
+      oauthCallbackUrl: buildOAuthCallbackRedirectUri(request),
+      preconfiguredOAuthProviders: MCP_CONNECTOR_CATALOG.filter((item) =>
+        Boolean(getPreconfiguredOAuthClientInfo(item.providerId)),
+      ).map((item) => item.providerId),
     }))
     .get("/", async () => ({
       connectors: await mcpManager.listConnectors(),

@@ -360,4 +360,199 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
       await manager.disposeAll();
     }
   });
+
+  it("Slack Official MCP OAuth supports static confidential credentials, scopes, and Slack token responses", async () => {
+    const store = new MemoryMcpConnectionStore();
+    const tokenRequests: URLSearchParams[] = [];
+    let tokenMode: "nested_ok" | "slack_error" = "nested_ok";
+
+    const slackFetch = (async (input: string | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+
+      if (url === "https://mcp.slack.com/.well-known/oauth-protected-resource") {
+        return new Response(
+          JSON.stringify({
+            resource: "https://mcp.slack.com",
+            authorization_servers: ["https://mcp.slack.com"],
+            bearer_methods_supported: ["header", "form"],
+            scopes_supported: [
+              "channels:read",
+              "channels:history",
+              "search:read.public",
+              "todos:write",
+              "lists:write",
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url === "https://mcp.slack.com/.well-known/oauth-authorization-server") {
+        // Mirrors Slack's live metadata: NO registration_endpoint, client_secret_post only.
+        return new Response(
+          JSON.stringify({
+            issuer: "https://mcp.slack.com",
+            authorization_endpoint: "https://slack.com/oauth/v2_user/authorize",
+            token_endpoint: "https://slack.com/api/oauth.v2.user.access",
+            response_types_supported: ["code"],
+            grant_types_supported: ["authorization_code", "refresh_token"],
+            token_endpoint_auth_methods_supported: ["client_secret_post"],
+            code_challenge_methods_supported: ["S256"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      if (url === "https://slack.com/api/oauth.v2.user.access") {
+        const bodyText =
+          typeof init?.body === "string"
+            ? init.body
+            : init?.body instanceof URLSearchParams
+              ? init.body.toString()
+              : "";
+        tokenRequests.push(new URLSearchParams(bodyText));
+
+        if (tokenMode === "slack_error") {
+          // Slack returns HTTP 200 even on OAuth errors
+          return new Response(
+            JSON.stringify({ ok: false, error: "bad_redirect_uri" }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+
+        // Slack user token response with nested authed_user payload
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            authed_user: {
+              id: "U12345",
+              scope: "channels:read,search:read.public",
+              access_token: "xoxp-slack-user-token-999",
+              token_type: "user",
+              refresh_token: "xoxe-slack-refresh-999",
+              expires_in: 43200,
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+
+      return new Response("Not Found", { status: 404 });
+    }) as typeof fetch;
+
+    const manager = new McpConnectorManager({
+      store,
+      fetchFn: slackFetch,
+      openClient: async ({ secrets }) => {
+        expect(secrets.oauthTokens?.access_token).toBe(
+          "xoxp-slack-user-token-999",
+        );
+        return {
+          client: {
+            listTools: async () => ({
+              tools: [
+                {
+                  name: "slack_search_public",
+                  description: "Search public Slack messages",
+                },
+              ],
+            }),
+            callTool: async () => ({ content: [] }),
+            close: async () => {},
+          } as unknown as Client,
+          transport: {} as never,
+          close: async () => {},
+          getRecentStderr: () => "",
+        };
+      },
+    });
+
+    try {
+      // 1. Without Client ID/Secret, surfaces a clear actionable message instead of raw DCR error
+      const noCreds = await manager.createConnector({
+        providerId: "slack",
+        presetId: "slack-oauth",
+        name: "Slack No Creds",
+        transport: "http",
+        authMode: "oauth",
+        url: "https://mcp.slack.com/mcp",
+      });
+      await expect(
+        manager.startOAuth(
+          noCreds.id,
+          "http://localhost:4000/api/connectors/oauth/callback",
+        ),
+      ).rejects.toThrow("does not support automatic OAuth registration");
+
+      // 2. With static Slack App Client ID & Secret + custom scopes, produces exact Slack authorize URL
+      const slackConn = await manager.createConnector({
+        providerId: "slack",
+        presetId: "slack-oauth",
+        name: "Slack Official MCP (OAuth)",
+        transport: "http",
+        authMode: "oauth",
+        url: "https://mcp.slack.com/mcp",
+        oauthClientId: "111222333.444555666",
+        oauthClientSecret: "slack_secret_abc",
+        oauthScopes: "channels:read, search:read.public",
+      });
+
+      const started = await manager.startOAuth(
+        slackConn.id,
+        "http://localhost:4000/api/connectors/oauth/callback",
+      );
+      expect(started.status).toBe("redirect");
+      if (started.status !== "redirect") {
+        throw new Error("Expected redirect");
+      }
+      expect(started.callbackOrigin).toBe("http://localhost:4000");
+
+      const authUrl = new URL(started.authorizationUrl);
+      expect(`${authUrl.origin}${authUrl.pathname}`).toBe(
+        "https://slack.com/oauth/v2_user/authorize",
+      );
+      expect(authUrl.searchParams.get("client_id")).toBe("111222333.444555666");
+      expect(authUrl.searchParams.get("scope")).toBe(
+        "channels:read search:read.public",
+      );
+      expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
+
+      // 3. HTTP 200 { ok: false, error: "bad_redirect_uri" } surfaces readable error & preserves static client info
+      tokenMode = "slack_error";
+      await expect(
+        manager.completeOAuth(started.state, "bad_code"),
+      ).rejects.toThrow("Slack rejected the redirect_uri");
+
+      const afterErr = await store.get(slackConn.id);
+      expect(readSecretsFromRecord(afterErr!).oauthClientInfo?.client_id).toBe(
+        "111222333.444555666",
+      );
+
+      // 4. Full successful OAuth code exchange via client_secret_post + nested authed_user normalization
+      tokenMode = "nested_ok";
+      const retryStart = await manager.startOAuth(
+        slackConn.id,
+        "http://localhost:4000/api/connectors/oauth/callback",
+      );
+      expect(retryStart.status).toBe("redirect");
+      if (retryStart.status !== "redirect") {
+        throw new Error("Expected redirect");
+      }
+
+      const connected = await manager.completeOAuth(
+        retryStart.state,
+        "valid_slack_code",
+      );
+      expect(connected.status).toBe("connected");
+      expect(connected.toolCount).toBe(1);
+
+      const lastTokenReq = tokenRequests[tokenRequests.length - 1];
+      expect(lastTokenReq?.get("client_id")).toBe("111222333.444555666");
+      expect(lastTokenReq?.get("client_secret")).toBe("slack_secret_abc");
+      expect(lastTokenReq?.get("code")).toBe("valid_slack_code");
+      expect(lastTokenReq?.get("code_verifier")).toBeTruthy();
+    } finally {
+      await manager.disposeAll();
+    }
+  });
 });

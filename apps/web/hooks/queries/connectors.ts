@@ -9,20 +9,30 @@ import {
   API_URL,
   createMcpConnector,
   deleteMcpConnector,
-  getConnectorsCatalog,
+  getConnectorsCatalogResponse,
   getConnectorsList,
   refreshMcpConnector,
   startMcpConnectorOAuth,
   updateMcpConnector,
+  type ConnectorsCatalogResponse,
   type CreateConnectorPayload,
   type UpdateConnectorPayload,
 } from "@/lib/api";
 import { queryKeys } from "./keys";
 
-export function useConnectorsCatalogQuery() {
-  return useQuery<McpConnectorCatalogItem[], Error>({
+export function useConnectorsCatalogMetaQuery() {
+  return useQuery<ConnectorsCatalogResponse, Error>({
     queryKey: queryKeys.connectors.catalog(),
-    queryFn: ({ signal }) => getConnectorsCatalog(signal),
+    queryFn: ({ signal }) => getConnectorsCatalogResponse(signal),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useConnectorsCatalogQuery() {
+  return useQuery<ConnectorsCatalogResponse, Error, McpConnectorCatalogItem[]>({
+    queryKey: queryKeys.connectors.catalog(),
+    queryFn: ({ signal }) => getConnectorsCatalogResponse(signal),
+    select: (data) => data.catalog,
     staleTime: 5 * 60 * 1000,
   });
 }
@@ -122,6 +132,15 @@ export async function authorizeConnectorInPopup(
   }
 
   const expectedApiOrigin = new URL(API_URL).origin;
+  const expectedCallbackOrigin = started.callbackOrigin
+    ? (() => {
+        try {
+          return new URL(started.callbackOrigin).origin;
+        } catch {
+          return null;
+        }
+      })()
+    : null;
 
   return new Promise<OAuthPopupResult>((resolve) => {
     let settled = false;
@@ -148,7 +167,12 @@ export async function authorizeConnectorInPopup(
     };
 
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== expectedApiOrigin) return;
+      if (
+        event.origin !== expectedApiOrigin &&
+        event.origin !== expectedCallbackOrigin
+      ) {
+        return;
+      }
       const data = event.data as
         | { type?: unknown; ok?: unknown; connectorId?: unknown; error?: unknown }
         | undefined;

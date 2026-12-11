@@ -2,6 +2,7 @@ import type {
   ImageAspectRatio,
   ImageGenerationStage,
   JudgeVerdict,
+  McpProviderId,
   McpToolCallEvent,
   WebSearchMode,
   WebSearchSource,
@@ -162,4 +163,5 @@ export interface GeminiMentionOption {
   description: string;
   toolId?: GeminiToolId;
   connectorId?: string;
+  providerId?: McpProviderId;
 }

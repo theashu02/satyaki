@@ -11,6 +11,7 @@ import type {
 } from "@modelcontextprotocol/sdk/shared/auth.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { McpProviderId } from "@satyaki/types";
+import { findPresetOption } from "./catalog.js";
 import {
   readSecretsFromRecord,
   writeSecretsToRecord,
@@ -48,6 +49,170 @@ export function getPreconfiguredOAuthClientInfo(
   return {
     client_id: clientId,
     ...(clientSecret ? { client_secret: clientSecret } : {}),
+  };
+}
+
+export function normalizeOAuthScopeString(
+  raw?: string | readonly string[],
+): string | undefined {
+  if (!raw) return undefined;
+  const parts: string[] =
+    typeof raw === "string"
+      ? raw.split(/[,\s]+/)
+      : raw.flatMap((entry) => entry.split(/[,\s]+/));
+  const cleaned = Array.from(
+    new Set(parts.map((part) => part.trim()).filter(Boolean)),
+  );
+  return cleaned.length > 0 ? cleaned.join(" ") : undefined;
+}
+
+function isSlackOAuthTokenUrl(input: string | URL): boolean {
+  try {
+    const parsed = typeof input === "string" ? new URL(input) : input;
+    return (
+      parsed.hostname === "slack.com" &&
+      (parsed.pathname === "/api/oauth.v2.user.access" ||
+        parsed.pathname === "/api/oauth.v2.access")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function mapSlackOAuthError(slackError: string): {
+  error: string;
+  error_description: string;
+} {
+  switch (slackError) {
+    case "bad_redirect_uri":
+    case "oauth_authorization_url_mismatch":
+      return {
+        error: "invalid_request",
+        error_description:
+          "Slack rejected the redirect_uri. Add the exact Redirect URL from connector setup to your Slack App under OAuth & Permissions -> Redirect URLs.",
+      };
+    case "invalid_client_id":
+    case "bad_client_secret":
+    case "invalid_client":
+      return {
+        error: "invalid_client",
+        error_description:
+          "Invalid Slack OAuth Client ID or Client Secret. Verify your credentials in Slack App -> Basic Information.",
+      };
+    case "invalid_code":
+    case "code_already_used":
+      return {
+        error: "invalid_grant",
+        error_description:
+          "Slack authorization code is invalid or expired. Please try authorizing again.",
+      };
+    case "invalid_scope":
+    case "missing_scope":
+      return {
+        error: "invalid_scope",
+        error_description:
+          "One or more requested Slack scopes are not enabled on your Slack App. Update your User Token Scopes or adjust the scopes field.",
+      };
+    default:
+      return {
+        error: "invalid_grant",
+        error_description: `Slack OAuth token exchange failed (${slackError}).`,
+      };
+  }
+}
+
+/**
+ * Wraps fetch to normalize Slack's OAuth 2.1 token endpoint (`oauth.v2.user.access`),
+ * which returns HTTP 200 with `{ ok: false, error }` on failures and may nest user
+ * token fields inside `authed_user`.
+ */
+export function createSlackCompatibleOAuthFetch(
+  baseFetch?: FetchLike,
+): FetchLike {
+  const underlying: FetchLike =
+    baseFetch ?? ((input, init) => fetch(input, init));
+
+  return async (input, init) => {
+    const response = await underlying(input, init);
+    if (!isSlackOAuthTokenUrl(input)) {
+      return response;
+    }
+
+    const text = await response.text();
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      return new Response(text, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    }
+
+    if (parsed.ok === false) {
+      const code =
+        typeof parsed.error === "string" ? parsed.error : "unknown_error";
+      const mapped = mapSlackOAuthError(code);
+      return new Response(JSON.stringify(mapped), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
+    if (parsed.ok === true) {
+      const authedUser =
+        parsed.authed_user && typeof parsed.authed_user === "object"
+          ? (parsed.authed_user as Record<string, unknown>)
+          : undefined;
+      const accessToken =
+        typeof parsed.access_token === "string" && parsed.access_token
+          ? parsed.access_token
+          : typeof authedUser?.access_token === "string"
+            ? authedUser.access_token
+            : undefined;
+
+      if (accessToken) {
+        const refreshToken =
+          typeof parsed.refresh_token === "string"
+            ? parsed.refresh_token
+            : typeof authedUser?.refresh_token === "string"
+              ? authedUser.refresh_token
+              : undefined;
+        const expiresIn =
+          typeof parsed.expires_in === "number"
+            ? parsed.expires_in
+            : typeof authedUser?.expires_in === "number"
+              ? authedUser.expires_in
+              : undefined;
+        const rawScope =
+          typeof parsed.scope === "string"
+            ? parsed.scope
+            : typeof authedUser?.scope === "string"
+              ? authedUser.scope
+              : undefined;
+        const normalizedScope = normalizeOAuthScopeString(rawScope);
+
+        const normalizedPayload: Record<string, unknown> = {
+          access_token: accessToken,
+          token_type: "Bearer",
+          ...(refreshToken ? { refresh_token: refreshToken } : {}),
+          ...(expiresIn !== undefined ? { expires_in: expiresIn } : {}),
+          ...(normalizedScope ? { scope: normalizedScope } : {}),
+        };
+
+        return new Response(JSON.stringify(normalizedPayload), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    }
+
+    return new Response(text, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
   };
 }
 
@@ -141,6 +306,9 @@ export interface PersistedOAuthProviderOptions {
   providerId: McpProviderId;
   redirectUri: string;
   oauthState?: string;
+  oauthScope?: string;
+  hasClientSecret?: boolean;
+  preserveStaticClientInfo?: boolean;
   store: McpConnectionStore;
   secretKey?: string;
   onRedirect?: (url: URL) => void;
@@ -157,6 +325,9 @@ export function createPersistedOAuthProvider(
     providerId,
     redirectUri,
     oauthState,
+    oauthScope,
+    hasClientSecret = false,
+    preserveStaticClientInfo = false,
     store,
     secretKey,
     onRedirect,
@@ -180,14 +351,19 @@ export function createPersistedOAuthProvider(
     await store.upsert(nextRecord);
   };
 
+  const usesClientSecret =
+    hasClientSecret ||
+    Boolean(getPreconfiguredOAuthClientInfo(providerId)?.client_secret);
+
   const clientMetadata: OAuthClientMetadata = {
     client_name: "Satyaki AI",
     redirect_uris: [redirectUri],
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
-    token_endpoint_auth_method: getPreconfiguredOAuthClientInfo(providerId)?.client_secret
+    token_endpoint_auth_method: usesClientSecret
       ? "client_secret_post"
       : "none",
+    ...(oauthScope ? { scope: oauthScope } : {}),
   };
 
   return {
@@ -201,13 +377,12 @@ export function createPersistedOAuthProvider(
       return oauthState ?? randomBytes(16).toString("base64url");
     },
     async clientInformation() {
-      const preconfigured = getPreconfiguredOAuthClientInfo(providerId);
-      if (preconfigured) {
-        return preconfigured;
-      }
       const rec = await readRecord();
       const secrets = readSecretsFromRecord(rec, secretKey);
-      return secrets.oauthClientInfo;
+      if (secrets.oauthClientInfo?.client_id) {
+        return secrets.oauthClientInfo;
+      }
+      return getPreconfiguredOAuthClientInfo(providerId);
     },
     async saveClientInformation(clientInformation) {
       await mutateSecrets((current) => ({
@@ -265,13 +440,17 @@ export function createPersistedOAuthProvider(
         const next = { ...current };
         if (scope === "all") {
           delete next.oauthTokens;
-          delete next.oauthClientInfo;
+          if (!preserveStaticClientInfo) {
+            delete next.oauthClientInfo;
+          }
           delete next.oauthCodeVerifier;
           delete next.oauthDiscoveryState;
         } else if (scope === "tokens") {
           delete next.oauthTokens;
         } else if (scope === "client") {
-          delete next.oauthClientInfo;
+          if (!preserveStaticClientInfo) {
+            delete next.oauthClientInfo;
+          }
         } else if (scope === "verifier") {
           delete next.oauthCodeVerifier;
         } else if (scope === "discovery") {
@@ -283,6 +462,13 @@ export function createPersistedOAuthProvider(
   };
 }
 
+function resolveConnectorOAuthScope(record: McpConnectionRecord): string | undefined {
+  const fromRecord = normalizeOAuthScopeString(record.oauthScopes);
+  if (fromRecord) return fromRecord;
+  const preset = findPresetOption(record.providerId, record.presetId);
+  return normalizeOAuthScopeString(preset?.defaultOAuthScopes);
+}
+
 export async function beginOAuthAuthorization(params: {
   record: McpConnectionRecord;
   redirectUri: string;
@@ -290,11 +476,25 @@ export async function beginOAuthAuthorization(params: {
   stateRegistry: OAuthPendingStateRegistry;
   secretKey?: string;
   fetchFn?: FetchLike;
-}): Promise<{ status: "authorized" } | { status: "redirect"; authorizationUrl: string; state: string }> {
+}): Promise<
+  | { status: "authorized" }
+  | { status: "redirect"; authorizationUrl: string; state: string; callbackOrigin: string }
+> {
   const { record, redirectUri, store, stateRegistry, secretKey, fetchFn } = params;
   if (!record.url) {
     throw new Error("OAuth requires an HTTP MCP server URL.");
   }
+
+  const existingSecrets = readSecretsFromRecord(record, secretKey);
+  const hasStoredClientSecret = Boolean(
+    existingSecrets.oauthClientInfo &&
+      "client_secret" in existingSecrets.oauthClientInfo &&
+      existingSecrets.oauthClientInfo.client_secret,
+  );
+  const preset = findPresetOption(record.providerId, record.presetId);
+  const oauthScope = resolveConnectorOAuthScope(record);
+  const preserveStaticClientInfo =
+    hasStoredClientSecret || Boolean(preset?.requiresOAuthClientCredentials);
 
   const pending = stateRegistry.create(record.id, redirectUri);
   let capturedUrl: URL | null = null;
@@ -304,6 +504,9 @@ export async function beginOAuthAuthorization(params: {
     providerId: record.providerId,
     redirectUri,
     oauthState: pending.state,
+    oauthScope,
+    hasClientSecret: hasStoredClientSecret,
+    preserveStaticClientInfo,
     store,
     secretKey,
     onRedirect(url) {
@@ -311,10 +514,29 @@ export async function beginOAuthAuthorization(params: {
     },
   });
 
-  const result = await auth(provider, {
-    serverUrl: record.url,
-    fetchFn,
-  });
+  const compatFetch = createSlackCompatibleOAuthFetch(fetchFn);
+
+  let result: "AUTHORIZED" | "REDIRECT";
+  try {
+    result = await auth(provider, {
+      serverUrl: record.url,
+      ...(oauthScope ? { scope: oauthScope } : {}),
+      fetchFn: compatFetch,
+    });
+  } catch (error) {
+    stateRegistry.consume(pending.state);
+    if (
+      error instanceof Error &&
+      error.message.toLowerCase().includes("does not support dynamic client registration")
+    ) {
+      const upper = record.providerId.toUpperCase();
+      throw new Error(
+        `${record.name} does not support automatic OAuth registration. Enter your OAuth Client ID and Client Secret in connector setup (or configure MCP_${upper}_OAUTH_CLIENT_ID / MCP_${upper}_OAUTH_CLIENT_SECRET).`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
 
   if (result === "AUTHORIZED") {
     stateRegistry.consume(pending.state);
@@ -330,6 +552,7 @@ export async function beginOAuthAuthorization(params: {
     status: "redirect",
     authorizationUrl: (capturedUrl as URL).toString(),
     state: pending.state,
+    callbackOrigin: new URL(redirectUri).origin,
   };
 }
 
@@ -352,18 +575,35 @@ export async function finishOAuthAuthorization(params: {
     throw new Error("Target MCP connector no longer exists.");
   }
 
+  const existingSecrets = readSecretsFromRecord(record, secretKey);
+  const hasStoredClientSecret = Boolean(
+    existingSecrets.oauthClientInfo &&
+      "client_secret" in existingSecrets.oauthClientInfo &&
+      existingSecrets.oauthClientInfo.client_secret,
+  );
+  const preset = findPresetOption(record.providerId, record.presetId);
+  const oauthScope = resolveConnectorOAuthScope(record);
+  const preserveStaticClientInfo =
+    hasStoredClientSecret || Boolean(preset?.requiresOAuthClientCredentials);
+
   const provider = createPersistedOAuthProvider({
     connectorId: record.id,
     providerId: record.providerId,
     redirectUri: pending.redirectUri,
+    oauthScope,
+    hasClientSecret: hasStoredClientSecret,
+    preserveStaticClientInfo,
     store,
     secretKey,
   });
 
+  const compatFetch = createSlackCompatibleOAuthFetch(fetchFn);
+
   const authResult = await auth(provider, {
     serverUrl: record.url,
     authorizationCode: code,
-    fetchFn,
+    ...(oauthScope ? { scope: oauthScope } : {}),
+    fetchFn: compatFetch,
   });
 
   if (authResult !== "AUTHORIZED") {

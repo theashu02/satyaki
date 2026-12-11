@@ -97,6 +97,9 @@ export interface McpConnectorPresetOption {
   }>;
   tokenPlaceholder?: string;
   tokenHelp?: string;
+  requiresOAuthClientCredentials?: boolean;
+  defaultOAuthScopes?: string[];
+  oauthSetupHelp?: string;
 }
 
 export interface McpConnectorCatalogItem {
@@ -130,6 +133,7 @@ export interface McpConnectionPublic {
   args?: string[];
   envKeys?: string[];
   headerKeys?: string[];
+  oauthScopes?: string;
   hasCredentials: boolean;
   enabled: boolean;
   status: McpConnectionStatus;

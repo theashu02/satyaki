@@ -102,11 +102,13 @@ interface ComposerTextInputHandle {
 const ComposerTextInput = memo(function ComposerTextInput({
   inputHandleRef,
   textareaRef,
+  composerAnchorRef,
   menuPlacement,
   autoFocus,
   focusTrigger,
   placeholderText,
   isImageMode,
+  hasActiveConnectors,
   hasAttachments,
   isStreaming,
   isTallExpanded,
@@ -118,11 +120,13 @@ const ComposerTextInput = memo(function ComposerTextInput({
 }: {
   inputHandleRef: RefObject<ComposerTextInputHandle | null>;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  composerAnchorRef: RefObject<HTMLDivElement | null>;
   menuPlacement: "up" | "down";
   autoFocus: boolean;
   focusTrigger: number;
   placeholderText: string;
   isImageMode: boolean;
+  hasActiveConnectors: boolean;
   hasAttachments: boolean;
   isStreaming: boolean;
   isTallExpanded: boolean;
@@ -142,6 +146,7 @@ const ComposerTextInput = memo(function ComposerTextInput({
 
   const [value, setValue] = useState(() => store.getState().composer.draft);
   const [mentionsDismissed, setMentionsDismissed] = useState(false);
+  const [activeMentionIndex, setActiveMentionIndex] = useState(0);
   const [showExpandToggle, setShowExpandToggle] = useState(false);
   const valueRef = useRef(value);
   const lastRevisionRef = useRef(draftRevision);
@@ -241,6 +246,8 @@ const ComposerTextInput = memo(function ComposerTextInput({
     const mentionQuery = match?.[1]?.toLowerCase() ?? null;
     if (mentionQuery === null || mentionsDismissed) return [];
 
+    const normalizedQuery = mentionQuery.replace(/\s+/g, "");
+
     const mcpOptions: GeminiMentionOption[] = liveConnectors
       .filter((conn) => conn.enabled && conn.status !== "disconnected")
       .map((conn) => ({
@@ -248,16 +255,26 @@ const ComposerTextInput = memo(function ComposerTextInput({
         label: conn.name,
         token: `@${conn.name}`,
         category: "Connector",
-        description: `${conn.providerId.toUpperCase()} MCP · ${conn.toolCount} tools`,
+        description: `Connected MCP server with ${conn.toolCount} tool${conn.toolCount === 1 ? "" : "s"}`,
         connectorId: conn.id,
+        providerId: conn.providerId,
       }));
 
-    return [...mcpOptions, ...CONNECTOR_MENTIONS].filter(
-      (item) =>
-        item.label.toLowerCase().includes(mentionQuery) ||
-        item.category.toLowerCase().includes(mentionQuery),
-    );
-  }, [liveConnectors, mentionsDismissed, value]);
+    const baseMentions = hasActiveConnectors
+      ? CONNECTOR_MENTIONS.filter((item) => item.toolId !== "web-search")
+      : CONNECTOR_MENTIONS;
+
+    return [...mcpOptions, ...baseMentions].filter((item) => {
+      const labelLower = item.label.toLowerCase();
+      const labelCompact = labelLower.replace(/\s+/g, "");
+      const categoryLower = item.category.toLowerCase();
+      return (
+        labelLower.includes(mentionQuery) ||
+        labelCompact.includes(normalizedQuery) ||
+        categoryLower.includes(mentionQuery)
+      );
+    });
+  }, [hasActiveConnectors, liveConnectors, mentionsDismissed, value]);
 
   const canSend =
     (isImageMode
@@ -266,6 +283,7 @@ const ComposerTextInput = memo(function ComposerTextInput({
 
   const handleTextChange = (nextValue: string) => {
     setMentionsDismissed(false);
+    setActiveMentionIndex(0);
     setValue(nextValue);
     syncHasText(nextValue);
   };
@@ -276,10 +294,15 @@ const ComposerTextInput = memo(function ComposerTextInput({
         /(?:^|\s)@[a-zA-Z0-9 _-]{0,24}$/,
         (full) => `${full.startsWith(" ") ? " " : ""}${mention.token} `,
       );
-      setMentionsDismissed(false);
+      setMentionsDismissed(true);
+      setActiveMentionIndex(0);
       setValue(replaced);
       syncHasText(replaced);
       if (mention.toolId) {
+        if (mention.toolId === "web-search" && hasActiveConnectors) {
+          boundRef.current?.focus();
+          return;
+        }
         dispatch(setActiveTool(mention.toolId));
       }
       if (mention.connectorId) {
@@ -287,20 +310,51 @@ const ComposerTextInput = memo(function ComposerTextInput({
       }
       boundRef.current?.focus();
     },
-    [boundRef, dispatch, syncHasText],
+    [boundRef, dispatch, hasActiveConnectors, syncHasText],
   );
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (filteredMentions.length > 0) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        setActiveMentionIndex((prev) => (prev + 1) % filteredMentions.length);
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActiveMentionIndex(
+          (prev) =>
+            (prev - 1 + filteredMentions.length) % filteredMentions.length,
+        );
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMentionsDismissed(true);
+        return;
+      }
+      if (
+        (event.key === "Enter" || event.key === "Tab") &&
+        !event.shiftKey &&
+        !event.nativeEvent.isComposing
+      ) {
+        const chosen =
+          filteredMentions[
+            Math.min(activeMentionIndex, filteredMentions.length - 1)
+          ];
+        if (chosen) {
+          event.preventDefault();
+          insertMention(chosen);
+          return;
+        }
+      }
+    }
+
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
       !event.nativeEvent.isComposing
     ) {
-      if (filteredMentions.length > 0 && filteredMentions[0]) {
-        event.preventDefault();
-        insertMention(filteredMentions[0]);
-        return;
-      }
       event.preventDefault();
       if (canSend) {
         onSend(valueRef.current);
@@ -313,7 +367,10 @@ const ComposerTextInput = memo(function ComposerTextInput({
       {filteredMentions.length > 0 ? (
         <MentionsPopover
           items={filteredMentions}
+          anchorRef={composerAnchorRef}
           placement={menuPlacement}
+          activeIndex={activeMentionIndex}
+          onActiveIndexChange={setActiveMentionIndex}
           onSelect={insertMention}
           onDismiss={() => setMentionsDismissed(true)}
         />
@@ -469,6 +526,7 @@ export function PromptComposer({
   const [isTallExpanded, setIsTallExpanded] = useState(false);
 
   const { message: notice, show: showNotice } = useTransientMessage(2600);
+  const composerRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputHandleRef = useRef<ComposerTextInputHandle | null>(null);
@@ -490,8 +548,10 @@ export function PromptComposer({
       ? GEMINI_TOOLS.find((tool) => tool.id === "create-images")
       : null;
 
+  const hasActiveConnectors = !isImageMode && activeConnectors.length > 0;
   const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
-  const isWebSearchEnabled = !isImageMode && activeTool === "web-search";
+  const isWebSearchEnabled =
+    !isImageMode && !hasActiveConnectors && activeTool === "web-search";
   const showTopToolChip =
     Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
   const hasAttachments = attachments.length > 0;
@@ -610,6 +670,7 @@ export function PromptComposer({
 
   return (
     <div
+      ref={composerRef}
       onDragOver={(event) => {
         event.preventDefault();
         setIsDragging(true);
@@ -775,6 +836,7 @@ export function PromptComposer({
           <UploadToolsMenu
             menuPlacement={menuPlacement}
             imageMode={isImageMode}
+            connectorsActive={hasActiveConnectors}
             onTriggerUpload={handleTriggerUpload}
             onAfterSelectTool={handleAfterSelectTool}
           />
@@ -834,11 +896,13 @@ export function PromptComposer({
         <ComposerTextInput
           inputHandleRef={inputHandleRef}
           textareaRef={textareaRef}
+          composerAnchorRef={composerRef}
           menuPlacement={menuPlacement}
           autoFocus={autoFocus}
           focusTrigger={focusTrigger}
           placeholderText={placeholderText}
           isImageMode={isImageMode}
+          hasActiveConnectors={hasActiveConnectors}
           hasAttachments={hasAttachments}
           isStreaming={isStreaming}
           isTallExpanded={isTallExpanded}

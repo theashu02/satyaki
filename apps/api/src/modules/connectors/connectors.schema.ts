@@ -30,6 +30,9 @@ export const CreateConnectorBodySchema = t.Object({
   command: t.Optional(t.String()),
   args: t.Optional(t.Array(t.String())),
   bearerToken: t.Optional(t.String()),
+  oauthClientId: t.Optional(t.String()),
+  oauthClientSecret: t.Optional(t.String()),
+  oauthScopes: t.Optional(t.String()),
   headers: t.Optional(t.Record(t.String(), t.String())),
   env: t.Optional(t.Record(t.String(), t.String())),
   enabled: t.Optional(t.Boolean()),
@@ -46,6 +49,9 @@ export interface CreateConnectorBody {
   command?: string;
   args?: string[];
   bearerToken?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthScopes?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
   enabled?: boolean;
@@ -60,6 +66,9 @@ export const UpdateConnectorBodySchema = t.Object({
   args: t.Optional(t.Array(t.String())),
   authMode: t.Optional(McpAuthModeSchema),
   bearerToken: t.Optional(t.String()),
+  oauthClientId: t.Optional(t.String()),
+  oauthClientSecret: t.Optional(t.String()),
+  oauthScopes: t.Optional(t.String()),
   headers: t.Optional(t.Record(t.String(), t.String())),
   env: t.Optional(t.Record(t.String(), t.String())),
 });
@@ -72,6 +81,9 @@ export interface UpdateConnectorBody {
   args?: string[];
   authMode?: McpAuthMode;
   bearerToken?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthScopes?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
 }

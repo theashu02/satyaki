@@ -44,6 +44,7 @@ import {
   sourceDisplayLabel,
 } from "../components/gemini/chat/webSearchCard";
 import { MarkdownContent } from "../components/arena/MarkdownContent";
+import { computeMentionsPopoverLayout } from "../components/gemini/composer/mentionsPopover";
 import { ModelPickerMenu } from "../components/gemini/composer/modelPickerMenu";
 import { parseCompareEvent } from "./queries/compare";
 import {
@@ -808,5 +809,50 @@ describe("compareStreamHelpers", () => {
     uiState = workspaceUiReducer(uiState, openConnectorSetup("linear"));
     uiState = workspaceUiReducer(uiState, setSettingsTab(null));
     expect(uiState.pendingConnectorProviderId).toBeNull();
+
+    // Enabling any connector disables active web-search mode
+    let wsComposer = composerReducer(undefined, setActiveTool("web-search"));
+    expect(wsComposer.activeTool).toBe("web-search");
+    wsComposer = composerReducer(wsComposer, enableConnectorId("mcp_gh"));
+    expect(wsComposer.activeTool).toBeNull();
+    expect(wsComposer.enabledConnectorIds).toEqual(["mcp_gh"]);
+
+    wsComposer = composerReducer(wsComposer, setActiveTool("web-search"));
+    wsComposer = composerReducer(wsComposer, toggleEnabledConnectorId("mcp_db"));
+    expect(wsComposer.activeTool).toBeNull();
+
+    // MentionsPopover positions dynamically by screen height and aligns flush with composer
+    const welcomeLayout = computeMentionsPopoverLayout({
+      anchorRect: { left: 280, top: 240, bottom: 304, width: 720 },
+      viewportWidth: 1280,
+      viewportHeight: 720,
+      itemCount: 8,
+      preferredPlacement: "up",
+    });
+    expect(welcomeLayout.placement).toBe("down");
+    expect(welcomeLayout.left).toBe(280);
+    expect(welcomeLayout.width).toBe(720);
+    expect(welcomeLayout.top).toBe(312);
+
+    const dockedChatLayout = computeMentionsPopoverLayout({
+      anchorRect: { left: 280, top: 600, bottom: 684, width: 720 },
+      viewportWidth: 1280,
+      viewportHeight: 720,
+      itemCount: 8,
+      preferredPlacement: "up",
+    });
+    expect(dockedChatLayout.placement).toBe("up");
+    expect(dockedChatLayout.bottom).toBe(128);
+
+    const compactViewportLayout = computeMentionsPopoverLayout({
+      anchorRect: { left: 16, top: 380, bottom: 440, width: 358 },
+      viewportWidth: 390,
+      viewportHeight: 460,
+      itemCount: 10,
+      preferredPlacement: "up",
+    });
+    expect(compactViewportLayout.placement).toBe("up");
+    expect(compactViewportLayout.maxListHeight).toBeLessThanOrEqual(336);
+    expect(compactViewportLayout.isOverflowing).toBe(true);
   });
 });

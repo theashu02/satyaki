@@ -672,7 +672,10 @@ export function useCompareStream() {
       const promptText = (overridePrompt ?? draft).trim();
       const toolUsed = overrideTool !== undefined ? overrideTool : activeTool;
       const isImageTurn = toolUsed === "create-images";
-      const isWebSearchTurn = !isImageTurn && toolUsed === "web-search";
+      const isWebSearchTurn =
+        !isImageTurn &&
+        enabledConnectorIds.length === 0 &&
+        toolUsed === "web-search";
 
       if (isImageTurn) {
         if (!promptText) return;

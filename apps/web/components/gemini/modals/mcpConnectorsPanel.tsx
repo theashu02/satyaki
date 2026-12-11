@@ -8,13 +8,14 @@ import type {
 } from "@satyaki/types";
 import {
   authorizeConnectorInPopup,
-  useConnectorsCatalogQuery,
+  useConnectorsCatalogMetaQuery,
   useConnectorsListQuery,
   useCreateConnectorMutation,
   useDeleteConnectorMutation,
   useRefreshConnectorMutation,
   useUpdateConnectorMutation,
 } from "@/hooks/queries/connectors";
+import { API_URL } from "@/lib/api";
 import { partitionMcpCatalog } from "@/lib/mcp/connectorViews";
 import {
   disableConnectorId,
@@ -46,8 +47,16 @@ export function McpConnectorsPanel() {
   const pendingProviderId = useAppSelector(
     (state) => state.workspaceUi.pendingConnectorProviderId,
   );
-  const { data: catalog = [], isLoading: catalogLoading } =
-    useConnectorsCatalogQuery();
+  const { data: catalogMeta, isLoading: catalogLoading } =
+    useConnectorsCatalogMetaQuery();
+  const catalog = useMemo(() => catalogMeta?.catalog ?? [], [catalogMeta]);
+  const oauthCallbackUrl =
+    catalogMeta?.oauthCallbackUrl ??
+    `${API_URL.replace(/\/$/, "")}/api/connectors/oauth/callback`;
+  const preconfiguredOAuthProviders = useMemo(
+    () => new Set(catalogMeta?.preconfiguredOAuthProviders ?? []),
+    [catalogMeta],
+  );
   const {
     data: connectors = [],
     isLoading: listLoading,
@@ -132,6 +141,9 @@ export function McpConnectorsPanel() {
       command,
       args,
       token,
+      oauthClientId,
+      oauthClientSecret,
+      oauthScopes,
       headers,
       env,
     }: ConnectorSetupSubmission) => {
@@ -163,6 +175,22 @@ export function McpConnectorsPanel() {
           }
         }
 
+        const hasServerOAuth = preconfiguredOAuthProviders.has(
+          catalogItem.providerId,
+        );
+        if (
+          preset.authMode === "oauth" &&
+          preset.requiresOAuthClientCredentials &&
+          !hasServerOAuth
+        ) {
+          if (!oauthClientId.trim() || !oauthClientSecret.trim()) {
+            setFormError(
+              `${catalogItem.name} requires an OAuth Client ID and Client Secret from your Slack App.`,
+            );
+            return;
+          }
+        }
+
         const created = await createMutation.mutateAsync({
           providerId: catalogItem.providerId,
           presetId: preset.id,
@@ -175,6 +203,15 @@ export function McpConnectorsPanel() {
             : {}),
           ...(preset.authMode === "token" && token.trim()
             ? { bearerToken: token.trim() }
+            : {}),
+          ...(preset.authMode === "oauth" && oauthClientId.trim()
+            ? { oauthClientId: oauthClientId.trim() }
+            : {}),
+          ...(preset.authMode === "oauth" && oauthClientSecret.trim()
+            ? { oauthClientSecret: oauthClientSecret.trim() }
+            : {}),
+          ...(preset.authMode === "oauth" && oauthScopes.trim()
+            ? { oauthScopes: oauthScopes.trim() }
             : {}),
           ...(parsedHeaders && Object.keys(parsedHeaders).length > 0
             ? { headers: parsedHeaders }
@@ -198,7 +235,13 @@ export function McpConnectorsPanel() {
         );
       }
     },
-    [closeSetupForm, createMutation, dispatch, handleOAuthConnect],
+    [
+      closeSetupForm,
+      createMutation,
+      dispatch,
+      handleOAuthConnect,
+      preconfiguredOAuthProviders,
+    ],
   );
 
   const handleToggleEnabled = useCallback(
@@ -249,6 +292,10 @@ export function McpConnectorsPanel() {
         <ConnectorSetupForm
           key={activeSetupItem.providerId}
           catalogItem={activeSetupItem}
+          oauthCallbackUrl={oauthCallbackUrl}
+          isServerOAuthPreconfigured={preconfiguredOAuthProviders.has(
+            activeSetupItem.providerId,
+          )}
           isSubmitting={createMutation.isPending}
           onCancel={closeSetupForm}
           onError={setFormError}

@@ -19,8 +19,10 @@ import { publicMcpToolName, toConnectorSlug } from "./naming.js";
 import {
   beginOAuthAuthorization,
   createPersistedOAuthProvider,
+  createSlackCompatibleOAuthFetch,
   finishOAuthAuthorization,
   McpReauthRequiredError,
+  normalizeOAuthScopeString,
   OAuthPendingStateRegistry,
 } from "./oauth.js";
 import {
@@ -57,6 +59,9 @@ export interface CreateConnectorInput {
   command?: string;
   args?: string[];
   bearerToken?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthScopes?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
   enabled?: boolean;
@@ -70,6 +75,9 @@ export interface UpdateConnectorInput {
   args?: string[];
   authMode?: McpAuthMode;
   bearerToken?: string;
+  oauthClientId?: string;
+  oauthClientSecret?: string;
+  oauthScopes?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
 }
@@ -259,6 +267,7 @@ export class McpConnectorManager {
       validatedArgs = checked.args;
     }
 
+    const normalizedScopes = normalizeOAuthScopeString(input.oauthScopes);
     const now = new Date().toISOString();
     const baseRecord: McpConnectionRecord = {
       id,
@@ -271,6 +280,7 @@ export class McpConnectorManager {
       url: validatedUrl,
       command: validatedCommand,
       args: validatedArgs,
+      ...(normalizedScopes ? { oauthScopes: normalizedScopes } : {}),
       hasCredentials: false,
       enabled: input.enabled ?? true,
       status: authMode === "oauth" ? "requires_auth" : "disconnected",
@@ -280,9 +290,21 @@ export class McpConnectorManager {
       updatedAt: now,
     };
 
+    const trimmedClientId = input.oauthClientId?.trim();
+    const trimmedClientSecret = input.oauthClientSecret?.trim();
     const secrets: McpSecretData = {
       ...(input.bearerToken?.trim()
         ? { bearerToken: input.bearerToken.trim() }
+        : {}),
+      ...(trimmedClientId
+        ? {
+            oauthClientInfo: {
+              client_id: trimmedClientId,
+              ...(trimmedClientSecret
+                ? { client_secret: trimmedClientSecret }
+                : {}),
+            },
+          }
         : {}),
       ...(input.headers && Object.keys(input.headers).length > 0
         ? { headers: input.headers }
@@ -313,6 +335,9 @@ export class McpConnectorManager {
       patch.args !== undefined ||
       patch.authMode !== undefined ||
       patch.bearerToken !== undefined ||
+      patch.oauthClientId !== undefined ||
+      patch.oauthClientSecret !== undefined ||
+      patch.oauthScopes !== undefined ||
       patch.headers !== undefined ||
       patch.env !== undefined;
 
@@ -347,12 +372,44 @@ export class McpConnectorManager {
       if (trimmed) nextSecrets.bearerToken = trimmed;
       else delete nextSecrets.bearerToken;
     }
+    if (patch.oauthClientId !== undefined || patch.oauthClientSecret !== undefined) {
+      const nextClientId =
+        patch.oauthClientId !== undefined
+          ? patch.oauthClientId.trim()
+          : nextSecrets.oauthClientInfo?.client_id ?? "";
+      const existingSecret =
+        nextSecrets.oauthClientInfo &&
+        "client_secret" in nextSecrets.oauthClientInfo
+          ? nextSecrets.oauthClientInfo.client_secret
+          : undefined;
+      const nextClientSecret =
+        patch.oauthClientSecret !== undefined
+          ? patch.oauthClientSecret.trim()
+          : existingSecret;
+      if (nextClientId) {
+        nextSecrets.oauthClientInfo = {
+          client_id: nextClientId,
+          ...(nextClientSecret ? { client_secret: nextClientSecret } : {}),
+        };
+      } else {
+        delete nextSecrets.oauthClientInfo;
+      }
+      // Reset cached tokens/discovery when OAuth client credentials change.
+      delete nextSecrets.oauthTokens;
+      delete nextSecrets.oauthCodeVerifier;
+      delete nextSecrets.oauthDiscoveryState;
+    }
     if (patch.headers !== undefined) {
       nextSecrets.headers = patch.headers;
     }
     if (patch.env !== undefined) {
       nextSecrets.env = patch.env;
     }
+
+    const updatedScopes =
+      patch.oauthScopes !== undefined
+        ? normalizeOAuthScopeString(patch.oauthScopes)
+        : existing.oauthScopes;
 
     const updatedRecord: McpConnectionRecord = {
       ...existing,
@@ -364,6 +421,7 @@ export class McpConnectorManager {
       url: nextUrl,
       command: nextCommand,
       args: nextArgs,
+      oauthScopes: updatedScopes,
       updatedAt: new Date().toISOString(),
     };
 
@@ -384,7 +442,12 @@ export class McpConnectorManager {
     redirectUri: string,
   ): Promise<
     | { status: "authorized"; connector: McpConnectionPublic }
-    | { status: "redirect"; authorizationUrl: string; state: string }
+    | {
+        status: "redirect";
+        authorizationUrl: string;
+        state: string;
+        callbackOrigin: string;
+      }
   > {
     const record = await this.store.get(id);
     if (!record) {
@@ -493,23 +556,45 @@ export class McpConnectorManager {
           .upsert(writeSecretsToRecord(record, secrets, this.secretKey))
           .catch(() => {});
       }
+      const hasClientSecret = Boolean(
+        secrets.oauthClientInfo &&
+          "client_secret" in secrets.oauthClientInfo &&
+          secrets.oauthClientInfo.client_secret,
+      );
+      const preset = findPresetOption(record.providerId, record.presetId);
       const authProvider =
         record.authMode === "oauth"
           ? createPersistedOAuthProvider({
               connectorId: record.id,
               providerId: record.providerId,
-              redirectUri: `http://localhost:${process.env.PORT ?? "4000"}/api/connectors/oauth/callback`,
+              redirectUri: process.env.API_PUBLIC_URL?.trim()
+                ? new URL(
+                    "/api/connectors/oauth/callback",
+                    process.env.API_PUBLIC_URL.trim(),
+                  ).toString()
+                : `http://localhost:${process.env.PORT ?? "4000"}/api/connectors/oauth/callback`,
+              oauthScope:
+                normalizeOAuthScopeString(record.oauthScopes) ??
+                normalizeOAuthScopeString(preset?.defaultOAuthScopes),
+              hasClientSecret,
+              preserveStaticClientInfo:
+                hasClientSecret || Boolean(preset?.requiresOAuthClientCredentials),
               store: this.store,
               secretKey: this.secretKey,
             })
           : undefined;
+
+      const effectiveFetch =
+        record.authMode === "oauth"
+          ? createSlackCompatibleOAuthFetch(this.fetchFn)
+          : this.fetchFn;
 
       try {
         const opened = await this.openClient({
           record,
           secrets,
           authProvider,
-          fetchFn: this.fetchFn,
+          fetchFn: effectiveFetch,
           connectTimeoutMs:
             record.transport === "stdio"
               ? this.stdioConnectTimeoutMs
@@ -546,9 +631,13 @@ export class McpConnectorManager {
             (error.name === "UnauthorizedError" ||
               error.message.toLowerCase().includes("unauthorized") ||
               error.message.includes("401")));
+        const clientSecret =
+          secrets.oauthClientInfo && "client_secret" in secrets.oauthClientInfo
+            ? secrets.oauthClientInfo.client_secret
+            : undefined;
         const scrubbed = scrubMcpSecret(
           error instanceof Error ? error.message : "Failed to connect MCP server.",
-          [secrets.bearerToken, ...Object.values(secrets.env ?? {})],
+          [secrets.bearerToken, clientSecret, ...Object.values(secrets.env ?? {})],
         );
         await this.markRecordStatus(
           id,

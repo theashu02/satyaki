@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   EyeOff,
   Loader2,
@@ -25,12 +27,17 @@ export interface ConnectorSetupSubmission {
   command: string;
   args: string;
   token: string;
+  oauthClientId: string;
+  oauthClientSecret: string;
+  oauthScopes: string;
   headers: string;
   env: Record<string, string>;
 }
 
 interface ConnectorSetupFormProps {
   catalogItem: McpConnectorCatalogItem;
+  oauthCallbackUrl: string;
+  isServerOAuthPreconfigured: boolean;
   isSubmitting: boolean;
   onCancel: () => void;
   onError: (message: string | null) => void;
@@ -39,6 +46,8 @@ interface ConnectorSetupFormProps {
 
 export function ConnectorSetupForm({
   catalogItem,
+  oauthCallbackUrl,
+  isServerOAuthPreconfigured,
   isSubmitting,
   onCancel,
   onError,
@@ -60,9 +69,24 @@ export function ConnectorSetupForm({
     initialPreset?.args?.join(" ") ?? "",
   );
   const [tokenInput, setTokenInput] = useState("");
+  const [oauthClientIdInput, setOauthClientIdInput] = useState("");
+  const [oauthClientSecretInput, setOauthClientSecretInput] = useState("");
+  const [oauthScopesInput, setOauthScopesInput] = useState(
+    initialPreset?.defaultOAuthScopes?.join(", ") ?? "",
+  );
   const [headersInput, setHeadersInput] = useState("");
   const [envInputs, setEnvInputs] = useState<Record<string, string>>({});
   const [revealSecret, setRevealSecret] = useState(false);
+  const [copiedCallback, setCopiedCallback] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!selectedPreset) return null;
 
@@ -73,9 +97,32 @@ export function ConnectorSetupForm({
     setCommandInput(preset.command ?? "npx");
     setArgsInput(preset.args?.join(" ") ?? "");
     setTokenInput("");
+    setOauthClientIdInput("");
+    setOauthClientSecretInput("");
+    setOauthScopesInput(preset.defaultOAuthScopes?.join(", ") ?? "");
     setEnvInputs({});
     onError(null);
   };
+
+  const handleCopyCallbackUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(oauthCallbackUrl);
+      setCopiedCallback(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedCallback(false);
+        copyTimerRef.current = null;
+      }, 1800);
+    } catch {
+      // Clipboard API unavailable in non-secure contexts
+    }
+  };
+
+  const needsOAuthCredentials =
+    selectedPreset.authMode === "oauth" &&
+    Boolean(selectedPreset.requiresOAuthClientCredentials);
 
   return (
     <div className="space-y-4">
@@ -176,6 +223,103 @@ export function ConnectorSetupForm({
             </div>
           </div>
         )}
+
+        {needsOAuthCredentials ? (
+          <div className="space-y-2.5 border-t border-gemini-border/50 pt-2.5">
+            {selectedPreset.oauthSetupHelp ? (
+              <p className="text-[11.5px] leading-relaxed text-gemini-text-subtle">
+                {selectedPreset.oauthSetupHelp}
+              </p>
+            ) : null}
+
+            <div>
+              <label className="mb-1 block text-xs text-gemini-text-muted">
+                Redirect URL
+              </label>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  readOnly
+                  value={oauthCallbackUrl}
+                  aria-label="OAuth Redirect URL"
+                  className="h-9 rounded-xl border-gemini-border bg-gemini-bg/70 font-mono text-xs text-gemini-text-muted"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => void handleCopyCallbackUrl()}
+                  aria-label="Copy OAuth Redirect URL"
+                  className="size-9 shrink-0 rounded-xl border-gemini-border bg-gemini-bg"
+                >
+                  {copiedCallback ? (
+                    <Check className="size-3.5 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-3.5 text-gemini-text-muted" />
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            {isServerOAuthPreconfigured ? (
+              <p className="text-xs text-emerald-500">
+                Server OAuth credentials are already configured. Leave blank to
+                use them or enter app credentials to override.
+              </p>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs text-gemini-text-muted">
+                  OAuth Client ID
+                </label>
+                <Input
+                  value={oauthClientIdInput}
+                  onChange={(e) => setOauthClientIdInput(e.target.value)}
+                  placeholder="1234567890.1234567890"
+                  className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs text-gemini-text-muted">
+                    OAuth Client Secret
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setRevealSecret((v) => !v)}
+                    className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-gemini-text-subtle hover:text-gemini-text"
+                  >
+                    {revealSecret ? (
+                      <EyeOff className="size-3" />
+                    ) : (
+                      <Eye className="size-3" />
+                    )}
+                  </button>
+                </div>
+                <Input
+                  type={revealSecret ? "text" : "password"}
+                  value={oauthClientSecretInput}
+                  onChange={(e) => setOauthClientSecretInput(e.target.value)}
+                  placeholder="Slack App Client Secret"
+                  className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs text-gemini-text-muted">
+                User Scopes
+              </label>
+              <Input
+                value={oauthScopesInput}
+                onChange={(e) => setOauthScopesInput(e.target.value)}
+                placeholder="channels:read, channels:history, users:read, search:read.public"
+                className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
+              />
+            </div>
+          </div>
+        ) : null}
 
         {selectedPreset.authMode === "token" ? (
           <div>
@@ -288,6 +432,9 @@ export function ConnectorSetupForm({
                 command: commandInput,
                 args: argsInput,
                 token: tokenInput,
+                oauthClientId: oauthClientIdInput,
+                oauthClientSecret: oauthClientSecretInput,
+                oauthScopes: oauthScopesInput,
                 headers: headersInput,
                 env: envInputs,
               })

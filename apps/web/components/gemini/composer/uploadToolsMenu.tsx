@@ -49,6 +49,7 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
 interface UploadToolsMenuProps {
   menuPlacement: "up" | "down";
   imageMode?: boolean;
+  connectorsActive?: boolean;
   onTriggerUpload: () => void;
   onAfterSelectTool?: () => void;
 }
@@ -56,6 +57,7 @@ interface UploadToolsMenuProps {
 export const UploadToolsMenu = memo(function UploadToolsMenu({
   menuPlacement,
   imageMode,
+  connectorsActive = false,
   onTriggerUpload,
   onAfterSelectTool,
 }: UploadToolsMenuProps) {
@@ -156,11 +158,18 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
             Tools
           </DropdownMenuLabel>
           {GEMINI_TOOLS.map((tool) => {
-            const selected = effectiveActiveTool === tool.id;
+            const isBlockedByConnectors =
+              tool.id === "web-search" && connectorsActive;
+            const selected =
+              !isBlockedByConnectors && effectiveActiveTool === tool.id;
             return (
               <DropdownMenuItem
                 key={tool.id}
-                onClick={() => handleSelectTool(tool.id, selected)}
+                disabled={isBlockedByConnectors}
+                onClick={() => {
+                  if (isBlockedByConnectors) return;
+                  handleSelectTool(tool.id, selected);
+                }}
                 className={cn(
                   "justify-between gap-3 rounded-xl px-3 py-2",
                   selected
@@ -177,7 +186,9 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                       {tool.label}
                     </span>
                     <span className="block text-[11px] text-gemini-text-subtle">
-                      {tool.description}
+                      {isBlockedByConnectors
+                        ? "Disabled while MCP connectors are active"
+                        : tool.description}
                     </span>
                   </span>
                 </span>

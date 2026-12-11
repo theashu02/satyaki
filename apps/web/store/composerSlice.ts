@@ -86,6 +86,9 @@ const composerSlice = createSlice({
     },
     setEnabledConnectorIds(state, action: PayloadAction<string[]>) {
       state.enabledConnectorIds = Array.from(new Set(action.payload));
+      if (state.enabledConnectorIds.length > 0 && state.activeTool === "web-search") {
+        state.activeTool = null;
+      }
     },
     toggleEnabledConnectorId(state, action: PayloadAction<string>) {
       const id = action.payload;
@@ -95,6 +98,9 @@ const composerSlice = createSlice({
         );
       } else {
         state.enabledConnectorIds.push(id);
+        if (state.activeTool === "web-search") {
+          state.activeTool = null;
+        }
       }
     },
     enableConnectorId(state, action: PayloadAction<string>) {
@@ -104,6 +110,9 @@ const composerSlice = createSlice({
       );
       if (!state.enabledConnectorIds.includes(id)) {
         state.enabledConnectorIds.push(id);
+      }
+      if (state.activeTool === "web-search") {
+        state.activeTool = null;
       }
     },
     disableConnectorId(state, action: PayloadAction<string>) {
