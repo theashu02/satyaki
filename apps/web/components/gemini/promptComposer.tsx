@@ -758,7 +758,7 @@ export function PromptComposer({
       className={cn(
         "relative w-full rounded-[32px] border bg-gemini-composer transition-[border-color,box-shadow,padding] duration-150 motion-reduce:transition-none",
         isMultilineLayout
-          ? "px-3.5 pb-2.5 pt-3.5 sm:px-4 sm:pb-3 sm:pt-4"
+          ? "px-3.5 pb-2.5 pt-3.5 sm:px-4 sm:pb-3 sm:pt-3"
           : "px-3 py-2.5 sm:px-3.5 sm:py-3",
         isImageMode
           ? "border-gemini-border/35 bg-gemini-composer/85 shadow-[0_6px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl"

@@ -126,7 +126,7 @@
   --sidebar-border: #e3e3e3;
   --sidebar-ring: #0b57d0;
 
-  --gemini-bg: #faf9f9;
+  --gemini-bg: #f4f4f4;
   --gemini-sidebar: #ffffff;
   --gemini-surface: #f0f4f9;
   --gemini-surface-elevated: #ffffff;
@@ -207,7 +207,7 @@
   --sidebar-border: #3c4043;
   --sidebar-ring: #a8c7fa;
 
-  --gemini-bg: #131314;
+  --gemini-bg: #000000;
   --gemini-sidebar: #1b1c1d;
   --gemini-surface: #282a2c;
   --gemini-surface-elevated: #282a2c;
@@ -568,7 +568,6 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Gemini-inspired single-line pill to multiline composer grid (no textarea remount) */
 .satyaki-composer-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -586,7 +585,7 @@
     "text text text"
     "leading leading trailing";
   align-items: end;
-  row-gap: 8px;
+  row-gap: 4px;
 }
 
 .satyaki-composer-chips {
