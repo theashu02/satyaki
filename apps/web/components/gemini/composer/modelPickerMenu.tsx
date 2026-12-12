@@ -42,11 +42,8 @@ import {
 } from "@/store/arenaConfigSlice";
 import { setWebSearchMode } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  selectIsAnyStreaming,
-  selectIsImageMode,
-  selectIsWebSearchMode,
-} from "@/store/selectors";
+import { selectIsAnyStreaming } from "@/store/selectors";
+import { useSingleModeConstraint } from "@/hooks/useSingleModeConstraint";
 
 const MENU_SURFACE_CLASS =
   "no-scrollbar w-84 max-w-[calc(100vw-1.5rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/[0.04]";
@@ -76,24 +73,17 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
   const activeSearchMode = useAppSelector(
     (state) => state.composer.webSearchMode,
   );
-  const enabledConnectorIds = useAppSelector(
-    (state) => state.composer.enabledConnectorIds,
-  );
-  const excludedConnectorIds = useAppSelector(
-    (state) => state.composer.excludedConnectorIds,
-  );
-  const storeIsImageMode = useAppSelector(selectIsImageMode);
-  const storeIsWebSearchMode = useAppSelector(selectIsWebSearchMode);
-  const isImageMode = imageMode ?? storeIsImageMode;
-  const isWebSearchMode =
-    !isImageMode && (webSearchModeProp ?? storeIsWebSearchMode);
-  const storeConnectorsActive = enabledConnectorIds.some(
-    (id) => !excludedConnectorIds.includes(id),
-  );
-  const hasActiveConnectors =
-    !isImageMode &&
-    !isWebSearchMode &&
-    (connectorsActiveProp ?? storeConnectorsActive);
+  const {
+    hasActiveConnectors,
+    isImageMode,
+    isWebSearchMode,
+    isLockedSingle,
+    lockReason,
+  } = useSingleModeConstraint({
+    imageMode,
+    webSearchMode: webSearchModeProp,
+    connectorsActive: connectorsActiveProp,
+  });
   const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   if (isImageMode) {
@@ -209,7 +199,7 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
     );
   }
 
-  const isSingle = hasActiveConnectors || responseMode === "single";
+  const isSingle = isLockedSingle || responseMode === "single";
   const singleMeta =
     ARENA_MODEL_OPTIONS.find((item) => item.id === singleModelId) ??
     ARENA_MODEL_OPTIONS[0];
@@ -235,7 +225,7 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
                 aria-hidden="true"
                 className={cn(
                   "size-1.5 shrink-0 rounded-full",
-                  hasActiveConnectors
+                  isLockedSingle
                     ? "bg-gemini-accent"
                     : "bg-gemini-text-subtle/70",
                 )}
@@ -256,44 +246,45 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
         className={MENU_SURFACE_CLASS}
       >
         <DropdownMenuGroup>
-          <div className="grid grid-cols-2 gap-1 rounded-2xl border border-gemini-border/60 bg-gemini-bg/75 p-1">
-            <button
-              type="button"
-              onClick={() => dispatch(setResponseMode("single"))}
-              className={cn(
-                "flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none",
-                isSingle
-                  ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs"
-                  : "text-gemini-text-muted hover:bg-gemini-surface-hover/70 hover:text-gemini-text",
+          {isLockedSingle ? (
+            <div className="flex items-center gap-2 rounded-2xl border border-gemini-accent/20 bg-gemini-accent/8 px-3 py-2 text-[11.5px] leading-snug text-gemini-text-muted">
+              {hasActiveConnectors ? (
+                <Plug className="size-3.5 shrink-0 text-gemini-accent" />
+              ) : (
+                <MessageSquare className="size-3.5 shrink-0 text-gemini-accent" />
               )}
-            >
-              <MessageSquare className="size-3.5" />
-              <span>Single</span>
-            </button>
-            <button
-              type="button"
-              disabled={hasActiveConnectors}
-              onClick={() => dispatch(setResponseMode("arena"))}
-              className={cn(
-                "flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-[background-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
-                !isSingle
-                  ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs"
-                  : "text-gemini-text-muted hover:bg-gemini-surface-hover/70 hover:text-gemini-text",
-              )}
-            >
-              <Columns3 className="size-3.5" />
-              <span>3 Models</span>
-            </button>
-          </div>
-
-          {hasActiveConnectors ? (
-            <div className="mt-2 flex items-center gap-2 rounded-2xl border border-gemini-accent/20 bg-gemini-accent/8 px-2.5 py-1.5 text-[11px] leading-snug text-gemini-text-muted">
-              <Plug className="size-3.5 shrink-0 text-gemini-accent" />
-              <span>
-                Single model mode is active while MCP connectors are enabled.
-              </span>
+              <span>{lockReason ?? "Single model mode is active."}</span>
             </div>
-          ) : null}
+          ) : (
+            <div className="grid grid-cols-2 gap-1 rounded-2xl border border-gemini-border/60 bg-gemini-bg/75 p-1">
+              <button
+                type="button"
+                onClick={() => dispatch(setResponseMode("single"))}
+                className={cn(
+                  "flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none",
+                  isSingle
+                    ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs"
+                    : "text-gemini-text-muted hover:bg-gemini-surface-hover/70 hover:text-gemini-text",
+                )}
+              >
+                <MessageSquare className="size-3.5" />
+                <span>Single</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => dispatch(setResponseMode("arena"))}
+                className={cn(
+                  "flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-medium transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none",
+                  !isSingle
+                    ? "bg-gemini-surface-active text-gemini-surface-active-fg shadow-xs"
+                    : "text-gemini-text-muted hover:bg-gemini-surface-hover/70 hover:text-gemini-text",
+                )}
+              >
+                <Columns3 className="size-3.5" />
+                <span>3 Models</span>
+              </button>
+            </div>
+          )}
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator className="my-2 bg-gemini-border/60" />

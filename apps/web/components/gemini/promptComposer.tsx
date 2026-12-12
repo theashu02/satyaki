@@ -32,8 +32,8 @@ import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
-import { resolveActiveConnectorIds } from "@/hooks/compareStreamHelpers";
 import { useConnectorsListQuery } from "@/hooks/queries/connectors";
+import { useSingleModeConstraint } from "@/hooks/useSingleModeConstraint";
 import {
   useChatPdfArtifactsQuery,
   useUploadPdfMutation,
@@ -64,7 +64,6 @@ import {
   selectActiveEditTargetImage,
   selectActiveGem,
   selectIsAnyStreaming,
-  selectIsImageMode,
 } from "@/store/selectors";
 import {
   addAttachmentsThunk,
@@ -76,7 +75,6 @@ import type { GeminiMentionOption } from "@/types/gemini";
 import { useCompareStreamActions } from "./arena/compareStreamContext";
 import { renderProviderIcon } from "./chat/mcpToolCard";
 import { PdfAttachmentChip } from "./pdf/pdfAttachmentChip";
-import { ConnectorPickerMenu } from "./composer/connectorPickerMenu";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
   renderGeminiToolIcon,
@@ -497,28 +495,6 @@ export function PromptComposer({
   );
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const webSearchMode = useAppSelector((state) => state.composer.webSearchMode);
-  const enabledConnectorIds = useAppSelector(
-    (state) => state.composer.enabledConnectorIds,
-  );
-  const excludedConnectorIds = useAppSelector(
-    (state) => state.composer.excludedConnectorIds,
-  );
-  const { data: configuredConnectors = [] } = useConnectorsListQuery();
-  const activeConnectors = useMemo(() => {
-    const activeSet = new Set(
-      resolveActiveConnectorIds(
-        configuredConnectors,
-        excludedConnectorIds,
-        enabledConnectorIds,
-      ),
-    );
-    return configuredConnectors.filter(
-      (conn) =>
-        conn.enabled &&
-        conn.status !== "disconnected" &&
-        activeSet.has(conn.id),
-    );
-  }, [configuredConnectors, enabledConnectorIds, excludedConnectorIds]);
   const attachments = useAppSelector((state) => state.composer.attachments);
   const pendingPdfChatId = useAppSelector(
     (state) => state.composer.pendingPdfChatId,
@@ -526,8 +502,13 @@ export function PromptComposer({
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
-  const storeIsImageMode = useAppSelector(selectIsImageMode);
-  const isImageMode = imageMode ?? storeIsImageMode;
+  const {
+    activeConnectors,
+    hasActiveConnectors,
+    isImageMode,
+    isWebSearchMode: isWebSearchEnabled,
+    isLockedSingle,
+  } = useSingleModeConstraint({ imageMode });
   const pdfChatId = activeConversationId ?? pendingPdfChatId;
   const { mutateAsync: uploadPdfAsync } = useUploadPdfMutation();
   const { data: chatPdfArtifacts = [] } = useChatPdfArtifactsQuery(
@@ -568,10 +549,7 @@ export function PromptComposer({
       ? GEMINI_TOOLS.find((tool) => tool.id === "create-images")
       : null;
 
-  const hasActiveConnectors = !isImageMode && activeConnectors.length > 0;
   const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
-  const isWebSearchEnabled =
-    !isImageMode && !hasActiveConnectors && activeTool === "web-search";
   const showTopToolChip =
     Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
   const hasAttachments = attachments.length > 0;
@@ -580,7 +558,7 @@ export function PromptComposer({
     showTopToolChip ||
     Boolean(activeGem) ||
     showEditTargetChip ||
-    (!isImageMode && activeConnectors.length > 0) ||
+    hasActiveConnectors ||
     (!isImageMode && chatPdfArtifacts.length > 0);
 
   // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
@@ -772,7 +750,7 @@ export function PromptComposer({
             ? `Ask ${activeGem.name}...`
             : composerMode === "task"
               ? "Describe a task or workflow..."
-              : responseMode === "single" || activeConnectors.length > 0
+              : responseMode === "single" || isLockedSingle
                 ? `Ask ${getArenaModelLabel(singleModelId)}`
                 : "Ask Satyaki");
 
@@ -979,16 +957,10 @@ export function PromptComposer({
             menuPlacement={menuPlacement}
             imageMode={isImageMode}
             connectorsActive={hasActiveConnectors}
+            activeConnectorCount={activeConnectors.length}
             onTriggerUpload={handleTriggerUpload}
             onAfterSelectTool={handleAfterSelectTool}
           />
-
-          {!isImageMode ? (
-            <ConnectorPickerMenu
-              menuPlacement={menuPlacement}
-              disabled={isStreaming}
-            />
-          ) : null}
 
           {isImageMode && activeToolMeta ? (
             <div className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gemini-surface-active/80 px-3 text-[13px] font-medium text-gemini-surface-active-fg">

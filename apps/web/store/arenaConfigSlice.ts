@@ -4,7 +4,13 @@ import {
   DEFAULT_ARENA_SELECTED_MODELS,
   OPENROUTER_FREE_MODEL_ID,
 } from "@/lib/arena/constants";
-import { enableConnectorId, setActiveTool } from "./composerSlice";
+import {
+  addAttachments,
+  enableConnectorId,
+  setActiveTool,
+  setEnabledConnectorIds,
+  toggleEnabledConnectorId,
+} from "./composerSlice";
 
 export type ResponseMode = "single" | "arena";
 
@@ -61,15 +67,31 @@ const arenaConfigSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder.addCase(setActiveTool, (state, action) => {
-      if (action.payload === "create-images") {
-        state.responseMode = "single";
-      } else if (action.payload === "web-search") {
-        state.responseMode = "single";
+      if (action.payload === null) return;
+      state.responseMode = "single";
+      if (action.payload === "web-search") {
         state.singleModelId = OPENROUTER_FREE_MODEL_ID;
       }
     });
     builder.addCase(enableConnectorId, (state) => {
       state.responseMode = "single";
+    });
+    builder.addCase(toggleEnabledConnectorId, (state) => {
+      state.responseMode = "single";
+    });
+    builder.addCase(setEnabledConnectorIds, (state, action) => {
+      if (action.payload.length > 0) {
+        state.responseMode = "single";
+      }
+    });
+    builder.addCase(addAttachments, (state, action) => {
+      if (
+        action.payload.some(
+          (att) => att.mimeType === "application/pdf" || Boolean(att.pdfJobId),
+        )
+      ) {
+        state.responseMode = "single";
+      }
     });
   },
 });

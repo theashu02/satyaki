@@ -37,10 +37,11 @@ export function useConnectorsCatalogQuery() {
   });
 }
 
-export function useConnectorsListQuery() {
+export function useConnectorsListQuery(options?: { enabled?: boolean }) {
   return useQuery<McpConnectionPublic[], Error>({
     queryKey: queryKeys.connectors.list(),
     queryFn: ({ signal }) => getConnectorsList(signal),
+    enabled: options?.enabled ?? true,
     staleTime: 15 * 1000,
   });
 }

@@ -29,6 +29,71 @@ export function isImageAttachment(file: GeminiAttachment): boolean {
   return file.mimeType.startsWith("image/") || Boolean(file.previewUrl);
 }
 
+export function isPdfAttachment(file: GeminiAttachment): boolean {
+  return (
+    file.mimeType === "application/pdf" ||
+    Boolean(file.pdfJobId) ||
+    Boolean(file.pdfArtifactId) ||
+    file.name.toLowerCase().endsWith(".pdf")
+  );
+}
+
+export interface SingleModeLockState {
+  isLockedSingle: boolean;
+  lockReason: string | null;
+}
+
+export function resolveSingleModeLock(params: {
+  isImageMode?: boolean;
+  isWebSearchMode?: boolean;
+  activeTool?: GeminiToolId | null;
+  hasActiveConnectors?: boolean;
+  hasPdfAttachment?: boolean;
+}): SingleModeLockState {
+  const {
+    isImageMode = false,
+    isWebSearchMode = false,
+    activeTool = null,
+    hasActiveConnectors = false,
+    hasPdfAttachment = false,
+  } = params;
+
+  if (isImageMode) {
+    return {
+      isLockedSingle: true,
+      lockReason: "Create images runs single-model FLUX.1 generation.",
+    };
+  }
+  if (isWebSearchMode) {
+    return {
+      isLockedSingle: true,
+      lockReason: "Web search summarizes live sources using openrouter/free.",
+    };
+  }
+  if (hasActiveConnectors) {
+    return {
+      isLockedSingle: true,
+      lockReason: "Single model mode is active while MCP connectors are enabled.",
+    };
+  }
+  if (activeTool === "pdf" || hasPdfAttachment) {
+    return {
+      isLockedSingle: true,
+      lockReason: "Single model mode is active while working with PDFs.",
+    };
+  }
+  if (activeTool) {
+    return {
+      isLockedSingle: true,
+      lockReason: "Single model mode is active while a tool is selected.",
+    };
+  }
+  return {
+    isLockedSingle: false,
+    lockReason: null,
+  };
+}
+
 export function isImageMessageOrThread(
   message?: Pick<GeminiMessage, "toolId" | "generatedImage"> | null,
 ): boolean {
@@ -91,11 +156,12 @@ export interface TurnTarget {
   singleModelId: string | undefined;
 }
 
-/** Resolves single-model, 3-model arena, connector single-model, web-search free summarizer, or image target configuration. */
+/** Resolves single-model, 3-model arena, tool/connector single-model, web-search free summarizer, or image target configuration. */
 export function resolveTurnTarget(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
   isPdfTurn?: boolean;
+  hasActiveTool?: boolean;
   hasActiveConnectors?: boolean;
   responseMode: ResponseMode;
   singleModelId: string;
@@ -105,6 +171,7 @@ export function resolveTurnTarget(params: {
     isImageTurn,
     isWebSearchTurn = false,
     isPdfTurn = false,
+    hasActiveTool = false,
     hasActiveConnectors = false,
     responseMode,
     singleModelId,
@@ -124,7 +191,7 @@ export function resolveTurnTarget(params: {
       singleModelId: OPENROUTER_FREE_MODEL_ID,
     };
   }
-  if (hasActiveConnectors || isPdfTurn) {
+  if (hasActiveConnectors || isPdfTurn || hasActiveTool) {
     return {
       isArenaTurn: false,
       modelsToRun: [singleModelId],

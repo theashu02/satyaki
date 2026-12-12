@@ -756,10 +756,8 @@ export function useCompareStream() {
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
-          isPdfTurn:
-            toolUsed === "pdf" ||
-            hasAttachedPdf ||
-            Boolean(existingPdfInChat),
+          isPdfTurn: toolUsed === "pdf" || attachments.some((att) => att.mimeType === "application/pdf" || Boolean(att.pdfArtifactId)),
+          hasActiveTool: toolUsed !== null,
           hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
@@ -903,6 +901,7 @@ export function useCompareStream() {
           isImageTurn,
           isWebSearchTurn,
           isPdfTurn: effectiveTool === "pdf",
+          hasActiveTool: effectiveTool !== null,
           hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
@@ -1014,6 +1013,7 @@ export function useCompareStream() {
           isImageTurn,
           isWebSearchTurn,
           isPdfTurn: effectiveTool === "pdf",
+          hasActiveTool: effectiveTool !== null,
           hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,

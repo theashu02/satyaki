@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Provider } from "react-redux";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   CLOUDFLARE_FLUX_MODEL_ID,
   OPENROUTER_FREE_MODEL_ID,
@@ -30,6 +31,7 @@ import arenaStreamReducer, {
   upsertMcpToolCall,
 } from "../store/arenaStreamSlice";
 import composerReducer, {
+  addAttachments,
   disableConnectorId,
   enableConnectorId,
   setActiveTool,
@@ -52,6 +54,9 @@ import {
 } from "../components/gemini/chat/webSearchCard";
 import { MarkdownContent } from "../components/arena/MarkdownContent";
 import { computeMentionsPopoverLayout } from "../components/gemini/composer/mentionsPopover";
+import { ArenaControlsBody } from "../components/gemini/arena/arenaControlsBody";
+import { ArenaMatchupStrip } from "../components/gemini/arena/arenaMatchupStrip";
+import { ResponseModeToggle } from "../components/gemini/arena/responseModeToggle";
 import { ModelPickerMenu } from "../components/gemini/composer/modelPickerMenu";
 import { parseCompareEvent } from "./queries/compare";
 import {
@@ -61,8 +66,27 @@ import {
   cleanSearchQueryText,
   createPendingWebSearchState,
   resolveActiveConnectorIds,
+  resolveSingleModeLock,
   resolveTurnTarget,
 } from "./compareStreamHelpers";
+
+function renderWithProviders(
+  store: ReturnType<typeof makeStore>,
+  node: ReactNode,
+) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  return renderToStaticMarkup(
+    createElement(QueryClientProvider, {
+      client: queryClient,
+      children: createElement(Provider, {
+        store,
+        children: node,
+      }),
+    }),
+  );
+}
 
 describe("compareStreamHelpers", () => {
   test("resolveTurnTarget locks Create Image turns to single FLUX mode even when arena mode is selected", () => {
@@ -523,11 +547,9 @@ describe("compareStreamHelpers", () => {
 
   test("ModelPickerMenu switches from model list to Parallel search modes when web search is enabled", () => {
     const store = makeStore();
-    const defaultHtml = renderToStaticMarkup(
-      createElement(Provider, {
-        store,
-        children: createElement(ModelPickerMenu, { menuPlacement: "up" }),
-      }),
+    const defaultHtml = renderWithProviders(
+      store,
+      createElement(ModelPickerMenu, { menuPlacement: "up" }),
     );
     expect(defaultHtml).toContain("3 Models");
 
@@ -537,21 +559,17 @@ describe("compareStreamHelpers", () => {
     );
     expect(store.getState().arenaConfig.responseMode).toBe("single");
 
-    const fastSearchHtml = renderToStaticMarkup(
-      createElement(Provider, {
-        store,
-        children: createElement(ModelPickerMenu, { menuPlacement: "up" }),
-      }),
+    const fastSearchHtml = renderWithProviders(
+      store,
+      createElement(ModelPickerMenu, { menuPlacement: "up" }),
     );
     expect(fastSearchHtml).toContain("Fast · Free");
     expect(fastSearchHtml).toContain("Choose web search mode, currently Fast");
 
     store.dispatch(setWebSearchMode("turbo"));
-    const turboSearchHtml = renderToStaticMarkup(
-      createElement(Provider, {
-        store,
-        children: createElement(ModelPickerMenu, { menuPlacement: "up" }),
-      }),
+    const turboSearchHtml = renderWithProviders(
+      store,
+      createElement(ModelPickerMenu, { menuPlacement: "up" }),
     );
     expect(turboSearchHtml).toContain("Turbo · Free");
   });
@@ -737,13 +755,11 @@ describe("compareStreamHelpers", () => {
 
     const connectorStore = makeStore();
     connectorStore.dispatch(enableConnectorId("mcp_gh"));
-    const connectorModelPickerHtml = renderToStaticMarkup(
-      createElement(Provider, {
-        store: connectorStore,
-        children: createElement(ModelPickerMenu, {
-          menuPlacement: "up",
-          connectorsActive: true,
-        }),
+    const connectorModelPickerHtml = renderWithProviders(
+      connectorStore,
+      createElement(ModelPickerMenu, {
+        menuPlacement: "up",
+        connectorsActive: true,
       }),
     );
     expect(connectorModelPickerHtml).toContain("Gemini 2.5 Flash Lite");
@@ -1019,5 +1035,106 @@ describe("compareStreamHelpers", () => {
     expect(typeof getPdfVersionFileUrl("art_1", 2, { chatId: "c1" })).toBe(
       "string",
     );
+  });
+
+  test("tools, PDFs, and connectors enforce single-model mode and hide 3-model UI controls", () => {
+    expect(resolveSingleModeLock({})).toEqual({
+      isLockedSingle: false,
+      lockReason: null,
+    });
+    expect(resolveSingleModeLock({ activeTool: "canvas" })).toEqual({
+      isLockedSingle: true,
+      lockReason: "Single model mode is active while a tool is selected.",
+    });
+    expect(resolveSingleModeLock({ hasPdfAttachment: true })).toEqual({
+      isLockedSingle: true,
+      lockReason: "Single model mode is active while working with PDFs.",
+    });
+    expect(resolveSingleModeLock({ hasActiveConnectors: true })).toEqual({
+      isLockedSingle: true,
+      lockReason: "Single model mode is active while MCP connectors are enabled.",
+    });
+
+    // Backend routing target obeys hasActiveTool even if responseMode is arena
+    const canvasTarget = resolveTurnTarget({
+      isImageTurn: false,
+      hasActiveTool: true,
+      responseMode: "arena",
+      singleModelId: "google/gemini-2.5-flash-lite",
+      arenaModels: ["m1", "m2", "m3"],
+    });
+    expect(canvasTarget.isArenaTurn).toBe(false);
+    expect(canvasTarget.modelsToRun).toEqual(["google/gemini-2.5-flash-lite"]);
+
+    // Redux extraReducers switch responseMode to single on tool or PDF attachment
+    const afterCanvas = arenaConfigReducer(undefined, setActiveTool("canvas"));
+    expect(afterCanvas.responseMode).toBe("single");
+
+    const afterPdf = arenaConfigReducer(
+      undefined,
+      addAttachments([
+        {
+          id: "att-pdf-1",
+          name: "brief.pdf",
+          size: 1024,
+          mimeType: "application/pdf",
+        },
+      ]),
+    );
+    expect(afterPdf.responseMode).toBe("single");
+
+    // Unlocked default state exposes 3 Models
+    const unlockedStore = makeStore();
+    const unlockedToggleHtml = renderWithProviders(
+      unlockedStore,
+      createElement(ResponseModeToggle, { variant: "segmented" }),
+    );
+    expect(unlockedToggleHtml).toContain("Single");
+    expect(unlockedToggleHtml).toContain("3 Models");
+
+    // Activating any tool hides 3 Models in ResponseModeToggle, ModelPickerMenu, ArenaMatchupStrip, and ArenaControlsBody
+    const toolStore = makeStore();
+    toolStore.dispatch(setActiveTool("canvas"));
+
+    const lockedToggleHtml = renderWithProviders(
+      toolStore,
+      createElement(ResponseModeToggle, { variant: "segmented" }),
+    );
+    expect(lockedToggleHtml).toContain("Single");
+    expect(lockedToggleHtml).not.toContain("3 Models");
+
+    const lockedPickerHtml = renderWithProviders(
+      toolStore,
+      createElement(ModelPickerMenu, { menuPlacement: "up" }),
+    );
+    expect(lockedPickerHtml).toContain("Gemini 2.5 Flash Lite");
+    expect(lockedPickerHtml).not.toContain("3 Models");
+
+    const lockedStripHtml = renderWithProviders(
+      toolStore,
+      createElement(ArenaMatchupStrip),
+    );
+    expect(lockedStripHtml).toContain("Gemini 2.5 Flash Lite");
+    expect(lockedStripHtml).not.toContain("Judge:");
+
+    const lockedBodyHtml = renderWithProviders(
+      toolStore,
+      createElement(ArenaControlsBody, {
+        isImageMode: false,
+        isSingle: true,
+        isLockedSingle: true,
+        lockReason: "Single model mode is active while a tool is enabled",
+        isStreaming: false,
+        singleModelId: "google/gemini-2.5-flash-lite",
+        selectedModels: ["m1", "m2", "m3"],
+        judgeModel: "j1",
+        blindMode: false,
+      }),
+    );
+    expect(lockedBodyHtml).toContain("Locked");
+    expect(lockedBodyHtml).toContain(
+      "Single model mode is active while a tool is enabled",
+    );
+    expect(lockedBodyHtml).not.toContain("3 Models");
   });
 });

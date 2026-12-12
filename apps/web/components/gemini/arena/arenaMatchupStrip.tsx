@@ -15,8 +15,9 @@ import {
   setSingleModelId,
   toggleBlindMode,
 } from "@/store/arenaConfigSlice";
+import { useSingleModeConstraint } from "@/hooks/useSingleModeConstraint";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
+import { selectIsAnyStreaming } from "@/store/selectors";
 import { getSlotLetter, getSlotTone } from "./arenaTypes";
 
 export function ArenaMatchupStrip() {
@@ -32,8 +33,10 @@ export function ArenaMatchupStrip() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const isImageMode = useAppSelector(selectIsImageMode);
+  const { isImageMode, isLockedSingle, lockReason } =
+    useSingleModeConstraint();
   const isStreaming = useAppSelector(selectIsAnyStreaming);
+  const isSingle = isLockedSingle || responseMode === "single";
 
   const cycleSingleModel = () => {
     if (isStreaming || ARENA_MODEL_OPTIONS.length === 0) return;
@@ -55,7 +58,7 @@ export function ArenaMatchupStrip() {
     <div
       className={cn(
         "no-scrollbar order-4 mx-auto mt-3 flex w-full max-w-165 flex-nowrap items-center gap-1.5 overflow-x-auto pb-1 sm:order-5 sm:mt-4 sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0",
-        responseMode === "single" || isImageMode
+        isSingle
           ? "justify-center"
           : "justify-start sm:justify-center",
       )}
@@ -72,7 +75,7 @@ export function ArenaMatchupStrip() {
             · Single image mode (3-model disabled)
           </span>
         </Badge>
-      ) : responseMode === "single" ? (
+      ) : isSingle ? (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -91,7 +94,11 @@ export function ArenaMatchupStrip() {
               </Button>
             }
           />
-          <TooltipContent>Click to switch single-mode model</TooltipContent>
+          <TooltipContent>
+            {isLockedSingle && lockReason
+              ? `${lockReason}. Click to switch single-mode model`
+              : "Click to switch single-mode model"}
+          </TooltipContent>
         </Tooltip>
       ) : (
         <>

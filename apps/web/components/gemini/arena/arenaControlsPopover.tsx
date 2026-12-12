@@ -8,11 +8,10 @@ import { Button } from "@repo/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
-import { resolveActiveConnectorIds } from "@/hooks/compareStreamHelpers";
-import { useConnectorsListQuery } from "@/hooks/queries/connectors";
+import { useSingleModeConstraint } from "@/hooks/useSingleModeConstraint";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { useAppSelector } from "@/store/hooks";
-import { selectIsAnyStreaming, selectIsImageMode } from "@/store/selectors";
+import { selectIsAnyStreaming } from "@/store/selectors";
 
 const ArenaControlsBody = dynamic(
   () =>
@@ -41,26 +40,12 @@ export function ArenaControlsPopover() {
   );
   const judgeModel = useAppSelector((state) => state.arenaConfig.judgeModel);
   const blindMode = useAppSelector((state) => state.arenaConfig.blindMode);
-  const enabledConnectorIds = useAppSelector(
-    (state) => state.composer.enabledConnectorIds,
-  );
-  const excludedConnectorIds = useAppSelector(
-    (state) => state.composer.excludedConnectorIds,
-  );
-  const isImageMode = useAppSelector(selectIsImageMode);
+  const { isImageMode, isLockedSingle, lockReason } =
+    useSingleModeConstraint();
   const isStreaming = useAppSelector(selectIsAnyStreaming);
-  const { data: connectors = [] } = useConnectorsListQuery();
   const [open, setOpen] = useState(false);
 
-  const hasActiveConnectors =
-    !isImageMode &&
-    resolveActiveConnectorIds(
-      connectors,
-      excludedConnectorIds,
-      enabledConnectorIds,
-    ).length > 0;
-  const isSingle =
-    isImageMode || hasActiveConnectors || responseMode === "single";
+  const isSingle = isLockedSingle || responseMode === "single";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -98,12 +83,14 @@ export function ArenaControlsPopover() {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="no-scrollbar max-h-[80vh] w-80 overflow-y-auto rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-4 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/[0.04]"
+        className="no-scrollbar max-h-[80vh] w-80 overflow-y-auto rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-4 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/4"
       >
         {open ? (
           <ArenaControlsBody
             isImageMode={isImageMode}
             isSingle={isSingle}
+            isLockedSingle={isLockedSingle}
+            lockReason={lockReason}
             isStreaming={isStreaming}
             singleModelId={singleModelId}
             selectedModels={selectedModels}

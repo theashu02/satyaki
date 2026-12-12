@@ -111,6 +111,8 @@ function ModelSlotDropdown({
 export function ArenaControlsBody({
   isImageMode,
   isSingle,
+  isLockedSingle,
+  lockReason,
   isStreaming,
   singleModelId,
   selectedModels,
@@ -119,6 +121,8 @@ export function ArenaControlsBody({
 }: {
   isImageMode: boolean;
   isSingle: boolean;
+  isLockedSingle?: boolean;
+  lockReason?: string | null;
   isStreaming: boolean;
   singleModelId: string;
   selectedModels: [string, string, string];
@@ -128,6 +132,7 @@ export function ArenaControlsBody({
 }) {
   const dispatch = useAppDispatch();
   const healthQuery = useApiHealthQuery(true);
+  const effectiveLockedSingle = isLockedSingle ?? isImageMode;
 
   return (
     <div className="space-y-3">
@@ -143,12 +148,14 @@ export function ArenaControlsBody({
           <p className="text-xs text-gemini-text-muted">
             {isImageMode
               ? "3-model mode disabled while Create images is active"
-              : isSingle
-                ? "Direct 1-model response with clean Markdown"
-                : "Stream 3 LLMs concurrently + blind Judge"}
+              : effectiveLockedSingle && lockReason
+                ? lockReason
+                : isSingle
+                  ? "Direct 1-model response with clean Markdown"
+                  : "Stream 3 LLMs concurrently + blind Judge"}
           </p>
         </div>
-        {isStreaming || isImageMode ? (
+        {isStreaming || effectiveLockedSingle ? (
           <Badge
             variant="secondary"
             className="bg-gemini-surface text-xs text-gemini-accent"
@@ -158,7 +165,9 @@ export function ArenaControlsBody({
         ) : null}
       </div>
 
-      <ResponseModeToggle variant="segmented" imageMode={isImageMode} />
+      {!effectiveLockedSingle ? (
+        <ResponseModeToggle variant="segmented" imageMode={isImageMode} />
+      ) : null}
 
       {isImageMode ? (
         <div className="rounded-xl border border-gemini-border/70 bg-gemini-bg px-3 py-2 text-xs text-gemini-text-muted">

@@ -5,13 +5,10 @@ import { Columns3, MessageSquare } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
+import { useSingleModeConstraint } from "@/hooks/useSingleModeConstraint";
 import { setResponseMode, type ResponseMode } from "@/store/arenaConfigSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
-  selectIsAnyStreaming,
-  selectIsImageMode,
-  selectIsWebSearchMode,
-} from "@/store/selectors";
+import { selectIsAnyStreaming } from "@/store/selectors";
 
 interface ResponseModeToggleProps {
   variant?: "compact" | "segmented";
@@ -52,12 +49,14 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
     (state) => state.arenaConfig.responseMode,
   );
   const isCompact = variant === "compact";
-  const storeIsImageMode = useAppSelector(selectIsImageMode);
-  const storeIsWebSearchMode = useAppSelector(selectIsWebSearchMode);
-  const isImageMode = imageMode ?? storeIsImageMode;
-  const isLockedSingle = isImageMode || storeIsWebSearchMode;
+  const { isLockedSingle, lockReason } = useSingleModeConstraint({
+    imageMode,
+  });
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const effectiveMode = isLockedSingle ? "single" : responseMode;
+  const visibleOptions = isLockedSingle
+    ? MODE_OPTIONS.filter((option) => option.id === "single")
+    : MODE_OPTIONS;
 
   return (
     <div
@@ -70,11 +69,9 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
         className,
       )}
     >
-      {MODE_OPTIONS.map((option) => {
+      {visibleOptions.map((option) => {
         const Icon = option.icon;
         const active = effectiveMode === option.id;
-        const disabledByMode = isLockedSingle && option.id === "arena";
-        const optionDisabled = isStreaming || disabledByMode;
         return (
           <Tooltip key={option.id}>
             <TooltipTrigger
@@ -83,10 +80,10 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
                   type="button"
                   variant="ghost"
                   size="xs"
-                  disabled={optionDisabled}
+                  disabled={isStreaming}
                   aria-pressed={active}
                   onClick={() => {
-                    if (!optionDisabled) {
+                    if (!isStreaming) {
                       dispatch(setResponseMode(option.id));
                     }
                   }}
@@ -111,11 +108,7 @@ export const ResponseModeToggle = memo(function ResponseModeToggle({
               }
             />
             <TooltipContent>
-              {disabledByMode
-                ? isImageMode
-                  ? "3-model comparison is disabled in Create images mode"
-                  : "Web search summarizes live sources using openrouter/free"
-                : option.description}
+              {isLockedSingle && lockReason ? lockReason : option.description}
             </TooltipContent>
           </Tooltip>
         );
