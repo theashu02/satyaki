@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   DEFAULT_ARENA_MODELS,
   DEFAULT_JUDGE_MODEL,
@@ -5,6 +6,7 @@ import {
   executeWebSearch,
   formatWebSearchPromptContext,
   getModel,
+  isStepCount,
   prepareSearchQueries,
   resolveConfiguredWebSearchProvider,
   resolveParallelSearchMode,
@@ -12,7 +14,6 @@ import {
   resolveWebSearchMaxResults,
   runBlindJudge,
   sanitizeProviderError,
-  stepCountIs,
   streamText,
   type CompareEvent,
   type ModelUsage,
@@ -20,6 +21,11 @@ import {
   type WebSearchProvider,
   type WebSearchResultData,
 } from "@satyaki/ai";
+import {
+  buildPdfAgentTools,
+  PDF_TOOL_NAME_SET,
+  type PdfToolServices,
+} from "@satyaki/ai-agents/pdf";
 import {
   buildAiSdkMcpTools,
   findMatchingMcpToolName,
@@ -296,6 +302,21 @@ async function streamMockCandidateOutput(params: {
 const TRIVIAL_GREETING_RE =
   /^(?:hi|hey|hello|yo|thanks|thank you|ok|okay|bye|good (?:morning|afternoon|evening))[\s!.?]*$/i;
 
+const PDF_INTENT_RE =
+  /\b(pdf|two[\s-]page report|2[\s-]page report|create a report|generate a report|letter pdf|export .*pdf|make .*pdf|stamp .*pdf|fill .*form|shorten the .*section)\b/i;
+
+function shouldEnablePdfTools(params: {
+  prompt: string;
+  pdfMode?: boolean;
+  activeArtifactId?: string;
+  hasChatArtifacts: boolean;
+}): boolean {
+  if (params.pdfMode) return true;
+  if (params.activeArtifactId) return true;
+  if (params.hasChatArtifacts) return true;
+  return PDF_INTENT_RE.test(params.prompt);
+}
+
 function shouldRequireInitialMcpTool(prompt: string): boolean {
   const trimmed = prompt.trim();
   if (!trimmed || TRIVIAL_GREETING_RE.test(trimmed)) {
@@ -313,13 +334,23 @@ function isRetryableStreamError(error: unknown): boolean {
     message?: unknown;
   };
   if (err.isRetryable === true) return true;
-  if (err.statusCode === 502 || err.statusCode === 503 || err.code === 502) {
+  if (
+    err.statusCode === 429 ||
+    err.statusCode === 502 ||
+    err.statusCode === 503 ||
+    err.code === 429 ||
+    err.code === 502
+  ) {
     return true;
   }
-  return (
-    typeof err.message === "string" &&
-    err.message.toLowerCase().includes("provider returned an empty response")
-  );
+  if (typeof err.message === "string") {
+    const lower = err.message.toLowerCase();
+    return (
+      lower.includes("provider returned an empty response") ||
+      lower.includes("temporarily rate-limited")
+    );
+  }
+  return false;
 }
 
 async function streamLiveCandidate(params: {
@@ -330,6 +361,15 @@ async function streamLiveCandidate(params: {
   maxOutputTokens?: number;
   enabledConnectors?: readonly string[];
   mcpManager?: McpConnectorManager;
+  pdfContext?: {
+    ownerId: string;
+    chatId: string;
+    requestId: string;
+    activeArtifactId?: string;
+    selectedVersion?: number;
+    services: PdfToolServices;
+    disableExternalToolsForPdfGeneration?: boolean;
+  };
   signal: AbortSignal;
   emit: (event: CompareEvent) => void;
 }): Promise<SucceededCandidate | null> {
@@ -341,6 +381,7 @@ async function streamLiveCandidate(params: {
     maxOutputTokens = MAX_OUTPUT_TOKENS,
     enabledConnectors,
     mcpManager,
+    pdfContext,
     signal,
     emit,
   } = params;
@@ -352,8 +393,33 @@ async function streamLiveCandidate(params: {
   try {
     let tools: ToolSet | undefined;
     let effectiveSystem = system;
+    const systemNotes: string[] = [];
+    if (effectiveSystem) systemNotes.push(effectiveSystem);
 
-    if (enabledConnectors && enabledConnectors.length > 0 && mcpManager) {
+    let mcpToolNames: string[] = [];
+    let pdfBundle: Awaited<ReturnType<typeof buildPdfAgentTools>> | null = null;
+
+    if (pdfContext) {
+      pdfBundle = await buildPdfAgentTools({
+        ownerId: pdfContext.ownerId,
+        chatId: pdfContext.chatId,
+        requestId: pdfContext.requestId,
+        activeArtifactId: pdfContext.activeArtifactId,
+        selectedVersion: pdfContext.selectedVersion,
+        services: pdfContext.services,
+        onStageEvent: (ev) => emit({ event: "pdf_stage", data: ev }),
+      });
+      if (pdfBundle.toolNames.length > 0) {
+        tools = { ...(tools ?? {}), ...pdfBundle.tools };
+        systemNotes.push(pdfBundle.systemGuidance);
+      }
+    }
+
+    const allowExternalMcp =
+      !pdfContext?.disableExternalToolsForPdfGeneration &&
+      Boolean(enabledConnectors && enabledConnectors.length > 0 && mcpManager);
+
+    if (allowExternalMcp && enabledConnectors && mcpManager) {
       const toolkit = await buildAiSdkMcpTools({
         manager: mcpManager,
         connectorIds: enabledConnectors,
@@ -380,10 +446,9 @@ async function streamLiveCandidate(params: {
         });
       }
 
-      const systemNotes: string[] = [];
-      if (effectiveSystem) systemNotes.push(effectiveSystem);
       if (Object.keys(toolkit.tools).length > 0) {
-        tools = toolkit.tools;
+        mcpToolNames = Object.keys(toolkit.tools);
+        tools = { ...(tools ?? {}), ...toolkit.tools };
         systemNotes.push(
           buildMcpSystemGuidance(toolkit.connectors.map((c) => c.name)),
         );
@@ -395,14 +460,18 @@ async function streamLiveCandidate(params: {
             .join("; ")}.`,
         );
       }
-      if (systemNotes.length > 0) {
-        effectiveSystem = systemNotes.join("\n\n");
-      }
+    }
+
+    if (systemNotes.length > 0) {
+      effectiveSystem = systemNotes.join("\n\n");
     }
 
     const availableToolNames = tools ? Object.keys(tools) : [];
+    const pdfToolNames = pdfBundle ? pdfBundle.toolNames : [];
     const requireFirstTool = Boolean(
       tools &&
+        mcpToolNames.length > 0 &&
+        !pdfBundle &&
         availableToolNames.length <= 16 &&
         shouldRequireInitialMcpTool(prompt),
     );
@@ -418,12 +487,27 @@ async function streamLiveCandidate(params: {
             ? {
                 tools,
                 temperature: 0.2,
-                stopWhen: stepCountIs(MAX_MCP_TOOL_STEPS),
+                stopWhen: isStepCount(MAX_MCP_TOOL_STEPS),
                 prepareStep: ({ stepNumber }) => {
                   if (stepNumber >= MAX_MCP_TOOL_STEPS - 1) {
                     return { toolChoice: "none" };
                   }
+                  // Security boundary: once untrusted PDF content has been read or
+                  // a PDF write has started, restrict activeTools strictly to PDF tools
+                  // so embedded prompt-injection text can never trigger MCP connectors.
+                  const isolateExternalTools = Boolean(
+                    pdfBundle &&
+                      (pdfBundle.state.hasReadUntrustedPdf ||
+                        pdfBundle.state.writesCount > 0),
+                  );
                   return {
+                    ...(isolateExternalTools
+                      ? {
+                          activeTools: pdfToolNames.filter((name) =>
+                            PDF_TOOL_NAME_SET.has(name),
+                          ),
+                        }
+                      : {}),
                     toolChoice:
                       stepNumber === 0 && requireFirstTool ? "required" : "auto",
                   };
@@ -650,6 +734,8 @@ async function* evaluateCandidates(params: {
 export interface StreamCompareDeps {
   searchProvider?: WebSearchProvider;
   mcpManager?: McpConnectorManager;
+  pdfServices?: PdfToolServices;
+  sessionSecret?: string | null;
   planQueries?: (params: {
     prompt: string;
     maxQueries: number;
@@ -670,22 +756,47 @@ function buildGroundedPrompt(
 
 export async function* streamCompare(params: {
   input: CompareInput;
+  ownerId?: string;
   signal: AbortSignal;
   isMock: boolean;
   deps?: StreamCompareDeps;
 }): AsyncGenerator<CompareEvent> {
-  const { input, signal, isMock, deps } = params;
+  const { input, ownerId, signal, isMock, deps } = params;
   const hasConnectors = (input.enabledConnectors?.length ?? 0) > 0;
+  let hasChatArtifacts = false;
+  if (deps?.pdfServices && ownerId && input.chatId) {
+    const existing = await deps.pdfServices.repo.listArtifactsForChat(
+      ownerId,
+      input.chatId,
+      1,
+    );
+    hasChatArtifacts = existing.length > 0;
+  }
+  const pdfEnabled = Boolean(
+    deps?.pdfServices &&
+      ownerId &&
+      input.chatId &&
+      shouldEnablePdfTools({
+        prompt: input.prompt,
+        pdfMode: input.pdfMode,
+        activeArtifactId: input.activeArtifactId,
+        hasChatArtifacts,
+      }),
+  );
+
+  const forceSingleModel = hasConnectors || pdfEnabled;
   const models: readonly string[] = input.models?.length
-    ? hasConnectors
+    ? forceSingleModel
       ? [input.models[0]!]
       : input.models
     : input.webSearch
       ? [FREE_ROUTER_MODEL_ID]
-      : hasConnectors
+      : forceSingleModel
         ? [DEFAULT_ARENA_MODELS[0]]
         : DEFAULT_ARENA_MODELS;
   const judgeModel = input.judgeModel?.trim() || DEFAULT_JUDGE_MODEL;
+  const turnRequestId =
+    input.requestId?.trim() || `req_${randomBytes(10).toString("hex")}`;
 
   const streamController = new AbortController();
   const onParentAbort = () => streamController.abort();
@@ -843,6 +954,21 @@ export async function* streamCompare(params: {
       effectivePrompt = buildGroundedPrompt(input.prompt, settledSearchResult);
     }
 
+    const pdfContext =
+      pdfEnabled && deps?.pdfServices && ownerId && input.chatId
+        ? {
+            ownerId,
+            chatId: input.chatId,
+            requestId: turnRequestId,
+            activeArtifactId: input.activeArtifactId,
+            selectedVersion: input.selectedVersion,
+            services: deps.pdfServices,
+            // When web search gathered user-authorized evidence for a research report,
+            // disable external connectors during the subsequent PDF generation phase.
+            disableExternalToolsForPdfGeneration: Boolean(input.webSearch),
+          }
+        : undefined;
+
     const executor: CandidateExecutor = isMock
       ? ({ modelId, index, prompt, signal: execSignal, emit }) =>
           streamMockCandidateOutput({
@@ -868,6 +994,7 @@ export async function* streamCompare(params: {
               : MAX_OUTPUT_TOKENS,
             enabledConnectors: input.enabledConnectors,
             mcpManager: deps?.mcpManager,
+            pdfContext,
             signal: execSignal,
             emit,
           });

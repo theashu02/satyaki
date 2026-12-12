@@ -4,6 +4,8 @@ import type {
   JudgeVerdict,
   McpProviderId,
   McpToolCallEvent,
+  PdfJobState,
+  PdfStageEventData,
   WebSearchMode,
   WebSearchSource,
   WebSearchStatus,
@@ -16,6 +18,7 @@ export type GeminiComposerMode = "chat" | "task";
 export type GeminiToolId =
   | "create-images"
   | "web-search"
+  | "pdf"
   | "canvas"
   | "guided-learning"
   | "create-videos";
@@ -32,6 +35,10 @@ export interface GeminiAttachment {
   size: number;
   mimeType: string;
   previewUrl?: string;
+  pdfJobId?: string;
+  pdfArtifactId?: string;
+  pdfStage?: PdfJobState;
+  pdfError?: string;
 }
 
 export interface GeminiCanvasArtifact {
@@ -106,6 +113,7 @@ export interface GeminiMessage {
   generatedImage?: GeminiGeneratedImage;
   webSearch?: GeminiWebSearchState;
   mcpToolCalls?: McpToolCallEvent[];
+  pdfJobs?: PdfStageEventData[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
   isArena?: boolean;

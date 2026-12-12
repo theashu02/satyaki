@@ -21,9 +21,12 @@
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
     "@satyaki/ai": "workspace:*",
+    "@satyaki/ai-agents": "workspace:*",
+    "@satyaki/db": "workspace:*",
     "@satyaki/mcp": "workspace:*",
     "@satyaki/types": "*",
-    "elysia": "1.4.32"
+    "elysia": "1.4.32",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@babel/eslint-parser": "8.0.1",

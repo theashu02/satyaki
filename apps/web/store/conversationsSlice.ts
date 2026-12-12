@@ -11,6 +11,7 @@ import {
 import type {
   ImageStreamEvent,
   McpToolCallEvent,
+  PdfStageEventData,
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
@@ -286,6 +287,30 @@ const conversationsSlice = createSlice({
         list.push(action.payload.event);
       }
       msg.mcpToolCalls = list;
+    },
+    upsertAssistantPdfJob(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        event: PdfStageEventData;
+      }>,
+    ) {
+      const msg = state.messagesById[action.payload.messageId];
+      if (!msg) return;
+      const list = msg.pdfJobs ?? [];
+      const existingIndex = list.findIndex(
+        (item) => item.jobId === action.payload.event.jobId,
+      );
+      if (existingIndex >= 0) {
+        list[existingIndex] = {
+          ...list[existingIndex],
+          ...action.payload.event,
+        };
+      } else {
+        list.push(action.payload.event);
+      }
+      msg.pdfJobs = list;
     },
     setAssistantWebSearchStatus(
       state,
@@ -680,6 +705,7 @@ export const {
   toggleMessageFeedback,
   togglePinConversation,
   upsertAssistantMcpToolCall,
+  upsertAssistantPdfJob,
 } = conversationsSlice.actions;
 
 export default function conversationsReducer(

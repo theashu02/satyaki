@@ -1,4 +1,4 @@
-export { stepCountIs, streamText, type ToolSet } from "ai";
+export { isStepCount, stepCountIs, streamText, type ToolSet } from "ai";
 export type {
   CompareEvent,
   CompareRequest,

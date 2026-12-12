@@ -11,6 +11,10 @@ const CanvasPanel = dynamic(
   () => import("./canvasPanel").then((mod) => mod.CanvasPanel),
   { loading: () => null },
 );
+const PdfPreviewPanel = dynamic(
+  () => import("./pdf/pdfPreviewPanel").then((mod) => mod.PdfPreviewPanel),
+  { ssr: false, loading: () => null },
+);
 const SearchChatsDialog = dynamic(
   () =>
     import("./modals/searchChatsDialog").then((mod) => mod.SearchChatsDialog),
@@ -29,6 +33,9 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const segment = useSelectedLayoutSegment();
   const isCanvasOpen = useAppSelector(
     (state) => state.workspaceUi.isCanvasOpen,
+  );
+  const isPdfViewerOpen = useAppSelector(
+    (state) => state.workspaceUi.pdfViewer.isOpen,
   );
   const isSearchOpen = useAppSelector(
     (state) => state.workspaceUi.isSearchOpen,
@@ -50,6 +57,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </main>
 
         {isCanvasOpen ? <CanvasPanel /> : null}
+        {isPdfViewerOpen ? <PdfPreviewPanel /> : null}
       </div>
 
       {isSearchOpen ? <SearchChatsDialog /> : null}

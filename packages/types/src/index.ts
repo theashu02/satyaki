@@ -1,3 +1,7 @@
+export * from "./pdf.js";
+
+import type { PdfStageEventData } from "./pdf.js";
+
 export interface SseEvent<TName extends string = string, TData = unknown> {
   event: TName;
   data: TData;
@@ -161,6 +165,11 @@ export interface McpToolCallEvent {
 
 export interface CompareRequest {
   prompt: string;
+  chatId?: string;
+  requestId?: string;
+  activeArtifactId?: string;
+  selectedVersion?: number;
+  pdfMode?: boolean;
   models?: string[];
   judgeModel?: string;
   webSearch?: boolean;
@@ -187,6 +196,7 @@ export type CompareEvent =
         modelId: string;
       } & McpToolCallEvent
     >
+  | SseEvent<"pdf_stage", PdfStageEventData>
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",

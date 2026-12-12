@@ -17,6 +17,7 @@ import Image from "next/image";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   ArrowUp,
+  FileText,
   Globe,
   Maximize2,
   Mic,
@@ -33,6 +34,11 @@ import { cn } from "@repo/ui/utils";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { resolveActiveConnectorIds } from "@/hooks/compareStreamHelpers";
 import { useConnectorsListQuery } from "@/hooks/queries/connectors";
+import {
+  useChatPdfArtifactsQuery,
+  useUploadPdfMutation,
+} from "@/hooks/queries/pdf";
+import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
@@ -43,12 +49,16 @@ import {
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { APP_ROUTES } from "@/lib/routes";
 import {
+  addAttachments,
   disableConnectorId,
   enableConnectorId,
   setActiveTool,
   setDraft,
+  setPendingPdfChatId,
   setUnlinkedEditConversationId,
+  updateAttachment,
 } from "@/store/composerSlice";
+import { openPdfViewer } from "@/store/workspaceUiSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import {
   selectActiveEditTargetImage,
@@ -65,6 +75,7 @@ import {
 import type { GeminiMentionOption } from "@/types/gemini";
 import { useCompareStreamActions } from "./arena/compareStreamContext";
 import { renderProviderIcon } from "./chat/mcpToolCard";
+import { PdfAttachmentChip } from "./pdf/pdfAttachmentChip";
 import { ConnectorPickerMenu } from "./composer/connectorPickerMenu";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
@@ -509,11 +520,20 @@ export function PromptComposer({
     );
   }, [configuredConnectors, enabledConnectorIds, excludedConnectorIds]);
   const attachments = useAppSelector((state) => state.composer.attachments);
+  const pendingPdfChatId = useAppSelector(
+    (state) => state.composer.pendingPdfChatId,
+  );
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
   const storeIsImageMode = useAppSelector(selectIsImageMode);
   const isImageMode = imageMode ?? storeIsImageMode;
+  const pdfChatId = activeConversationId ?? pendingPdfChatId;
+  const { mutateAsync: uploadPdfAsync } = useUploadPdfMutation();
+  const { data: chatPdfArtifacts = [] } = useChatPdfArtifactsQuery(
+    activeConversationId,
+    !isImageMode && Boolean(activeConversationId),
+  );
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const activeGem = useAppSelector(selectActiveGem);
   const activeEditTargetImage = useAppSelector(selectActiveEditTargetImage);
@@ -560,7 +580,8 @@ export function PromptComposer({
     showTopToolChip ||
     Boolean(activeGem) ||
     showEditTargetChip ||
-    (!isImageMode && activeConnectors.length > 0);
+    (!isImageMode && activeConnectors.length > 0) ||
+    (!isImageMode && chatPdfArtifacts.length > 0);
 
   // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
   const isMultilineLayout =
@@ -632,21 +653,108 @@ export function PromptComposer({
     dispatch(stopStreamingThunk());
   }, [dispatch, stop]);
 
+  const handleFilesSelected = useCallback(
+    (files: FileList | File[]) => {
+      const list = Array.from(files);
+      if (list.length === 0) return;
+
+      const pdfFiles: File[] = [];
+      const otherFiles: File[] = [];
+
+      for (const file of list) {
+        const isPdf =
+          !isImageMode &&
+          (file.type === "application/pdf" ||
+            file.name.toLowerCase().endsWith(".pdf"));
+        if (isPdf) {
+          pdfFiles.push(file);
+        } else {
+          otherFiles.push(file);
+        }
+      }
+
+      if (otherFiles.length > 0) {
+        const dt = new DataTransfer();
+        for (const f of otherFiles) dt.items.add(f);
+        dispatch(addAttachmentsThunk(dt.files));
+      }
+
+      if (pdfFiles.length > 0) {
+        let targetChatId =
+          store.getState().workspaceUi.activeConversationId ??
+          store.getState().composer.pendingPdfChatId;
+        if (!targetChatId) {
+          targetChatId = createEntityId("conv");
+          dispatch(setPendingPdfChatId(targetChatId));
+        }
+
+        for (const file of pdfFiles) {
+          const attId = createEntityId("pdfatt");
+          const requestId = createEntityId("pdfup");
+          dispatch(
+            addAttachments([
+              {
+                id: attId,
+                name: file.name,
+                size: file.size,
+                mimeType: "application/pdf",
+                pdfStage: "queued",
+              },
+            ]),
+          );
+
+          void uploadPdfAsync({
+            chatId: targetChatId,
+            file,
+            requestId,
+          })
+            .then((res) => {
+              dispatch(
+                updateAttachment({
+                  id: attId,
+                  patch: {
+                    pdfJobId: res.jobId,
+                    pdfArtifactId: res.artifactId,
+                    pdfStage: res.status,
+                  },
+                }),
+              );
+            })
+            .catch((err) => {
+              const message =
+                err instanceof Error ? err.message : "PDF upload failed.";
+              dispatch(
+                updateAttachment({
+                  id: attId,
+                  patch: {
+                    pdfStage: "failed",
+                    pdfError: message,
+                  },
+                }),
+              );
+              showNotice(message);
+            });
+        }
+      }
+    },
+    [dispatch, isImageMode, showNotice, store, uploadPdfAsync],
+  );
+
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>) => {
       const files = event.clipboardData?.files;
       if (files && files.length > 0) {
-        dispatch(addAttachmentsThunk(files));
+        handleFilesSelected(files);
       }
     },
-    [dispatch],
+    [handleFilesSelected],
   );
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragging(false);
     if (event.dataTransfer.files?.length) {
-      dispatch(addAttachmentsThunk(event.dataTransfer.files));
+      handleFilesSelected(event.dataTransfer.files);
     }
   };
 
@@ -691,12 +799,12 @@ export function PromptComposer({
       <input
         ref={fileInputRef}
         type="file"
-        accept={isImageMode ? "image/*" : undefined}
+        accept={isImageMode ? "image/*" : "application/pdf,image/*,.pdf"}
         multiple
         className="hidden"
         onChange={(event) => {
           if (event.target.files?.length) {
-            dispatch(addAttachmentsThunk(event.target.files));
+            handleFilesSelected(event.target.files);
           }
           event.target.value = "";
         }}
@@ -800,35 +908,69 @@ export function PromptComposer({
               </Badge>
             ) : null}
 
-            {attachments.map((file) => (
-              <Badge
-                key={file.id}
-                variant="outline"
-                className="h-7 max-w-50 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
-              >
-                {file.previewUrl ? (
-                  <Image
-                    src={file.previewUrl}
-                    alt={file.name}
-                    width={16}
-                    height={16}
-                    unoptimized
-                    className="size-4 rounded object-cover"
-                  />
-                ) : (
-                  <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
-                )}
-                <span className="truncate">{file.name}</span>
+            {!isImageMode &&
+              activeConversationId &&
+              chatPdfArtifacts.map((pdf) => (
                 <button
+                  key={pdf.id}
                   type="button"
-                  onClick={() => dispatch(removeAttachmentThunk(file.id))}
-                  aria-label={`Remove ${file.name}`}
-                  className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+                  onClick={() =>
+                    dispatch(
+                      openPdfViewer({
+                        chatId: activeConversationId,
+                        artifactId: pdf.id,
+                        version: pdf.latestVersion,
+                      }),
+                    )
+                  }
+                  className="inline-flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-full border border-gemini-border bg-gemini-surface px-2.5 text-xs font-medium text-gemini-text transition-colors hover:bg-gemini-surface-hover"
                 >
-                  <X className="size-3" />
+                  <FileText className="size-3.5 shrink-0 text-gemini-accent" />
+                  <span className="truncate">{pdf.title}</span>
+                  <span className="shrink-0 text-[10px] text-gemini-text-subtle">
+                    v{pdf.latestVersion}
+                  </span>
                 </button>
-              </Badge>
-            ))}
+              ))}
+
+            {attachments.map((file) =>
+              file.mimeType === "application/pdf" || file.pdfJobId ? (
+                <PdfAttachmentChip
+                  key={file.id}
+                  file={file}
+                  chatId={pdfChatId}
+                  onRemove={(id) => dispatch(removeAttachmentThunk(id))}
+                />
+              ) : (
+                <Badge
+                  key={file.id}
+                  variant="outline"
+                  className="h-7 max-w-50 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
+                >
+                  {file.previewUrl ? (
+                    <Image
+                      src={file.previewUrl}
+                      alt={file.name}
+                      width={16}
+                      height={16}
+                      unoptimized
+                      className="size-4 rounded object-cover"
+                    />
+                  ) : (
+                    <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
+                  )}
+                  <span className="truncate">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => dispatch(removeAttachmentThunk(file.id))}
+                    aria-label={`Remove ${file.name}`}
+                    className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </Badge>
+              ),
+            )}
           </div>
         ) : null}
 

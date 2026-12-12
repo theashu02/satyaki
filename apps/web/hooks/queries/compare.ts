@@ -8,6 +8,10 @@ import type {
   JudgeVerdict,
   McpProviderId,
   ModelUsage,
+  PdfErrorCode,
+  PdfJobOperation,
+  PdfJobState,
+  PdfMode,
   WebSearchMode,
   WebSearchSource,
 } from "@satyaki/types";
@@ -247,6 +251,42 @@ export function parseCompareEvent(value: unknown): CompareEvent {
         ...(typeof data.error === "string" ? { error: data.error } : {}),
         ...(typeof data.durationMs === "number"
           ? { durationMs: data.durationMs }
+          : {}),
+      },
+    };
+  }
+
+  if (
+    value.event === "pdf_stage" &&
+    typeof data.jobId === "string" &&
+    typeof data.operation === "string" &&
+    typeof data.stage === "string"
+  ) {
+    return {
+      event: "pdf_stage",
+      data: {
+        jobId: data.jobId,
+        operation: data.operation as PdfJobOperation,
+        stage: data.stage as PdfJobState,
+        ...(typeof data.artifactId === "string"
+          ? { artifactId: data.artifactId }
+          : {}),
+        ...(typeof data.version === "number" ? { version: data.version } : {}),
+        ...(typeof data.title === "string" ? { title: data.title } : {}),
+        ...(data.mode === "generated" || data.mode === "uploaded"
+          ? { mode: data.mode as PdfMode }
+          : {}),
+        ...(typeof data.pageCount === "number"
+          ? { pageCount: data.pageCount }
+          : {}),
+        ...(typeof data.unchanged === "boolean"
+          ? { unchanged: data.unchanged }
+          : {}),
+        ...(typeof data.errorCode === "string"
+          ? { errorCode: data.errorCode as PdfErrorCode }
+          : {}),
+        ...(typeof data.errorMessage === "string"
+          ? { errorMessage: data.errorMessage }
           : {}),
       },
     };

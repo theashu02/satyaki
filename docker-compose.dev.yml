@@ -1,0 +1,10 @@
+# Host development overlay: publishes Gotenberg 9 on 127.0.0.1:3005 for local
+# Bun worker runs outside Docker while keeping Chromium's private+public IP
+# deny-list, disabled JavaScript, and disabled downloadFrom intact.
+services:
+  gotenberg:
+    ports:
+      - "127.0.0.1:${GOTENBERG_HOST_PORT:-3005}:3000"
+    networks:
+      - pdf_internal
+      - default

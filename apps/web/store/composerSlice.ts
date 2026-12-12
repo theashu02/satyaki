@@ -22,6 +22,7 @@ export interface ComposerState {
   enabledConnectorIds: string[];
   excludedConnectorIds: string[];
   unlinkedEditConversationId: string | null;
+  pendingPdfChatId: string | null;
 }
 
 const initialState: ComposerState = {
@@ -38,6 +39,7 @@ const initialState: ComposerState = {
   enabledConnectorIds: [],
   excludedConnectorIds: [],
   unlinkedEditConversationId: null,
+  pendingPdfChatId: null,
 };
 
 const composerSlice = createSlice({
@@ -64,6 +66,20 @@ const composerSlice = createSlice({
     addAttachments(state, action: PayloadAction<GeminiAttachment[]>) {
       state.attachments.push(...action.payload);
     },
+    updateAttachment(
+      state,
+      action: PayloadAction<{
+        id: string;
+        patch: Partial<GeminiAttachment>;
+      }>,
+    ) {
+      const target = state.attachments.find(
+        (item) => item.id === action.payload.id,
+      );
+      if (target) {
+        Object.assign(target, action.payload.patch);
+      }
+    },
     removeAttachment(state, action: PayloadAction<string>) {
       state.attachments = state.attachments.filter(
         (item) => item.id !== action.payload,
@@ -71,6 +87,10 @@ const composerSlice = createSlice({
     },
     clearAttachments(state) {
       state.attachments = [];
+      state.pendingPdfChatId = null;
+    },
+    setPendingPdfChatId(state, action: PayloadAction<string | null>) {
+      state.pendingPdfChatId = action.payload;
     },
     setIsStreaming(state, action: PayloadAction<boolean>) {
       state.isStreaming = action.payload;
@@ -133,6 +153,7 @@ const composerSlice = createSlice({
       state.draftRevision += 1;
       state.attachments = [];
       state.unlinkedEditConversationId = null;
+      state.pendingPdfChatId = null;
     },
   },
 });
@@ -152,9 +173,11 @@ export const {
   setImageAspectRatio,
   setImageSteps,
   setIsStreaming,
+  setPendingPdfChatId,
   setUnlinkedEditConversationId,
   setWebSearchMode,
   toggleEnabledConnectorId,
+  updateAttachment,
 } = composerSlice.actions;
 
 export default composerSlice.reducer;

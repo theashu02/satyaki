@@ -1,4 +1,4 @@
-import type { McpToolCallEvent } from "@satyaki/types";
+import type { McpToolCallEvent, PdfStageEventData } from "@satyaki/types";
 import type { GeminiWebSearchState } from "@/types/gemini";
 
 export type LiveAssistantStatusPhase =
@@ -47,12 +47,13 @@ export interface ResolveLiveAssistantStatusInput {
   isImageMessage?: boolean;
   webSearch?: GeminiWebSearchState | null;
   mcpToolCalls?: readonly McpToolCallEvent[];
+  pdfJobs?: readonly PdfStageEventData[];
 }
 
 /**
  * Derives the live ChatGPT-style status indicator state from real streaming,
- * web search, and MCP tool-call progress. Returns `null` once answer text
- * starts streaming or streaming finishes.
+ * web search, MCP tool-call, and PDF job progress. Returns `null` once answer
+ * text starts streaming or streaming finishes.
  */
 export function resolveLiveAssistantStatus(
   input: ResolveLiveAssistantStatusInput,
@@ -63,6 +64,7 @@ export function resolveLiveAssistantStatus(
     isImageMessage = false,
     webSearch,
     mcpToolCalls = [],
+    pdfJobs = [],
   } = input;
 
   if (!isStreaming || hasContent || isImageMessage) {
@@ -127,6 +129,35 @@ export function resolveLiveAssistantStatus(
         detail: "Answering directly",
       };
     }
+  }
+
+  const activePdfJob = [...pdfJobs]
+    .reverse()
+    .find(
+      (
+        job,
+      ): job is typeof job & {
+        stage: "reading" | "queued" | "rendering" | "verifying";
+      } =>
+        job.stage === "reading" ||
+        job.stage === "queued" ||
+        job.stage === "rendering" ||
+        job.stage === "verifying",
+    );
+
+  if (activePdfJob) {
+    const labelMap = {
+      reading: "Reading PDF...",
+      queued: "Queueing PDF...",
+      rendering: "Rendering PDF...",
+      verifying: "Verifying PDF...",
+    } as const;
+    return {
+      key: `pdf:${activePdfJob.jobId}:${activePdfJob.stage}`,
+      phase: activePdfJob.stage === "reading" ? "reading" : "tool",
+      label: labelMap[activePdfJob.stage],
+      detail: activePdfJob.title,
+    };
   }
 
   const activeToolCall = [...mcpToolCalls]

@@ -14,4 +14,11 @@ export const queryKeys = {
     lastRun: () => ["images", "last-run"] as const,
     blob: (url: string) => ["images", "blob", url] as const,
   },
+  pdf: {
+    all: ["pdf"] as const,
+    job: (jobId: string) => ["pdf", "job", jobId] as const,
+    artifact: (artifactId: string) => ["pdf", "artifact", artifactId] as const,
+    chatArtifacts: (chatId: string) =>
+      ["pdf", "chat-artifacts", chatId] as const,
+  },
 } as const;

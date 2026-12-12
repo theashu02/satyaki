@@ -28,6 +28,7 @@ import {
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
   upsertAssistantMcpToolCall,
+  upsertAssistantPdfJob,
 } from "@/store/conversationsSlice";
 import {
   selectActiveConversation,
@@ -72,6 +73,7 @@ import {
   isImageAttachment,
   isImageMessageOrThread,
   resolveActiveConnectorIds,
+  resolveConversationDefaultPdfArtifactId,
   resolveTurnTarget,
   selectArenaWinningContent,
   type TurnTarget,
@@ -162,6 +164,10 @@ export function useCompareStream() {
       searchQuery?: string;
       searchMode?: WebSearchMode;
       enabledConnectors?: readonly string[];
+      activeArtifactId?: string;
+      selectedVersion?: number;
+      pdfMode?: boolean;
+      requestId?: string;
     }) => {
       const {
         prompt,
@@ -175,6 +181,10 @@ export function useCompareStream() {
         searchQuery,
         searchMode = "fast",
         enabledConnectors,
+        activeArtifactId,
+        selectedVersion,
+        pdfMode = false,
+        requestId,
       } = params;
 
       controllerRef.current?.abort();
@@ -275,6 +285,11 @@ export function useCompareStream() {
           mode,
           payload: {
             prompt: fullPromptForLlm,
+            chatId: conversationId,
+            requestId: requestId ?? createEntityId("req"),
+            ...(activeArtifactId ? { activeArtifactId } : {}),
+            ...(selectedVersion !== undefined ? { selectedVersion } : {}),
+            ...(pdfMode ? { pdfMode: true } : {}),
             models: [...modelsToRun],
             judgeModel: mode === "arena" ? judgeModelId : undefined,
             ...(webSearch
@@ -293,6 +308,16 @@ export function useCompareStream() {
             if (controller.signal.aborted || !mountedRef.current) return;
 
             switch (event.event) {
+              case "pdf_stage": {
+                dispatch(
+                  upsertAssistantPdfJob({
+                    conversationId,
+                    messageId: assistantMessageId,
+                    event: event.data,
+                  }),
+                );
+                break;
+              }
               case "mcp_tool_call": {
                 dispatch(upsertMcpToolCall(event.data));
                 dispatch(
@@ -621,13 +646,42 @@ export function useCompareStream() {
         toolUsed: input.toolUsed,
       });
 
+      const latestState = store.getState();
+      const latestUi = latestState.workspaceUi;
+      const attachedPdfArtifactId = input.attachments?.find(
+        (att) => att.pdfArtifactId,
+      )?.pdfArtifactId;
+      const viewerArtifactId =
+        latestUi.pdfViewer.chatId === input.conversationId
+          ? (latestUi.pdfViewer.artifactId ?? undefined)
+          : undefined;
+      const historyArtifactId = resolveConversationDefaultPdfArtifactId(
+        selectActiveConversation(latestState),
+      );
+      const activeArtifactId =
+        attachedPdfArtifactId ?? viewerArtifactId ?? historyArtifactId;
+      const selectedVersion =
+        !attachedPdfArtifactId &&
+        viewerArtifactId &&
+        latestUi.pdfViewer.selectedVersion !== null
+          ? latestUi.pdfViewer.selectedVersion
+          : undefined;
+
+      const isPdfTurn =
+        input.toolUsed === "pdf" || Boolean(activeArtifactId);
+
       await streamIntoMessage({
         prompt: input.prompt,
         conversationId: input.conversationId,
         assistantMessageId: input.assistantMessageId,
         fullPromptForLlm,
-        mode: input.target.isArenaTurn ? "arena" : "single",
-        modelsToRun: input.target.modelsToRun,
+        mode:
+          isPdfTurn || input.target.isArenaTurn === false
+            ? "single"
+            : "arena",
+        modelsToRun: isPdfTurn
+          ? [input.target.modelsToRun[0]!]
+          : input.target.modelsToRun,
         judgeModelId: input.judgeModelId,
         webSearch: input.isWebSearchTurn,
         searchQuery: input.isWebSearchTurn
@@ -635,6 +689,10 @@ export function useCompareStream() {
           : undefined,
         searchMode: input.isWebSearchTurn ? input.webSearchMode : undefined,
         enabledConnectors: input.enabledConnectors,
+        activeArtifactId,
+        selectedVersion,
+        pdfMode: isPdfTurn,
+        requestId: createEntityId("req"),
       });
     },
     [streamImageIntoMessage, streamIntoMessage],
@@ -688,9 +746,20 @@ export function useCompareStream() {
 
       submittingRef.current = true;
       try {
+        const existingPdfInChat = resolveConversationDefaultPdfArtifactId(
+          selectActiveConversation(state),
+        );
+        const hasAttachedPdf = attachments.some(
+          (att) =>
+            att.mimeType === "application/pdf" || Boolean(att.pdfArtifactId),
+        );
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
+          isPdfTurn:
+            toolUsed === "pdf" ||
+            hasAttachedPdf ||
+            Boolean(existingPdfInChat),
           hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
@@ -736,7 +805,8 @@ export function useCompareStream() {
         const createdNewConversation = !targetConversationId;
 
         if (!targetConversationId) {
-          targetConversationId = createEntityId("conv");
+          targetConversationId =
+            state.composer.pendingPdfChatId ?? createEntityId("conv");
           const newConversation: GeminiConversation = {
             id: targetConversationId,
             title: isTemporaryMode
@@ -832,6 +902,7 @@ export function useCompareStream() {
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
+          isPdfTurn: effectiveTool === "pdf",
           hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,
@@ -942,6 +1013,7 @@ export function useCompareStream() {
         const target = resolveTurnTarget({
           isImageTurn,
           isWebSearchTurn,
+          isPdfTurn: effectiveTool === "pdf",
           hasActiveConnectors: enabledConnectorIds.length > 0,
           responseMode,
           singleModelId,

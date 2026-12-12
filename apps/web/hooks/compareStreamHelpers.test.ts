@@ -7,6 +7,7 @@ import {
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
 } from "../lib/arena/constants";
+import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "../lib/gemini/constants";
 import { serializeConversationsForStorage } from "../lib/gemini/workspaceStorage";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
 import { partitionMcpCatalog } from "../lib/mcp/connectorViews";
@@ -983,5 +984,28 @@ describe("compareStreamHelpers", () => {
     expect(html).toContain("Searching...");
     expect(html).toContain("satyaki-shimmer");
     expect(html).toContain("latest badminton news");
+  });
+
+  test("CONNECTOR_MENTIONS suggests @PDF to read, create, and verify PDFs and locks PDF turns to single-model mode", () => {
+    const pdfMention = CONNECTOR_MENTIONS.find((m) => m.toolId === "pdf");
+    expect(pdfMention).toBeDefined();
+    expect(pdfMention?.label).toBe("PDF");
+    expect(pdfMention?.token).toBe("@PDF");
+    expect(pdfMention?.category).toBe("Connector");
+    expect(pdfMention?.description).toBe("Read, create, and verify PDFs");
+
+    const pdfTool = GEMINI_TOOLS.find((t) => t.id === "pdf");
+    expect(pdfTool?.label).toBe("PDF");
+    expect(pdfTool?.description).toBe("Read, create, and verify PDFs");
+
+    const target = resolveTurnTarget({
+      isImageTurn: false,
+      isPdfTurn: true,
+      responseMode: "arena",
+      singleModelId: "openrouter/free",
+      arenaModels: ["m1", "m2", "m3"],
+    });
+    expect(target.isArenaTurn).toBe(false);
+    expect(target.modelsToRun).toEqual(["openrouter/free"]);
   });
 });

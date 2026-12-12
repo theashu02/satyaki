@@ -8,7 +8,7 @@ import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
-import type { McpToolCallEvent } from "@satyaki/types";
+import type { McpToolCallEvent, PdfStageEventData } from "@satyaki/types";
 import { getArenaModelLabel } from "@/lib/arena/constants";
 import { resolveLiveAssistantStatus } from "@/lib/gemini/liveStatus";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
@@ -76,6 +76,13 @@ const McpToolCard = dynamic(
   },
 );
 
+const PdfMessageCard = dynamic(
+  () => import("../pdf/pdfMessageCard").then((mod) => mod.PdfMessageCard),
+  {
+    loading: () => <Skeleton className="mt-3 h-24 w-full max-w-md rounded-2xl" />,
+  },
+);
+
 /**
  * Isolated leaf that subscribes to live streaming text so token deltas never
  * re-render the surrounding AssistantMessageRow chrome, badges, or actions.
@@ -86,6 +93,7 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
   isImageMessage,
   webSearch,
   mcpToolCalls,
+  pdfJobs,
   onOpenCodeInCanvas,
 }: {
   messageId: string;
@@ -93,6 +101,7 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
   isImageMessage: boolean;
   webSearch?: GeminiWebSearchState | null;
   mcpToolCalls?: readonly McpToolCallEvent[];
+  pdfJobs?: readonly PdfStageEventData[];
   onOpenCodeInCanvas: (code: string, language: string) => void;
 }) {
   const content = useAppSelector(
@@ -114,6 +123,7 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
     isImageMessage,
     webSearch,
     mcpToolCalls,
+    pdfJobs,
   });
 
   if (liveStatus) {
@@ -180,6 +190,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
       generatedImage: msg.generatedImage,
       webSearch: msg.webSearch,
       mcpToolCalls: msg.mcpToolCalls,
+      pdfJobs: msg.pdfJobs,
       arenaSnapshot: msg.arenaSnapshot,
       canvasArtifact: msg.canvasArtifact,
       feedback: msg.feedback,
@@ -239,12 +250,15 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     liveMcpToolCalls && liveMcpToolCalls.length > 0
       ? liveMcpToolCalls
       : meta.mcpToolCalls ?? [];
+  const pdfJobs = meta.pdfJobs ?? [];
+  const renderablePdfJobs = pdfJobs.filter((job) => job.stage !== "reading");
   const showFooterActions =
     !meta.isStreaming &&
     (meta.hasContent ||
       isImageComplete ||
       Boolean(webSearch) ||
-      mcpToolCalls.length > 0);
+      mcpToolCalls.length > 0 ||
+      pdfJobs.length > 0);
 
   const isCanvasSelected =
     Boolean(meta.canvasArtifact) && activeCanvasId === meta.canvasArtifact?.id;
@@ -346,9 +360,23 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             isImageMessage={isImageMessage}
             webSearch={webSearch}
             mcpToolCalls={mcpToolCalls}
+            pdfJobs={pdfJobs}
             onOpenCodeInCanvas={handleOpenCodeInCanvas}
           />
         )}
+
+        {renderablePdfJobs.length > 0 && activeConversationId ? (
+          <div className="mt-3 flex flex-col gap-2.5">
+            {renderablePdfJobs.map((job) => (
+              <PdfMessageCard
+                key={job.jobId}
+                conversationId={activeConversationId}
+                messageId={meta.id}
+                job={job}
+              />
+            ))}
+          </div>
+        ) : null}
 
         {meta.canvasArtifact ? (
           <div className="mt-3">

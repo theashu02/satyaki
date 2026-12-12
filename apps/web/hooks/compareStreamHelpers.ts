@@ -12,6 +12,7 @@ import type { ArenaStreamState } from "@/store/arenaStreamSlice";
 import type {
   GeminiAttachment,
   GeminiComposerMode,
+  GeminiConversation,
   GeminiGem,
   GeminiGeneratedImage,
   GeminiMessage,
@@ -94,6 +95,7 @@ export interface TurnTarget {
 export function resolveTurnTarget(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
+  isPdfTurn?: boolean;
   hasActiveConnectors?: boolean;
   responseMode: ResponseMode;
   singleModelId: string;
@@ -102,6 +104,7 @@ export function resolveTurnTarget(params: {
   const {
     isImageTurn,
     isWebSearchTurn = false,
+    isPdfTurn = false,
     hasActiveConnectors = false,
     responseMode,
     singleModelId,
@@ -121,7 +124,7 @@ export function resolveTurnTarget(params: {
       singleModelId: OPENROUTER_FREE_MODEL_ID,
     };
   }
-  if (hasActiveConnectors) {
+  if (hasActiveConnectors || isPdfTurn) {
     return {
       isArenaTurn: false,
       modelsToRun: [singleModelId],
@@ -254,4 +257,46 @@ export function selectArenaWinningContent(
       .find((text) => Boolean(text && text.trim())) ||
     "Stream stopped before a response completed."
   );
+}
+
+/**
+ * Finds the best default PDF artifact in a conversation for follow-up edits
+ * when no attachment or open preview overrides it. Prefers the newest committed
+ * generated PDF (editable via patch_pdf), falling back to the newest uploaded PDF.
+ */
+export function resolveConversationDefaultPdfArtifactId(
+  conversation?: Pick<GeminiConversation, "messages"> | null,
+): string | undefined {
+  if (!conversation) return undefined;
+  let fallbackUploadedId: string | undefined;
+
+  for (let i = conversation.messages.length - 1; i >= 0; i--) {
+    const msg = conversation.messages[i];
+    if (!msg) continue;
+
+    if (msg.pdfJobs && msg.pdfJobs.length > 0) {
+      for (let j = msg.pdfJobs.length - 1; j >= 0; j--) {
+        const job = msg.pdfJobs[j];
+        if (!job?.artifactId || job.stage === "failed") continue;
+        if (job.mode === "generated") {
+          return job.artifactId;
+        }
+        if (!fallbackUploadedId) {
+          fallbackUploadedId = job.artifactId;
+        }
+      }
+    }
+
+    if (!fallbackUploadedId && msg.attachments) {
+      for (let j = msg.attachments.length - 1; j >= 0; j--) {
+        const att = msg.attachments[j];
+        if (att?.pdfArtifactId && att.pdfStage !== "failed") {
+          fallbackUploadedId = att.pdfArtifactId;
+          break;
+        }
+      }
+    }
+  }
+
+  return fallbackUploadedId;
 }
