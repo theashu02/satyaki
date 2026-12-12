@@ -6,11 +6,17 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { AlertCircle } from "lucide-react";
 import { Skeleton } from "@repo/ui/skeleton";
+import { PDF_VIEWER_DOCUMENT_OPTIONS } from "@/lib/api";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 const PAGE_BUFFER = 1;
 const ESTIMATED_PAGE_ASPECT = 1.414;
+const DOCUMENT_LOADING_FALLBACK = (
+  <div className="mx-auto flex max-w-lg flex-col gap-4">
+    <Skeleton className="h-155 w-full rounded-xl" />
+  </div>
+);
 
 interface PdfPageSlotProps {
   pageNumber: number;
@@ -38,7 +44,7 @@ const PdfPageSlot = memo(function PdfPageSlot({
     <div
       ref={handleRef}
       data-pdf-page={pageNumber}
-      className="relative mx-auto flex justify-center overflow-hidden rounded-xl border border-gemini-border bg-white shadow-sm"
+      className="relative mx-auto flex justify-center overflow-hidden rounded-lg border border-gemini-border bg-white shadow-sm"
       style={{
         width,
         minHeight: shouldRender ? undefined : estimatedHeight,
@@ -84,6 +90,11 @@ export function PdfDocumentCanvas({
   const slotMapRef = useRef<Map<number, HTMLDivElement>>(new Map());
   const observerRef = useRef<IntersectionObserver | null>(null);
   const visiblePagesRef = useRef<Set<number>>(new Set([1]));
+  const onPageCountLoadedRef = useRef(onPageCountLoaded);
+
+  useEffect(() => {
+    onPageCountLoadedRef.current = onPageCountLoaded;
+  }, [onPageCountLoaded]);
 
   const [numPages, setNumPages] = useState<number>(0);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,10 +104,25 @@ export function PdfDocumentCanvas({
     end: 3,
   });
 
-  const fileSpec = useMemo(
-    () => ({ url: fileUrl, withCredentials: true }),
-    [fileUrl],
+  const handleLoadSuccess = useCallback(
+    ({ numPages: loadedPages }: { numPages: number }) => {
+      setLoadError(null);
+      setNumPages(loadedPages);
+      visiblePagesRef.current = new Set([1]);
+      setMountedRange({
+        start: 1,
+        end: Math.min(loadedPages, 1 + PAGE_BUFFER),
+      });
+      onPageCountLoadedRef.current?.(loadedPages);
+    },
+    [],
   );
+
+  const handleLoadError = useCallback((err: Error) => {
+    setLoadError(
+      err instanceof Error ? err.message : "The PDF could not be loaded.",
+    );
+  }, []);
 
   // Measure scroll viewport width cleanly with ResizeObserver (cleaned up on unmount)
   useEffect(() => {
@@ -203,7 +229,7 @@ export function PdfDocumentCanvas({
   return (
     <div
       ref={containerRef}
-      className="no-scrollbar h-full w-full overflow-auto bg-gemini-surface/50 p-4"
+      className="no-scrollbar h-full w-full overflow-auto bg-gemini-surface/50 p-3"
     >
       {loadError ? (
         <div className="mx-auto mt-10 flex max-w-sm flex-col items-center gap-2 rounded-2xl border border-gemini-border bg-gemini-surface p-6 text-center">
@@ -215,30 +241,11 @@ export function PdfDocumentCanvas({
         </div>
       ) : (
         <Document
-          key={fileUrl}
-          file={fileSpec}
-          loading={
-            <div className="mx-auto flex max-w-lg flex-col gap-4">
-              <Skeleton className="h-155 w-full rounded-xl" />
-            </div>
-          }
-          onLoadSuccess={({ numPages: loadedPages }) => {
-            setLoadError(null);
-            setNumPages(loadedPages);
-            visiblePagesRef.current = new Set([1]);
-            setMountedRange({
-              start: 1,
-              end: Math.min(loadedPages, 1 + PAGE_BUFFER),
-            });
-            onPageCountLoaded?.(loadedPages);
-          }}
-          onLoadError={(err) => {
-            setLoadError(
-              err instanceof Error
-                ? err.message
-                : "The PDF could not be loaded.",
-            );
-          }}
+          file={fileUrl}
+          options={PDF_VIEWER_DOCUMENT_OPTIONS}
+          loading={DOCUMENT_LOADING_FALLBACK}
+          onLoadSuccess={handleLoadSuccess}
+          onLoadError={handleLoadError}
           className="flex flex-col items-center gap-4"
         >
           {pages.map((pageNumber) => (

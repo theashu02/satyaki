@@ -328,6 +328,11 @@ export async function uploadPdfArtifact(params: {
   return payload;
 }
 
+export const PDF_VIEWER_DOCUMENT_OPTIONS: { readonly withCredentials: boolean } =
+  Object.freeze({
+    withCredentials: true,
+  });
+
 export function getPdfVersionFileUrl(
   artifactId: string,
   version: number,

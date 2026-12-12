@@ -7,6 +7,10 @@ import {
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
 } from "../lib/arena/constants";
+import {
+  getPdfVersionFileUrl,
+  PDF_VIEWER_DOCUMENT_OPTIONS,
+} from "../lib/api";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "../lib/gemini/constants";
 import { serializeConversationsForStorage } from "../lib/gemini/workspaceStorage";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
@@ -1007,5 +1011,13 @@ describe("compareStreamHelpers", () => {
     });
     expect(target.isArenaTurn).toBe(false);
     expect(target.modelsToRun).toEqual(["openrouter/free"]);
+
+    // react-pdf <Document> options constant is frozen and referentially stable,
+    // while version URLs are primitive strings to avoid object-identity reload warnings.
+    expect(Object.isFrozen(PDF_VIEWER_DOCUMENT_OPTIONS)).toBe(true);
+    expect(PDF_VIEWER_DOCUMENT_OPTIONS.withCredentials).toBe(true);
+    expect(typeof getPdfVersionFileUrl("art_1", 2, { chatId: "c1" })).toBe(
+      "string",
+    );
   });
 });
