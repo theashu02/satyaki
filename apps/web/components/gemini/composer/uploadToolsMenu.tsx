@@ -126,10 +126,8 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
             <DropdownMenuTrigger
               render={
                 <Button
-                  type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Upload and tools"
                   className={cn(
                     "size-10 shrink-0 rounded-full",
                     effectiveActiveTool || activeConnectorCount > 0
@@ -137,7 +135,12 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                       : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                   )}
                 >
-                  <Plus className="size-5" />
+                  <Plus
+                    className={cn(
+                      "size-6 transition-transform duration-200",
+                      menuOpen && "rotate-45",
+                    )}
+                  />
                 </Button>
               }
             />

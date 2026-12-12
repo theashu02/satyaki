@@ -56,7 +56,7 @@ export function ChatHomeWelcome() {
       />
 
       {/* Centered Gemini-inspired stack on desktop, thumb-reachable bottom composer on mobile */}
-      <div className="relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-between sm:flex-initial sm:justify-center">
+      <div className="relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-between sm:flex-initial sm:justify-center md:mt-16">
         {/* Heading + suggestions */}
         <div className="flex w-full flex-1 flex-col items-center justify-center sm:contents">
           <div className="animate-gemini-enter order-1 mb-6 text-center sm:mb-7">
