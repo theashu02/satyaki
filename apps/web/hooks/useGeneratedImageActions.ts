@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { convertImageBlobToPng, downloadBlobFile } from "@/lib/gemini/download";
-import { isAbortError } from "./queries/compare";
+import { isAbortError } from "./queries/chat";
 import { queryKeys } from "./queries/keys";
 import { useClipboardCopy } from "./useClipboardCopy";
 import { useTransientFlag } from "./useTransientState";

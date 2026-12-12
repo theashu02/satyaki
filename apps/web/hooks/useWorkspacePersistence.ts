@@ -135,7 +135,7 @@ export function useWorkspacePersistence(): void {
       if (!hydrated || !Array.isArray(order) || !byId || !messagesById) return;
 
       const isStreaming =
-        state.composer.isStreaming || state.arenaStream.isStreaming;
+        state.composer.isStreaming || state.chatStream.isStreaming;
 
       if (savedOrder === null) {
         savedOrder = order;

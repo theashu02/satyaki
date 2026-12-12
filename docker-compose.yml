@@ -67,6 +67,104 @@ services:
       timeout: 3s
       retries: 10
 
+  gotenberg:
+    image: gotenberg/gotenberg:9.0
+    container_name: local-gotenberg
+    profiles:
+      - pdf
+    restart: unless-stopped
+    command:
+      - "gotenberg"
+      - "--chromium-disable-javascript=true"
+      - "--api-disable-download-from=true"
+      - "--chromium-deny-private-ips=true"
+      - "--chromium-deny-public-ips=true"
+      - "--webhook-disable=true"
+      - "--api-body-limit=10MB"
+      - "--api-timeout=30s"
+      - "--chromium-max-concurrency=4"
+      - "--chromium-max-queue-size=32"
+    networks:
+      - pdf_internal
+    mem_limit: 1g
+    cpus: 2
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongodb:
+    image: mongo:8.0
+    container_name: local-mongodb
+    profiles:
+      - pdf
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:${MONGODB_HOST_PORT:-27018}:27017"
+    networks:
+      - pdf_internal
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongodb-init:
+    image: mongo:8.0
+    profiles:
+      - pdf
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - pdf_internal
+    command:
+      - "mongosh"
+      - "--host"
+      - "mongodb:27017"
+      - "--eval"
+      - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }) }"
+    restart: "no"
+
+  pdf-worker:
+    image: oven/bun:1.4.4-alpine
+    container_name: local-pdf-worker
+    profiles:
+      - pdf-worker
+    working_dir: /workspace
+    command: ["bun", "run", "--filter", "@satyaki/pdf-worker", "start"]
+    depends_on:
+      gotenberg:
+        condition: service_healthy
+      mongodb-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      GOTENBERG_URL: http://gotenberg:3000
+      MONGODB_URI: mongodb://mongodb:27017/satyaki_pdf?replicaSet=rs0
+      PDF_STORAGE_BACKEND: local
+      PDF_STORAGE_DIR: /data/pdf-artifacts
+    networks:
+      - pdf_internal
+    volumes:
+      - .:/workspace:ro
+      - pdf_artifacts_data:/data/pdf-artifacts
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  pdf_internal:
+    internal: true
+
 volumes:
   minio_data:
   isolated_browser_profile:
+  mongodb_data:
+  pdf_artifacts_data:

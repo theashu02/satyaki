@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { GenerateImageRequest, ImageStreamEvent } from "@satyaki/types";
 import { postImageGenerateStream } from "@/lib/api";
-import { isAbortError, isRecord } from "./compare";
+import { isAbortError, isRecord } from "./chat";
 import { queryKeys } from "./keys";
 
 export interface ImageGenerationRunSummary {

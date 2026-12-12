@@ -1,6 +1,10 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { ImageAspectRatio, WebSearchMode } from "@satyaki/types";
 import { GEMINI_MODELS } from "@/lib/gemini/constants";
+import {
+  DEFAULT_CHAT_MODEL_ID,
+  OPENROUTER_FREE_MODEL_ID,
+} from "@/lib/gemini/models";
 import type {
   GeminiAttachment,
   GeminiComposerMode,
@@ -10,6 +14,7 @@ import type {
 
 export interface ComposerState {
   selectedModel: GeminiModelId;
+  chatModelId: string;
   composerMode: GeminiComposerMode;
   activeTool: GeminiToolId | null;
   draft: string;
@@ -22,10 +27,12 @@ export interface ComposerState {
   enabledConnectorIds: string[];
   excludedConnectorIds: string[];
   unlinkedEditConversationId: string | null;
+  pendingPdfChatId: string | null;
 }
 
 const initialState: ComposerState = {
   selectedModel: "neon",
+  chatModelId: DEFAULT_CHAT_MODEL_ID,
   composerMode: "chat",
   activeTool: null,
   draft: "",
@@ -38,6 +45,7 @@ const initialState: ComposerState = {
   enabledConnectorIds: [],
   excludedConnectorIds: [],
   unlinkedEditConversationId: null,
+  pendingPdfChatId: null,
 };
 
 const composerSlice = createSlice({
@@ -51,11 +59,17 @@ const composerSlice = createSlice({
         state.selectedModel = next.id;
       }
     },
+    setChatModelId(state, action: PayloadAction<string>) {
+      state.chatModelId = action.payload;
+    },
     setComposerMode(state, action: PayloadAction<GeminiComposerMode>) {
       state.composerMode = action.payload;
     },
     setActiveTool(state, action: PayloadAction<GeminiToolId | null>) {
       state.activeTool = action.payload;
+      if (action.payload === "web-search") {
+        state.chatModelId = OPENROUTER_FREE_MODEL_ID;
+      }
     },
     setDraft(state, action: PayloadAction<string>) {
       state.draft = action.payload;
@@ -64,6 +78,20 @@ const composerSlice = createSlice({
     addAttachments(state, action: PayloadAction<GeminiAttachment[]>) {
       state.attachments.push(...action.payload);
     },
+    updateAttachment(
+      state,
+      action: PayloadAction<{
+        id: string;
+        patch: Partial<GeminiAttachment>;
+      }>,
+    ) {
+      const target = state.attachments.find(
+        (item) => item.id === action.payload.id,
+      );
+      if (target) {
+        Object.assign(target, action.payload.patch);
+      }
+    },
     removeAttachment(state, action: PayloadAction<string>) {
       state.attachments = state.attachments.filter(
         (item) => item.id !== action.payload,
@@ -71,6 +99,10 @@ const composerSlice = createSlice({
     },
     clearAttachments(state) {
       state.attachments = [];
+      state.pendingPdfChatId = null;
+    },
+    setPendingPdfChatId(state, action: PayloadAction<string | null>) {
+      state.pendingPdfChatId = action.payload;
     },
     setIsStreaming(state, action: PayloadAction<boolean>) {
       state.isStreaming = action.payload;
@@ -133,6 +165,7 @@ const composerSlice = createSlice({
       state.draftRevision += 1;
       state.attachments = [];
       state.unlinkedEditConversationId = null;
+      state.pendingPdfChatId = null;
     },
   },
 });
@@ -146,15 +179,18 @@ export const {
   removeAttachment,
   resetComposerInput,
   setActiveTool,
+  setChatModelId,
   setComposerMode,
   setDraft,
   setEnabledConnectorIds,
   setImageAspectRatio,
   setImageSteps,
   setIsStreaming,
+  setPendingPdfChatId,
   setUnlinkedEditConversationId,
   setWebSearchMode,
   toggleEnabledConnectorId,
+  updateAttachment,
 } = composerSlice.actions;
 
 export default composerSlice.reducer;

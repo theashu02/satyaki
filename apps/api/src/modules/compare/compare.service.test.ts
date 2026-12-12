@@ -4,7 +4,7 @@ import type { CompareEvent } from "@satyaki/types";
 import { streamCompare } from "./compare.service.js";
 
 describe("streamCompare service", () => {
-  it("streams 3 mock candidates and produces a blind judge verdict", async () => {
+  it("streams a single default candidate and emits done", async () => {
     const controller = new AbortController();
     const events: CompareEvent[] = [];
 
@@ -17,22 +17,23 @@ describe("streamCompare service", () => {
     }
 
     const doneEvents = events.filter((e) => e.event === "model_done");
-    const judgeResult = events.find((e) => e.event === "judge_result");
     const terminalEvent = events[events.length - 1];
 
-    expect(doneEvents).toHaveLength(3);
-    expect(judgeResult).toBeDefined();
+    expect(doneEvents).toHaveLength(1);
+    if (doneEvents[0]?.event === "model_done") {
+      expect(doneEvents[0].data.modelId).toBe("openrouter/free");
+    }
     expect(terminalEvent?.event).toBe("done");
   });
 
-  it("skips blind judge workflow when only 1 model is requested", async () => {
+  it("streams a requested model when specified", async () => {
     const controller = new AbortController();
     const events: CompareEvent[] = [];
 
     for await (const event of streamCompare({
       input: {
         prompt: "Single model question",
-        models: ["google/gemini-2.5-flash-lite"],
+        model: "google/gemini-2.5-flash-lite",
       },
       signal: controller.signal,
       isMock: true,
@@ -40,9 +41,11 @@ describe("streamCompare service", () => {
       events.push(event);
     }
 
-    expect(events.some((e) => e.event === "model_done")).toBe(true);
-    expect(events.some((e) => e.event === "judge_start")).toBe(false);
-    expect(events.some((e) => e.event === "judge_result")).toBe(false);
+    const doneEvent = events.find((e) => e.event === "model_done");
+    expect(doneEvent?.event).toBe("model_done");
+    if (doneEvent?.event === "model_done") {
+      expect(doneEvent.data.modelId).toBe("google/gemini-2.5-flash-lite");
+    }
     expect(events[events.length - 1]?.event).toBe("done");
   });
 
@@ -61,7 +64,6 @@ describe("streamCompare service", () => {
       }
     }
 
-    expect(events.some((e) => e.event === "judge_result")).toBe(false);
     expect(events.some((e) => e.event === "done")).toBe(false);
   });
 
@@ -72,7 +74,7 @@ describe("streamCompare service", () => {
     for await (const event of streamCompare({
       input: {
         prompt: "Explain React hooks",
-        models: ["google/gemini-2.5-flash-lite"],
+        model: "google/gemini-2.5-flash-lite",
         webSearch: false,
       },
       signal: controller.signal,
@@ -93,7 +95,7 @@ describe("streamCompare service", () => {
     for await (const event of streamCompare({
       input: {
         prompt: "Latest TypeScript release notes",
-        models: ["google/gemini-2.5-flash-lite"],
+        model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: controller.signal,
@@ -131,7 +133,7 @@ describe("streamCompare service", () => {
     for await (const event of streamCompare({
       input: {
         prompt: "Nonexistent xyzzy topic 999",
-        models: ["google/gemini-2.5-flash-lite"],
+        model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: new AbortController().signal,
@@ -172,7 +174,7 @@ describe("streamCompare service", () => {
     for await (const event of streamCompare({
       input: {
         prompt: "Trigger provider error",
-        models: ["google/gemini-2.5-flash-lite"],
+        model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: new AbortController().signal,
@@ -226,7 +228,7 @@ describe("streamCompare service", () => {
     for await (const event of streamCompare({
       input: {
         prompt: "Abort during search",
-        models: ["google/gemini-2.5-flash-lite"],
+        model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: controller.signal,
@@ -288,6 +290,5 @@ describe("streamCompare service", () => {
     if (resultsEvent?.event === "search_results") {
       expect(resultsEvent.data.mode).toBe("turbo");
     }
-    expect(events.some((e) => e.event === "judge_result")).toBe(false);
   });
 });

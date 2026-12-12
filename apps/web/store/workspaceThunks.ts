@@ -1,5 +1,5 @@
 import type { ThunkAction, UnknownAction } from "@reduxjs/toolkit";
-import { isImageMessageOrThread } from "@/hooks/compareStreamHelpers";
+import { isImageMessageOrThread } from "@/hooks/chatStreamHelpers";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import {
   isMarkdownLanguage,
@@ -11,8 +11,7 @@ import type {
   GeminiGem,
   GeminiMessage,
 } from "@/types/gemini";
-import { setResponseMode } from "./arenaConfigSlice";
-import { resetStream } from "./arenaStreamSlice";
+import { resetStream } from "./chatStreamSlice";
 import {
   addAttachments,
   removeAttachment,
@@ -136,7 +135,6 @@ export const selectConversationThunk =
     const lastMsg = targetMessages[targetMessages.length - 1];
     const isImageThread = isImageMessageOrThread(lastMsg);
     if (isImageThread) {
-      dispatch(setResponseMode("single"));
       dispatch(setActiveTool("create-images"));
     } else if (stateAfter.composer.activeTool === "create-images") {
       dispatch(setActiveTool(null));
@@ -162,7 +160,6 @@ export const enterCreateImageModeThunk =
     cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
     dispatch(setIsTemporaryMode(false));
-    dispatch(setResponseMode("single"));
     dispatch(setActiveTool("create-images"));
     dispatch(setUnlinkedEditConversationId(null));
   };
@@ -292,7 +289,6 @@ export const updateActiveCanvasContentThunk =
 export const editImagePromptThunk =
   (prompt: string): AppThunk =>
   (dispatch) => {
-    dispatch(setResponseMode("single"));
     dispatch(setActiveTool("create-images"));
     dispatch(setUnlinkedEditConversationId(null));
     dispatch(setDraft(prompt));

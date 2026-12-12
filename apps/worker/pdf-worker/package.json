@@ -1,0 +1,37 @@
+{
+  "name": "@satyaki/pdf-worker",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "build": "bun build src/index.ts --target=bun --outdir=dist",
+    "lint": "eslint src --max-warnings 0",
+    "test": "bun test",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans": "^5.2.6",
+    "@fontsource/noto-sans-devanagari": "^5.2.6",
+    "@satyaki/db": "workspace:*",
+    "@satyaki/types": "workspace:*",
+    "pdf-lib": "^1.17.1",
+    "unpdf": "^1.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@babel/eslint-parser": "8.0.1",
+    "@babel/preset-typescript": "8.0.1",
+    "@napi-rs/canvas": "^0.1.80",
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.4.1",
+    "eslint": "10.9.1",
+    "typescript": "7.0.2"
+  }
+}

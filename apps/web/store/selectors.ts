@@ -56,7 +56,7 @@ export const selectIsWebSearchMode = (state: RootState) =>
 export const selectComposerCanSend = (state: RootState) =>
   state.composer.draft.trim().length > 0;
 export const selectIsAnyStreaming = (state: RootState) =>
-  state.arenaStream.isStreaming || state.composer.isStreaming;
+  state.chatStream.isStreaming || state.composer.isStreaming;
 
 export const selectActiveConversationRecord = (
   state: RootState,

@@ -11,11 +11,11 @@ import {
 import type {
   ImageStreamEvent,
   McpToolCallEvent,
+  PdfStageEventData,
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
 import type {
-  ArenaTurnSnapshot,
   GeminiCanvasArtifact,
   GeminiConversation,
   GeminiGem,
@@ -287,6 +287,30 @@ const conversationsSlice = createSlice({
       }
       msg.mcpToolCalls = list;
     },
+    upsertAssistantPdfJob(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        event: PdfStageEventData;
+      }>,
+    ) {
+      const msg = state.messagesById[action.payload.messageId];
+      if (!msg) return;
+      const list = msg.pdfJobs ?? [];
+      const existingIndex = list.findIndex(
+        (item) => item.jobId === action.payload.event.jobId,
+      );
+      if (existingIndex >= 0) {
+        list[existingIndex] = {
+          ...list[existingIndex],
+          ...action.payload.event,
+        };
+      } else {
+        list.push(action.payload.event);
+      }
+      msg.pdfJobs = list;
+    },
     setAssistantWebSearchStatus(
       state,
       action: PayloadAction<{
@@ -517,7 +541,6 @@ const conversationsSlice = createSlice({
       action: PayloadAction<{
         conversationId: string;
         messageId: string;
-        isArena?: boolean;
         singleModelId?: string;
         generatedImage?: GeminiGeneratedImage;
         webSearch?: GeminiWebSearchState;
@@ -528,32 +551,10 @@ const conversationsSlice = createSlice({
       msg.content = "";
       msg.isStreaming = true;
       msg.feedback = null;
-      msg.arenaSnapshot = undefined;
       msg.generatedImage = action.payload.generatedImage;
       msg.webSearch = action.payload.webSearch;
       msg.mcpToolCalls = undefined;
-      if (action.payload.isArena !== undefined) {
-        msg.isArena = action.payload.isArena;
-      }
       msg.singleModelId = action.payload.singleModelId;
-    },
-    saveArenaTurnSnapshot(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        snapshot: ArenaTurnSnapshot;
-        winningContent: string;
-      }>,
-    ) {
-      const conv = state.byId[action.payload.conversationId];
-      const msg = state.messagesById[action.payload.messageId];
-      if (!conv || !msg) return;
-      msg.isArena = true;
-      msg.arenaSnapshot = action.payload.snapshot;
-      msg.content = action.payload.winningContent;
-      msg.isStreaming = false;
-      conv.updatedAt = Date.now();
     },
     rewriteAssistantMessageContent(
       state,
@@ -669,7 +670,6 @@ export const {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
-  saveArenaTurnSnapshot,
   setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
@@ -680,6 +680,7 @@ export const {
   toggleMessageFeedback,
   togglePinConversation,
   upsertAssistantMcpToolCall,
+  upsertAssistantPdfJob,
 } = conversationsSlice.actions;
 
 export default function conversationsReducer(

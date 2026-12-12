@@ -14,7 +14,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectActiveGem } from "@/store/selectors";
 import { dismissSuggestion } from "@/store/workspaceUiSlice";
 import type { ZeroStateSuggestion } from "@/types/gemini";
-import { useCompareStreamActions } from "./arena/compareStreamContext";
+import { useChatStreamActions } from "./chat/chatStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { PromptComposer } from "./promptComposer";
@@ -34,7 +34,7 @@ function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
 
 export function ChatHomeWelcome() {
   const dispatch = useAppDispatch();
-  const { sendPrompt } = useCompareStreamActions();
+  const { sendPrompt } = useChatStreamActions();
   const activeGem = useAppSelector(selectActiveGem);
   const isTemporaryMode = useAppSelector(
     (state) => state.workspaceUi.isTemporaryMode,
@@ -56,7 +56,7 @@ export function ChatHomeWelcome() {
       />
 
       {/* Centered Gemini-inspired stack on desktop, thumb-reachable bottom composer on mobile */}
-      <div className="relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-between sm:flex-initial sm:justify-center">
+      <div className="relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-between sm:flex-initial sm:justify-center md:mt-16">
         {/* Heading + suggestions */}
         <div className="flex w-full flex-1 flex-col items-center justify-center sm:contents">
           <div className="animate-gemini-enter order-1 mb-6 text-center sm:mb-7">

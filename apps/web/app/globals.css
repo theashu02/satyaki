@@ -126,7 +126,7 @@
   --sidebar-border: #e3e3e3;
   --sidebar-ring: #0b57d0;
 
-  --gemini-bg: #faf9f9;
+  --gemini-bg: #f4f4f4;
   --gemini-sidebar: #ffffff;
   --gemini-surface: #f0f4f9;
   --gemini-surface-elevated: #ffffff;
@@ -207,7 +207,7 @@
   --sidebar-border: #3c4043;
   --sidebar-ring: #a8c7fa;
 
-  --gemini-bg: #131314;
+  --gemini-bg: #000000;
   --gemini-sidebar: #1b1c1d;
   --gemini-surface: #282a2c;
   --gemini-surface-elevated: #282a2c;
@@ -349,14 +349,175 @@
   animation: gemini-fade-slide-up 280ms cubic-bezier(0.2, 0, 0, 1) 80ms both;
 }
 
+/* ChatGPT-inspired cadenced shimmer sweep & zero-shift status handoff */
+@keyframes satyaki-shimmer-sweep {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(125%);
+  }
+}
+
+@keyframes satyaki-shimmer-highlight {
+  0% {
+    transform: translateX(50%);
+  }
+  100% {
+    transform: translateX(-125%);
+  }
+}
+
+@keyframes satyaki-status-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes satyaki-status-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes satyaki-status-reveal {
+  0% {
+    transform: translateX(var(--satyaki-handoff-offset, -108%));
+  }
+  74%,
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.satyaki-shimmer {
+  --satyaki-shimmer-duration: 1s;
+  --satyaki-shimmer-base: color-mix(in srgb, var(--gemini-text-subtle) 82%, transparent);
+  --satyaki-shimmer-highlight: var(--gemini-text);
+  position: relative;
+  display: inline-block;
+  vertical-align: top;
+  color: var(--satyaki-shimmer-base);
+}
+
+.satyaki-shimmer-sweep {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: inherit;
+  pointer-events: none;
+  transform: translateX(-50%);
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 20% 30%,
+    transparent 50% 100%
+  );
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 20% 30%,
+    transparent 50% 100%
+  );
+}
+
+.satyaki-shimmer-highlight {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: inherit;
+  color: var(--satyaki-shimmer-highlight);
+  transform: translateX(50%);
+}
+
+.satyaki-shimmer.is-sweeping .satyaki-shimmer-sweep,
+.satyaki-shimmer.is-sweeping .satyaki-shimmer-highlight {
+  animation-duration: var(--satyaki-shimmer-duration);
+  animation-timing-function: steps(48, end);
+  animation-iteration-count: 1;
+}
+
+.satyaki-shimmer.is-sweeping .satyaki-shimmer-sweep {
+  animation-name: satyaki-shimmer-sweep;
+}
+
+.satyaki-shimmer.is-sweeping .satyaki-shimmer-highlight {
+  animation-name: satyaki-shimmer-highlight;
+}
+
+.satyaki-status-slot {
+  display: inline-grid;
+  max-width: 100%;
+  vertical-align: top;
+  overflow: hidden;
+}
+
+.satyaki-status-outgoing,
+.satyaki-status-viewport {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.satyaki-status-viewport {
+  display: grid;
+}
+
+.satyaki-status-outgoing {
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: satyaki-status-fade-out 200ms ease-out both;
+}
+
+.satyaki-status-receive {
+  animation: satyaki-status-fade-in 200ms ease-out both;
+}
+
+.satyaki-status-reveal {
+  --satyaki-handoff-offset: -108%;
+  margin-right: -1em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1em), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 1em), transparent);
+  animation:
+    satyaki-status-reveal 620ms linear both,
+    satyaki-status-fade-in 200ms ease-out both;
+}
+
+.satyaki-status-reveal > .satyaki-status-label {
+  --satyaki-handoff-offset: 108%;
+  border-right: 1em solid transparent;
+  animation: satyaki-status-reveal 620ms linear both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-gemini-sparkle,
   .animate-gemini-enter,
   .animate-gemini-first-turn,
   .animate-gemini-assistant-enter,
   .animate-gemini-shimmer,
-  .animate-gemini-podium {
+  .animate-gemini-podium,
+  .satyaki-shimmer.is-sweeping .satyaki-shimmer-sweep,
+  .satyaki-shimmer.is-sweeping .satyaki-shimmer-highlight,
+  .satyaki-status-outgoing,
+  .satyaki-status-receive,
+  .satyaki-status-reveal,
+  .satyaki-status-reveal > .satyaki-status-label {
     animation: none;
+  }
+
+  .satyaki-status-outgoing {
+    visibility: hidden;
+  }
+
+  .satyaki-status-reveal {
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 
@@ -407,7 +568,6 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* Gemini-inspired single-line pill to multiline composer grid (no textarea remount) */
 .satyaki-composer-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -425,7 +585,7 @@
     "text text text"
     "leading leading trailing";
   align-items: end;
-  row-gap: 8px;
+  row-gap: 4px;
 }
 
 .satyaki-composer-chips {

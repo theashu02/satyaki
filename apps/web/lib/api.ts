@@ -8,6 +8,10 @@ import type {
   McpConnectorCatalogItem,
   McpProviderId,
   McpTransportKind,
+  PdfArtifactMetadataResponse,
+  PdfJobPublicStatus,
+  PdfJobState,
+  PdfMode,
 } from "@satyaki/types";
 
 export const API_URL =
@@ -33,15 +37,15 @@ export async function getApiHealth(
   return response.data;
 }
 
-export async function postCompareStream(params: {
+export async function postChatStream(params: {
   body: CompareRequest;
   signal?: AbortSignal;
 }) {
-  const response = await api.api.compare.post(params.body, {
+  const response = await api.api.chat.post(params.body, {
     fetch: { signal: params.signal },
   });
   if (response.error) {
-    throw new Error(`Compare request failed (${response.status})`);
+    throw new Error(`Chat request failed (${response.status})`);
   }
   return response.data;
 }
@@ -212,4 +216,132 @@ export async function startMcpConnectorOAuth(
         state: string;
         callbackOrigin?: string;
       };
+}
+
+export interface PdfArtifactListItem {
+  id: string;
+  chatId: string;
+  title: string;
+  mode: PdfMode;
+  latestVersion: number;
+  isSigned: boolean;
+  hasUnsupportedForms: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UploadPdfArtifactResponse {
+  jobId: string;
+  artifactId: string;
+  status: PdfJobState;
+  deduplicated: boolean;
+}
+
+export async function getPdfJobStatus(
+  jobId: string,
+  signal?: AbortSignal,
+): Promise<PdfJobPublicStatus> {
+  const response = await api.api["pdf-jobs"]({ jobId }).get({
+    fetch: { signal },
+  });
+  if (response.error || !("jobId" in response.data)) {
+    throw unwrapApiError(response.error, "Failed to load PDF job status");
+  }
+  return response.data as PdfJobPublicStatus;
+}
+
+export async function getPdfArtifactMetadata(
+  artifactId: string,
+  options?: { chatId?: string; beforeVersion?: number; limit?: number; signal?: AbortSignal },
+): Promise<PdfArtifactMetadataResponse> {
+  const response = await api.api.artifacts({ id: artifactId }).get({
+    query: {
+      ...(options?.chatId ? { chatId: options.chatId } : {}),
+      ...(options?.beforeVersion !== undefined
+        ? { beforeVersion: String(options.beforeVersion) }
+        : {}),
+      ...(options?.limit !== undefined ? { limit: String(options.limit) } : {}),
+    },
+    fetch: { signal: options?.signal },
+  });
+  if (response.error || !("artifact" in response.data)) {
+    throw unwrapApiError(response.error, "Failed to load PDF metadata");
+  }
+  return response.data as PdfArtifactMetadataResponse;
+}
+
+export async function getChatPdfArtifacts(
+  chatId: string,
+  signal?: AbortSignal,
+): Promise<PdfArtifactListItem[]> {
+  const response = await api.api.artifacts.get({
+    query: { chatId },
+    fetch: { signal },
+  });
+  if (response.error || !("artifacts" in response.data)) {
+    throw unwrapApiError(response.error, "Failed to list chat PDFs");
+  }
+  return response.data.artifacts as PdfArtifactListItem[];
+}
+
+export async function uploadPdfArtifact(params: {
+  chatId: string;
+  file: File;
+  title?: string;
+  requestId?: string;
+  signal?: AbortSignal;
+}): Promise<UploadPdfArtifactResponse> {
+  const form = new FormData();
+  form.append("chatId", params.chatId);
+  form.append("file", params.file, params.file.name);
+  if (params.title) {
+    form.append("title", params.title);
+  }
+  if (params.requestId) {
+    form.append("requestId", params.requestId);
+  }
+
+  const headers: Record<string, string> = {};
+  if (params.requestId) {
+    headers["Idempotency-Key"] = params.requestId;
+  }
+
+  const res = await fetch(`${API_URL.replace(/\/$/, "")}/api/artifacts/upload`, {
+    method: "POST",
+    body: form,
+    credentials: "include",
+    headers,
+    signal: params.signal,
+  });
+
+  const payload = (await res.json().catch(() => null)) as
+    | UploadPdfArtifactResponse
+    | { error?: string }
+    | null;
+
+  if (!res.ok || !payload || !("jobId" in payload)) {
+    throw new Error(
+      (payload && "error" in payload && payload.error) ||
+        `PDF upload failed (${res.status})`,
+    );
+  }
+  return payload;
+}
+
+export const PDF_VIEWER_DOCUMENT_OPTIONS: { readonly withCredentials: boolean } =
+  Object.freeze({
+    withCredentials: true,
+  });
+
+export function getPdfVersionFileUrl(
+  artifactId: string,
+  version: number,
+  options?: { download?: boolean; chatId?: string },
+): string {
+  const base = `${API_URL.replace(/\/$/, "")}/api/artifacts/${encodeURIComponent(artifactId)}/versions/${version}/file`;
+  const params = new URLSearchParams();
+  if (options?.download) params.set("download", "1");
+  if (options?.chatId) params.set("chatId", options.chatId);
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
 }

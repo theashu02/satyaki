@@ -1,18 +1,17 @@
+import { randomBytes } from "node:crypto";
 import {
-  DEFAULT_ARENA_MODELS,
-  DEFAULT_JUDGE_MODEL,
+  DEFAULT_CHAT_MODEL,
   FREE_ROUTER_MODEL_ID,
   executeWebSearch,
   formatWebSearchPromptContext,
   getModel,
+  isStepCount,
   prepareSearchQueries,
   resolveConfiguredWebSearchProvider,
   resolveParallelSearchMode,
   resolveWebSearchMaxQueries,
   resolveWebSearchMaxResults,
-  runBlindJudge,
   sanitizeProviderError,
-  stepCountIs,
   streamText,
   type CompareEvent,
   type ModelUsage,
@@ -21,6 +20,11 @@ import {
   type WebSearchResultData,
 } from "@satyaki/ai";
 import {
+  buildPdfAgentTools,
+  PDF_TOOL_NAME_SET,
+  type PdfToolServices,
+} from "@satyaki/ai-agents/pdf";
+import {
   buildAiSdkMcpTools,
   findMatchingMcpToolName,
   type McpConnectorManager,
@@ -28,13 +32,11 @@ import {
 import {
   createAsyncEventQueue,
   drainEventQueue,
-  fisherYatesShuffle,
   formatErrorMessage,
   waitAbortable,
 } from "../../shared/asyncQueue.js";
 import type { CompareInput } from "./compare.schema.js";
 
-const BLIND_LABELS = ["A", "B", "C"] as const;
 const MAX_OUTPUT_TOKENS = 1024;
 const MAX_SUMMARY_OUTPUT_TOKENS = 1536;
 const MAX_MCP_TOOL_STEPS = 10;
@@ -54,18 +56,11 @@ function buildMcpSystemGuidance(connectorNames: readonly string[]): string {
   ].join("\n");
 }
 
-interface SucceededCandidate {
-  modelId: string;
-  text: string;
-}
-
 type CandidateExecutor = (params: {
-  modelId: string;
-  index: number;
   prompt: string;
   signal: AbortSignal;
   emit: (event: CompareEvent) => void;
-}) => Promise<SucceededCandidate | null>;
+}) => Promise<void>;
 
 function createMockWebSearchProvider(): WebSearchProvider {
   return {
@@ -138,7 +133,6 @@ function buildMockChunks(params: {
 
 async function streamMockCandidateOutput(params: {
   modelId: string;
-  index: number;
   prompt: string;
   displayPrompt?: string;
   searchResult?: WebSearchResultData;
@@ -146,10 +140,9 @@ async function streamMockCandidateOutput(params: {
   mcpManager?: McpConnectorManager;
   signal: AbortSignal;
   emit: (event: CompareEvent) => void;
-}): Promise<SucceededCandidate | null> {
+}): Promise<void> {
   const {
     modelId,
-    index,
     prompt,
     displayPrompt,
     searchResult,
@@ -160,8 +153,8 @@ async function streamMockCandidateOutput(params: {
   } = params;
   const startedAt = performance.now();
 
-  if (!(await waitAbortable(40 + index * 35, signal))) {
-    return null;
+  if (!(await waitAbortable(40, signal))) {
+    return;
   }
 
   let mcpSummaryPrefix = "";
@@ -221,7 +214,7 @@ async function streamMockCandidateOutput(params: {
         event: "mcp_tool_call",
         data: {
           modelId,
-          callId: `mock_call_${index}`,
+          callId: "mock_call_0",
           connectorId: targetId,
           connectorName: targetId,
           providerId: "custom",
@@ -232,13 +225,13 @@ async function streamMockCandidateOutput(params: {
         },
       });
       if (!(await waitAbortable(35, signal))) {
-        return null;
+        return;
       }
       emit({
         event: "mcp_tool_call",
         data: {
           modelId,
-          callId: `mock_call_${index}`,
+          callId: "mock_call_0",
           connectorId: targetId,
           connectorName: targetId,
           providerId: "custom",
@@ -260,19 +253,17 @@ async function streamMockCandidateOutput(params: {
   const chunks = mcpSummaryPrefix ? [mcpSummaryPrefix, ...baseChunks] : baseChunks;
 
   let ttftMs: number | null = null;
-  let fullText = "";
 
   for (const delta of chunks) {
     if (signal.aborted) {
-      return null;
+      return;
     }
     if (ttftMs === null) {
       ttftMs = Math.max(1, Math.round(performance.now() - startedAt));
     }
-    fullText += delta;
     emit({ event: "model_delta", data: { modelId, delta } });
-    if (!(await waitAbortable(30 + index * 10, signal))) {
-      return null;
+    if (!(await waitAbortable(30, signal))) {
+      return;
     }
   }
 
@@ -289,12 +280,25 @@ async function streamMockCandidateOutput(params: {
       },
     },
   });
-
-  return { modelId, text: fullText };
 }
 
 const TRIVIAL_GREETING_RE =
   /^(?:hi|hey|hello|yo|thanks|thank you|ok|okay|bye|good (?:morning|afternoon|evening))[\s!.?]*$/i;
+
+const PDF_INTENT_RE =
+  /\b(pdf|two[\s-]page report|2[\s-]page report|create a report|generate a report|letter pdf|export .*pdf|make .*pdf|stamp .*pdf|fill .*form|shorten the .*section)\b/i;
+
+function shouldEnablePdfTools(params: {
+  prompt: string;
+  pdfMode?: boolean;
+  activeArtifactId?: string;
+  hasChatArtifacts: boolean;
+}): boolean {
+  if (params.pdfMode) return true;
+  if (params.activeArtifactId) return true;
+  if (params.hasChatArtifacts) return true;
+  return PDF_INTENT_RE.test(params.prompt);
+}
 
 function shouldRequireInitialMcpTool(prompt: string): boolean {
   const trimmed = prompt.trim();
@@ -313,13 +317,23 @@ function isRetryableStreamError(error: unknown): boolean {
     message?: unknown;
   };
   if (err.isRetryable === true) return true;
-  if (err.statusCode === 502 || err.statusCode === 503 || err.code === 502) {
+  if (
+    err.statusCode === 429 ||
+    err.statusCode === 502 ||
+    err.statusCode === 503 ||
+    err.code === 429 ||
+    err.code === 502
+  ) {
     return true;
   }
-  return (
-    typeof err.message === "string" &&
-    err.message.toLowerCase().includes("provider returned an empty response")
-  );
+  if (typeof err.message === "string") {
+    const lower = err.message.toLowerCase();
+    return (
+      lower.includes("provider returned an empty response") ||
+      lower.includes("temporarily rate-limited")
+    );
+  }
+  return false;
 }
 
 async function streamLiveCandidate(params: {
@@ -330,9 +344,18 @@ async function streamLiveCandidate(params: {
   maxOutputTokens?: number;
   enabledConnectors?: readonly string[];
   mcpManager?: McpConnectorManager;
+  pdfContext?: {
+    ownerId: string;
+    chatId: string;
+    requestId: string;
+    activeArtifactId?: string;
+    selectedVersion?: number;
+    services: PdfToolServices;
+    disableExternalToolsForPdfGeneration?: boolean;
+  };
   signal: AbortSignal;
   emit: (event: CompareEvent) => void;
-}): Promise<SucceededCandidate | null> {
+}): Promise<void> {
   const {
     modelId,
     prompt,
@@ -341,6 +364,7 @@ async function streamLiveCandidate(params: {
     maxOutputTokens = MAX_OUTPUT_TOKENS,
     enabledConnectors,
     mcpManager,
+    pdfContext,
     signal,
     emit,
   } = params;
@@ -352,8 +376,33 @@ async function streamLiveCandidate(params: {
   try {
     let tools: ToolSet | undefined;
     let effectiveSystem = system;
+    const systemNotes: string[] = [];
+    if (effectiveSystem) systemNotes.push(effectiveSystem);
 
-    if (enabledConnectors && enabledConnectors.length > 0 && mcpManager) {
+    let mcpToolNames: string[] = [];
+    let pdfBundle: Awaited<ReturnType<typeof buildPdfAgentTools>> | null = null;
+
+    if (pdfContext) {
+      pdfBundle = await buildPdfAgentTools({
+        ownerId: pdfContext.ownerId,
+        chatId: pdfContext.chatId,
+        requestId: pdfContext.requestId,
+        activeArtifactId: pdfContext.activeArtifactId,
+        selectedVersion: pdfContext.selectedVersion,
+        services: pdfContext.services,
+        onStageEvent: (ev) => emit({ event: "pdf_stage", data: ev }),
+      });
+      if (pdfBundle.toolNames.length > 0) {
+        tools = { ...(tools ?? {}), ...pdfBundle.tools };
+        systemNotes.push(pdfBundle.systemGuidance);
+      }
+    }
+
+    const allowExternalMcp =
+      !pdfContext?.disableExternalToolsForPdfGeneration &&
+      Boolean(enabledConnectors && enabledConnectors.length > 0 && mcpManager);
+
+    if (allowExternalMcp && enabledConnectors && mcpManager) {
       const toolkit = await buildAiSdkMcpTools({
         manager: mcpManager,
         connectorIds: enabledConnectors,
@@ -380,10 +429,9 @@ async function streamLiveCandidate(params: {
         });
       }
 
-      const systemNotes: string[] = [];
-      if (effectiveSystem) systemNotes.push(effectiveSystem);
       if (Object.keys(toolkit.tools).length > 0) {
-        tools = toolkit.tools;
+        mcpToolNames = Object.keys(toolkit.tools);
+        tools = { ...(tools ?? {}), ...toolkit.tools };
         systemNotes.push(
           buildMcpSystemGuidance(toolkit.connectors.map((c) => c.name)),
         );
@@ -395,14 +443,18 @@ async function streamLiveCandidate(params: {
             .join("; ")}.`,
         );
       }
-      if (systemNotes.length > 0) {
-        effectiveSystem = systemNotes.join("\n\n");
-      }
+    }
+
+    if (systemNotes.length > 0) {
+      effectiveSystem = systemNotes.join("\n\n");
     }
 
     const availableToolNames = tools ? Object.keys(tools) : [];
+    const pdfToolNames = pdfBundle ? pdfBundle.toolNames : [];
     const requireFirstTool = Boolean(
       tools &&
+        mcpToolNames.length > 0 &&
+        !pdfBundle &&
         availableToolNames.length <= 16 &&
         shouldRequireInitialMcpTool(prompt),
     );
@@ -418,12 +470,27 @@ async function streamLiveCandidate(params: {
             ? {
                 tools,
                 temperature: 0.2,
-                stopWhen: stepCountIs(MAX_MCP_TOOL_STEPS),
+                stopWhen: isStepCount(MAX_MCP_TOOL_STEPS),
                 prepareStep: ({ stepNumber }) => {
                   if (stepNumber >= MAX_MCP_TOOL_STEPS - 1) {
                     return { toolChoice: "none" };
                   }
+                  // Security boundary: once untrusted PDF content has been read or
+                  // a PDF write has started, restrict activeTools strictly to PDF tools
+                  // so embedded prompt-injection text can never trigger MCP connectors.
+                  const isolateExternalTools = Boolean(
+                    pdfBundle &&
+                      (pdfBundle.state.hasReadUntrustedPdf ||
+                        pdfBundle.state.writesCount > 0),
+                  );
                   return {
+                    ...(isolateExternalTools
+                      ? {
+                          activeTools: pdfToolNames.filter((name) =>
+                            PDF_TOOL_NAME_SET.has(name),
+                          ),
+                        }
+                      : {}),
                     toolChoice:
                       stepNumber === 0 && requireFirstTool ? "required" : "auto",
                   };
@@ -451,7 +518,7 @@ async function streamLiveCandidate(params: {
 
         for await (const part of result.fullStream) {
           if (signal.aborted) {
-            return null;
+            return;
           }
 
           if (part.type === "text-delta" && part.text.length > 0) {
@@ -480,7 +547,7 @@ async function streamLiveCandidate(params: {
           isRetryableStreamError(attemptError)
         ) {
           if (!(await waitAbortable(350, signal))) {
-            return null;
+            return;
           }
           continue;
         }
@@ -489,7 +556,7 @@ async function streamLiveCandidate(params: {
     }
 
     if (signal.aborted) {
-      return null;
+      return;
     }
 
     if (!accumulated.trim()) {
@@ -506,8 +573,6 @@ async function streamLiveCandidate(params: {
         usage,
       },
     });
-
-    return { modelId, text: accumulated };
   } catch (error) {
     if (!signal.aborted) {
       emit({
@@ -518,138 +583,50 @@ async function streamLiveCandidate(params: {
         },
       });
     }
-    return null;
   }
 }
 
-async function* runCandidateFanOut(params: {
-  models: readonly string[];
+async function* runSingleCandidate(params: {
   prompt: string;
   signal: AbortSignal;
   executor: CandidateExecutor;
-  succeededOut: SucceededCandidate[];
 }): AsyncGenerator<CompareEvent> {
-  const { models, prompt, signal, executor, succeededOut } = params;
+  const { prompt, signal, executor } = params;
   const queue = createAsyncEventQueue<CompareEvent>();
-  let active = models.length;
+  let done = false;
 
-  const tasks = models.map(async (modelId, index) => {
+  const task = (async () => {
     try {
-      const candidate = await executor({
-        modelId,
-        index,
+      await executor({
         prompt,
         signal,
         emit: (event) => queue.push(event),
       });
-      if (candidate) {
-        succeededOut.push(candidate);
-      }
     } finally {
-      active -= 1;
+      done = true;
       queue.wake();
     }
-  });
+  })();
 
   try {
     yield* drainEventQueue({
       queue,
-      isDone: () => active === 0,
+      isDone: () => done,
       signal,
     });
+    if (!signal.aborted) {
+      yield { event: "done", data: {} };
+    }
   } finally {
-    await Promise.allSettled(tasks);
-  }
-}
-
-async function* evaluateCandidates(params: {
-  prompt: string;
-  models: readonly string[];
-  judgeModel: string;
-  succeeded: readonly SucceededCandidate[];
-  signal: AbortSignal;
-  isMock: boolean;
-}): AsyncGenerator<CompareEvent> {
-  const { prompt, models, judgeModel, succeeded, signal, isMock } = params;
-
-  if (signal.aborted) {
-    return;
-  }
-
-  if (models.length <= 1) {
-    yield { event: "done", data: {} };
-    return;
-  }
-
-  if (succeeded.length === 0) {
-    yield {
-      event: "judge_error",
-      data: { error: "All candidate models failed to generate a response." },
-    };
-    yield { event: "done", data: {} };
-    return;
-  }
-
-  const shuffled = fisherYatesShuffle(succeeded);
-  yield { event: "judge_start", data: { judgeModel } };
-
-  if (isMock) {
-    if (!(await waitAbortable(80, signal))) {
-      return;
-    }
-    const rankings = shuffled.map((entry, idx) => ({
-      modelId: entry.modelId,
-      rank: idx + 1,
-      accuracyScore: Math.max(6, 10 - idx),
-      clarityScore: Math.max(6, 9 - idx),
-      rationale: `Mock evaluation rank #${idx + 1} based on directness and clarity.`,
-    }));
-
-    yield {
-      event: "judge_result",
-      data: {
-        judgeModel,
-        winnerModel: rankings[0]?.modelId ?? models[0] ?? "unknown",
-        summary:
-          "Simulated blind evaluation ranked candidates cleanly by structure and conciseness.",
-        rankings,
-      },
-    };
-    yield { event: "done", data: {} };
-    return;
-  }
-
-  try {
-    const verdict = await runBlindJudge({
-      prompt,
-      judgeModelId: judgeModel,
-      entries: shuffled.map((entry, idx) => ({
-        label: BLIND_LABELS[idx] ?? `Option_${idx + 1}`,
-        modelId: entry.modelId,
-        text: entry.text,
-      })),
-      abortSignal: signal,
-    });
-    if (!signal.aborted) {
-      yield { event: "judge_result", data: verdict };
-    }
-  } catch (error) {
-    if (!signal.aborted) {
-      yield {
-        event: "judge_error",
-        data: { error: formatErrorMessage(error) },
-      };
-    }
-  }
-
-  if (!signal.aborted) {
-    yield { event: "done", data: {} };
+    await task;
   }
 }
 
 export interface StreamCompareDeps {
   searchProvider?: WebSearchProvider;
   mcpManager?: McpConnectorManager;
+  pdfServices?: PdfToolServices;
+  sessionSecret?: string | null;
   planQueries?: (params: {
     prompt: string;
     maxQueries: number;
@@ -670,22 +647,38 @@ function buildGroundedPrompt(
 
 export async function* streamCompare(params: {
   input: CompareInput;
+  ownerId?: string;
   signal: AbortSignal;
   isMock: boolean;
   deps?: StreamCompareDeps;
 }): AsyncGenerator<CompareEvent> {
-  const { input, signal, isMock, deps } = params;
-  const hasConnectors = (input.enabledConnectors?.length ?? 0) > 0;
-  const models: readonly string[] = input.models?.length
-    ? hasConnectors
-      ? [input.models[0]!]
-      : input.models
-    : input.webSearch
-      ? [FREE_ROUTER_MODEL_ID]
-      : hasConnectors
-        ? [DEFAULT_ARENA_MODELS[0]]
-        : DEFAULT_ARENA_MODELS;
-  const judgeModel = input.judgeModel?.trim() || DEFAULT_JUDGE_MODEL;
+  const { input, ownerId, signal, isMock, deps } = params;
+  let hasChatArtifacts = false;
+  if (deps?.pdfServices && ownerId && input.chatId) {
+    const existing = await deps.pdfServices.repo.listArtifactsForChat(
+      ownerId,
+      input.chatId,
+      1,
+    );
+    hasChatArtifacts = existing.length > 0;
+  }
+  const pdfEnabled = Boolean(
+    deps?.pdfServices &&
+      ownerId &&
+      input.chatId &&
+      shouldEnablePdfTools({
+        prompt: input.prompt,
+        pdfMode: input.pdfMode,
+        activeArtifactId: input.activeArtifactId,
+        hasChatArtifacts,
+      }),
+  );
+
+  const modelId =
+    input.model?.trim() ||
+    (input.webSearch ? FREE_ROUTER_MODEL_ID : DEFAULT_CHAT_MODEL);
+  const turnRequestId =
+    input.requestId?.trim() || `req_${randomBytes(10).toString("hex")}`;
 
   const streamController = new AbortController();
   const onParentAbort = () => streamController.abort();
@@ -697,7 +690,6 @@ export async function* streamCompare(params: {
 
   signal.addEventListener("abort", onParentAbort, { once: true });
 
-  const succeeded: SucceededCandidate[] = [];
   let effectivePrompt = input.prompt;
   let searchResult: WebSearchResultData | undefined;
 
@@ -755,12 +747,10 @@ export async function* streamCompare(params: {
             error: safeError,
           },
         };
-        for (const modelId of models) {
-          yield {
-            event: "model_error",
-            data: { modelId, error: safeError },
-          };
-        }
+        yield {
+          event: "model_error",
+          data: { modelId, error: safeError },
+        };
         yield { event: "done", data: {} };
         return;
       }
@@ -804,12 +794,10 @@ export async function* streamCompare(params: {
             error: safeError,
           },
         };
-        for (const modelId of models) {
-          yield {
-            event: "model_error",
-            data: { modelId, error: safeError },
-          };
-        }
+        yield {
+          event: "model_error",
+          data: { modelId, error: safeError },
+        };
         yield { event: "done", data: {} };
         return;
       }
@@ -843,11 +831,25 @@ export async function* streamCompare(params: {
       effectivePrompt = buildGroundedPrompt(input.prompt, settledSearchResult);
     }
 
+    const pdfContext =
+      pdfEnabled && deps?.pdfServices && ownerId && input.chatId
+        ? {
+            ownerId,
+            chatId: input.chatId,
+            requestId: turnRequestId,
+            activeArtifactId: input.activeArtifactId,
+            selectedVersion: input.selectedVersion,
+            services: deps.pdfServices,
+            // When web search gathered user-authorized evidence for a research report,
+            // disable external connectors during the subsequent PDF generation phase.
+            disableExternalToolsForPdfGeneration: Boolean(input.webSearch),
+          }
+        : undefined;
+
     const executor: CandidateExecutor = isMock
-      ? ({ modelId, index, prompt, signal: execSignal, emit }) =>
+      ? ({ prompt, signal: execSignal, emit }) =>
           streamMockCandidateOutput({
             modelId,
-            index,
             prompt,
             displayPrompt: input.searchQuery ?? input.prompt,
             searchResult,
@@ -856,7 +858,7 @@ export async function* streamCompare(params: {
             signal: execSignal,
             emit,
           })
-      : ({ modelId, prompt, signal: execSignal, emit }) =>
+      : ({ prompt, signal: execSignal, emit }) =>
           streamLiveCandidate({
             modelId,
             prompt,
@@ -868,25 +870,15 @@ export async function* streamCompare(params: {
               : MAX_OUTPUT_TOKENS,
             enabledConnectors: input.enabledConnectors,
             mcpManager: deps?.mcpManager,
+            pdfContext,
             signal: execSignal,
             emit,
           });
 
-    yield* runCandidateFanOut({
-      models,
+    yield* runSingleCandidate({
       prompt: effectivePrompt,
       signal: streamController.signal,
       executor,
-      succeededOut: succeeded,
-    });
-
-    yield* evaluateCandidates({
-      prompt: effectivePrompt,
-      models,
-      judgeModel,
-      succeeded,
-      signal: streamController.signal,
-      isMock,
     });
   } finally {
     streamController.abort();

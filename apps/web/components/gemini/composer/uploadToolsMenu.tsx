@@ -1,13 +1,16 @@
 "use client";
 
-import { memo, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   BookOpen,
   Check,
   Code2,
   Compass,
+  FileText,
   Image as ImageIcon,
+  Plug,
   Plus,
   Upload,
   Video,
@@ -20,16 +23,25 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { APP_ROUTES } from "@/lib/routes";
-import { setResponseMode } from "@/store/arenaConfigSlice";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { GeminiToolId } from "@/types/gemini";
+
+const DynamicConnectorsSubmenuContent = dynamic(
+  () =>
+    import("./connectorsSubmenuContent").then(
+      (mod) => mod.ConnectorsSubmenuContent,
+    ),
+  { ssr: false },
+);
 
 export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
   switch (toolId) {
@@ -37,6 +49,8 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
       return <ImageIcon className="size-4" />;
     case "web-search":
       return <Compass className="size-4" />;
+    case "pdf":
+      return <FileText className="size-4" />;
     case "canvas":
       return <Code2 className="size-4" />;
     case "guided-learning":
@@ -50,6 +64,7 @@ interface UploadToolsMenuProps {
   menuPlacement: "up" | "down";
   imageMode?: boolean;
   connectorsActive?: boolean;
+  activeConnectorCount?: number;
   onTriggerUpload: () => void;
   onAfterSelectTool?: () => void;
 }
@@ -58,9 +73,11 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
   menuPlacement,
   imageMode,
   connectorsActive = false,
+  activeConnectorCount = 0,
   onTriggerUpload,
   onAfterSelectTool,
 }: UploadToolsMenuProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const dispatch = useAppDispatch();
   const router = useRouter();
   const segment = useSelectedLayoutSegment();
@@ -81,7 +98,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
           router.push(APP_ROUTES.chat);
         }
       } else {
-        dispatch(setResponseMode("single"));
         dispatch(setActiveTool("create-images"));
         if (
           segment === null &&
@@ -103,25 +119,28 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
       <Tooltip>
         <TooltipTrigger
           render={
             <DropdownMenuTrigger
               render={
                 <Button
-                  type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Upload and tools"
                   className={cn(
                     "size-10 shrink-0 rounded-full",
-                    effectiveActiveTool
+                    effectiveActiveTool || activeConnectorCount > 0
                       ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
                       : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
                   )}
                 >
-                  <Plus className="size-5" />
+                  <Plus
+                    className={cn(
+                      "size-6 transition-transform duration-200",
+                      menuOpen && "rotate-45",
+                    )}
+                  />
                 </Button>
               }
             />
@@ -149,6 +168,22 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
             <Upload className="size-4 text-gemini-text-muted" />
             <span>Upload files</span>
           </DropdownMenuItem>
+          {!imageMode ? (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text data-popup-open:bg-gemini-surface-hover">
+                <Plug className="size-4 text-gemini-text-muted" />
+                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                  <span>Connectors</span>
+                  {activeConnectorCount > 0 ? (
+                    <span className="rounded-full bg-gemini-accent/15 px-2 py-0.5 text-[11px] font-medium text-gemini-accent">
+                      {activeConnectorCount} active
+                    </span>
+                  ) : null}
+                </span>
+              </DropdownMenuSubTrigger>
+              {menuOpen ? <DynamicConnectorsSubmenuContent /> : null}
+            </DropdownMenuSub>
+          ) : null}
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator className="my-1.5 bg-gemini-border/70" />

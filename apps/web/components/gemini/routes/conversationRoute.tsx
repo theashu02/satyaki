@@ -3,9 +3,8 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@repo/ui/skeleton";
-import { isImageMessageOrThread } from "@/hooks/compareStreamHelpers";
+import { isImageMessageOrThread } from "@/hooks/chatStreamHelpers";
 import { APP_ROUTES } from "@/lib/routes";
-import { setResponseMode } from "@/store/arenaConfigSlice";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { selectWorkspaceHydrated } from "@/store/selectors";
@@ -48,7 +47,6 @@ export function ConversationRoute({
       isImageMessageOrThread(lastMsg) &&
       state.composer.activeTool !== "create-images"
     ) {
-      dispatch(setResponseMode("single"));
       dispatch(setActiveTool("create-images"));
     }
 

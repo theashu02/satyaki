@@ -6,15 +6,9 @@ import {
 
 export const FREE_ROUTER_MODEL_ID = "openrouter/free";
 
-export const DEFAULT_ARENA_MODELS = [
-  FREE_ROUTER_MODEL_ID,
-  FREE_ROUTER_MODEL_ID,
-  FREE_ROUTER_MODEL_ID,
-] as const;
+export const DEFAULT_CHAT_MODEL = FREE_ROUTER_MODEL_ID;
 
-export const DEFAULT_JUDGE_MODEL = FREE_ROUTER_MODEL_ID;
-
-export const DEFAULT_IMAGE_REFINER_MODEL = DEFAULT_JUDGE_MODEL;
+export const DEFAULT_IMAGE_REFINER_MODEL = DEFAULT_CHAT_MODEL;
 
 export function getImageRefinerModelId(): string {
   return (

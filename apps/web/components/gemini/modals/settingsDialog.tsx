@@ -90,7 +90,7 @@ function SettingsDialogContent({
                 value={draftInstructions}
                 onChange={(event) => setDraftInstructions(event.target.value)}
                 placeholder="e.g., Prefer concise TypeScript examples with modular components."
-                className="rounded-2xl border-gemini-border bg-gemini-bg p-3 text-sm text-gemini-text focus-visible:border-gemini-accent focus-visible:ring-0"
+                className="rounded-lg border-gemini-border bg-gemini-bg p-3 text-sm text-gemini-text focus-visible:border-gemini-accent focus-visible:ring-0"
               />
               <div className="flex items-center justify-between">
                 <Button

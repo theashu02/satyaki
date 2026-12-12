@@ -1,3 +1,7 @@
+export * from "./pdf.js";
+
+import type { PdfStageEventData } from "./pdf.js";
+
 export interface SseEvent<TName extends string = string, TData = unknown> {
   event: TName;
   data: TData;
@@ -7,21 +11,6 @@ export interface SseEvent<TName extends string = string, TData = unknown> {
 export interface ModelUsage {
   inputTokens: number;
   outputTokens: number;
-}
-
-export interface JudgeRanking {
-  modelId: string;
-  rank: number;
-  accuracyScore: number;
-  clarityScore: number;
-  rationale: string;
-}
-
-export interface JudgeVerdict {
-  judgeModel: string;
-  winnerModel: string;
-  summary: string;
-  rankings: JudgeRanking[];
 }
 
 export interface WebSearchSource {
@@ -161,8 +150,12 @@ export interface McpToolCallEvent {
 
 export interface CompareRequest {
   prompt: string;
-  models?: string[];
-  judgeModel?: string;
+  chatId?: string;
+  requestId?: string;
+  activeArtifactId?: string;
+  selectedVersion?: number;
+  pdfMode?: boolean;
+  model?: string;
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
@@ -187,6 +180,7 @@ export type CompareEvent =
         modelId: string;
       } & McpToolCallEvent
     >
+  | SseEvent<"pdf_stage", PdfStageEventData>
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",
@@ -198,9 +192,6 @@ export type CompareEvent =
       }
     >
   | SseEvent<"model_error", { modelId: string; error: string }>
-  | SseEvent<"judge_start", { judgeModel: string }>
-  | SseEvent<"judge_result", JudgeVerdict>
-  | SseEvent<"judge_error", { error: string }>
   | SseEvent<"done", Record<string, never>>;
 
 export type ImageAspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";

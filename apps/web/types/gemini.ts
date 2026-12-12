@@ -1,9 +1,10 @@
 import type {
   ImageAspectRatio,
   ImageGenerationStage,
-  JudgeVerdict,
   McpProviderId,
   McpToolCallEvent,
+  PdfJobState,
+  PdfStageEventData,
   WebSearchMode,
   WebSearchSource,
   WebSearchStatus,
@@ -16,6 +17,7 @@ export type GeminiComposerMode = "chat" | "task";
 export type GeminiToolId =
   | "create-images"
   | "web-search"
+  | "pdf"
   | "canvas"
   | "guided-learning"
   | "create-videos";
@@ -32,6 +34,10 @@ export interface GeminiAttachment {
   size: number;
   mimeType: string;
   previewUrl?: string;
+  pdfJobId?: string;
+  pdfArtifactId?: string;
+  pdfStage?: PdfJobState;
+  pdfError?: string;
 }
 
 export interface GeminiCanvasArtifact {
@@ -54,30 +60,6 @@ export interface GeminiGeneratedImage {
   aspectRatio?: ImageAspectRatio;
   parentImageId?: string;
   sourceAttachmentName?: string;
-}
-
-export interface ArenaModelSnapshot {
-  text: string;
-  status: "idle" | "streaming" | "done" | "error";
-  ttftMs: number | null;
-  totalMs: number | null;
-  usage?: {
-    inputTokens: number | null;
-    outputTokens: number | null;
-  };
-  error?: string;
-}
-
-export interface ArenaTurnSnapshot {
-  models: [string, string, string];
-  judgeModel: string;
-  blindMode: boolean;
-  byModel: Record<string, ArenaModelSnapshot>;
-  judge: {
-    status: "idle" | "evaluating" | "done" | "error";
-    verdict: JudgeVerdict | null;
-    error?: string;
-  };
 }
 
 export interface GeminiWebSearchState {
@@ -106,11 +88,10 @@ export interface GeminiMessage {
   generatedImage?: GeminiGeneratedImage;
   webSearch?: GeminiWebSearchState;
   mcpToolCalls?: McpToolCallEvent[];
+  pdfJobs?: PdfStageEventData[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
-  isArena?: boolean;
   singleModelId?: string;
-  arenaSnapshot?: ArenaTurnSnapshot;
 }
 
 export interface GeminiConversation {

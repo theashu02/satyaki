@@ -5,7 +5,8 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts"
+    "./schema": "./src/schema/index.ts",
+    "./pdf": "./src/pdf/index.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
@@ -14,10 +15,13 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "1.2.2",
-    "drizzle-orm": "0.45.4"
+    "@satyaki/types": "workspace:*",
+    "drizzle-orm": "0.45.4",
+    "mongodb": "^6.16.0"
   },
   "devDependencies": {
     "@repo/typescript-config": "*",
+    "@types/bun": "1.4.5",
     "@types/node": "26.4.1",
     "drizzle-kit": "0.31.11",
     "typescript": "7.0.2"
