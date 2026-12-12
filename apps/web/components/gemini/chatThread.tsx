@@ -44,9 +44,6 @@ export function ChatThread() {
   // Keyed normalized store keeps messageIds reference-stable across token deltas.
   const messageIds = useAppSelector(selectActiveConversationMessageIds);
   const isStreaming = useAppSelector(selectIsAnyStreaming);
-  const judgeStatus = useAppSelector(
-    (state) => state.arenaStream.judge.status,
-  );
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -104,7 +101,7 @@ export function ChatThread() {
       autoScrollRafRef.current = null;
       pinScrollToBottom(el);
     });
-  }, [activeConversationId, isStreaming, judgeStatus, messageIds.length]);
+  }, [activeConversationId, isStreaming, messageIds.length]);
 
   useEffect(() => {
     const el = scrollRef.current;

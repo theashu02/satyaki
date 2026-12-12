@@ -47,7 +47,6 @@ interface AssistantMessageActionsProps {
   messageId: string;
   content: string;
   feedback: "up" | "down" | null | undefined;
-  isArena: boolean;
   onRedo: () => void;
   onOpenCanvas: (code: string, language: string) => void;
 }
@@ -57,7 +56,6 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
   messageId,
   content,
   feedback,
-  isArena,
   onRedo,
   onOpenCanvas,
 }: AssistantMessageActionsProps) {
@@ -114,7 +112,7 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
         <RotateCw className="size-4" />
       </TooltipIconButton>
 
-      {!isArena && content ? (
+      {content ? (
         <TooltipIconButton
           tooltip="Open response in Canvas"
           size="icon-sm"

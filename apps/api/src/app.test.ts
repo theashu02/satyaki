@@ -60,7 +60,7 @@ describe("API routes", () => {
     }
   });
 
-  it("multiplexes SSE events and blind judge rankings when MOCK_STREAM=true", async () => {
+  it("streams single-model SSE events by default when MOCK_STREAM=true", async () => {
     const previousMock = process.env.MOCK_STREAM;
     process.env.MOCK_STREAM = "true";
 
@@ -82,9 +82,8 @@ describe("API routes", () => {
 
       const body = await response.text();
       expect(body).toContain("event: model_delta");
-      expect(body.match(/event: model_done/g)).toHaveLength(3);
-      expect(body).toContain("event: judge_start");
-      expect(body).toContain("event: judge_result");
+      expect(body.match(/event: model_done/g)).toHaveLength(1);
+      expect(body).toContain('"modelId":"openrouter/free"');
       expect(body).toContain("event: done");
     } finally {
       if (previousMock === undefined) {
@@ -95,7 +94,7 @@ describe("API routes", () => {
     }
   });
 
-  it("streams a single model without blind judge evaluation when 1 model is provided", async () => {
+  it("streams a specific requested model via /api/compare", async () => {
     const previousMock = process.env.MOCK_STREAM;
     process.env.MOCK_STREAM = "true";
 
@@ -106,7 +105,7 @@ describe("API routes", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             prompt: "Explain SSE in single chat mode",
-            models: ["google/gemini-2.5-flash-lite"],
+            model: "google/gemini-2.5-flash-lite",
           }),
         }),
       );
@@ -115,8 +114,7 @@ describe("API routes", () => {
       const body = await response.text();
       expect(body).toContain("event: model_delta");
       expect(body.match(/event: model_done/g)).toHaveLength(1);
-      expect(body).not.toContain("event: judge_start");
-      expect(body).not.toContain("event: judge_result");
+      expect(body).toContain('"modelId":"google/gemini-2.5-flash-lite"');
       expect(body).toContain("event: done");
     } finally {
       if (previousMock === undefined) {
@@ -127,7 +125,7 @@ describe("API routes", () => {
     }
   });
 
-  it("rejects empty prompts and out-of-range model counts on /api/compare", async () => {
+  it("rejects empty prompts and empty model ids on /api/compare", async () => {
     const emptyPromptResp = await app.fetch(
       new Request("http://localhost/api/compare", {
         method: "POST",
@@ -138,18 +136,18 @@ describe("API routes", () => {
 
     expect(emptyPromptResp.status).toBe(422);
 
-    const tooManyModelsResp = await app.fetch(
+    const emptyModelResp = await app.fetch(
       new Request("http://localhost/api/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: "Valid prompt",
-          models: ["m1", "m2", "m3", "m4"],
+          model: "",
         }),
       }),
     );
 
-    expect(tooManyModelsResp.status).toBe(422);
+    expect(emptyModelResp.status).toBe(422);
   });
 
   it("does not grant credentialed CORS access to untrusted origins", async () => {

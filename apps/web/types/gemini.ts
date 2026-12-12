@@ -1,7 +1,6 @@
 import type {
   ImageAspectRatio,
   ImageGenerationStage,
-  JudgeVerdict,
   McpProviderId,
   McpToolCallEvent,
   PdfJobState,
@@ -63,30 +62,6 @@ export interface GeminiGeneratedImage {
   sourceAttachmentName?: string;
 }
 
-export interface ArenaModelSnapshot {
-  text: string;
-  status: "idle" | "streaming" | "done" | "error";
-  ttftMs: number | null;
-  totalMs: number | null;
-  usage?: {
-    inputTokens: number | null;
-    outputTokens: number | null;
-  };
-  error?: string;
-}
-
-export interface ArenaTurnSnapshot {
-  models: [string, string, string];
-  judgeModel: string;
-  blindMode: boolean;
-  byModel: Record<string, ArenaModelSnapshot>;
-  judge: {
-    status: "idle" | "evaluating" | "done" | "error";
-    verdict: JudgeVerdict | null;
-    error?: string;
-  };
-}
-
 export interface GeminiWebSearchState {
   status: WebSearchStatus;
   queries: string[];
@@ -116,9 +91,7 @@ export interface GeminiMessage {
   pdfJobs?: PdfStageEventData[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;
-  isArena?: boolean;
   singleModelId?: string;
-  arenaSnapshot?: ArenaTurnSnapshot;
 }
 
 export interface GeminiConversation {

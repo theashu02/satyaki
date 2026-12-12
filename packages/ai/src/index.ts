@@ -5,8 +5,6 @@ export type {
   GenerateImageRequest,
   ImageGenerationStage,
   ImageStreamEvent,
-  JudgeRanking,
-  JudgeVerdict,
   ModelUsage,
   SseEvent,
   WebSearchMode,
@@ -19,12 +17,5 @@ export {
   refineImagePrompt,
   sanitizeProviderError,
 } from "./image.js";
-export {
-  runBlindJudge,
-  type BlindJudgeCandidate,
-  type RunBlindJudgeOptions,
-} from "./judge.js";
-export * from "./prompts.js";
 export * from "./registry.js";
-export * from "./schemas.js";
 export * from "./web-search.js";

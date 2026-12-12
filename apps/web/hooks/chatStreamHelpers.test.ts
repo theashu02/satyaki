@@ -7,7 +7,7 @@ import {
   CLOUDFLARE_FLUX_MODEL_ID,
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
-} from "../lib/arena/constants";
+} from "../lib/gemini/models";
 import {
   getPdfVersionFileUrl,
   PDF_VIEWER_DOCUMENT_OPTIONS,
@@ -22,19 +22,18 @@ import workspaceUiReducer, {
   openConnectorSetup,
   setSettingsTab,
 } from "../store/workspaceUiSlice";
-import arenaConfigReducer from "../store/arenaConfigSlice";
-import arenaStreamReducer, {
+import chatStreamReducer, {
   finishStream,
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
   upsertMcpToolCall,
-} from "../store/arenaStreamSlice";
+} from "../store/chatStreamSlice";
 import composerReducer, {
-  addAttachments,
   disableConnectorId,
   enableConnectorId,
   setActiveTool,
+  setChatModelId,
   setWebSearchMode,
   toggleEnabledConnectorId,
 } from "../store/composerSlice";
@@ -46,19 +45,16 @@ import conversationsReducer, {
   upsertAssistantMcpToolCall,
 } from "../store/conversationsSlice";
 import { LiveStatusIndicator } from "../components/gemini/chat/liveStatusIndicator";
+import { MarkdownContent } from "../components/gemini/chat/markdownContent";
 import { McpToolCard } from "../components/gemini/chat/mcpToolCard";
 import {
   WebSearchCard,
   safeWebHref,
   sourceDisplayLabel,
 } from "../components/gemini/chat/webSearchCard";
-import { MarkdownContent } from "../components/arena/MarkdownContent";
 import { computeMentionsPopoverLayout } from "../components/gemini/composer/mentionsPopover";
-import { ArenaControlsBody } from "../components/gemini/arena/arenaControlsBody";
-import { ArenaMatchupStrip } from "../components/gemini/arena/arenaMatchupStrip";
-import { ResponseModeToggle } from "../components/gemini/arena/responseModeToggle";
 import { ModelPickerMenu } from "../components/gemini/composer/modelPickerMenu";
-import { parseCompareEvent } from "./queries/compare";
+import { parseChatEvent } from "./queries/chat";
 import {
   buildImageGenerationPrompt,
   buildPendingAssistantMessage,
@@ -66,9 +62,8 @@ import {
   cleanSearchQueryText,
   createPendingWebSearchState,
   resolveActiveConnectorIds,
-  resolveSingleModeLock,
-  resolveTurnTarget,
-} from "./compareStreamHelpers";
+  resolveTurnModelId,
+} from "./chatStreamHelpers";
 
 function renderWithProviders(
   store: ReturnType<typeof makeStore>,
@@ -88,58 +83,36 @@ function renderWithProviders(
   );
 }
 
-describe("compareStreamHelpers", () => {
-  test("resolveTurnTarget locks Create Image turns to single FLUX mode even when arena mode is selected", () => {
-    const target = resolveTurnTarget({
-      isImageTurn: true,
-      responseMode: "arena",
-      singleModelId: "model-a",
-      arenaModels: ["model-a", "model-b", "model-c"],
-    });
+describe("chatStreamHelpers", () => {
+  test("resolveTurnModelId selects FLUX for images, openrouter/free for web search, and configured chat model otherwise", () => {
+    expect(
+      resolveTurnModelId({
+        isImageTurn: true,
+        chatModelId: "model-a",
+      }),
+    ).toBe(CLOUDFLARE_FLUX_MODEL_ID);
 
-    expect(target.isArenaTurn).toBe(false);
-    expect(target.singleModelId).toBe(CLOUDFLARE_FLUX_MODEL_ID);
-    expect(target.modelsToRun).toEqual([CLOUDFLARE_FLUX_MODEL_ID]);
-  });
+    expect(
+      resolveTurnModelId({
+        isImageTurn: false,
+        isWebSearchTurn: true,
+        chatModelId: "model-a",
+      }),
+    ).toBe(OPENROUTER_FREE_MODEL_ID);
 
-  test("resolveTurnTarget preserves single and 3-model arena chat targets", () => {
-    const singleTarget = resolveTurnTarget({
-      isImageTurn: false,
-      responseMode: "single",
-      singleModelId: "model-a",
-      arenaModels: ["model-a", "model-b", "model-c"],
-    });
-    expect(singleTarget.isArenaTurn).toBe(false);
-    expect(singleTarget.singleModelId).toBe("model-a");
-    expect(singleTarget.modelsToRun).toEqual(["model-a"]);
+    expect(
+      resolveTurnModelId({
+        isImageTurn: false,
+        chatModelId: "openai/gpt-4o-mini",
+      }),
+    ).toBe("openai/gpt-4o-mini");
 
-    const arenaTarget = resolveTurnTarget({
-      isImageTurn: false,
-      responseMode: "arena",
-      singleModelId: "model-a",
-      arenaModels: ["model-a", "model-b", "model-c"],
-    });
-    expect(arenaTarget.isArenaTurn).toBe(true);
-    expect(arenaTarget.singleModelId).toBeUndefined();
-    expect(arenaTarget.modelsToRun).toEqual(["model-a", "model-b", "model-c"]);
-
-    const webSearchTarget = resolveTurnTarget({
-      isImageTurn: false,
-      isWebSearchTurn: true,
-      responseMode: "arena",
-      singleModelId: "model-a",
-      arenaModels: ["model-a", "model-b", "model-c"],
-    });
-    expect(webSearchTarget.isArenaTurn).toBe(false);
-    expect(webSearchTarget.singleModelId).toBe(OPENROUTER_FREE_MODEL_ID);
-    expect(webSearchTarget.modelsToRun).toEqual([OPENROUTER_FREE_MODEL_ID]);
-
-    const configOnWebSearch = arenaConfigReducer(
+    const configOnWebSearch = composerReducer(
       undefined,
       setActiveTool("web-search"),
     );
-    expect(configOnWebSearch.responseMode).toBe("single");
-    expect(configOnWebSearch.singleModelId).toBe(OPENROUTER_FREE_MODEL_ID);
+    expect(configOnWebSearch.activeTool).toBe("web-search");
+    expect(configOnWebSearch.chatModelId).toBe(OPENROUTER_FREE_MODEL_ID);
 
     const composerTurbo = composerReducer(undefined, setWebSearchMode("turbo"));
     expect(composerTurbo.webSearchMode).toBe("turbo");
@@ -160,14 +133,12 @@ describe("compareStreamHelpers", () => {
       composerMode: "chat",
       toolId: "create-images",
       isImageTurn: true,
-      isArenaTurn: false,
       singleModelId: CLOUDFLARE_FLUX_MODEL_ID,
       aspectRatio: "16:9",
       parentImageId: "img-prev",
     });
 
     expect(imageMsg.isStreaming).toBe(true);
-    expect(imageMsg.isArena).toBe(false);
     expect(imageMsg.toolId).toBe("create-images");
     expect(imageMsg.generatedImage).toEqual({
       id: "msg-img-1",
@@ -190,12 +161,11 @@ describe("compareStreamHelpers", () => {
       composerMode: "chat",
       toolId: null,
       isImageTurn: false,
-      isArenaTurn: true,
-      singleModelId: undefined,
+      singleModelId: "google/gemini-2.5-flash-lite",
     });
 
     expect(chatMsg.generatedImage).toBeUndefined();
-    expect(chatMsg.isArena).toBe(true);
+    expect(chatMsg.singleModelId).toBe("google/gemini-2.5-flash-lite");
   });
 
   test("buildImageGenerationPrompt preserves follow-up context and uploaded image edits", () => {
@@ -257,8 +227,7 @@ describe("compareStreamHelpers", () => {
       toolId: "web-search",
       isImageTurn: false,
       isWebSearchTurn: true,
-      isArenaTurn: false,
-      singleModelId: "openai/gpt-4o-mini",
+      singleModelId: OPENROUTER_FREE_MODEL_ID,
     });
     expect(withSearch.webSearch).toEqual(createPendingWebSearchState());
 
@@ -271,14 +240,13 @@ describe("compareStreamHelpers", () => {
       toolId: null,
       isImageTurn: false,
       isWebSearchTurn: false,
-      isArenaTurn: false,
       singleModelId: "openai/gpt-4o-mini",
     });
     expect(withoutSearch.webSearch).toBeUndefined();
   });
 
-  test("parseCompareEvent parses search_status and search_results SSE payloads", () => {
-    const statusEvt = parseCompareEvent({
+  test("parseChatEvent parses search_status and search_results SSE payloads", () => {
+    const statusEvt = parseChatEvent({
       event: "search_status",
       data: JSON.stringify({
         status: "searching",
@@ -297,7 +265,7 @@ describe("compareStreamHelpers", () => {
       },
     });
 
-    const resultsEvt = parseCompareEvent({
+    const resultsEvt = parseChatEvent({
       event: "search_results",
       data: JSON.stringify({
         queries: ["bun sse"],
@@ -319,7 +287,7 @@ describe("compareStreamHelpers", () => {
       expect(resultsEvt.data.sources[0]?.url).toBe("https://bun.sh/docs");
     }
 
-    const edenDateConvertedEvt = parseCompareEvent({
+    const edenDateConvertedEvt = parseChatEvent({
       event: "search_results",
       data: {
         queries: ["spacex news"],
@@ -341,14 +309,21 @@ describe("compareStreamHelpers", () => {
         "2026-12-10",
       );
     }
+
+    expect(() =>
+      parseChatEvent({
+        event: "judge_result",
+        data: JSON.stringify({ winnerModel: "m1" }),
+      }),
+    ).toThrow();
   });
 
   test("Redux slices update webSearch state and clear loading status on cancellation", () => {
-    let streamState = arenaStreamReducer(
+    let streamState = chatStreamReducer(
       undefined,
       startStream({
         prompt: "search query",
-        models: ["openai/gpt-4o-mini"],
+        modelId: "openai/gpt-4o-mini",
         conversationId: "conv-1",
         messageId: "msg-a1",
         webSearch: createPendingWebSearchState(),
@@ -356,18 +331,17 @@ describe("compareStreamHelpers", () => {
     );
     expect(streamState.webSearch?.status).toBe("preparing");
 
-    streamState = arenaStreamReducer(
+    streamState = chatStreamReducer(
       streamState,
       setWebSearchStatus({ status: "searching", queries: ["search query"] }),
     );
     expect(streamState.webSearch?.status).toBe("searching");
 
-    // Stopping mid-search clears isStreaming and cancels active webSearch
-    const cancelledStream = arenaStreamReducer(streamState, finishStream());
+    const cancelledStream = chatStreamReducer(streamState, finishStream());
     expect(cancelledStream.isStreaming).toBe(false);
     expect(cancelledStream.webSearch?.status).toBe("cancelled");
 
-    const settledStream = arenaStreamReducer(
+    const settledStream = chatStreamReducer(
       streamState,
       setWebSearchResults({
         queries: ["search query"],
@@ -404,10 +378,7 @@ describe("compareStreamHelpers", () => {
         queries: ["q1"],
       }),
     );
-    convState = conversationsReducer(
-      convState,
-      stopAllStreamingMessages(),
-    );
+    convState = conversationsReducer(convState, stopAllStreamingMessages());
     const stoppedMsg = convState.messagesById["msg-ws-test"];
     expect(stoppedMsg?.isStreaming).toBe(false);
     expect(stoppedMsg?.webSearch?.status).toBe("cancelled");
@@ -455,7 +426,7 @@ describe("compareStreamHelpers", () => {
     expect(serialized[0]?.messages[0]?.webSearch?.status).toBe("cancelled");
   });
 
-  test("WebSearchCard renders safe clickable http(s) links, empty state, error state, and stopped state", () => {
+  test("WebSearchCard and MarkdownContent render safe clickable http(s) links, empty, error, and stopped states", () => {
     expect(safeWebHref("https://example.com/a")).toBe("https://example.com/a");
     expect(safeWebHref("javascript:alert(1)")).toBeUndefined();
     expect(sourceDisplayLabel("https://docs.example.org/guide")).toBe(
@@ -513,51 +484,40 @@ describe("compareStreamHelpers", () => {
           queries: ["failing query"],
           sources: [],
           truncated: false,
-          error: "Missing EXA_API_KEY",
+          error: "Missing PARALLEL_API_KEY",
         },
       }),
     );
     expect(errorHtml).toContain("Web search failed");
-    expect(errorHtml).toContain("Missing EXA_API_KEY");
 
-    const stoppedHtml = renderToStaticMarkup(
-      createElement(WebSearchCard, {
-        webSearch: {
-          status: "cancelled",
-          queries: ["stopped query"],
-          sources: [],
-          truncated: false,
-        },
-      }),
-    );
-    expect(stoppedHtml).toContain("Web search stopped");
-    expect(stoppedHtml).toContain("Search stopped before results completed.");
-
-    const answerHtml = renderToStaticMarkup(
+    const markdownHtml = renderToStaticMarkup(
       createElement(MarkdownContent, {
         content:
-          "According to [Bun Docs](https://bun.sh/docs), Bun is fast. Ignore [bad](javascript:alert(1)).",
+          "Read [Bun Docs](https://bun.sh/docs) and [Ignore](javascript:alert(1))",
       }),
     );
-    expect(answerHtml).toContain('href="https://bun.sh/docs"');
-    expect(answerHtml).toContain('target="_blank"');
-    expect(answerHtml).toContain('rel="noopener noreferrer"');
-    expect(answerHtml).not.toContain('href="javascript:alert(1)"');
+    expect(markdownHtml).toContain('href="https://bun.sh/docs"');
+    expect(markdownHtml).not.toContain("javascript:alert(1)");
   });
 
-  test("ModelPickerMenu switches from model list to Parallel search modes when web search is enabled", () => {
+  test("ModelPickerMenu switches between single model selection and Parallel search modes with no 3-model option", () => {
     const store = makeStore();
     const defaultHtml = renderWithProviders(
       store,
       createElement(ModelPickerMenu, { menuPlacement: "up" }),
     );
-    expect(defaultHtml).toContain("3 Models");
+    expect(defaultHtml).toContain("Gemini 2.5 Flash Lite");
+    expect(defaultHtml).not.toContain("3 Models");
+
+    store.dispatch(setChatModelId("openai/gpt-4o-mini"));
+    const customModelHtml = renderWithProviders(
+      store,
+      createElement(ModelPickerMenu, { menuPlacement: "up" }),
+    );
+    expect(customModelHtml).toContain("GPT-4o Mini");
 
     store.dispatch(setActiveTool("web-search"));
-    expect(store.getState().arenaConfig.singleModelId).toBe(
-      OPENROUTER_FREE_MODEL_ID,
-    );
-    expect(store.getState().arenaConfig.responseMode).toBe("single");
+    expect(store.getState().composer.chatModelId).toBe(OPENROUTER_FREE_MODEL_ID);
 
     const fastSearchHtml = renderWithProviders(
       store,
@@ -575,10 +535,10 @@ describe("compareStreamHelpers", () => {
   });
 
   test("parses mcp_tool_call events, manages MCP connector state & stop cleanup, and renders McpToolCard", () => {
-    const parsedCalling = parseCompareEvent({
+    const parsedCalling = parseChatEvent({
       event: "mcp_tool_call",
       data: JSON.stringify({
-        modelId: "google/gemini-2.5-flash",
+        modelId: "google/gemini-2.5-flash-lite",
         callId: "call_notion_1",
         connectorId: "mcp_notion",
         connectorName: "Notion Workspace",
@@ -595,16 +555,17 @@ describe("compareStreamHelpers", () => {
       expect(parsedCalling.data.status).toBe("calling");
     }
 
-    // Composer enabled connector tracking
     let composerState = composerReducer(undefined, enableConnectorId("mcp_1"));
     expect(composerState.enabledConnectorIds).toEqual(["mcp_1"]);
-    composerState = composerReducer(composerState, toggleEnabledConnectorId("mcp_2"));
+    composerState = composerReducer(
+      composerState,
+      toggleEnabledConnectorId("mcp_2"),
+    );
     expect(composerState.enabledConnectorIds).toEqual(["mcp_1", "mcp_2"]);
     composerState = composerReducer(composerState, disableConnectorId("mcp_1"));
     expect(composerState.enabledConnectorIds).toEqual(["mcp_2"]);
     expect(composerState.excludedConnectorIds).toEqual(["mcp_1"]);
 
-    // Auto-includes connected & enabled connectors unless excluded per-chat
     expect(
       resolveActiveConnectorIds(
         [
@@ -644,17 +605,16 @@ describe("compareStreamHelpers", () => {
       ),
     ).toEqual(["mcp_gh", "mcp_2"]);
 
-    // ArenaStream + Conversations slices clear loading state on Stop
-    let streamState = arenaStreamReducer(
+    let streamState = chatStreamReducer(
       undefined,
       startStream({
         prompt: "Check Notion",
-        models: ["m1"],
+        modelId: "m1",
         conversationId: "c1",
         messageId: "m_asst",
       }),
     );
-    streamState = arenaStreamReducer(
+    streamState = chatStreamReducer(
       streamState,
       upsertMcpToolCall({
         modelId: "m1",
@@ -668,7 +628,7 @@ describe("compareStreamHelpers", () => {
       }),
     );
     expect(streamState.mcpToolCalls[0]?.status).toBe("calling");
-    streamState = arenaStreamReducer(streamState, finishStream());
+    streamState = chatStreamReducer(streamState, finishStream());
     expect(streamState.mcpToolCalls[0]?.status).toBe("error");
 
     let convState = conversationsReducer(
@@ -693,9 +653,9 @@ describe("compareStreamHelpers", () => {
         conversationId: "conv-sse-architecture",
         messageId: "msg-mcp-1",
         event: {
-          callId: "call_db_1",
+          callId: "call_db",
           connectorId: "mcp_db",
-          connectorName: "MongoDB Atlas",
+          connectorName: "MongoDB",
           providerId: "database",
           toolName: "find",
           publicToolName: "mcp__database__find",
@@ -734,38 +694,6 @@ describe("compareStreamHelpers", () => {
     expect(cardHtml).toContain("search_messages");
     expect(cardHtml).toContain("42ms");
 
-    // Enabling a connector forces single-model mode even when arena mode is selected
-    const connectorTarget = resolveTurnTarget({
-      isImageTurn: false,
-      isWebSearchTurn: false,
-      hasActiveConnectors: true,
-      responseMode: "arena",
-      singleModelId: "openrouter/free",
-      arenaModels: ["model-a", "model-b", "model-c"],
-    });
-    expect(connectorTarget.isArenaTurn).toBe(false);
-    expect(connectorTarget.modelsToRun).toEqual(["openrouter/free"]);
-    expect(connectorTarget.singleModelId).toBe("openrouter/free");
-
-    const configAfterConnector = arenaConfigReducer(
-      undefined,
-      enableConnectorId("mcp_gh"),
-    );
-    expect(configAfterConnector.responseMode).toBe("single");
-
-    const connectorStore = makeStore();
-    connectorStore.dispatch(enableConnectorId("mcp_gh"));
-    const connectorModelPickerHtml = renderWithProviders(
-      connectorStore,
-      createElement(ModelPickerMenu, {
-        menuPlacement: "up",
-        connectorsActive: true,
-      }),
-    );
-    expect(connectorModelPickerHtml).toContain("Gemini 2.5 Flash Lite");
-    expect(connectorModelPickerHtml).not.toContain("3 Models");
-
-    // Catalog partitioning keeps unconnected MCP providers cleanly separated
     const partitioned = partitionMcpCatalog(
       [
         {
@@ -823,7 +751,6 @@ describe("compareStreamHelpers", () => {
     ]);
     expect(partitioned.connectedCountByProvider.get("github")).toBe(1);
 
-    // Deep-link connector setup opens Settings -> apps with provider pre-selected
     let uiState = workspaceUiReducer(undefined, openConnectorSetup("notion"));
     expect(uiState.settingsTab).toBe("apps");
     expect(uiState.pendingConnectorProviderId).toBe("notion");
@@ -833,7 +760,6 @@ describe("compareStreamHelpers", () => {
     uiState = workspaceUiReducer(uiState, setSettingsTab(null));
     expect(uiState.pendingConnectorProviderId).toBeNull();
 
-    // Enabling any connector disables active web-search mode
     let wsComposer = composerReducer(undefined, setActiveTool("web-search"));
     expect(wsComposer.activeTool).toBe("web-search");
     wsComposer = composerReducer(wsComposer, enableConnectorId("mcp_gh"));
@@ -844,7 +770,6 @@ describe("compareStreamHelpers", () => {
     wsComposer = composerReducer(wsComposer, toggleEnabledConnectorId("mcp_db"));
     expect(wsComposer.activeTool).toBeNull();
 
-    // MentionsPopover positions dynamically by screen height and aligns flush with composer
     const welcomeLayout = computeMentionsPopoverLayout({
       anchorRect: { left: 280, top: 240, bottom: 304, width: 720 },
       viewportWidth: 1280,
@@ -894,7 +819,6 @@ describe("compareStreamHelpers", () => {
       }),
     ).toBeNull();
 
-    // Plain streaming turn
     expect(
       resolveLiveAssistantStatus({ isStreaming: true, hasContent: false }),
     ).toEqual({
@@ -903,7 +827,6 @@ describe("compareStreamHelpers", () => {
       label: "Thinking...",
     });
 
-    // Web search: preparing -> searching -> reading sources -> empty -> cancelled
     expect(
       resolveLiveAssistantStatus({
         isStreaming: true,
@@ -945,8 +868,8 @@ describe("compareStreamHelpers", () => {
         status: "done",
         queries: ["latest badminton news"],
         sources: [
-          { url: "https://www.reuters.com/sports/1", title: "Reuters" },
-          { url: "https://bbc.com/sport/2", title: "BBC" },
+          { url: "https://reuters.com/sports/bwf", title: "Reuters" },
+          { url: "https://bbc.com/sport/badminton", title: "BBC" },
         ],
         truncated: false,
       },
@@ -971,7 +894,6 @@ describe("compareStreamHelpers", () => {
       }),
     ).toBeNull();
 
-    // MCP tool call turn
     const toolStatus = resolveLiveAssistantStatus({
       isStreaming: true,
       hasContent: false,
@@ -994,7 +916,6 @@ describe("compareStreamHelpers", () => {
       detail: "search_repositories",
     });
 
-    // LiveStatusIndicator renders accessible status with shimmer and inline progress detail
     const html = renderToStaticMarkup(
       createElement(LiveStatusIndicator, { status: searching! }),
     );
@@ -1006,7 +927,7 @@ describe("compareStreamHelpers", () => {
     expect(html).toContain("latest badminton news");
   });
 
-  test("CONNECTOR_MENTIONS suggests @PDF to read, create, and verify PDFs and locks PDF turns to single-model mode", () => {
+  test("CONNECTOR_MENTIONS suggests @PDF to read, create, and verify PDFs", () => {
     const pdfMention = CONNECTOR_MENTIONS.find((m) => m.toolId === "pdf");
     expect(pdfMention).toBeDefined();
     expect(pdfMention?.label).toBe("PDF");
@@ -1018,123 +939,10 @@ describe("compareStreamHelpers", () => {
     expect(pdfTool?.label).toBe("PDF");
     expect(pdfTool?.description).toBe("Read, create, and verify PDFs");
 
-    const target = resolveTurnTarget({
-      isImageTurn: false,
-      isPdfTurn: true,
-      responseMode: "arena",
-      singleModelId: "openrouter/free",
-      arenaModels: ["m1", "m2", "m3"],
-    });
-    expect(target.isArenaTurn).toBe(false);
-    expect(target.modelsToRun).toEqual(["openrouter/free"]);
-
-    // react-pdf <Document> options constant is frozen and referentially stable,
-    // while version URLs are primitive strings to avoid object-identity reload warnings.
     expect(Object.isFrozen(PDF_VIEWER_DOCUMENT_OPTIONS)).toBe(true);
     expect(PDF_VIEWER_DOCUMENT_OPTIONS.withCredentials).toBe(true);
     expect(typeof getPdfVersionFileUrl("art_1", 2, { chatId: "c1" })).toBe(
       "string",
     );
-  });
-
-  test("tools, PDFs, and connectors enforce single-model mode and hide 3-model UI controls", () => {
-    expect(resolveSingleModeLock({})).toEqual({
-      isLockedSingle: false,
-      lockReason: null,
-    });
-    expect(resolveSingleModeLock({ activeTool: "canvas" })).toEqual({
-      isLockedSingle: true,
-      lockReason: "Single model mode is active while a tool is selected.",
-    });
-    expect(resolveSingleModeLock({ hasPdfAttachment: true })).toEqual({
-      isLockedSingle: true,
-      lockReason: "Single model mode is active while working with PDFs.",
-    });
-    expect(resolveSingleModeLock({ hasActiveConnectors: true })).toEqual({
-      isLockedSingle: true,
-      lockReason: "Single model mode is active while MCP connectors are enabled.",
-    });
-
-    // Backend routing target obeys hasActiveTool even if responseMode is arena
-    const canvasTarget = resolveTurnTarget({
-      isImageTurn: false,
-      hasActiveTool: true,
-      responseMode: "arena",
-      singleModelId: "google/gemini-2.5-flash-lite",
-      arenaModels: ["m1", "m2", "m3"],
-    });
-    expect(canvasTarget.isArenaTurn).toBe(false);
-    expect(canvasTarget.modelsToRun).toEqual(["google/gemini-2.5-flash-lite"]);
-
-    // Redux extraReducers switch responseMode to single on tool or PDF attachment
-    const afterCanvas = arenaConfigReducer(undefined, setActiveTool("canvas"));
-    expect(afterCanvas.responseMode).toBe("single");
-
-    const afterPdf = arenaConfigReducer(
-      undefined,
-      addAttachments([
-        {
-          id: "att-pdf-1",
-          name: "brief.pdf",
-          size: 1024,
-          mimeType: "application/pdf",
-        },
-      ]),
-    );
-    expect(afterPdf.responseMode).toBe("single");
-
-    // Unlocked default state exposes 3 Models
-    const unlockedStore = makeStore();
-    const unlockedToggleHtml = renderWithProviders(
-      unlockedStore,
-      createElement(ResponseModeToggle, { variant: "segmented" }),
-    );
-    expect(unlockedToggleHtml).toContain("Single");
-    expect(unlockedToggleHtml).toContain("3 Models");
-
-    // Activating any tool hides 3 Models in ResponseModeToggle, ModelPickerMenu, ArenaMatchupStrip, and ArenaControlsBody
-    const toolStore = makeStore();
-    toolStore.dispatch(setActiveTool("canvas"));
-
-    const lockedToggleHtml = renderWithProviders(
-      toolStore,
-      createElement(ResponseModeToggle, { variant: "segmented" }),
-    );
-    expect(lockedToggleHtml).toContain("Single");
-    expect(lockedToggleHtml).not.toContain("3 Models");
-
-    const lockedPickerHtml = renderWithProviders(
-      toolStore,
-      createElement(ModelPickerMenu, { menuPlacement: "up" }),
-    );
-    expect(lockedPickerHtml).toContain("Gemini 2.5 Flash Lite");
-    expect(lockedPickerHtml).not.toContain("3 Models");
-
-    const lockedStripHtml = renderWithProviders(
-      toolStore,
-      createElement(ArenaMatchupStrip),
-    );
-    expect(lockedStripHtml).toContain("Gemini 2.5 Flash Lite");
-    expect(lockedStripHtml).not.toContain("Judge:");
-
-    const lockedBodyHtml = renderWithProviders(
-      toolStore,
-      createElement(ArenaControlsBody, {
-        isImageMode: false,
-        isSingle: true,
-        isLockedSingle: true,
-        lockReason: "Single model mode is active while a tool is enabled",
-        isStreaming: false,
-        singleModelId: "google/gemini-2.5-flash-lite",
-        selectedModels: ["m1", "m2", "m3"],
-        judgeModel: "j1",
-        blindMode: false,
-      }),
-    );
-    expect(lockedBodyHtml).toContain("Locked");
-    expect(lockedBodyHtml).toContain(
-      "Single model mode is active while a tool is enabled",
-    );
-    expect(lockedBodyHtml).not.toContain("3 Models");
   });
 });

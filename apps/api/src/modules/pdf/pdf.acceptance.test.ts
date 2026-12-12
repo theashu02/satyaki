@@ -403,7 +403,7 @@ describe("PDF API Authorization, Isolation & Security Acceptance Suite", () => {
           body: JSON.stringify({
             prompt: "Explain modular architecture briefly",
             chatId: "chat-normal",
-            models: ["openrouter/free"],
+            model: "openrouter/free",
           }),
         }),
       );

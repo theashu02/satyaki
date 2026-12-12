@@ -31,7 +31,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { APP_ROUTES } from "@/lib/routes";
-import { setResponseMode } from "@/store/arenaConfigSlice";
 import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import type { GeminiToolId } from "@/types/gemini";
@@ -99,7 +98,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
           router.push(APP_ROUTES.chat);
         }
       } else {
-        dispatch(setResponseMode("single"));
         dispatch(setActiveTool("create-images"));
         if (
           segment === null &&

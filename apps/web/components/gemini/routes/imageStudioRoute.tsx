@@ -14,8 +14,7 @@ export function ImageStudioRoute() {
     if (
       state.workspaceUi.activeConversationId !== null ||
       state.workspaceUi.isTemporaryMode ||
-      state.composer.activeTool !== "create-images" ||
-      state.arenaConfig.responseMode !== "single"
+      state.composer.activeTool !== "create-images"
     ) {
       dispatch(enterCreateImageModeThunk());
     }

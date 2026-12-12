@@ -6,9 +6,7 @@ import type {
 import {
   CLOUDFLARE_FLUX_MODEL_ID,
   OPENROUTER_FREE_MODEL_ID,
-} from "@/lib/arena/constants";
-import type { ResponseMode } from "@/store/arenaConfigSlice";
-import type { ArenaStreamState } from "@/store/arenaStreamSlice";
+} from "@/lib/gemini/models";
 import type {
   GeminiAttachment,
   GeminiComposerMode,
@@ -22,7 +20,7 @@ import type {
 } from "@/types/gemini";
 
 export function getStreamErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "The compare request failed";
+  return error instanceof Error ? error.message : "The chat request failed";
 }
 
 export function isImageAttachment(file: GeminiAttachment): boolean {
@@ -36,62 +34,6 @@ export function isPdfAttachment(file: GeminiAttachment): boolean {
     Boolean(file.pdfArtifactId) ||
     file.name.toLowerCase().endsWith(".pdf")
   );
-}
-
-export interface SingleModeLockState {
-  isLockedSingle: boolean;
-  lockReason: string | null;
-}
-
-export function resolveSingleModeLock(params: {
-  isImageMode?: boolean;
-  isWebSearchMode?: boolean;
-  activeTool?: GeminiToolId | null;
-  hasActiveConnectors?: boolean;
-  hasPdfAttachment?: boolean;
-}): SingleModeLockState {
-  const {
-    isImageMode = false,
-    isWebSearchMode = false,
-    activeTool = null,
-    hasActiveConnectors = false,
-    hasPdfAttachment = false,
-  } = params;
-
-  if (isImageMode) {
-    return {
-      isLockedSingle: true,
-      lockReason: "Create images runs single-model FLUX.1 generation.",
-    };
-  }
-  if (isWebSearchMode) {
-    return {
-      isLockedSingle: true,
-      lockReason: "Web search summarizes live sources using openrouter/free.",
-    };
-  }
-  if (hasActiveConnectors) {
-    return {
-      isLockedSingle: true,
-      lockReason: "Single model mode is active while MCP connectors are enabled.",
-    };
-  }
-  if (activeTool === "pdf" || hasPdfAttachment) {
-    return {
-      isLockedSingle: true,
-      lockReason: "Single model mode is active while working with PDFs.",
-    };
-  }
-  if (activeTool) {
-    return {
-      isLockedSingle: true,
-      lockReason: "Single model mode is active while a tool is selected.",
-    };
-  }
-  return {
-    isLockedSingle: false,
-    lockReason: null,
-  };
 }
 
 export function isImageMessageOrThread(
@@ -150,60 +92,20 @@ export function buildImageGenerationPrompt(params: {
   return cleanPrompt;
 }
 
-export interface TurnTarget {
-  isArenaTurn: boolean;
-  modelsToRun: string[];
-  singleModelId: string | undefined;
-}
-
-/** Resolves single-model, 3-model arena, tool/connector single-model, web-search free summarizer, or image target configuration. */
-export function resolveTurnTarget(params: {
+/** Resolves the single model ID for chat, live web search, or image generation turns. */
+export function resolveTurnModelId(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
-  isPdfTurn?: boolean;
-  hasActiveTool?: boolean;
-  hasActiveConnectors?: boolean;
-  responseMode: ResponseMode;
-  singleModelId: string;
-  arenaModels: readonly string[];
-}): TurnTarget {
-  const {
-    isImageTurn,
-    isWebSearchTurn = false,
-    isPdfTurn = false,
-    hasActiveTool = false,
-    hasActiveConnectors = false,
-    responseMode,
-    singleModelId,
-    arenaModels,
-  } = params;
+  chatModelId: string;
+}): string {
+  const { isImageTurn, isWebSearchTurn = false, chatModelId } = params;
   if (isImageTurn) {
-    return {
-      isArenaTurn: false,
-      modelsToRun: [CLOUDFLARE_FLUX_MODEL_ID],
-      singleModelId: CLOUDFLARE_FLUX_MODEL_ID,
-    };
+    return CLOUDFLARE_FLUX_MODEL_ID;
   }
   if (isWebSearchTurn) {
-    return {
-      isArenaTurn: false,
-      modelsToRun: [OPENROUTER_FREE_MODEL_ID],
-      singleModelId: OPENROUTER_FREE_MODEL_ID,
-    };
+    return OPENROUTER_FREE_MODEL_ID;
   }
-  if (hasActiveConnectors || isPdfTurn || hasActiveTool) {
-    return {
-      isArenaTurn: false,
-      modelsToRun: [singleModelId],
-      singleModelId,
-    };
-  }
-  const isArenaTurn = responseMode === "arena";
-  return {
-    isArenaTurn,
-    modelsToRun: isArenaTurn ? [...arenaModels] : [singleModelId],
-    singleModelId: isArenaTurn ? undefined : singleModelId,
-  };
+  return chatModelId;
 }
 
 export function createPendingWebSearchState(
@@ -254,8 +156,7 @@ export function buildPendingAssistantMessage(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
   webSearchMode?: WebSearchMode;
-  isArenaTurn: boolean;
-  singleModelId: string | undefined;
+  singleModelId: string;
   aspectRatio?: ImageAspectRatio;
   parentImageId?: string;
   sourceAttachmentName?: string;
@@ -269,7 +170,6 @@ export function buildPendingAssistantMessage(params: {
     composerMode: params.composerMode,
     toolId: params.toolId,
     isStreaming: true,
-    isArena: params.isArenaTurn,
     singleModelId: params.singleModelId,
     generatedImage: params.isImageTurn
       ? createPendingImageState(params.id, params.prompt, {
@@ -310,20 +210,6 @@ export function buildPromptWithContext(params: {
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-export function selectArenaWinningContent(
-  modelsToRun: readonly string[],
-  arenaState: ArenaStreamState,
-): string {
-  const winnerId = arenaState.judge.verdict?.winnerModel;
-  return (
-    (winnerId ? arenaState.byModel[winnerId]?.text : undefined) ||
-    modelsToRun
-      .map((id) => arenaState.byModel[id]?.text)
-      .find((text) => Boolean(text && text.trim())) ||
-    "Stream stopped before a response completed."
-  );
 }
 
 /**

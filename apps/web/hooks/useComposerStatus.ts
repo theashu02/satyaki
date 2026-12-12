@@ -5,15 +5,11 @@ import type { McpConnectionPublic } from "@satyaki/types";
 import { useConnectorsListQuery } from "@/hooks/queries/connectors";
 import { useAppSelector } from "@/store/hooks";
 import { selectIsImageMode } from "@/store/selectors";
-import {
-  isPdfAttachment,
-  resolveActiveConnectorIds,
-  resolveSingleModeLock,
-} from "./compareStreamHelpers";
+import { isPdfAttachment, resolveActiveConnectorIds } from "./chatStreamHelpers";
 
 const EMPTY_CONNECTORS: McpConnectionPublic[] = [];
 
-export function useSingleModeConstraint(overrides?: {
+export function useComposerStatus(overrides?: {
   imageMode?: boolean;
   webSearchMode?: boolean;
   connectorsActive?: boolean;
@@ -69,24 +65,6 @@ export function useSingleModeConstraint(overrides?: {
     [attachments],
   );
 
-  const lockState = useMemo(
-    () =>
-      resolveSingleModeLock({
-        isImageMode,
-        isWebSearchMode,
-        activeTool,
-        hasActiveConnectors,
-        hasPdfAttachment,
-      }),
-    [
-      activeTool,
-      hasActiveConnectors,
-      hasPdfAttachment,
-      isImageMode,
-      isWebSearchMode,
-    ],
-  );
-
   return {
     activeTool,
     configuredConnectors,
@@ -95,6 +73,5 @@ export function useSingleModeConstraint(overrides?: {
     hasPdfAttachment,
     isImageMode,
     isWebSearchMode,
-    ...lockState,
   };
 }

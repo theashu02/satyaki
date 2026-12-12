@@ -1,6 +1,5 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import arenaConfigReducer from "./arenaConfigSlice";
-import arenaStreamReducer from "./arenaStreamSlice";
+import chatStreamReducer from "./chatStreamSlice";
 import composerReducer from "./composerSlice";
 import conversationsReducer from "./conversationsSlice";
 import {
@@ -15,8 +14,7 @@ export const rootReducer = combineReducers({
   workspaceUi: workspaceUiReducer,
   composer: composerReducer,
   conversations: conversationsReducer,
-  arenaConfig: arenaConfigReducer,
-  arenaStream: arenaStreamReducer,
+  chatStream: chatStreamReducer,
 });
 
 export function makeStore() {

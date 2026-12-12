@@ -5,7 +5,8 @@ import { WorkspaceProviders } from "./workspaceProviders";
 
 export const metadata: Metadata = {
   title: "Chat · Satyaki",
-  description: "Fast multimodal AI chat, 3-model arena, web search, and Canvas.",
+  description:
+    "Fast multimodal AI chat with selectable models, web search, MCP connectors, PDF tools, and Canvas.",
 };
 
 export default function AppWorkspaceLayout({

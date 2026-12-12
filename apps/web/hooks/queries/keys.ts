@@ -1,8 +1,8 @@
 export const queryKeys = {
   health: ["health"] as const,
-  compare: {
-    all: ["compare"] as const,
-    lastRun: () => ["compare", "last-run"] as const,
+  chat: {
+    all: ["chat"] as const,
+    lastRun: () => ["chat", "last-run"] as const,
   },
   connectors: {
     all: ["connectors"] as const,

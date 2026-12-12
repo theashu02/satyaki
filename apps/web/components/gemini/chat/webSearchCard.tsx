@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
-import { getWebSearchModeLabel } from "@/lib/arena/constants";
+import { getWebSearchModeLabel } from "@/lib/gemini/models";
 import type { GeminiWebSearchState } from "@/types/gemini";
 
 /**

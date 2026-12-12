@@ -4,8 +4,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type {
   CompareEvent,
   CompareRequest,
-  JudgeRanking,
-  JudgeVerdict,
   McpProviderId,
   ModelUsage,
   PdfErrorCode,
@@ -15,25 +13,22 @@ import type {
   WebSearchMode,
   WebSearchSource,
 } from "@satyaki/types";
-import { postCompareStream } from "@/lib/api";
-import type { ResponseMode } from "@/store/arenaConfigSlice";
+import { postChatStream } from "@/lib/api";
 import { queryKeys } from "./keys";
 
-export interface CompareRunSummary {
+export interface ChatRunSummary {
   conversationId: string;
   assistantMessageId: string;
-  mode: ResponseMode;
-  models: string[];
+  modelId: string;
   aborted: boolean;
-  winnerModel?: string;
   error?: string;
   completedAt: number;
 }
 
-export interface CompareMutationVariables {
+export interface ChatMutationVariables {
   conversationId: string;
   assistantMessageId: string;
-  mode: ResponseMode;
+  modelId: string;
   payload: CompareRequest;
   signal: AbortSignal;
   onEvent: (event: CompareEvent) => void;
@@ -52,7 +47,7 @@ function parseEventData(value: unknown): unknown {
     const parsed: unknown = JSON.parse(value);
     return parsed;
   } catch {
-    throw new TypeError("Compare stream event data was not valid JSON");
+    throw new TypeError("Chat stream event data was not valid JSON");
   }
 }
 
@@ -65,31 +60,6 @@ function parseUsage(value: unknown): ModelUsage {
     outputTokens:
       typeof value.outputTokens === "number" ? value.outputTokens : 0,
   };
-}
-
-function parseRankings(value: unknown): JudgeRanking[] {
-  if (!Array.isArray(value)) {
-    throw new TypeError("Judge rankings must be an array");
-  }
-  return value.map((item) => {
-    if (
-      !isRecord(item) ||
-      typeof item.modelId !== "string" ||
-      typeof item.rank !== "number" ||
-      typeof item.accuracyScore !== "number" ||
-      typeof item.clarityScore !== "number" ||
-      typeof item.rationale !== "string"
-    ) {
-      throw new TypeError("Judge ranking item is malformed");
-    }
-    return {
-      modelId: item.modelId,
-      rank: item.rank,
-      accuracyScore: item.accuracyScore,
-      clarityScore: item.clarityScore,
-      rationale: item.rationale,
-    };
-  });
 }
 
 function parseStringArray(value: unknown, field: string): string[] {
@@ -161,9 +131,9 @@ function parseMcpProviderId(value: unknown): McpProviderId {
   }
 }
 
-export function parseCompareEvent(value: unknown): CompareEvent {
+export function parseChatEvent(value: unknown): CompareEvent {
   if (!isRecord(value) || typeof value.event !== "string") {
-    throw new TypeError("Compare stream returned an invalid event");
+    throw new TypeError("Chat stream returned an invalid event");
   }
 
   const data = parseEventData(value.data);
@@ -174,7 +144,7 @@ export function parseCompareEvent(value: unknown): CompareEvent {
 
   if (!isRecord(data)) {
     throw new TypeError(
-      `Compare stream event "${value.event}" has invalid data`,
+      `Chat stream event "${value.event}" has invalid data`,
     );
   }
 
@@ -330,32 +300,7 @@ export function parseCompareEvent(value: unknown): CompareEvent {
     };
   }
 
-  if (value.event === "judge_start" && typeof data.judgeModel === "string") {
-    return { event: "judge_start", data: { judgeModel: data.judgeModel } };
-  }
-
-  if (
-    value.event === "judge_result" &&
-    typeof data.judgeModel === "string" &&
-    typeof data.winnerModel === "string" &&
-    typeof data.summary === "string"
-  ) {
-    const verdict: JudgeVerdict = {
-      judgeModel: data.judgeModel,
-      winnerModel: data.winnerModel,
-      summary: data.summary,
-      rankings: parseRankings(data.rankings),
-    };
-    return { event: "judge_result", data: verdict };
-  }
-
-  if (value.event === "judge_error" && typeof data.error === "string") {
-    return { event: "judge_error", data: { error: data.error } };
-  }
-
-  throw new TypeError(
-    `Unsupported or malformed compare event "${value.event}"`,
-  );
+  throw new TypeError(`Unsupported or malformed chat event "${value.event}"`);
 }
 
 export function isAbortError(error: unknown, signal: AbortSignal): boolean {
@@ -363,50 +308,40 @@ export function isAbortError(error: unknown, signal: AbortSignal): boolean {
   return error instanceof DOMException && error.name === "AbortError";
 }
 
-export function useCompareMutation() {
+export function useChatStreamMutation() {
   const queryClient = useQueryClient();
 
-  return useMutation<CompareRunSummary, Error, CompareMutationVariables>({
-    mutationKey: queryKeys.compare.all,
+  return useMutation<ChatRunSummary, Error, ChatMutationVariables>({
+    mutationKey: queryKeys.chat.all,
     mutationFn: async ({
       conversationId,
       assistantMessageId,
-      mode,
+      modelId,
       payload,
       signal,
       onEvent,
     }) => {
-      let winnerModel: string | undefined;
-
       try {
-        const stream = await postCompareStream({ body: payload, signal });
+        const stream = await postChatStream({ body: payload, signal });
         for await (const rawEvent of stream) {
           if (signal.aborted) {
             return {
               conversationId,
               assistantMessageId,
-              mode,
-              models: [...(payload.models ?? [])],
+              modelId,
               aborted: true,
-              winnerModel,
               completedAt: Date.now(),
             };
           }
 
-          const event = parseCompareEvent(rawEvent);
-          if (event.event === "judge_result") {
-            winnerModel = event.data.winnerModel;
-          }
-          onEvent(event);
+          onEvent(parseChatEvent(rawEvent));
         }
 
         return {
           conversationId,
           assistantMessageId,
-          mode,
-          models: [...(payload.models ?? [])],
+          modelId,
           aborted: false,
-          winnerModel,
           completedAt: Date.now(),
         };
       } catch (error) {
@@ -414,27 +349,24 @@ export function useCompareMutation() {
           return {
             conversationId,
             assistantMessageId,
-            mode,
-            models: [...(payload.models ?? [])],
+            modelId,
             aborted: true,
-            winnerModel,
             completedAt: Date.now(),
           };
         }
         throw error instanceof Error
           ? error
-          : new Error("The compare request failed");
+          : new Error("The chat request failed");
       }
     },
     onSuccess: (summary) => {
-      queryClient.setQueryData(queryKeys.compare.lastRun(), summary);
+      queryClient.setQueryData(queryKeys.chat.lastRun(), summary);
     },
     onError: (error, variables) => {
-      queryClient.setQueryData<CompareRunSummary>(queryKeys.compare.lastRun(), {
+      queryClient.setQueryData<ChatRunSummary>(queryKeys.chat.lastRun(), {
         conversationId: variables.conversationId,
         assistantMessageId: variables.assistantMessageId,
-        mode: variables.mode,
-        models: [...(variables.payload.models ?? [])],
+        modelId: variables.modelId,
         aborted: false,
         error: error.message,
         completedAt: Date.now(),

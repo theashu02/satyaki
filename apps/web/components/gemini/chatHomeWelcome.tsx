@@ -14,7 +14,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectActiveGem } from "@/store/selectors";
 import { dismissSuggestion } from "@/store/workspaceUiSlice";
 import type { ZeroStateSuggestion } from "@/types/gemini";
-import { useCompareStreamActions } from "./arena/compareStreamContext";
+import { useChatStreamActions } from "./chat/chatStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { PromptComposer } from "./promptComposer";
@@ -34,7 +34,7 @@ function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {
 
 export function ChatHomeWelcome() {
   const dispatch = useAppDispatch();
-  const { sendPrompt } = useCompareStreamActions();
+  const { sendPrompt } = useChatStreamActions();
   const activeGem = useAppSelector(selectActiveGem);
   const isTemporaryMode = useAppSelector(
     (state) => state.workspaceUi.isTemporaryMode,

@@ -33,7 +33,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { useConnectorsListQuery } from "@/hooks/queries/connectors";
-import { useSingleModeConstraint } from "@/hooks/useSingleModeConstraint";
+import { useComposerStatus } from "@/hooks/useComposerStatus";
 import {
   useChatPdfArtifactsQuery,
   useUploadPdfMutation,
@@ -43,9 +43,9 @@ import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
 import { useTransientMessage } from "@/hooks/useTransientState";
 import {
-  getArenaModelLabel,
+  getChatModelLabel,
   getWebSearchModeLabel,
-} from "@/lib/arena/constants";
+} from "@/lib/gemini/models";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "@/lib/gemini/constants";
 import { APP_ROUTES } from "@/lib/routes";
 import {
@@ -72,7 +72,7 @@ import {
   stopStreamingThunk,
 } from "@/store/workspaceThunks";
 import type { GeminiMentionOption } from "@/types/gemini";
-import { useCompareStreamActions } from "./arena/compareStreamContext";
+import { useChatStreamActions } from "./chat/chatStreamContext";
 import { renderProviderIcon } from "./chat/mcpToolCard";
 import { PdfAttachmentChip } from "./pdf/pdfAttachmentChip";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
@@ -485,14 +485,9 @@ export function PromptComposer({
   const store = useAppStore();
   const router = useRouter();
   const segment = useSelectedLayoutSegment();
-  const { sendPrompt, stop } = useCompareStreamActions();
+  const { sendPrompt, stop } = useChatStreamActions();
   const composerMode = useAppSelector((state) => state.composer.composerMode);
-  const responseMode = useAppSelector(
-    (state) => state.arenaConfig.responseMode,
-  );
-  const singleModelId = useAppSelector(
-    (state) => state.arenaConfig.singleModelId,
-  );
+  const chatModelId = useAppSelector((state) => state.composer.chatModelId);
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const webSearchMode = useAppSelector((state) => state.composer.webSearchMode);
   const attachments = useAppSelector((state) => state.composer.attachments);
@@ -507,8 +502,7 @@ export function PromptComposer({
     hasActiveConnectors,
     isImageMode,
     isWebSearchMode: isWebSearchEnabled,
-    isLockedSingle,
-  } = useSingleModeConstraint({ imageMode });
+  } = useComposerStatus({ imageMode });
   const pdfChatId = activeConversationId ?? pendingPdfChatId;
   const { mutateAsync: uploadPdfAsync } = useUploadPdfMutation();
   const { data: chatPdfArtifacts = [] } = useChatPdfArtifactsQuery(
@@ -750,9 +744,7 @@ export function PromptComposer({
             ? `Ask ${activeGem.name}...`
             : composerMode === "task"
               ? "Describe a task or workflow..."
-              : responseMode === "single" || isLockedSingle
-                ? `Ask ${getArenaModelLabel(singleModelId)}`
-                : "Ask Satyaki");
+              : `Ask ${getChatModelLabel(chatModelId)}`);
 
   return (
     <div

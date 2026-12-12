@@ -37,15 +37,15 @@ export async function getApiHealth(
   return response.data;
 }
 
-export async function postCompareStream(params: {
+export async function postChatStream(params: {
   body: CompareRequest;
   signal?: AbortSignal;
 }) {
-  const response = await api.api.compare.post(params.body, {
+  const response = await api.api.chat.post(params.body, {
     fetch: { signal: params.signal },
   });
   if (response.error) {
-    throw new Error(`Compare request failed (${response.status})`);
+    throw new Error(`Chat request failed (${response.status})`);
   }
   return response.data;
 }

@@ -3,26 +3,26 @@ export interface LandingFeatureItem {
   badge: string;
   title: string;
   description: string;
-  icon: "arena" | "search" | "canvas" | "image" | "gems" | "speed";
+  icon: "models" | "search" | "canvas" | "image" | "gems" | "speed";
 }
 
 export const LANDING_HIGHLIGHTS: ReadonlyArray<{
   label: string;
   value: string;
 }> = [
-  { label: "Concurrent models", value: "3-way Arena + Blind Judge" },
+  { label: "Model choice", value: "Fast Selectable LLMs + MCP" },
   { label: "Live retrieval", value: "Parallel Web Search SSE" },
   { label: "Visual studio", value: "FLUX.1 schnell + Canvas" },
 ];
 
 export const LANDING_FEATURES: readonly LandingFeatureItem[] = [
   {
-    id: "arena",
-    badge: "Compare",
-    title: "3-Model Arena & Blind Judge",
+    id: "models",
+    badge: "Flexible",
+    title: "Selectable Models & Connectors",
     description:
-      "Stream three models side by side in real time, toggle blind identities, and inspect automated accuracy and clarity scorecards.",
-    icon: "arena",
+      "Switch cleanly between top reasoning and coding models, trigger MCP connectors with @mentions, and work directly with PDFs.",
+    icon: "models",
   },
   {
     id: "web-search",

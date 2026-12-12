@@ -13,7 +13,7 @@ import {
 import { Button } from "@repo/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
-import { MarkdownContent } from "@/components/arena/MarkdownContent";
+import { MarkdownContent } from "./chat/markdownContent";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import {
   formatCodeAsMarkdownFence,

@@ -59,7 +59,7 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
 
       const connectorId = createdJson.connector.id;
 
-      // 3. Stream /api/compare with enabledConnectors -> forces single-model mode and emits mcp_tool_call events
+      // 3. Stream /api/compare with enabledConnectors -> emits mcp_tool_call events
       const compareRes = await testApp.fetch(
         new Request("http://localhost/api/compare", {
           method: "POST",
@@ -77,7 +77,6 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
       expect(sseText).toContain('"status":"done"');
       expect(sseText).toContain("list_collections");
       expect(sseText.match(/event: model_done/g)).toHaveLength(1);
-      expect(sseText).not.toContain("event: judge_result");
       expect(sseText).toContain("event: done");
 
       // 4. Patch toggle disabled

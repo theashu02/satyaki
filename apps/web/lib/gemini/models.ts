@@ -1,6 +1,6 @@
 import type { WebSearchMode } from "@satyaki/types";
 
-interface ArenaModelOption {
+export interface ChatModelOption {
   id: string;
   label: string;
   provider: string;
@@ -51,7 +51,7 @@ export function getWebSearchModeLabel(mode?: WebSearchMode | null): string {
   );
 }
 
-export const ARENA_MODEL_OPTIONS: readonly ArenaModelOption[] = [
+export const CHAT_MODEL_OPTIONS: readonly ChatModelOption[] = [
   {
     id: "google/gemini-2.5-flash-lite",
     label: "Gemini 2.5 Flash Lite",
@@ -90,32 +90,15 @@ export const ARENA_MODEL_OPTIONS: readonly ArenaModelOption[] = [
   },
 ];
 
-export const DEFAULT_ARENA_SELECTED_MODELS: [string, string, string] = [
-  "google/gemini-2.5-flash-lite",
-  "openai/gpt-4o-mini",
-  "deepseek/deepseek-v4.1-flash",
-];
-
-export const DEFAULT_ARENA_JUDGE_MODEL = "openai/gpt-4o-mini";
+export const DEFAULT_CHAT_MODEL_ID = CHAT_MODEL_OPTIONS[0]!.id;
 
 export const CLOUDFLARE_FLUX_MODEL_ID = "@cf/black-forest-labs/flux-1-schnell";
 
-export function getArenaModelLabel(modelId: string): string {
+export function getChatModelLabel(modelId: string): string {
   if (modelId === CLOUDFLARE_FLUX_MODEL_ID) {
     return "FLUX.1 schnell";
   }
   return (
-    ARENA_MODEL_OPTIONS.find((item) => item.id === modelId)?.label ?? modelId
-  );
-}
-
-export function getNextArenaModelId(currentModelId: string): string | null {
-  if (ARENA_MODEL_OPTIONS.length === 0) return null;
-  const currentIdx = ARENA_MODEL_OPTIONS.findIndex(
-    (opt) => opt.id === currentModelId,
-  );
-  return (
-    ARENA_MODEL_OPTIONS[(currentIdx + 1) % ARENA_MODEL_OPTIONS.length]?.id ??
-    null
+    CHAT_MODEL_OPTIONS.find((item) => item.id === modelId)?.label ?? modelId
   );
 }

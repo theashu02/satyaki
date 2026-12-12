@@ -26,7 +26,7 @@ import {
   startNewChatThunk,
 } from "@/store/workspaceThunks";
 import type { LibrarySectionMode } from "@/types/gemini";
-import { useCompareStreamActions } from "../arena/compareStreamContext";
+import { useChatStreamActions } from "../chat/chatStreamContext";
 
 const VIEW_METADATA = {
   library: {
@@ -66,7 +66,7 @@ const NOTEBOOK_STARTERS = [
 export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const { sendPrompt } = useCompareStreamActions();
+  const { sendPrompt } = useChatStreamActions();
   const allItems = useAppSelector(selectLibraryAssets);
   const scheduledConvs = useAppSelector(selectScheduledConversations);
 

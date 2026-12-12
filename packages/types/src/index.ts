@@ -13,21 +13,6 @@ export interface ModelUsage {
   outputTokens: number;
 }
 
-export interface JudgeRanking {
-  modelId: string;
-  rank: number;
-  accuracyScore: number;
-  clarityScore: number;
-  rationale: string;
-}
-
-export interface JudgeVerdict {
-  judgeModel: string;
-  winnerModel: string;
-  summary: string;
-  rankings: JudgeRanking[];
-}
-
 export interface WebSearchSource {
   url: string;
   title?: string;
@@ -170,8 +155,7 @@ export interface CompareRequest {
   activeArtifactId?: string;
   selectedVersion?: number;
   pdfMode?: boolean;
-  models?: string[];
-  judgeModel?: string;
+  model?: string;
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
@@ -208,9 +192,6 @@ export type CompareEvent =
       }
     >
   | SseEvent<"model_error", { modelId: string; error: string }>
-  | SseEvent<"judge_start", { judgeModel: string }>
-  | SseEvent<"judge_result", JudgeVerdict>
-  | SseEvent<"judge_error", { error: string }>
   | SseEvent<"done", Record<string, never>>;
 
 export type ImageAspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";

@@ -1,6 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
-  JudgeVerdict,
   McpToolCallEvent,
   WebSearchMode,
   WebSearchResultData,
@@ -8,67 +7,55 @@ import type {
 import type { GeminiWebSearchState } from "@/types/gemini";
 
 export type ModelStreamStatus = "idle" | "streaming" | "done" | "error";
-export type JudgeStatus = "idle" | "evaluating" | "done" | "error";
 
 export interface ModelUsageMetrics {
   inputTokens: number | null;
   outputTokens: number | null;
 }
 
-export interface ModelStream {
-  text: string;
+export interface StreamToolCallEntry extends McpToolCallEvent {
+  modelId: string;
+}
+
+export interface ChatStreamState {
+  isStreaming: boolean;
+  activePrompt: string | null;
+  activeConversationId: string | null;
+  activeMessageId: string | null;
+  modelId: string | null;
   status: ModelStreamStatus;
   ttftMs: number | null;
   totalMs: number | null;
   usage?: ModelUsageMetrics;
   error?: string;
-}
-
-export interface ArenaToolCallEntry extends McpToolCallEvent {
-  modelId: string;
-}
-
-export interface ArenaStreamState {
-  isStreaming: boolean;
-  activePrompt: string | null;
-  activeConversationId: string | null;
-  activeMessageId: string | null;
-  models: string[];
-  byModel: Record<string, ModelStream>;
   webSearch: GeminiWebSearchState | null;
-  mcpToolCalls: ArenaToolCallEntry[];
-  judge: {
-    status: JudgeStatus;
-    verdict: JudgeVerdict | null;
-    error?: string;
-  };
+  mcpToolCalls: StreamToolCallEntry[];
 }
 
-const initialState: ArenaStreamState = {
+const initialState: ChatStreamState = {
   isStreaming: false,
   activePrompt: null,
   activeConversationId: null,
   activeMessageId: null,
-  models: [],
-  byModel: {},
+  modelId: null,
+  status: "idle",
+  ttftMs: null,
+  totalMs: null,
+  usage: undefined,
+  error: undefined,
   webSearch: null,
   mcpToolCalls: [],
-  judge: {
-    status: "idle",
-    verdict: null,
-    error: undefined,
-  },
 };
 
-const arenaStreamSlice = createSlice({
-  name: "arenaStream",
+const chatStreamSlice = createSlice({
+  name: "chatStream",
   initialState,
   reducers: {
     startStream(
       state,
       action: PayloadAction<{
         prompt: string;
-        models: readonly string[];
+        modelId: string;
         conversationId?: string | null;
         messageId?: string | null;
         webSearch?: GeminiWebSearchState | null;
@@ -78,27 +65,14 @@ const arenaStreamSlice = createSlice({
       state.activePrompt = action.payload.prompt;
       state.activeConversationId = action.payload.conversationId ?? null;
       state.activeMessageId = action.payload.messageId ?? null;
-      state.models = [...action.payload.models];
+      state.modelId = action.payload.modelId;
+      state.status = "streaming";
+      state.ttftMs = null;
+      state.totalMs = null;
+      state.usage = undefined;
+      state.error = undefined;
       state.webSearch = action.payload.webSearch ?? null;
       state.mcpToolCalls = [];
-      state.byModel = Object.fromEntries(
-        action.payload.models.map((modelId) => [
-          modelId,
-          {
-            text: "",
-            status: "streaming" as const,
-            ttftMs: null,
-            totalMs: null,
-            usage: undefined,
-            error: undefined,
-          },
-        ]),
-      );
-      state.judge = {
-        status: "idle",
-        verdict: null,
-        error: undefined,
-      };
     },
     setWebSearchStatus(
       state,
@@ -133,7 +107,8 @@ const arenaStreamSlice = createSlice({
     },
     setWebSearchResults(state, action: PayloadAction<WebSearchResultData>) {
       const hasResults =
-        action.payload.sources.length > 0 || Boolean(action.payload.answer?.trim());
+        action.payload.sources.length > 0 ||
+        Boolean(action.payload.answer?.trim());
       state.webSearch = {
         status: hasResults ? "done" : "empty",
         queries: action.payload.queries,
@@ -150,7 +125,7 @@ const arenaStreamSlice = createSlice({
           : {}),
       };
     },
-    upsertMcpToolCall(state, action: PayloadAction<ArenaToolCallEntry>) {
+    upsertMcpToolCall(state, action: PayloadAction<StreamToolCallEntry>) {
       const idx = state.mcpToolCalls.findIndex(
         (item) =>
           item.modelId === action.payload.modelId &&
@@ -162,68 +137,31 @@ const arenaStreamSlice = createSlice({
         state.mcpToolCalls.push(action.payload);
       }
     },
-    flushDeltas(state, action: PayloadAction<Record<string, string>>) {
-      for (const [modelId, delta] of Object.entries(action.payload)) {
-        const model = state.byModel[modelId];
-        if (model && model.status === "streaming") {
-          model.text += delta;
-        }
-      }
-    },
-    setModelFirstToken(
-      state,
-      action: PayloadAction<{ modelId: string; ttftMs: number }>,
-    ) {
-      const model = state.byModel[action.payload.modelId];
-      if (model && model.ttftMs === null) {
-        model.ttftMs = Math.round(action.payload.ttftMs);
+    setModelFirstToken(state, action: PayloadAction<{ ttftMs: number }>) {
+      if (state.ttftMs === null) {
+        state.ttftMs = Math.round(action.payload.ttftMs);
       }
     },
     setModelDone(
       state,
       action: PayloadAction<{
-        modelId: string;
         ttftMs?: number;
         totalMs: number;
         usage?: ModelUsageMetrics;
       }>,
     ) {
-      const model = state.byModel[action.payload.modelId];
-      if (model) {
-        model.status = "done";
-        model.totalMs = action.payload.totalMs;
-        if (typeof action.payload.ttftMs === "number") {
-          model.ttftMs = action.payload.ttftMs;
-        }
-        if (action.payload.usage) {
-          model.usage = action.payload.usage;
-        }
+      state.status = "done";
+      state.totalMs = action.payload.totalMs;
+      if (typeof action.payload.ttftMs === "number") {
+        state.ttftMs = action.payload.ttftMs;
+      }
+      if (action.payload.usage) {
+        state.usage = action.payload.usage;
       }
     },
-    setModelError(
-      state,
-      action: PayloadAction<{ modelId: string; error: string }>,
-    ) {
-      const model = state.byModel[action.payload.modelId];
-      if (model) {
-        model.status = "error";
-        model.error = action.payload.error;
-      }
-    },
-    setJudgeEvaluating(state) {
-      state.isStreaming = true;
-      state.judge.status = "evaluating";
-      state.judge.verdict = null;
-      state.judge.error = undefined;
-    },
-    setJudgeVerdict(state, action: PayloadAction<JudgeVerdict>) {
-      state.judge.status = "done";
-      state.judge.verdict = action.payload;
-      state.judge.error = undefined;
-    },
-    setJudgeError(state, action: PayloadAction<string | undefined>) {
-      state.judge.status = "error";
-      state.judge.error = action.payload ?? "Judge evaluation failed.";
+    setModelError(state, action: PayloadAction<{ error: string }>) {
+      state.status = "error";
+      state.error = action.payload.error;
     },
     finishStream(state) {
       state.isStreaming = false;
@@ -240,10 +178,8 @@ const arenaStreamSlice = createSlice({
           toolCall.error = "Cancelled before completion.";
         }
       }
-      for (const model of Object.values(state.byModel)) {
-        if (model.status === "streaming") {
-          model.status = model.text.length > 0 ? "done" : "idle";
-        }
+      if (state.status === "streaming") {
+        state.status = "done";
       }
     },
     resetStream() {
@@ -254,11 +190,7 @@ const arenaStreamSlice = createSlice({
 
 export const {
   finishStream,
-  flushDeltas,
   resetStream,
-  setJudgeError,
-  setJudgeEvaluating,
-  setJudgeVerdict,
   setModelDone,
   setModelError,
   setModelFirstToken,
@@ -266,11 +198,6 @@ export const {
   setWebSearchStatus,
   startStream,
   upsertMcpToolCall,
-} = arenaStreamSlice.actions;
+} = chatStreamSlice.actions;
 
-export const selectModelStream =
-  (modelId: string) =>
-  (state: { arenaStream: ArenaStreamState }): ModelStream | undefined =>
-    state.arenaStream.byModel[modelId];
-
-export default arenaStreamSlice.reducer;
+export default chatStreamSlice.reducer;

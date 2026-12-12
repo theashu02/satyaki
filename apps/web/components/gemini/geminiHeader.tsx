@@ -32,7 +32,6 @@ import {
   setMobileSidebarOpen,
   toggleCanvasOpen,
 } from "@/store/workspaceUiSlice";
-import { ArenaControlsPopover } from "./arena/arenaControlsPopover";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
@@ -108,8 +107,10 @@ export function GeminiHeader() {
               {visibleConversation ? visibleConversation.title : "Satyaki"}
             </span>
           </Link>
-          {!visibleConversation ? (
-            <ModelPickerMenu menuPlacement="down" />
+          {isChatRoute ? (
+            <div className="sm:hidden">
+              <ModelPickerMenu menuPlacement="down" />
+            </div>
           ) : null}
         </div>
 
@@ -189,10 +190,6 @@ export function GeminiHeader() {
             <span className="hidden sm:inline">Canvas</span>
           </Button>
         ) : null}
-
-        <div className="hidden sm:block">
-          <ArenaControlsPopover />
-        </div>
 
         <TooltipIconButton
           tooltip={

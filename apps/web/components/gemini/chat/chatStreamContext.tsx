@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useCompareStream } from "@/hooks/useCompareStream";
+import { useChatStream } from "@/hooks/useChatStream";
 import type { GeminiToolId } from "@/types/gemini";
 
-interface CompareStreamContextValue {
+interface ChatStreamContextValue {
   sendPrompt: (
     overridePrompt?: string,
     overrideTool?: GeminiToolId | null,
@@ -14,13 +14,11 @@ interface CompareStreamContextValue {
   regenerateAssistantMessage: (assistantMessageId: string) => Promise<void>;
 }
 
-const CompareStreamContext = createContext<CompareStreamContextValue | null>(
-  null,
-);
+const ChatStreamContext = createContext<ChatStreamContextValue | null>(null);
 
-export function CompareStreamProvider({ children }: { children: ReactNode }) {
+export function ChatStreamProvider({ children }: { children: ReactNode }) {
   const { sendPrompt, stop, editUserMessage, regenerateAssistantMessage } =
-    useCompareStream();
+    useChatStream();
 
   const value = useMemo(
     () => ({
@@ -33,17 +31,17 @@ export function CompareStreamProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <CompareStreamContext.Provider value={value}>
+    <ChatStreamContext.Provider value={value}>
       {children}
-    </CompareStreamContext.Provider>
+    </ChatStreamContext.Provider>
   );
 }
 
-export function useCompareStreamActions(): CompareStreamContextValue {
-  const ctx = useContext(CompareStreamContext);
+export function useChatStreamActions(): ChatStreamContextValue {
+  const ctx = useContext(ChatStreamContext);
   if (!ctx) {
     throw new Error(
-      "useCompareStreamActions must be used inside CompareStreamProvider",
+      "useChatStreamActions must be used inside ChatStreamProvider",
     );
   }
   return ctx;

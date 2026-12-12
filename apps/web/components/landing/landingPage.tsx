@@ -22,7 +22,7 @@ import { LandingThemeToggle } from "./landingThemeToggle";
 function renderFeatureIcon(icon: LandingFeatureItem["icon"]): ReactNode {
   const cls = "size-5 text-gemini-accent";
   switch (icon) {
-    case "arena":
+    case "models":
       return <Columns3 className={cls} />;
     case "search":
       return <Globe className={cls} />;
@@ -99,17 +99,17 @@ export function LandingPage() {
             className="mb-5 h-7 gap-1.5 border-gemini-border bg-gemini-surface/80 px-3.5 text-xs font-medium text-gemini-text-muted"
           >
             <Sparkles className="size-3.5 text-gemini-accent" />
-            <span>Multi-Model Arena · Web Search · Image Studio</span>
+            <span>AI Chat · Web Search · Image Studio</span>
           </Badge>
 
           <h1 className="text-4xl font-normal leading-[1.12] tracking-[-0.03em] text-gemini-text sm:text-5xl md:text-6xl">
-            Think, compare, and build in one focused AI workspace
+            Think, research, and build in one focused AI workspace
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-gemini-text-muted sm:text-lg">
-            Satyaki pairs single-model speed with 3-model blind arena
-            comparisons, live Parallel web search, an interactive HTML &amp;
-            code Canvas, and dedicated image generation at{" "}
+            Satyaki combines fast single-model chat, MCP connectors, PDF
+            workflows, live Parallel web search, an interactive HTML &amp; code
+            Canvas, and dedicated image generation at{" "}
             <code className="rounded-md border border-gemini-border bg-gemini-surface px-1.5 py-0.5 font-mono text-xs text-gemini-text sm:text-sm">
               /app
             </code>
@@ -160,7 +160,7 @@ export function LandingPage() {
                 id="features-heading"
                 className="text-2xl font-normal tracking-tight text-gemini-text sm:text-3xl"
               >
-                Built for real-time comparison and creation
+                Built for real-time research and creation
               </h2>
               <p className="mt-1.5 text-sm text-gemini-text-muted sm:text-base">
                 Start a conversation in{" "}

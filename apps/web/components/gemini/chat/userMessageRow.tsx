@@ -9,7 +9,7 @@ import { Textarea } from "@repo/ui/textarea";
 import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import { useAppSelector, useAppStore } from "@/store/hooks";
 import { selectIsAnyStreaming, selectMessageById } from "@/store/selectors";
-import { useCompareStreamActions } from "../arena/compareStreamContext";
+import { useChatStreamActions } from "./chatStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 export const UserMessageRow = memo(function UserMessageRow({
@@ -18,7 +18,7 @@ export const UserMessageRow = memo(function UserMessageRow({
   messageId: string;
 }) {
   const store = useAppStore();
-  const { editUserMessage } = useCompareStreamActions();
+  const { editUserMessage } = useChatStreamActions();
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
