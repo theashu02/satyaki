@@ -134,7 +134,7 @@ export function PdfViewerToolbar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Separator orientation="vertical" className="mx-1 hidden h-5 sm:block" />
+        <Separator orientation="vertical" className="mx-1 hidden h-auto sm:block" />
 
         <div className="hidden items-center gap-0.5 sm:flex">
           <Button
