@@ -8,6 +8,7 @@ import {
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
 } from "../lib/arena/constants";
 import { serializeConversationsForStorage } from "../lib/gemini/workspaceStorage";
+import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
 import { partitionMcpCatalog } from "../lib/mcp/connectorViews";
 import { makeStore } from "../store";
 import workspaceUiReducer, {
@@ -37,6 +38,7 @@ import conversationsReducer, {
   stopAllStreamingMessages,
   upsertAssistantMcpToolCall,
 } from "../store/conversationsSlice";
+import { LiveStatusIndicator } from "../components/gemini/chat/liveStatusIndicator";
 import { McpToolCard } from "../components/gemini/chat/mcpToolCard";
 import {
   WebSearchCard,
@@ -854,5 +856,132 @@ describe("compareStreamHelpers", () => {
     expect(compactViewportLayout.placement).toBe("up");
     expect(compactViewportLayout.maxListHeight).toBeLessThanOrEqual(336);
     expect(compactViewportLayout.isOverflowing).toBe(true);
+  });
+
+  test("resolveLiveAssistantStatus transitions Thinking -> Searching -> Reading sources and renders LiveStatusIndicator", () => {
+    expect(
+      resolveLiveAssistantStatus({ isStreaming: false, hasContent: false }),
+    ).toBeNull();
+    expect(
+      resolveLiveAssistantStatus({ isStreaming: true, hasContent: true }),
+    ).toBeNull();
+    expect(
+      resolveLiveAssistantStatus({
+        isStreaming: true,
+        hasContent: false,
+        isImageMessage: true,
+      }),
+    ).toBeNull();
+
+    // Plain streaming turn
+    expect(
+      resolveLiveAssistantStatus({ isStreaming: true, hasContent: false }),
+    ).toEqual({
+      key: "thinking",
+      phase: "thinking",
+      label: "Thinking...",
+    });
+
+    // Web search: preparing -> searching -> reading sources -> empty -> cancelled
+    expect(
+      resolveLiveAssistantStatus({
+        isStreaming: true,
+        hasContent: false,
+        webSearch: {
+          status: "preparing",
+          queries: [],
+          sources: [],
+          truncated: false,
+        },
+      }),
+    ).toEqual({
+      key: "thinking",
+      phase: "thinking",
+      label: "Thinking...",
+    });
+
+    const searching = resolveLiveAssistantStatus({
+      isStreaming: true,
+      hasContent: false,
+      webSearch: {
+        status: "searching",
+        queries: ["latest badminton news", "bwf finals 2026"],
+        sources: [],
+        truncated: false,
+      },
+    });
+    expect(searching).toEqual({
+      key: "searching:latest badminton news",
+      phase: "searching",
+      label: "Searching...",
+      detail: 'for "latest badminton news" (+1 more)',
+    });
+
+    const reading = resolveLiveAssistantStatus({
+      isStreaming: true,
+      hasContent: false,
+      webSearch: {
+        status: "done",
+        queries: ["latest badminton news"],
+        sources: [
+          { url: "https://www.reuters.com/sports/1", title: "Reuters" },
+          { url: "https://bbc.com/sport/2", title: "BBC" },
+        ],
+        truncated: false,
+      },
+    });
+    expect(reading).toEqual({
+      key: "reading:2",
+      phase: "reading",
+      label: "Reading 2 sources...",
+      detail: "reuters.com, bbc.com",
+    });
+
+    expect(
+      resolveLiveAssistantStatus({
+        isStreaming: true,
+        hasContent: false,
+        webSearch: {
+          status: "cancelled",
+          queries: [],
+          sources: [],
+          truncated: false,
+        },
+      }),
+    ).toBeNull();
+
+    // MCP tool call turn
+    const toolStatus = resolveLiveAssistantStatus({
+      isStreaming: true,
+      hasContent: false,
+      mcpToolCalls: [
+        {
+          callId: "call_1",
+          connectorId: "mcp_gh",
+          connectorName: "GitHub",
+          providerId: "github",
+          toolName: "search_repositories",
+          publicToolName: "search_repositories",
+          status: "calling",
+        },
+      ],
+    });
+    expect(toolStatus).toEqual({
+      key: "tool:call_1",
+      phase: "tool",
+      label: "Using GitHub...",
+      detail: "search_repositories",
+    });
+
+    // LiveStatusIndicator renders accessible status with shimmer and inline progress detail
+    const html = renderToStaticMarkup(
+      createElement(LiveStatusIndicator, { status: searching! }),
+    );
+    expect(html).toContain('role="status"');
+    expect(html).toContain('aria-live="polite"');
+    expect(html).toContain('data-live-status="searching"');
+    expect(html).toContain("Searching...");
+    expect(html).toContain("satyaki-shimmer");
+    expect(html).toContain("latest badminton news");
   });
 });

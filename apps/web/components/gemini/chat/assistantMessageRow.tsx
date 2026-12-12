@@ -8,7 +8,9 @@ import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
+import type { McpToolCallEvent } from "@satyaki/types";
 import { getArenaModelLabel } from "@/lib/arena/constants";
+import { resolveLiveAssistantStatus } from "@/lib/gemini/liveStatus";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectMessageById } from "@/store/selectors";
 import {
@@ -16,9 +18,11 @@ import {
   openCodeInCanvasThunk,
 } from "@/store/workspaceThunks";
 import { openCanvasArtifact } from "@/store/workspaceUiSlice";
+import type { GeminiWebSearchState } from "@/types/gemini";
 import { useCompareStreamActions } from "../arena/compareStreamContext";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { AssistantMessageActions } from "./assistantMessageActions";
+import { LiveStatusIndicator } from "./liveStatusIndicator";
 
 const MarkdownContent = dynamic(
   () =>
@@ -80,13 +84,15 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
   messageId,
   isStreaming,
   isImageMessage,
-  webSearchStatus,
+  webSearch,
+  mcpToolCalls,
   onOpenCodeInCanvas,
 }: {
   messageId: string;
   isStreaming: boolean;
   isImageMessage: boolean;
-  webSearchStatus?: string;
+  webSearch?: GeminiWebSearchState | null;
+  mcpToolCalls?: readonly McpToolCallEvent[];
   onOpenCodeInCanvas: (code: string, language: string) => void;
 }) {
   const content = useAppSelector(
@@ -102,21 +108,16 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
     );
   }
 
-  if (isStreaming && !isImageMessage) {
-    return (
-      <div className="flex items-center gap-2 py-1.5 text-sm text-gemini-text-muted">
-        <span className="size-2 animate-pulse rounded-full bg-gemini-accent" />
-        <span>
-          {webSearchStatus === "preparing"
-            ? "Preparing Parallel web search..."
-            : webSearchStatus === "searching"
-              ? "Searching live web sources..."
-              : webSearchStatus === "done"
-                ? "Summarizing sources with AI..."
-                : "Thinking..."}
-        </span>
-      </div>
-    );
+  const liveStatus = resolveLiveAssistantStatus({
+    isStreaming,
+    hasContent: false,
+    isImageMessage,
+    webSearch,
+    mcpToolCalls,
+  });
+
+  if (liveStatus) {
+    return <LiveStatusIndicator status={liveStatus} />;
   }
 
   return null;
@@ -321,7 +322,12 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           />
         ) : null}
 
-        {webSearch ? <WebSearchCard webSearch={webSearch} /> : null}
+        {webSearch &&
+        (webSearch.sources.length > 0 ||
+          (webSearch.status !== "preparing" &&
+            webSearch.status !== "searching")) ? (
+          <WebSearchCard webSearch={webSearch} />
+        ) : null}
 
         {mcpToolCalls.length > 0 ? (
           <McpToolCard calls={mcpToolCalls} />
@@ -338,7 +344,8 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
             messageId={meta.id}
             isStreaming={meta.isStreaming}
             isImageMessage={isImageMessage}
-            webSearchStatus={webSearch?.status}
+            webSearch={webSearch}
+            mcpToolCalls={mcpToolCalls}
             onOpenCodeInCanvas={handleOpenCodeInCanvas}
           />
         )}
