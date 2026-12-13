@@ -128,7 +128,7 @@ export function GeminiHeader() {
 
       {/* Center section: active chat title dropdown */}
       {visibleConversation && !visibleConversation.isTemporary ? (
-        <div className="hidden min-w-0 max-w-85 md:block">
+        <div className="mr-auto hidden min-w-0 max-w-85 md:block">
           {isRenaming ? (
             <InlineRenameForm
               initialTitle={visibleConversation.title}
