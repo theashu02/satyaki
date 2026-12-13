@@ -4,6 +4,10 @@ import type {
   GeminiCanvasArtifact,
   GeminiSettingsTab,
 } from "@/types/gemini";
+import {
+  clampSidePanelWidth,
+  DEFAULT_SIDE_PANEL_WIDTH_PX,
+} from "@/lib/gemini/sidePanelSizing";
 
 export interface PdfViewerUiState {
   isOpen: boolean;
@@ -25,6 +29,7 @@ export interface WorkspaceUiState {
   pendingConnectorProviderId: McpProviderId | null;
   activeCanvas: GeminiCanvasArtifact | null;
   isCanvasOpen: boolean;
+  canvasPanelWidthPx: number;
   pdfViewer: PdfViewerUiState;
   dismissedSuggestionIds: string[];
 }
@@ -35,8 +40,10 @@ const initialPdfViewer: PdfViewerUiState = {
   artifactId: null,
   selectedVersion: null,
   zoom: 1,
-  panelWidthPx: 560,
+  panelWidthPx: DEFAULT_SIDE_PANEL_WIDTH_PX,
 };
+
+const initialCanvasPanelWidthPx = DEFAULT_SIDE_PANEL_WIDTH_PX;
 
 const initialState: WorkspaceUiState = {
   activeConversationId: null,
@@ -49,6 +56,7 @@ const initialState: WorkspaceUiState = {
   pendingConnectorProviderId: null,
   activeCanvas: null,
   isCanvasOpen: false,
+  canvasPanelWidthPx: initialCanvasPanelWidthPx,
   pdfViewer: { ...initialPdfViewer },
   dismissedSuggestionIds: [],
 };
@@ -102,6 +110,9 @@ const workspaceUiSlice = createSlice({
     setCanvasOpen(state, action: PayloadAction<boolean>) {
       state.isCanvasOpen = action.payload;
     },
+    setCanvasPanelWidth(state, action: PayloadAction<number>) {
+      state.canvasPanelWidthPx = clampSidePanelWidth(action.payload);
+    },
     toggleCanvasOpen(state) {
       state.isCanvasOpen = !state.isCanvasOpen;
     },
@@ -137,10 +148,7 @@ const workspaceUiSlice = createSlice({
       );
     },
     setPdfPanelWidth(state, action: PayloadAction<number>) {
-      state.pdfViewer.panelWidthPx = Math.max(
-        380,
-        Math.min(920, Math.round(action.payload)),
-      );
+      state.pdfViewer.panelWidthPx = clampSidePanelWidth(action.payload);
     },
     updateActiveCanvasDraft(
       state,
@@ -161,6 +169,7 @@ const workspaceUiSlice = createSlice({
       state.isCanvasOpen = false;
       state.activeCanvas = null;
       state.pdfViewer = { ...initialPdfViewer };
+      state.canvasPanelWidthPx = initialCanvasPanelWidthPx;
     },
   },
 });
@@ -177,6 +186,7 @@ export const {
   setActiveConversationId,
   setActiveGemId,
   setCanvasOpen,
+  setCanvasPanelWidth,
   setIsTemporaryMode,
   setMobileSidebarOpen,
   setPdfPanelWidth,

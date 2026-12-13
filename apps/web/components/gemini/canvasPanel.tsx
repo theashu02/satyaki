@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Check,
   Code2,
@@ -23,29 +23,27 @@ import {
 import { downloadTextFile } from "@/lib/gemini/download";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { updateActiveCanvasContentThunk } from "@/store/workspaceThunks";
-import { setCanvasOpen } from "@/store/workspaceUiSlice";
+import {
+  setCanvasOpen,
+  setCanvasPanelWidth,
+} from "@/store/workspaceUiSlice";
 import type { GeminiCanvasArtifact } from "@/types/gemini";
+import {
+  ResizableSidePanel,
+  useIsDesktopViewport,
+} from "./shared/resizableSidePanel";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
-
-function resolveArtifactExtension(artifact: GeminiCanvasArtifact): string {
-  switch (artifact.language.toLowerCase()) {
-    case "html":
-      return "html";
-    case "typescript":
-    case "ts":
-      return "ts";
-    case "tsx":
-      return "tsx";
-    case "markdown":
-    case "md":
-      return "md";
-    default:
-      return artifact.kind === "document" ? "md" : "txt";
-  }
-}
+import { resolveArtifactExtension } from "@/lib/gemini/sidePanelSizing";
 
 function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
   const dispatch = useAppDispatch();
+  const panelWidthPx = useAppSelector(
+    (state) => state.workspaceUi.canvasPanelWidthPx,
+  );
+  const updatePanelWidth = useCallback(
+    (width: number) => dispatch(setCanvasPanelWidth(width)),
+    [dispatch],
+  );
   const isDocument =
     artifact.kind === "document" || isMarkdownLanguage(artifact.language);
   const [tab, setTab] = useState<"preview" | "code">("preview");
@@ -67,27 +65,23 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
       artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
     downloadTextFile(`${safeName}.${ext}`, parsedContent);
   };
+  const isDesktop = useIsDesktopViewport();
 
-  return (
-    <aside
-      aria-label="Gemini Canvas"
-      className="fixed inset-0 z-40 flex flex-col border-l border-gemini-border bg-gemini-bg lg:static lg:z-auto lg:h-full lg:w-[48%] lg:min-w-105 lg:max-w-180"
-    >
+  const content = (
+    <>
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-gemini-border px-4">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gemini-surface text-gemini-accent">
-            {isDocument ? (
-              <FileText className="size-4" />
-            ) : (
-              <Code2 className="size-4" />
-            )}
-          </span>
+          {isDocument ? (
+            <FileText className="size-5 shrink-0 text-gemini-accent" />
+          ) : (
+            <Code2 className="size-5 shrink-0 text-gemini-accent" />
+          )}
           <div className="min-w-0">
             <h2 className="truncate text-sm font-medium text-gemini-text">
               {artifact.title}
             </h2>
-            <p className="text-xs uppercase tracking-wider text-gemini-text-subtle">
-              Canvas · {artifact.language}
+            <p className="truncate text-xs uppercase tracking-wider text-gemini-text-subtle">
+              {artifact.language}
             </p>
           </div>
         </div>
@@ -178,7 +172,29 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
           />
         )}
       </div>
-    </aside>
+    </>
+  );
+
+  if (!isDesktop) {
+    return (
+      <aside
+        aria-label="Gemini Canvas"
+        className="fixed inset-0 z-40 flex flex-col border-l border-gemini-border bg-gemini-bg"
+      >
+        {content}
+      </aside>
+    );
+  }
+
+  return (
+    <ResizableSidePanel
+      ariaLabel="Gemini Canvas"
+      resizeLabel="Resize Canvas panel"
+      width={panelWidthPx}
+      onWidthChange={updatePanelWidth}
+    >
+      {content}
+    </ResizableSidePanel>
   );
 }
 
