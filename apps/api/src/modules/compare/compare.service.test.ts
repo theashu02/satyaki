@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { WebSearchProvider } from "@satyaki/ai";
 import type { CompareEvent } from "@satyaki/types";
-import { streamCompare } from "./compare.service.js";
+import { streamCompare } from "./service.js";
 
 describe("streamCompare service", () => {
   it("streams a single default candidate and emits done", async () => {

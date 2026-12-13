@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { app, eventHub } from "./index.js";
 import { createApp } from "./app.js";
-import { createCompareRoutes } from "./modules/compare/compare.routes.js";
+import { createCompareRoutes } from "./modules/compare/index.js";
 
 describe("API routes", () => {
   it("reports health on /api/health", async () => {

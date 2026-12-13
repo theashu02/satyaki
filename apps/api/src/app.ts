@@ -9,15 +9,13 @@ import { McpConnectorManager } from "@satyaki/mcp";
 import {
   createChatRoutes,
   createCompareRoutes,
-} from "./modules/compare/compare.routes.js";
-import { createConnectorsRoutes } from "./modules/connectors/connectors.routes.js";
-import { createEventsRoutes } from "./modules/events/events.routes.js";
-import type { SseHub } from "./modules/events/sseHub.js";
-import { createSseHub } from "./modules/events/sseHub.js";
-import { healthRoutes } from "./modules/health/health.routes.js";
-import { createPdfRoutes } from "./modules/pdf/pdf.routes.js";
-import { createImagesRoutes, imagesRoutes } from "./routes/images.js";
-import { getCorsOrigins } from "./shared/config.js";
+} from "./modules/compare/index.js";
+import { createConnectorsRoutes } from "./modules/connectors/index.js";
+import { createEventsRoutes, createSseHub, type SseHub } from "./modules/events/index.js";
+import { healthRoutes } from "./modules/health/index.js";
+import { createPdfRoutes } from "./modules/pdf/index.js";
+import { createImagesRoutes, imagesRoutes } from "./modules/images/index.js";
+import { getCorsOrigins } from "./config/env.js";
 
 export function createApp(options?: {
   eventHub?: SseHub;
