@@ -13,7 +13,7 @@ import {
 } from "@satyaki/db/pdf";
 import { PDF_PARSER_VERSION } from "@satyaki/types";
 import { createApp } from "../../app.js";
-import { createSignedSessionToken } from "./session.js";
+import { createSignedSessionToken } from "../../common/auth/pdf-session.js";
 
 const TEST_SECRET = "test-pdf-session-secret-min-32-chars!!";
 

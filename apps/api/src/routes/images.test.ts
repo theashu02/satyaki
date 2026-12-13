@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { generateImageWithCloudflare } from "@satyaki/ai";
 import type { ImageStreamEvent } from "@satyaki/types";
 import { createApp } from "../app.js";
-import { createImagesRoutes } from "./images.js";
+import { createImagesRoutes } from "../modules/images/index.js";
 
 const originalFetch = globalThis.fetch;
 const originalAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;

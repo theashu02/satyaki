@@ -4,8 +4,8 @@ import {
 } from "@satyaki/db/pdf";
 import { McpConnectorManager } from "@satyaki/mcp";
 import { createApp } from "./app.js";
-import { createSseHub } from "./modules/events/sseHub.js";
-import { getServerPort } from "./shared/config.js";
+import { createSseHub } from "./modules/events/index.js";
+import { getServerPort } from "./config/env.js";
 
 export const eventHub = createSseHub();
 export const mcpManager = new McpConnectorManager();

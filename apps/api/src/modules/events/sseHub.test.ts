@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createSseHub } from "./sseHub.js";
+import { createSseHub } from "./sse-hub.js";
 
 describe("createSseHub", () => {
   it("broadcasts events and removes cancelled subscribers", async () => {
