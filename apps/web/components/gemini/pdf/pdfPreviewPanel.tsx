@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import dynamic from "next/dynamic";
 import { PdfViewerToolbar } from "@repo/ui/pdf-viewer-toolbar";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
@@ -8,6 +8,10 @@ import { Skeleton } from "@repo/ui/skeleton";
 import { usePdfArtifactQuery } from "@/hooks/queries/pdf";
 import { getPdfVersionFileUrl } from "@/lib/api";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  ResizableSidePanel,
+  useIsDesktopViewport,
+} from "../shared/resizableSidePanel";
 import {
   closePdfViewer,
   setPdfPanelWidth,
@@ -27,30 +31,12 @@ const PdfDocumentCanvas = dynamic(
   },
 );
 
-function useIsDesktopViewport(): boolean {
-  const [isDesktop, setIsDesktop] = useState(true);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setIsDesktop(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => {
-      mq.removeEventListener("change", sync);
-    };
-  }, []);
-
-  return isDesktop;
-}
-
 function PdfPreviewInner() {
   const dispatch = useAppDispatch();
   const viewer = useAppSelector((state) => state.workspaceUi.pdfViewer);
   const [renderedPageCount, setRenderedPageCount] = useState<number | null>(
     null,
   );
-  const resizeCleanupRef = useRef<(() => void) | null>(null);
 
   const { data, isLoading, error } = usePdfArtifactQuery({
     artifactId: viewer.artifactId,
@@ -58,38 +44,9 @@ function PdfPreviewInner() {
     enabled: viewer.isOpen && Boolean(viewer.artifactId),
   });
 
-  useEffect(() => {
-    return () => {
-      resizeCleanupRef.current?.();
-      resizeCleanupRef.current = null;
-    };
-  }, []);
-
-  const handleResizePointerDown = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      const startX = event.clientX;
-      const startWidth = viewer.panelWidthPx;
-
-      const onMove = (moveEvent: PointerEvent) => {
-        const delta = startX - moveEvent.clientX;
-        dispatch(setPdfPanelWidth(startWidth + delta));
-      };
-
-      const cleanup = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", cleanup);
-        window.removeEventListener("pointercancel", cleanup);
-        resizeCleanupRef.current = null;
-      };
-
-      resizeCleanupRef.current?.();
-      resizeCleanupRef.current = cleanup;
-      window.addEventListener("pointermove", onMove, { passive: true });
-      window.addEventListener("pointerup", cleanup, { once: true });
-      window.addEventListener("pointercancel", cleanup, { once: true });
-    },
-    [dispatch, viewer.panelWidthPx],
+  const setPanelWidth = useCallback(
+    (width: number) => dispatch(setPdfPanelWidth(width)),
+    [dispatch],
   );
 
   const isDesktop = useIsDesktopViewport();
@@ -183,20 +140,14 @@ function PdfPreviewInner() {
   }
 
   return (
-    <aside
-      aria-label="PDF Preview"
-      style={{ width: viewer.panelWidthPx }}
-      className="relative hidden h-full shrink-0 border-l border-gemini-border bg-gemini-bg lg:flex lg:flex-col"
+    <ResizableSidePanel
+      ariaLabel="PDF Preview"
+      resizeLabel="Resize PDF preview"
+      width={viewer.panelWidthPx}
+      onWidthChange={setPanelWidth}
     >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize PDF preview"
-        onPointerDown={handleResizePointerDown}
-        className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize transition-colors hover:bg-gemini-accent/30"
-      />
       {body}
-    </aside>
+    </ResizableSidePanel>
   );
 }
 
