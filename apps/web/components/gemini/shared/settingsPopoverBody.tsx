@@ -3,9 +3,9 @@
 import { Check, ChevronRight, HelpCircle } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Separator } from "@repo/ui/separator";
+import type { GeminiSettingsTab } from "@/common/types";
 import { useAppDispatch } from "@/store/hooks";
-import { setSettingsTab } from "@/store/workspaceUiSlice";
-import type { GeminiSettingsTab } from "@/types/gemini";
+import { setSettingsTab } from "@/store/slices/workspaceUiSlice";
 import { ThemeSwitcher } from "./themeSwitcher";
 
 interface SettingsPopoverBodyProps {

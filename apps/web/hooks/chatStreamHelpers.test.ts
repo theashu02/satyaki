@@ -9,7 +9,7 @@ import {
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
 } from "../lib/gemini/models";
 import {
-  getPdfVersionFileUrl,
+  getDocumentPdfFileUrl,
   PDF_VIEWER_DOCUMENT_OPTIONS,
 } from "../lib/api";
 import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "../lib/gemini/constants";
@@ -941,7 +941,7 @@ describe("chatStreamHelpers", () => {
 
     expect(Object.isFrozen(PDF_VIEWER_DOCUMENT_OPTIONS)).toBe(true);
     expect(PDF_VIEWER_DOCUMENT_OPTIONS.withCredentials).toBe(true);
-    expect(typeof getPdfVersionFileUrl("art_1", 2, { chatId: "c1" })).toBe(
+    expect(typeof getDocumentPdfFileUrl("doc_1", 2, { chatId: "c1" })).toBe(
       "string",
     );
   });

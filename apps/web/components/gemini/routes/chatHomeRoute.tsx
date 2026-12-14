@@ -2,15 +2,15 @@
 
 import { useEffect } from "react";
 import dynamic from "next/dynamic";
-import { setActiveTool } from "@/store/composerSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { selectIsAnyStreaming, selectShowActiveChat } from "@/store/selectors";
-import { stopStreamingThunk } from "@/store/workspaceThunks";
+import { setActiveTool } from "@/store/slices/composerSlice";
 import {
   setActiveCanvas,
   setActiveConversationId,
   setCanvasOpen,
-} from "@/store/workspaceUiSlice";
+} from "@/store/slices/workspaceUiSlice";
+import { stopStreamingThunk } from "@/store/thunks";
 import { ChatHomeWelcome } from "../chatHomeWelcome";
 
 // Lazy-load ChatThreadView on /app so zero-state never ships thread/markdown/image/web-search JS upfront.

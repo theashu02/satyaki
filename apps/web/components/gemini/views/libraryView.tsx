@@ -14,7 +14,8 @@ import {
 import { Badge } from "@repo/ui/badge";
 import { buttonVariants } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
-import { APP_ROUTES, getConversationPath } from "@/lib/routes";
+import { APP_ROUTES, getConversationPath } from "@/common/config/routes";
+import type { LibrarySectionMode } from "@/common/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectLibraryAssets,
@@ -24,8 +25,7 @@ import {
   openArtifactFromLibraryThunk,
   selectConversationThunk,
   startNewChatThunk,
-} from "@/store/workspaceThunks";
-import type { LibrarySectionMode } from "@/types/gemini";
+} from "@/store/thunks";
 import { useChatStreamActions } from "../chat/chatStreamContext";
 
 const VIEW_METADATA = {

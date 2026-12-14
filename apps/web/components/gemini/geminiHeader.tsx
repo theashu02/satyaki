@@ -17,21 +17,24 @@ import { Button } from "@repo/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { cn } from "@repo/ui/utils";
-import { APP_ROUTES, NON_CHAT_WORKSPACE_SEGMENTS } from "@/lib/routes";
-import { renameConversation } from "@/store/conversationsSlice";
+import {
+  APP_ROUTES,
+  NON_CHAT_WORKSPACE_SEGMENTS,
+} from "@/common/config/routes";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   selectActiveConversationHeader,
   selectHasCanvasInActiveConversation,
 } from "@/store/selectors";
-import {
-  startNewChatThunk,
-  toggleTemporaryModeThunk,
-} from "@/store/workspaceThunks";
+import { renameConversation } from "@/store/slices/conversations";
 import {
   setMobileSidebarOpen,
   toggleCanvasOpen,
-} from "@/store/workspaceUiSlice";
+} from "@/store/slices/workspaceUiSlice";
+import {
+  startNewChatThunk,
+  toggleTemporaryModeThunk,
+} from "@/store/thunks";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 

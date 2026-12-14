@@ -1,6 +1,9 @@
-export * from "./pdf.js";
+export * from "./agents/document-agent.js";
 
-import type { PdfStageEventData } from "./pdf.js";
+import type {
+  AgentArtifactType,
+  DocumentToolStatusEvent,
+} from "./agents/document-agent.js";
 
 export interface SseEvent<TName extends string = string, TData = unknown> {
   event: TName;
@@ -148,6 +151,18 @@ export interface McpToolCallEvent {
   durationMs?: number;
 }
 
+export type ChatAgentMode = "auto" | "pdf";
+
+export interface DocumentArtifactRefEvent {
+  documentId: string;
+  version: number;
+  title: string;
+  templateId?: string;
+  type: AgentArtifactType;
+  pdfStoragePath?: string | null;
+  warnings?: string[];
+}
+
 export interface CompareRequest {
   prompt: string;
   chatId?: string;
@@ -155,6 +170,8 @@ export interface CompareRequest {
   activeArtifactId?: string;
   selectedVersion?: number;
   pdfMode?: boolean;
+  agentMode?: ChatAgentMode;
+  attachmentIds?: string[];
   model?: string;
   webSearch?: boolean;
   searchQuery?: string;
@@ -180,7 +197,8 @@ export type CompareEvent =
         modelId: string;
       } & McpToolCallEvent
     >
-  | SseEvent<"pdf_stage", PdfStageEventData>
+  | SseEvent<"document_status", DocumentToolStatusEvent>
+  | SseEvent<"document_artifact", DocumentArtifactRefEvent>
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",

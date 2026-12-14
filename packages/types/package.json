@@ -5,7 +5,7 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./pdf": "./src/pdf.ts"
+    "./agents/document-agent": "./src/agents/document-agent.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit"

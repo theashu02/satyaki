@@ -1,19 +1,28 @@
 import {
-  createPdfRepositoryFromEnv,
-  createPdfStorageFromEnv,
-} from "@satyaki/db/pdf";
+  createLatexCompilerClientFromEnv,
+  type DocumentAgentServices,
+} from "@satyaki/ai-agents";
+import {
+  createDocumentRepositoryFromEnv,
+  createDocumentStorageFromEnv,
+} from "@satyaki/db/documents";
 import { McpConnectorManager } from "@satyaki/mcp";
 import { createApp } from "./app.js";
-import { createSseHub } from "./modules/events/index.js";
 import { getServerPort } from "./config/env.js";
+import { createSseHub } from "./modules/events/index.js";
 
 export const eventHub = createSseHub();
 export const mcpManager = new McpConnectorManager();
-export const pdfServices = {
-  repo: createPdfRepositoryFromEnv(),
-  storage: createPdfStorageFromEnv(),
+export const documentServices: DocumentAgentServices = {
+  repository: createDocumentRepositoryFromEnv(),
+  storage: createDocumentStorageFromEnv(),
+  compiler: createLatexCompilerClientFromEnv(),
 };
-export const app = createApp({ eventHub, mcpManager, pdfServices });
+export const app = createApp({
+  eventHub,
+  mcpManager,
+  documentServices,
+});
 
 export type App = typeof app;
 
@@ -22,7 +31,7 @@ if (import.meta.main) {
   const stopServer = () => {
     eventHub.closeAll();
     void mcpManager.disposeAll();
-    void pdfServices.repo.close();
+    void documentServices.repository.close();
     process.removeListener("SIGINT", stopServer);
     process.removeListener("SIGTERM", stopServer);
   };

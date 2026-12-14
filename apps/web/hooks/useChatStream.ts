@@ -21,12 +21,14 @@ import {
   prependConversation,
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
+  setAssistantDocumentStatus,
   setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
+  upsertAssistantDocumentArtifact,
   upsertAssistantMcpToolCall,
-  upsertAssistantPdfJob,
 } from "@/store/conversationsSlice";
+import { setActivePdfVersion } from "@/store/pdfWorkspaceSlice";
 import {
   selectActiveConversation,
   selectActiveEditTargetImage,
@@ -35,7 +37,11 @@ import {
 } from "@/store/selectors";
 import { revokeMessageAttachmentsThunk } from "@/store/workspaceThunks";
 import { setActiveConversationId } from "@/store/workspaceUiSlice";
-import type { McpConnectionPublic, WebSearchMode } from "@satyaki/types";
+import type {
+  ChatAgentMode,
+  McpConnectionPublic,
+  WebSearchMode,
+} from "@satyaki/types";
 import type {
   GeminiAttachment,
   GeminiConversation,
@@ -46,6 +52,7 @@ import type {
 } from "@/types/gemini";
 import {
   finishStream,
+  setDocumentStatus,
   setModelDone,
   setModelError,
   setModelFirstToken,
@@ -66,7 +73,7 @@ import {
   isImageAttachment,
   isImageMessageOrThread,
   resolveActiveConnectorIds,
-  resolveConversationDefaultPdfArtifactId,
+  resolveConversationDefaultDocumentId,
   resolveTurnModelId,
 } from "./chatStreamHelpers";
 import { isAbortError, useChatStreamMutation } from "./queries/chat";
@@ -156,6 +163,8 @@ export function useChatStream() {
       activeArtifactId?: string;
       selectedVersion?: number;
       pdfMode?: boolean;
+      agentMode?: ChatAgentMode;
+      attachmentIds?: readonly string[];
       requestId?: string;
     }) => {
       const {
@@ -171,6 +180,8 @@ export function useChatStream() {
         activeArtifactId,
         selectedVersion,
         pdfMode = false,
+        agentMode = "auto",
+        attachmentIds,
         requestId,
       } = params;
 
@@ -257,6 +268,10 @@ export function useChatStream() {
             ...(activeArtifactId ? { activeArtifactId } : {}),
             ...(selectedVersion !== undefined ? { selectedVersion } : {}),
             ...(pdfMode ? { pdfMode: true } : {}),
+            agentMode,
+            ...(attachmentIds && attachmentIds.length > 0
+              ? { attachmentIds: [...attachmentIds] }
+              : {}),
             model: modelId,
             ...(webSearch
               ? {
@@ -274,14 +289,35 @@ export function useChatStream() {
             if (controller.signal.aborted || !mountedRef.current) return;
 
             switch (event.event) {
-              case "pdf_stage": {
+              case "document_status": {
+                dispatch(setDocumentStatus(event.data));
                 dispatch(
-                  upsertAssistantPdfJob({
+                  setAssistantDocumentStatus({
                     conversationId,
                     messageId: assistantMessageId,
                     event: event.data,
                   }),
                 );
+                break;
+              }
+              case "document_artifact": {
+                dispatch(
+                  upsertAssistantDocumentArtifact({
+                    conversationId,
+                    messageId: assistantMessageId,
+                    artifact: event.data,
+                  }),
+                );
+                void queryClient.invalidateQueries({
+                  queryKey: queryKeys.documents.detail(event.data.documentId),
+                });
+                const ws = store.getState().pdfWorkspace;
+                if (
+                  ws.isPanelOpen &&
+                  ws.activeDocumentId === event.data.documentId
+                ) {
+                  dispatch(setActivePdfVersion(event.data.version));
+                }
                 break;
               }
               case "mcp_tool_call": {
@@ -429,7 +465,7 @@ export function useChatStream() {
         }
       }
     },
-    [dispatch, runChatMutation, store],
+    [dispatch, queryClient, runChatMutation, store],
   );
 
   const streamImageIntoMessage = useCallback(
@@ -555,28 +591,34 @@ export function useChatStream() {
       });
 
       const latestState = store.getState();
-      const latestUi = latestState.workspaceUi;
-      const attachedPdfArtifactId = input.attachments?.find(
-        (att) => att.pdfArtifactId,
-      )?.pdfArtifactId;
-      const viewerArtifactId =
-        latestUi.pdfViewer.chatId === input.conversationId
-          ? (latestUi.pdfViewer.artifactId ?? undefined)
+      const latestPdfWorkspace = latestState.pdfWorkspace;
+      const activeConversation = selectActiveConversation(latestState);
+
+      const attachmentIds = (input.attachments ?? [])
+        .map((att) => att.documentAttachmentId)
+        .filter((id): id is string => Boolean(id));
+
+      const latexWorkspaceDocId =
+        latestPdfWorkspace.chatId === input.conversationId
+          ? (latestPdfWorkspace.activeDocumentId ?? undefined)
           : undefined;
-      const historyArtifactId = resolveConversationDefaultPdfArtifactId(
-        selectActiveConversation(latestState),
-      );
-      const activeArtifactId =
-        attachedPdfArtifactId ?? viewerArtifactId ?? historyArtifactId;
+      const historyLatexDocId =
+        resolveConversationDefaultDocumentId(activeConversation);
+      const activeLatexDocId = latexWorkspaceDocId ?? historyLatexDocId;
+
+      const activeArtifactId = activeLatexDocId;
       const selectedVersion =
-        !attachedPdfArtifactId &&
-        viewerArtifactId &&
-        latestUi.pdfViewer.selectedVersion !== null
-          ? latestUi.pdfViewer.selectedVersion
+        activeLatexDocId &&
+        latexWorkspaceDocId === activeArtifactId &&
+        latestPdfWorkspace.activeVersion !== null
+          ? latestPdfWorkspace.activeVersion
           : undefined;
 
       const isPdfTurn =
-        input.toolUsed === "pdf" || Boolean(activeArtifactId);
+        input.toolUsed === "pdf" ||
+        Boolean(activeArtifactId) ||
+        attachmentIds.length > 0;
+      const agentMode: ChatAgentMode = isPdfTurn ? "pdf" : "auto";
 
       await streamIntoMessage({
         prompt: input.prompt,
@@ -593,6 +635,8 @@ export function useChatStream() {
         activeArtifactId,
         selectedVersion,
         pdfMode: isPdfTurn,
+        agentMode,
+        attachmentIds,
         requestId: createEntityId("req"),
       });
     },

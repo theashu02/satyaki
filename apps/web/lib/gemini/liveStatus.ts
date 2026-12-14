@@ -1,5 +1,6 @@
-import type { McpToolCallEvent, PdfStageEventData } from "@satyaki/types";
-import type { GeminiWebSearchState } from "@/types/gemini";
+import type { McpToolCallEvent } from "@satyaki/types";
+import type { GeminiWebSearchState } from "@/common/types";
+import { formatSourceHostsPreview } from "@/common/utils/url";
 
 export type LiveAssistantStatusPhase =
   | "thinking"
@@ -17,37 +18,12 @@ export interface LiveAssistantStatus {
   detail?: string;
 }
 
-function extractHostname(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-
-function formatSourceHostsPreview(
-  sources: readonly { url: string }[],
-  maxHosts = 3,
-): string | undefined {
-  const uniqueHosts: string[] = [];
-  for (const source of sources) {
-    const host = extractHostname(source.url);
-    if (host && !uniqueHosts.includes(host)) {
-      uniqueHosts.push(host);
-      if (uniqueHosts.length >= maxHosts) break;
-    }
-  }
-  if (uniqueHosts.length === 0) return undefined;
-  return uniqueHosts.join(", ");
-}
-
 export interface ResolveLiveAssistantStatusInput {
   isStreaming: boolean;
   hasContent: boolean;
   isImageMessage?: boolean;
   webSearch?: GeminiWebSearchState | null;
   mcpToolCalls?: readonly McpToolCallEvent[];
-  pdfJobs?: readonly PdfStageEventData[];
 }
 
 /**
@@ -64,7 +40,6 @@ export function resolveLiveAssistantStatus(
     isImageMessage = false,
     webSearch,
     mcpToolCalls = [],
-    pdfJobs = [],
   } = input;
 
   if (!isStreaming || hasContent || isImageMessage) {
@@ -129,35 +104,6 @@ export function resolveLiveAssistantStatus(
         detail: "Answering directly",
       };
     }
-  }
-
-  const activePdfJob = [...pdfJobs]
-    .reverse()
-    .find(
-      (
-        job,
-      ): job is typeof job & {
-        stage: "reading" | "queued" | "rendering" | "verifying";
-      } =>
-        job.stage === "reading" ||
-        job.stage === "queued" ||
-        job.stage === "rendering" ||
-        job.stage === "verifying",
-    );
-
-  if (activePdfJob) {
-    const labelMap = {
-      reading: "Reading PDF...",
-      queued: "Queueing PDF...",
-      rendering: "Rendering PDF...",
-      verifying: "Verifying PDF...",
-    } as const;
-    return {
-      key: `pdf:${activePdfJob.jobId}:${activePdfJob.stage}`,
-      phase: activePdfJob.stage === "reading" ? "reading" : "tool",
-      label: labelMap[activePdfJob.stage],
-      detail: activePdfJob.title,
-    };
   }
 
   const activeToolCall = [...mcpToolCalls]

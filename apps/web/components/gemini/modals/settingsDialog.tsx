@@ -11,13 +11,13 @@ import {
 } from "@repo/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { Textarea } from "@repo/ui/textarea";
-import { setCustomInstructions } from "@/store/conversationsSlice";
+import type { GeminiSettingsTab } from "@/common/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectSettings } from "@/store/selectors";
-import { clearAllHistoryThunk } from "@/store/workspaceThunks";
-import { setSettingsTab } from "@/store/workspaceUiSlice";
-import type { GeminiSettingsTab } from "@/types/gemini";
-import { McpConnectorsPanel } from "./mcpConnectorsPanel";
+import { setCustomInstructions } from "@/store/slices/conversations";
+import { setSettingsTab } from "@/store/slices/workspaceUiSlice";
+import { clearAllHistoryThunk } from "@/store/thunks";
+import { McpConnectorsPanel } from "./connectors/mcpConnectorsPanel";
 
 const KEYBOARD_SHORTCUTS = [
   { keys: "Ctrl / Cmd + K", action: "Search chats" },

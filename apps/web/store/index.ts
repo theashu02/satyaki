@@ -1,17 +1,19 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import chatStreamReducer from "./chatStreamSlice";
-import composerReducer from "./composerSlice";
-import conversationsReducer from "./conversationsSlice";
+import chatStreamReducer from "./slices/chatStreamSlice";
+import composerReducer from "./slices/composerSlice";
+import conversationsReducer from "./slices/conversations";
+import pdfWorkspaceReducer from "./slices/pdfWorkspaceSlice";
+import workspaceUiReducer from "./slices/workspaceUiSlice";
 import {
   createWorkspaceRuntime,
   type WorkspaceRuntime,
 } from "./workspaceRuntime";
-import workspaceUiReducer from "./workspaceUiSlice";
 
 const storeRuntimes = new WeakMap<object, WorkspaceRuntime>();
 
 export const rootReducer = combineReducers({
   workspaceUi: workspaceUiReducer,
+  pdfWorkspace: pdfWorkspaceReducer,
   composer: composerReducer,
   conversations: conversationsReducer,
   chatStream: chatStreamReducer,

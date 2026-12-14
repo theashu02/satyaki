@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useChatStream } from "@/hooks/useChatStream";
-import type { GeminiToolId } from "@/types/gemini";
+import type { GeminiToolId } from "@/common/types";
+import { useChatStream } from "@/hooks/chat/useChatStream";
 
 interface ChatStreamContextValue {
   sendPrompt: (

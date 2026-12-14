@@ -1,5 +1,5 @@
 import { ConversationRoute } from "@/components/gemini/routes/conversationRoute";
-import { decodeRouteParam } from "@/lib/routes";
+import { decodeRouteParam } from "@/common/config/routes";
 
 interface ConversationPageProps {
   params: Promise<{ conversationId: string }>;

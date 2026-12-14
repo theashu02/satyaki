@@ -1,0 +1,11 @@
+{
+  "extends": "../../packages/typescript-config/base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "typeRoots": ["../../apps/api/node_modules/@types"],
+    "types": ["bun", "node"]
+  },
+  "include": ["server.ts", "server.test.ts"]
+}

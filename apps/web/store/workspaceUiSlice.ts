@@ -9,15 +9,6 @@ import {
   DEFAULT_SIDE_PANEL_WIDTH_PX,
 } from "@/lib/gemini/sidePanelSizing";
 
-export interface PdfViewerUiState {
-  isOpen: boolean;
-  chatId: string | null;
-  artifactId: string | null;
-  selectedVersion: number | null;
-  zoom: number;
-  panelWidthPx: number;
-}
-
 export interface WorkspaceUiState {
   activeConversationId: string | null;
   activeGemId: string | null;
@@ -30,18 +21,8 @@ export interface WorkspaceUiState {
   activeCanvas: GeminiCanvasArtifact | null;
   isCanvasOpen: boolean;
   canvasPanelWidthPx: number;
-  pdfViewer: PdfViewerUiState;
   dismissedSuggestionIds: string[];
 }
-
-const initialPdfViewer: PdfViewerUiState = {
-  isOpen: false,
-  chatId: null,
-  artifactId: null,
-  selectedVersion: null,
-  zoom: 1,
-  panelWidthPx: DEFAULT_SIDE_PANEL_WIDTH_PX,
-};
 
 const initialCanvasPanelWidthPx = DEFAULT_SIDE_PANEL_WIDTH_PX;
 
@@ -57,7 +38,6 @@ const initialState: WorkspaceUiState = {
   activeCanvas: null,
   isCanvasOpen: false,
   canvasPanelWidthPx: initialCanvasPanelWidthPx,
-  pdfViewer: { ...initialPdfViewer },
   dismissedSuggestionIds: [],
 };
 
@@ -66,14 +46,6 @@ const workspaceUiSlice = createSlice({
   initialState,
   reducers: {
     setActiveConversationId(state, action: PayloadAction<string | null>) {
-      if (state.activeConversationId !== action.payload) {
-        if (state.pdfViewer.chatId && state.pdfViewer.chatId !== action.payload) {
-          state.pdfViewer.isOpen = false;
-          state.pdfViewer.chatId = null;
-          state.pdfViewer.artifactId = null;
-          state.pdfViewer.selectedVersion = null;
-        }
-      }
       state.activeConversationId = action.payload;
     },
     setActiveGemId(state, action: PayloadAction<string | null>) {
@@ -119,36 +91,6 @@ const workspaceUiSlice = createSlice({
     openCanvasArtifact(state, action: PayloadAction<GeminiCanvasArtifact>) {
       state.activeCanvas = action.payload;
       state.isCanvasOpen = true;
-      state.pdfViewer.isOpen = false;
-    },
-    openPdfViewer(
-      state,
-      action: PayloadAction<{
-        chatId: string;
-        artifactId: string;
-        version?: number | null;
-      }>,
-    ) {
-      state.isCanvasOpen = false;
-      state.pdfViewer.isOpen = true;
-      state.pdfViewer.chatId = action.payload.chatId;
-      state.pdfViewer.artifactId = action.payload.artifactId;
-      state.pdfViewer.selectedVersion = action.payload.version ?? null;
-    },
-    closePdfViewer(state) {
-      state.pdfViewer.isOpen = false;
-    },
-    setPdfSelectedVersion(state, action: PayloadAction<number>) {
-      state.pdfViewer.selectedVersion = action.payload;
-    },
-    setPdfZoom(state, action: PayloadAction<number>) {
-      state.pdfViewer.zoom = Math.max(
-        0.5,
-        Math.min(2.0, Math.round(action.payload * 100) / 100),
-      );
-    },
-    setPdfPanelWidth(state, action: PayloadAction<number>) {
-      state.pdfViewer.panelWidthPx = clampSidePanelWidth(action.payload);
     },
     updateActiveCanvasDraft(
       state,
@@ -168,19 +110,24 @@ const workspaceUiSlice = createSlice({
       state.activeGemId = null;
       state.isCanvasOpen = false;
       state.activeCanvas = null;
-      state.pdfViewer = { ...initialPdfViewer };
       state.canvasPanelWidthPx = initialCanvasPanelWidthPx;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addMatcher(
+      (action) => action.type === "pdfWorkspace/openPdfDocument",
+      (state) => {
+        state.isCanvasOpen = false;
+      },
+    );
   },
 });
 
 export const {
   clearPendingConnectorProvider,
-  closePdfViewer,
   dismissSuggestion,
   openCanvasArtifact,
   openConnectorSetup,
-  openPdfViewer,
   resetForNewChat,
   setActiveCanvas,
   setActiveConversationId,
@@ -189,9 +136,6 @@ export const {
   setCanvasPanelWidth,
   setIsTemporaryMode,
   setMobileSidebarOpen,
-  setPdfPanelWidth,
-  setPdfSelectedVersion,
-  setPdfZoom,
   setSearchOpen,
   setSettingsTab,
   toggleCanvasOpen,

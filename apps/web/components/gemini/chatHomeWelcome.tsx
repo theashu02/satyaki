@@ -9,15 +9,15 @@ import {
   User,
   X,
 } from "lucide-react";
-import { ZERO_STATE_SUGGESTIONS } from "@/lib/gemini/constants";
+import { ZERO_STATE_SUGGESTIONS } from "@/common/config/tools";
+import type { ZeroStateSuggestion } from "@/common/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectActiveGem } from "@/store/selectors";
-import { dismissSuggestion } from "@/store/workspaceUiSlice";
-import type { ZeroStateSuggestion } from "@/types/gemini";
+import { dismissSuggestion } from "@/store/slices/workspaceUiSlice";
 import { useChatStreamActions } from "./chat/chatStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
+import { PromptComposer } from "./composer/promptComposer";
 import { GeminiSparkleIcon } from "./geminiIcons";
-import { PromptComposer } from "./promptComposer";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 function renderSuggestionIcon(icon: ZeroStateSuggestion["icon"]): ReactNode {

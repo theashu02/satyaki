@@ -15,17 +15,17 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { useComposerStatus } from "@/hooks/useComposerStatus";
 import {
   CHAT_MODEL_OPTIONS,
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
   getChatModelLabel,
   getWebSearchModeLabel,
-} from "@/lib/gemini/models";
-import { setChatModelId, setWebSearchMode } from "@/store/composerSlice";
+} from "@/common/config/models";
+import { useComposerStatus } from "@/hooks/workspace/useComposerStatus";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectIsAnyStreaming } from "@/store/selectors";
+import { setChatModelId, setWebSearchMode } from "@/store/slices/composerSlice";
 
 const MENU_SURFACE_CLASS =
   "no-scrollbar w-84 max-w-[calc(100vw-1.5rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/[0.04]";

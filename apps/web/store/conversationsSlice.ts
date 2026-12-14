@@ -9,9 +9,10 @@ import {
   type ResponseRewriteStyle,
 } from "@/lib/gemini/textTransform";
 import type {
+  DocumentArtifactRefEvent,
+  DocumentToolStatusEvent,
   ImageStreamEvent,
   McpToolCallEvent,
-  PdfStageEventData,
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
@@ -263,6 +264,13 @@ const conversationsSlice = createSlice({
           }
         }
       }
+      if (
+        msg.documentStatus &&
+        msg.documentStatus.status !== "ready" &&
+        msg.documentStatus.status !== "failed"
+      ) {
+        msg.documentStatus = null;
+      }
       msg.isStreaming = false;
       conv.updatedAt = Date.now();
     },
@@ -287,29 +295,38 @@ const conversationsSlice = createSlice({
       }
       msg.mcpToolCalls = list;
     },
-    upsertAssistantPdfJob(
+    setAssistantDocumentStatus(
       state,
       action: PayloadAction<{
         conversationId: string;
         messageId: string;
-        event: PdfStageEventData;
+        event: DocumentToolStatusEvent;
       }>,
     ) {
       const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
-      const list = msg.pdfJobs ?? [];
+      msg.documentStatus = action.payload.event;
+    },
+    upsertAssistantDocumentArtifact(
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        messageId: string;
+        artifact: DocumentArtifactRefEvent;
+      }>,
+    ) {
+      const msg = state.messagesById[action.payload.messageId];
+      if (!msg) return;
+      const list = msg.documentArtifacts ?? [];
       const existingIndex = list.findIndex(
-        (item) => item.jobId === action.payload.event.jobId,
+        (item) => item.documentId === action.payload.artifact.documentId,
       );
       if (existingIndex >= 0) {
-        list[existingIndex] = {
-          ...list[existingIndex],
-          ...action.payload.event,
-        };
+        list[existingIndex] = action.payload.artifact;
       } else {
-        list.push(action.payload.event);
+        list.push(action.payload.artifact);
       }
-      msg.pdfJobs = list;
+      msg.documentArtifacts = list;
     },
     setAssistantWebSearchStatus(
       state,
@@ -405,6 +422,13 @@ const conversationsSlice = createSlice({
               ? { ...call, status: "error", error: "Cancelled." }
               : call,
           );
+        }
+        if (
+          msg.documentStatus &&
+          msg.documentStatus.status !== "ready" &&
+          msg.documentStatus.status !== "failed"
+        ) {
+          msg.documentStatus = null;
         }
       }
     },
@@ -554,6 +578,8 @@ const conversationsSlice = createSlice({
       msg.generatedImage = action.payload.generatedImage;
       msg.webSearch = action.payload.webSearch;
       msg.mcpToolCalls = undefined;
+      msg.documentStatus = null;
+      msg.documentArtifacts = undefined;
       msg.singleModelId = action.payload.singleModelId;
     },
     rewriteAssistantMessageContent(
@@ -670,6 +696,7 @@ export const {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
+  setAssistantDocumentStatus,
   setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
@@ -679,8 +706,8 @@ export const {
   toggleConnectedApp,
   toggleMessageFeedback,
   togglePinConversation,
+  upsertAssistantDocumentArtifact,
   upsertAssistantMcpToolCall,
-  upsertAssistantPdfJob,
 } = conversationsSlice.actions;
 
 export default function conversationsReducer(

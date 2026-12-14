@@ -3,8 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Provider as ReduxProvider } from "react-redux";
 import { ChatStreamProvider } from "@/components/gemini/chat/chatStreamContext";
-import { useWorkspacePersistence } from "@/hooks/useWorkspacePersistence";
-import { useWorkspaceShortcuts } from "@/hooks/useWorkspaceShortcuts";
+import { useWorkspacePersistence } from "@/hooks/workspace/useWorkspacePersistence";
+import { useWorkspaceShortcuts } from "@/hooks/workspace/useWorkspaceShortcuts";
 import { disposeStoreResources, makeStore, rootReducer } from "@/store";
 
 function WorkspaceRuntimeBridge({ children }: { children: ReactNode }) {

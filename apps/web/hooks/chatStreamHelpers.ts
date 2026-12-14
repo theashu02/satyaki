@@ -27,11 +27,35 @@ export function isImageAttachment(file: GeminiAttachment): boolean {
   return file.mimeType.startsWith("image/") || Boolean(file.previewUrl);
 }
 
+export function classifyDocumentUploadFile(
+  file: Pick<File, "name" | "type">,
+): "pdf" | "csv" | "json" | null {
+  const lowerName = file.name.toLowerCase();
+  const mime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (lowerName.endsWith(".pdf") || mime === "application/pdf") {
+    return "pdf";
+  }
+  if (
+    lowerName.endsWith(".csv") ||
+    mime === "text/csv" ||
+    mime === "application/csv"
+  ) {
+    return "csv";
+  }
+  if (
+    lowerName.endsWith(".json") ||
+    mime === "application/json" ||
+    mime === "text/json"
+  ) {
+    return "json";
+  }
+  return null;
+}
+
 export function isPdfAttachment(file: GeminiAttachment): boolean {
   return (
     file.mimeType === "application/pdf" ||
-    Boolean(file.pdfJobId) ||
-    Boolean(file.pdfArtifactId) ||
+    file.documentAttachmentKind === "pdf" ||
     file.name.toLowerCase().endsWith(".pdf")
   );
 }
@@ -212,44 +236,17 @@ export function buildPromptWithContext(params: {
     .join("\n\n");
 }
 
-/**
- * Finds the best default PDF artifact in a conversation for follow-up edits
- * when no attachment or open preview overrides it. Prefers the newest committed
- * generated PDF (editable via patch_pdf), falling back to the newest uploaded PDF.
- */
-export function resolveConversationDefaultPdfArtifactId(
+export function resolveConversationDefaultDocumentId(
   conversation?: Pick<GeminiConversation, "messages"> | null,
 ): string | undefined {
   if (!conversation) return undefined;
-  let fallbackUploadedId: string | undefined;
-
   for (let i = conversation.messages.length - 1; i >= 0; i--) {
     const msg = conversation.messages[i];
-    if (!msg) continue;
-
-    if (msg.pdfJobs && msg.pdfJobs.length > 0) {
-      for (let j = msg.pdfJobs.length - 1; j >= 0; j--) {
-        const job = msg.pdfJobs[j];
-        if (!job?.artifactId || job.stage === "failed") continue;
-        if (job.mode === "generated") {
-          return job.artifactId;
-        }
-        if (!fallbackUploadedId) {
-          fallbackUploadedId = job.artifactId;
-        }
-      }
-    }
-
-    if (!fallbackUploadedId && msg.attachments) {
-      for (let j = msg.attachments.length - 1; j >= 0; j--) {
-        const att = msg.attachments[j];
-        if (att?.pdfArtifactId && att.pdfStage !== "failed") {
-          fallbackUploadedId = att.pdfArtifactId;
-          break;
-        }
-      }
+    if (!msg?.documentArtifacts?.length) continue;
+    const latest = msg.documentArtifacts[msg.documentArtifacts.length - 1];
+    if (latest?.documentId) {
+      return latest.documentId;
     }
   }
-
-  return fallbackUploadedId;
+  return undefined;
 }

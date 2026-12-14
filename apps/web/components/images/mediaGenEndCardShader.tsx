@@ -2,12 +2,12 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@repo/ui/utils";
-import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { usePrefersReducedMotion } from "@/common/hooks/usePrefersReducedMotion";
 import {
   createEndCardRenderer,
   smoothstep01,
   type CursorUniformState,
-} from "./endCardShaderEngine";
+} from "./shaders/endCard";
 
 type EndCardShaderPhase = "off" | "intro" | "edge";
 

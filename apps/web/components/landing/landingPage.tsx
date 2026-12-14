@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { GeminiSparkleIcon } from "@/components/gemini/geminiIcons";
-import { APP_ROUTES } from "@/lib/routes";
+import { APP_ROUTES } from "@/common/config/routes";
 import {
   LANDING_FEATURES,
   LANDING_HIGHLIGHTS,

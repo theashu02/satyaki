@@ -11,8 +11,8 @@ const CanvasPanel = dynamic(
   () => import("./canvasPanel").then((mod) => mod.CanvasPanel),
   { loading: () => null },
 );
-const PdfPreviewPanel = dynamic(
-  () => import("./pdf/pdfPreviewPanel").then((mod) => mod.PdfPreviewPanel),
+const DocumentPdfPanel = dynamic(
+  () => import("./pdf/documentPdfPanel").then((mod) => mod.DocumentPdfPanel),
   { ssr: false, loading: () => null },
 );
 const SearchChatsDialog = dynamic(
@@ -25,7 +25,7 @@ const SettingsDialog = dynamic(
   { ssr: false, loading: () => null },
 );
 
-/**
+/*
  * Persistent /app layout chrome. Next.js App Router renders each route page inside
  * `children`, while sidebar, header, canvas, and modals stay mounted seamlessly.
  */
@@ -34,8 +34,8 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   const isCanvasOpen = useAppSelector(
     (state) => state.workspaceUi.isCanvasOpen,
   );
-  const isPdfViewerOpen = useAppSelector(
-    (state) => state.workspaceUi.pdfViewer.isOpen,
+  const isDocumentPdfOpen = useAppSelector(
+    (state) => state.pdfWorkspace.isPanelOpen,
   );
   const isSearchOpen = useAppSelector(
     (state) => state.workspaceUi.isSearchOpen,
@@ -57,7 +57,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
         </main>
 
         {isCanvasOpen ? <CanvasPanel /> : null}
-        {isPdfViewerOpen ? <PdfPreviewPanel /> : null}
+        {isDocumentPdfOpen ? <DocumentPdfPanel /> : null}
       </div>
 
       {isSearchOpen ? <SearchChatsDialog /> : null}

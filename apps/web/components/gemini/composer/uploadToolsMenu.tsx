@@ -29,11 +29,11 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { GEMINI_TOOLS } from "@/lib/gemini/constants";
-import { APP_ROUTES } from "@/lib/routes";
-import { setActiveTool } from "@/store/composerSlice";
+import { APP_ROUTES } from "@/common/config/routes";
+import { GEMINI_TOOLS } from "@/common/config/tools";
+import type { GeminiToolId } from "@/common/types";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import type { GeminiToolId } from "@/types/gemini";
+import { setActiveTool } from "@/store/slices/composerSlice";
 
 const DynamicConnectorsSubmenuContent = dynamic(
   () =>

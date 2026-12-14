@@ -3,7 +3,7 @@
 import { useAppSelector } from "@/store/hooks";
 import { selectIsImageMode } from "@/store/selectors";
 import { ChatThread } from "./chatThread";
-import { PromptComposer } from "./promptComposer";
+import { PromptComposer } from "./composer/promptComposer";
 
 export function ChatThreadView() {
   const isImageMode = useAppSelector(selectIsImageMode);

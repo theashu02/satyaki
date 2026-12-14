@@ -1,26 +1,33 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
-import type { PdfToolServices } from "@satyaki/ai-agents/pdf";
 import {
-  createPdfRepositoryFromEnv,
-  createPdfStorageFromEnv,
-} from "@satyaki/db/pdf";
+  createLatexCompilerClientFromEnv,
+  type DocumentAgentServices,
+} from "@satyaki/ai-agents";
+import {
+  createDocumentRepositoryFromEnv,
+  createDocumentStorageFromEnv,
+} from "@satyaki/db/documents";
 import { McpConnectorManager } from "@satyaki/mcp";
 import {
   createChatRoutes,
   createCompareRoutes,
 } from "./modules/compare/index.js";
 import { createConnectorsRoutes } from "./modules/connectors/index.js";
-import { createEventsRoutes, createSseHub, type SseHub } from "./modules/events/index.js";
+import { createDocumentPdfRoutes } from "./modules/document-pdf/index.js";
+import {
+  createEventsRoutes,
+  createSseHub,
+  type SseHub,
+} from "./modules/events/index.js";
 import { healthRoutes } from "./modules/health/index.js";
-import { createPdfRoutes } from "./modules/pdf/index.js";
 import { createImagesRoutes, imagesRoutes } from "./modules/images/index.js";
 import { getCorsOrigins } from "./config/env.js";
 
 export function createApp(options?: {
   eventHub?: SseHub;
   mcpManager?: McpConnectorManager;
-  pdfServices?: PdfToolServices;
+  documentServices?: DocumentAgentServices;
   sessionSecret?: string | null;
   compareRoutesPlugin?: ReturnType<typeof createCompareRoutes>;
   chatRoutesPlugin?: ReturnType<typeof createChatRoutes>;
@@ -28,14 +35,15 @@ export function createApp(options?: {
 }) {
   const hub = options?.eventHub ?? createSseHub();
   const mcpManager = options?.mcpManager ?? new McpConnectorManager();
-  const pdfServices: PdfToolServices = options?.pdfServices ?? {
-    repo: createPdfRepositoryFromEnv(),
-    storage: createPdfStorageFromEnv(),
+  const documentServices: DocumentAgentServices = options?.documentServices ?? {
+    repository: createDocumentRepositoryFromEnv(),
+    storage: createDocumentStorageFromEnv(),
+    compiler: createLatexCompilerClientFromEnv(),
   };
 
   const streamDeps = {
     mcpManager,
-    pdfServices,
+    documentServices,
     sessionSecret: options?.sessionSecret,
   };
 
@@ -63,9 +71,8 @@ export function createApp(options?: {
     .use(createEventsRoutes(hub))
     .use(createConnectorsRoutes(mcpManager))
     .use(
-      createPdfRoutes({
-        repo: pdfServices.repo,
-        storage: pdfServices.storage,
+      createDocumentPdfRoutes({
+        services: documentServices,
         sessionSecret: options?.sessionSecret,
       }),
     )

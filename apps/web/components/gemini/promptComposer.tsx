@@ -17,7 +17,6 @@ import Image from "next/image";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   ArrowUp,
-  FileText,
   Globe,
   Maximize2,
   Mic,
@@ -34,10 +33,8 @@ import { cn } from "@repo/ui/utils";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { useConnectorsListQuery } from "@/hooks/queries/connectors";
 import { useComposerStatus } from "@/hooks/useComposerStatus";
-import {
-  useChatPdfArtifactsQuery,
-  useUploadPdfMutation,
-} from "@/hooks/queries/pdf";
+import { useUploadDocumentAttachmentMutation } from "@/hooks/queries/documents";
+import { classifyDocumentUploadFile } from "@/hooks/chatStreamHelpers";
 import { createEntityId } from "@/lib/gemini/asyncUtils";
 import { useAutoResizeTextarea } from "@/hooks/useAutoResizeTextarea";
 import { useSpeechDictation } from "@/hooks/useSpeechDictation";
@@ -58,7 +55,6 @@ import {
   setUnlinkedEditConversationId,
   updateAttachment,
 } from "@/store/composerSlice";
-import { openPdfViewer } from "@/store/workspaceUiSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import {
   selectActiveEditTargetImage,
@@ -74,7 +70,7 @@ import {
 import type { GeminiMentionOption } from "@/types/gemini";
 import { useChatStreamActions } from "./chat/chatStreamContext";
 import { renderProviderIcon } from "./chat/mcpToolCard";
-import { PdfAttachmentChip } from "./pdf/pdfAttachmentChip";
+import { DocumentAttachmentChip } from "./pdf/documentAttachmentChip";
 import { ModelPickerMenu } from "./composer/modelPickerMenu";
 import {
   renderGeminiToolIcon,
@@ -424,6 +420,7 @@ const ComposerSendAction = memo(function ComposerSendAction({
   hasDraft,
   isImageMode,
   hasAttachments,
+  hasUploadingAttachment,
   isStreaming,
   onSend,
   onStop,
@@ -431,6 +428,7 @@ const ComposerSendAction = memo(function ComposerSendAction({
   hasDraft: boolean;
   isImageMode: boolean;
   hasAttachments: boolean;
+  hasUploadingAttachment?: boolean;
   isStreaming: boolean;
   onSend: () => void;
   onStop: () => void;
@@ -459,9 +457,10 @@ const ComposerSendAction = memo(function ComposerSendAction({
     <Button
       type="button"
       size="icon"
+      disabled={Boolean(hasUploadingAttachment)}
       onClick={onSend}
       aria-label="Send message"
-      className="size-9 shrink-0 rounded-full bg-gemini-accent text-gemini-accent-fg transition-transform duration-150 hover:bg-gemini-accent/90 active:scale-95"
+      className="size-9 shrink-0 rounded-full bg-gemini-accent text-gemini-accent-fg transition-transform duration-150 hover:bg-gemini-accent/90 active:scale-95 disabled:opacity-50"
     >
       <ArrowUp className="size-4.5" />
     </Button>
@@ -491,9 +490,6 @@ export function PromptComposer({
   const activeTool = useAppSelector((state) => state.composer.activeTool);
   const webSearchMode = useAppSelector((state) => state.composer.webSearchMode);
   const attachments = useAppSelector((state) => state.composer.attachments);
-  const pendingPdfChatId = useAppSelector(
-    (state) => state.composer.pendingPdfChatId,
-  );
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
@@ -503,12 +499,8 @@ export function PromptComposer({
     isImageMode,
     isWebSearchMode: isWebSearchEnabled,
   } = useComposerStatus({ imageMode });
-  const pdfChatId = activeConversationId ?? pendingPdfChatId;
-  const { mutateAsync: uploadPdfAsync } = useUploadPdfMutation();
-  const { data: chatPdfArtifacts = [] } = useChatPdfArtifactsQuery(
-    activeConversationId,
-    !isImageMode && Boolean(activeConversationId),
-  );
+  const { mutateAsync: uploadDocumentAttachmentAsync } =
+    useUploadDocumentAttachmentMutation();
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const activeGem = useAppSelector(selectActiveGem);
   const activeEditTargetImage = useAppSelector(selectActiveEditTargetImage);
@@ -547,13 +539,15 @@ export function PromptComposer({
   const showTopToolChip =
     Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
   const hasAttachments = attachments.length > 0;
+  const hasUploadingAttachment = attachments.some(
+    (att) => att.documentUploadStage === "uploading",
+  );
   const hasChips =
     hasAttachments ||
     showTopToolChip ||
     Boolean(activeGem) ||
     showEditTargetChip ||
-    hasActiveConnectors ||
-    (!isImageMode && chatPdfArtifacts.length > 0);
+    hasActiveConnectors;
 
   // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
   const isMultilineLayout =
@@ -603,6 +597,10 @@ export function PromptComposer({
     (rawDraft: string) => {
       if (isStreaming) return;
       const trimmed = rawDraft.trim();
+      if (hasUploadingAttachment) {
+        showNotice("Waiting for file upload to finish...");
+        return;
+      }
       if (isImageMode ? !trimmed : !trimmed && !hasAttachments) return;
 
       inputHandleRef.current?.clear();
@@ -613,7 +611,16 @@ export function PromptComposer({
       }
       void sendPrompt(rawDraft);
     },
-    [dispatch, hasAttachments, isImageMode, isStreaming, sendPrompt, store],
+    [
+      dispatch,
+      hasAttachments,
+      hasUploadingAttachment,
+      isImageMode,
+      isStreaming,
+      sendPrompt,
+      showNotice,
+      store,
+    ],
   );
 
   const handleSendButton = useCallback(() => {
@@ -630,16 +637,13 @@ export function PromptComposer({
       const list = Array.from(files);
       if (list.length === 0) return;
 
-      const pdfFiles: File[] = [];
+      const docFiles: Array<{ file: File; kind: "pdf" | "csv" | "json" }> = [];
       const otherFiles: File[] = [];
 
       for (const file of list) {
-        const isPdf =
-          !isImageMode &&
-          (file.type === "application/pdf" ||
-            file.name.toLowerCase().endsWith(".pdf"));
-        if (isPdf) {
-          pdfFiles.push(file);
+        const docKind = !isImageMode ? classifyDocumentUploadFile(file) : null;
+        if (docKind) {
+          docFiles.push({ file, kind: docKind });
         } else {
           otherFiles.push(file);
         }
@@ -651,7 +655,7 @@ export function PromptComposer({
         dispatch(addAttachmentsThunk(dt.files));
       }
 
-      if (pdfFiles.length > 0) {
+      if (docFiles.length > 0) {
         let targetChatId =
           store.getState().workspaceUi.activeConversationId ??
           store.getState().composer.pendingPdfChatId;
@@ -660,47 +664,52 @@ export function PromptComposer({
           dispatch(setPendingPdfChatId(targetChatId));
         }
 
-        for (const file of pdfFiles) {
-          const attId = createEntityId("pdfatt");
-          const requestId = createEntityId("pdfup");
+        for (const { file, kind } of docFiles) {
+          const attId = createEntityId("docatt");
+          const fallbackMime =
+            kind === "pdf"
+              ? "application/pdf"
+              : kind === "csv"
+                ? "text/csv"
+                : "application/json";
           dispatch(
             addAttachments([
               {
                 id: attId,
                 name: file.name,
                 size: file.size,
-                mimeType: "application/pdf",
-                pdfStage: "queued",
+                mimeType: file.type || fallbackMime,
+                documentAttachmentKind: kind,
+                documentUploadStage: "uploading",
               },
             ]),
           );
 
-          void uploadPdfAsync({
+          void uploadDocumentAttachmentAsync({
             chatId: targetChatId,
             file,
-            requestId,
           })
             .then((res) => {
               dispatch(
                 updateAttachment({
                   id: attId,
                   patch: {
-                    pdfJobId: res.jobId,
-                    pdfArtifactId: res.artifactId,
-                    pdfStage: res.status,
+                    documentAttachmentId: res.attachmentId,
+                    documentAttachmentKind: res.kind,
+                    documentUploadStage: "ready",
                   },
                 }),
               );
             })
             .catch((err) => {
               const message =
-                err instanceof Error ? err.message : "PDF upload failed.";
+                err instanceof Error ? err.message : "File upload failed.";
               dispatch(
                 updateAttachment({
                   id: attId,
                   patch: {
-                    pdfStage: "failed",
-                    pdfError: message,
+                    documentUploadStage: "error",
+                    documentUploadError: message,
                   },
                 }),
               );
@@ -709,7 +718,7 @@ export function PromptComposer({
         }
       }
     },
-    [dispatch, isImageMode, showNotice, store, uploadPdfAsync],
+    [dispatch, isImageMode, showNotice, store, uploadDocumentAttachmentAsync],
   );
 
   const handlePaste = useCallback(
@@ -769,7 +778,11 @@ export function PromptComposer({
       <input
         ref={fileInputRef}
         type="file"
-        accept={isImageMode ? "image/*" : "application/pdf,image/*,.pdf"}
+        accept={
+          isImageMode
+            ? "image/*"
+            : "application/pdf,image/*,.pdf,.csv,.json,text/csv,application/json"
+        }
         multiple
         className="hidden"
         onChange={(event) => {
@@ -878,37 +891,11 @@ export function PromptComposer({
               </Badge>
             ) : null}
 
-            {!isImageMode &&
-              activeConversationId &&
-              chatPdfArtifacts.map((pdf) => (
-                <button
-                  key={pdf.id}
-                  type="button"
-                  onClick={() =>
-                    dispatch(
-                      openPdfViewer({
-                        chatId: activeConversationId,
-                        artifactId: pdf.id,
-                        version: pdf.latestVersion,
-                      }),
-                    )
-                  }
-                  className="inline-flex h-7 max-w-52 shrink-0 items-center gap-1.5 rounded-full border border-gemini-border bg-gemini-surface px-2.5 text-xs font-medium text-gemini-text transition-colors hover:bg-gemini-surface-hover"
-                >
-                  <FileText className="size-3.5 shrink-0 text-gemini-accent" />
-                  <span className="truncate">{pdf.title}</span>
-                  <span className="shrink-0 text-[10px] text-gemini-text-subtle">
-                    v{pdf.latestVersion}
-                  </span>
-                </button>
-              ))}
-
             {attachments.map((file) =>
-              file.mimeType === "application/pdf" || file.pdfJobId ? (
-                <PdfAttachmentChip
+              file.documentUploadStage || file.documentAttachmentId ? (
+                <DocumentAttachmentChip
                   key={file.id}
                   file={file}
-                  chatId={pdfChatId}
                   onRemove={(id) => dispatch(removeAttachmentThunk(id))}
                 />
               ) : (
@@ -1050,6 +1037,7 @@ export function PromptComposer({
             hasDraft={hasDraft}
             isImageMode={isImageMode}
             hasAttachments={hasAttachments}
+            hasUploadingAttachment={hasUploadingAttachment}
             isStreaming={isStreaming}
             onSend={handleSendButton}
             onStop={handleStop}
