@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
-import type { GeminiAttachment } from "@/common/types";
+import type { GeminiAttachment } from "@/common";
 
 function renderKindIcon(kind?: "pdf" | "csv" | "json") {
   switch (kind) {

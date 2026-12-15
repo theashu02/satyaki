@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { createEntityId } from "@/common/utils/async";
-import { classifyDocumentUploadFile } from "@/hooks/chat/attachments";
-import { useUploadDocumentAttachmentMutation } from "@/hooks/queries/documents";
-import { useAppDispatch, useAppStore } from "@/store/hooks";
+import { createEntityId } from "@/common";
+import { classifyDocumentUploadFile } from "@/hooks";
+import { useUploadDocumentAttachmentMutation } from "@/hooks/queries";
 import {
   addAttachments,
+  addAttachmentsThunk,
   setPendingPdfChatId,
   updateAttachment,
-} from "@/store/slices/composerSlice";
-import { addAttachmentsThunk } from "@/store/thunks";
+} from "@/store";
+import { useAppDispatch, useAppStore } from "@/store/hooks";
 
 export function useComposerFileUpload(params: {
   isImageMode: boolean;

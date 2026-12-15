@@ -18,27 +18,25 @@ import {
   getWebSearchModeLabel,
 } from "@/common/config/models";
 import { APP_ROUTES } from "@/common/config/routes";
-import { GEMINI_TOOLS } from "@/common/config/tools";
-import { useTransientMessage } from "@/common/hooks/useTransientState";
-import { useSpeechDictation } from "@/hooks/speech/useSpeechDictation";
-import { useComposerStatus } from "@/hooks/workspace/useComposerStatus";
-import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
+import { GEMINI_TOOLS } from "@/common";
 import {
+  useComposerStatus,
+  useSpeechDictation,
+  useTransientMessage,
+} from "@/hooks";
+import {
+  disableConnectorId,
+  removeAttachmentThunk,
   selectActiveEditTargetImage,
   selectActiveGem,
   selectIsAnyStreaming,
-} from "@/store/selectors";
-import {
-  disableConnectorId,
   setActiveTool,
   setDraft,
   setUnlinkedEditConversationId,
-} from "@/store/slices/composerSlice";
-import {
-  removeAttachmentThunk,
   startNewChatThunk,
   stopStreamingThunk,
-} from "@/store/thunks";
+} from "@/store";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { useChatStreamActions } from "../chat/chatStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import { ComposerChipsBar } from "./composerChipsBar";

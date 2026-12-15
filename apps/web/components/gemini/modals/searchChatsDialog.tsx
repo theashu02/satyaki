@@ -13,11 +13,13 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { cn } from "@repo/ui/utils";
-import { getConversationPath } from "@/common/config/routes";
+import { getConversationPath } from "@/common";
+import {
+  selectConversationThunk,
+  selectSearchMatches,
+  setSearchOpen,
+} from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectSearchMatches } from "@/store/selectors";
-import { setSearchOpen } from "@/store/slices/workspaceUiSlice";
-import { selectConversationThunk } from "@/store/thunks";
 
 export function SearchChatsDialog() {
   const dispatch = useAppDispatch();

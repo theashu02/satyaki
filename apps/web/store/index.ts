@@ -49,6 +49,22 @@ export function registerStoreAbortHandler(
   );
 }
 
+export {
+  chatStreamReducer,
+  composerReducer,
+  conversationsReducer,
+  pdfWorkspaceReducer,
+  workspaceUiReducer,
+};
+
+export * from "./slices/chatStreamSlice";
+export * from "./slices/composerSlice";
+export * from "./slices/conversations";
+export * from "./slices/pdfWorkspaceSlice";
+export * from "./slices/workspaceUiSlice";
+export * from "./thunks";
+export * from "./selectors/index";
+
 export type AppStore = ReturnType<typeof makeStore>;
 export type RootState = ReturnType<AppStore["getState"]>;
 export type AppDispatch = AppStore["dispatch"];

@@ -3,12 +3,17 @@
 import { useCallback, type MutableRefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ChatAgentMode, WebSearchMode } from "@satyaki/types";
-import { createEntityId } from "@/common/utils/async";
-import { isAbortError, useChatStreamMutation } from "@/hooks/queries/chat";
-import { queryKeys } from "@/hooks/queries/keys";
-import { registerStoreAbortHandler } from "@/store";
+import { createEntityId } from "@/common";
+import { isAbortError, queryKeys, useChatStreamMutation } from "@/hooks/queries";
 import {
+  appendAssistantDelta,
+  finalizeAssistantMessage,
   finishStream,
+  registerStoreAbortHandler,
+  setActivePdfVersion,
+  setAssistantDocumentStatus,
+  setAssistantWebSearchResults,
+  setAssistantWebSearchStatus,
   setDocumentStatus,
   setModelDone,
   setModelError,
@@ -16,19 +21,11 @@ import {
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
-  upsertMcpToolCall,
-} from "@/store/slices/chatStreamSlice";
-import {
-  appendAssistantDelta,
-  finalizeAssistantMessage,
-  setAssistantDocumentStatus,
-  setAssistantWebSearchResults,
-  setAssistantWebSearchStatus,
   upsertAssistantDocumentArtifact,
   upsertAssistantMcpToolCall,
-} from "@/store/slices/conversations";
+  upsertMcpToolCall,
+} from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import { setActivePdfVersion } from "@/store/slices/pdfWorkspaceSlice";
 import {
   createPendingWebSearchState,
   getStreamErrorMessage,

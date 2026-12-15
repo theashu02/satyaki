@@ -12,21 +12,21 @@ import {
 import { Button } from "@repo/ui/button";
 import { ArtifactViewTabs } from "@repo/ui/artifact-view-tabs";
 import { Textarea } from "@repo/ui/textarea";
-import { resolveArtifactExtension } from "@/common/config/sidePanel";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
-import type { GeminiCanvasArtifact } from "@/common/types";
 import {
+  downloadTextFile,
   formatCodeAsMarkdownFence,
   isMarkdownLanguage,
   parseCanvasInput,
-} from "@/common/utils/canvas";
-import { downloadTextFile } from "@/common/utils/download";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+  resolveArtifactExtension,
+  type GeminiCanvasArtifact,
+} from "@/common";
+import { useClipboardCopy } from "@/hooks";
 import {
   setCanvasOpen,
   setCanvasPanelWidth,
-} from "@/store/slices/workspaceUiSlice";
-import { updateActiveCanvasContentThunk } from "@/store/thunks";
+  updateActiveCanvasContentThunk,
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { MarkdownContent } from "./chat/markdownContent";
 import {
   ResizableSidePanel,

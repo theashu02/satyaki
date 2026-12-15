@@ -3,10 +3,9 @@
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { DropdownMenuContent, DropdownMenuItem } from "@repo/ui/dropdown-menu";
-import { APP_ROUTES } from "@/common/config/routes";
+import { APP_ROUTES } from "@/common";
+import { deleteConversationThunk, togglePinConversation } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import { togglePinConversation } from "@/store/slices/conversations";
-import { deleteConversationThunk } from "@/store/thunks";
 
 interface ChatActionsMenuContentProps {
   conversationId: string;

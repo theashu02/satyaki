@@ -5,10 +5,10 @@ import { Download, FileText } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
 import type { DocumentArtifactRefEvent } from "@satyaki/types";
-import { useDocumentPdfQuery } from "@/hooks/queries/documents";
+import { useDocumentPdfQuery } from "@/hooks/queries";
 import { getDocumentPdfFileUrl } from "@/lib/api";
+import { openPdfDocument } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { openPdfDocument } from "@/store/slices/pdfWorkspaceSlice";
 
 export interface DocumentArtifactMessageCardProps {
   conversationId: string;

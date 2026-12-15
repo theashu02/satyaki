@@ -21,8 +21,8 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
-import { useDismissable } from "@/common/hooks/useDismissable";
-import type { GeminiMentionOption } from "@/common/types";
+import type { GeminiMentionOption } from "@/common";
+import { useDismissable } from "@/hooks";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
 import {
   computeMentionsPopoverLayout,

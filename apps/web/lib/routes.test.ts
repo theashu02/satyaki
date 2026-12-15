@@ -1,31 +1,26 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LandingPage } from "../components/landing/landingPage";
-import { makeStore } from "../store";
-import conversationsReducer, {
-  appendAssistantDelta,
-  prependConversation,
-} from "../store/conversationsSlice";
-import {
-  selectActiveConversationMessageIds,
-  selectMessageById,
-} from "../store/selectors";
-import {
-  clearAllHistoryThunk,
-  startNewChatThunk,
-  toggleTemporaryModeThunk,
-} from "../store/workspaceThunks";
-import {
-  setActiveConversationId,
-  setIsTemporaryMode,
-} from "../store/workspaceUiSlice";
 import {
   APP_ROUTES,
   NON_CHAT_WORKSPACE_SEGMENTS,
   decodeRouteParam,
   getConversationPath,
-} from "./routes";
+} from "../common";
+import { LandingPage } from "../components/landing/landingPage";
+import {
+  appendAssistantDelta,
+  clearAllHistoryThunk,
+  conversationsReducer,
+  makeStore,
+  prependConversation,
+  selectActiveConversationMessageIds,
+  selectMessageById,
+  setActiveConversationId,
+  setIsTemporaryMode,
+  startNewChatThunk,
+  toggleTemporaryModeThunk,
+} from "../store";
 
 describe("workspace routes & cleanup", () => {
   test("APP_ROUTES defines canonical App Router paths with no legacy redirect aliases", () => {

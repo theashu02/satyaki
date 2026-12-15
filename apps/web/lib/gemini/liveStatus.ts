@@ -1,6 +1,8 @@
 import type { McpToolCallEvent } from "@satyaki/types";
-import type { GeminiWebSearchState } from "@/common/types";
-import { formatSourceHostsPreview } from "@/common/utils/url";
+import {
+  formatSourceHostsPreview,
+  type GeminiWebSearchState,
+} from "@/common";
 
 export type LiveAssistantStatusPhase =
   | "thinking"

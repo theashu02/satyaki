@@ -10,16 +10,15 @@ import type {
   DocumentToolStatusEvent,
   McpToolCallEvent,
 } from "@satyaki/types";
-import { getChatModelLabel } from "@/common/config/models";
-import type { GeminiWebSearchState } from "@/common/types";
+import { getChatModelLabel, type GeminiWebSearchState } from "@/common";
 import { resolveLiveAssistantStatus } from "@/lib/gemini/liveStatus";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectMessageById } from "@/store/selectors";
-import { openCanvasArtifact } from "@/store/slices/workspaceUiSlice";
 import {
   editImagePromptThunk,
+  openCanvasArtifact,
   openCodeInCanvasThunk,
-} from "@/store/thunks";
+  selectMessageById,
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { DocumentStatusIndicator } from "../pdf/documentStatusIndicator";
 import { AssistantCanvasCard } from "./assistantCanvasCard";

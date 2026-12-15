@@ -3,12 +3,12 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { useAppSelector } from "@/store/hooks";
 import {
   selectActiveConversationMessageIds,
   selectIsAnyStreaming,
   selectMessageById,
-} from "@/store/selectors";
+} from "@/store";
+import { useAppSelector } from "@/store/hooks";
 import { AssistantMessageRow } from "./chat/assistantMessageRow";
 import { UserMessageRow } from "./chat/userMessageRow";
 

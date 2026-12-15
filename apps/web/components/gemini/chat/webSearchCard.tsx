@@ -11,9 +11,12 @@ import {
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
-import { getWebSearchModeLabel } from "@/common/config/models";
-import type { GeminiWebSearchState } from "@/common/types";
-import { safeWebHref, sourceDisplayLabel } from "@/common/utils/url";
+import {
+  getWebSearchModeLabel,
+  safeWebHref,
+  sourceDisplayLabel,
+  type GeminiWebSearchState,
+} from "@/common";
 import { WebSearchSourceItem } from "./webSearchSourceCard";
 
 export { safeWebHref, sourceDisplayLabel };

@@ -7,16 +7,16 @@ import { Button } from "@repo/ui/button";
 import { DocumentPdfToolbar } from "@repo/ui/document-pdf-toolbar";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
 import { Skeleton } from "@repo/ui/skeleton";
-import { useDocumentPdfQuery } from "@/hooks/queries/documents";
+import { useDocumentPdfQuery } from "@/hooks/queries";
 import { getDocumentPdfFileUrl } from "@/lib/api";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   closePdfDocument,
   setActivePdfVersion,
   setPdfViewMode,
   setPdfWorkspaceWidth,
   setPdfWorkspaceZoom,
-} from "@/store/slices/pdfWorkspaceSlice";
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
   ResizableSidePanel,
   useIsDesktopViewport,

@@ -2,11 +2,11 @@
 
 import { useMemo } from "react";
 import type { McpConnectionPublic } from "@satyaki/types";
-import { isPdfAttachment } from "@/hooks/chat/attachments";
-import { resolveActiveConnectorIds } from "@/hooks/chat/helpers";
-import { useConnectorsListQuery } from "@/hooks/queries/connectors";
+import { isPdfAttachment } from "../chat/attachments";
+import { resolveActiveConnectorIds } from "../chat/helpers";
+import { useConnectorsListQuery } from "@/hooks/queries";
+import { selectIsImageMode } from "@/store";
 import { useAppSelector } from "@/store/hooks";
-import { selectIsImageMode } from "@/store/selectors";
 
 const EMPTY_CONNECTORS: McpConnectionPublic[] = [];
 

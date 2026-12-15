@@ -1,15 +1,17 @@
-import type { GeminiGem, GeminiMessage, GeminiSettings } from "@/common/types";
-import { scheduleIdleTask } from "@/common/utils/async";
 import {
+  scheduleIdleTask,
   serializeConversationsForStorage,
   STORAGE_KEYS,
   writeStoredJson,
-} from "@/common/utils/storage";
-import type { AppStore } from "@/store";
+  type GeminiGem,
+  type GeminiMessage,
+  type GeminiSettings,
+} from "@/common";
 import {
   materializeConversations,
+  type AppStore,
   type ConversationRecord,
-} from "@/store/slices/conversations";
+} from "@/store";
 
 function createIdleJsonWriter<T>(storageKey: string) {
   let lastReference: T | null = null;

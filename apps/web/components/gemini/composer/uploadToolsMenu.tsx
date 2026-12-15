@@ -29,11 +29,9 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { APP_ROUTES } from "@/common/config/routes";
-import { GEMINI_TOOLS } from "@/common/config/tools";
-import type { GeminiToolId } from "@/common/types";
+import { APP_ROUTES, GEMINI_TOOLS, type GeminiToolId } from "@/common";
+import { setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setActiveTool } from "@/store/slices/composerSlice";
 
 const DynamicConnectorsSubmenuContent = dynamic(
   () =>

@@ -1,9 +1,9 @@
 "use client";
 
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
-import type { GeminiComposerMode } from "@/common/types";
+import type { GeminiComposerMode } from "@/common";
+import { setComposerMode } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setComposerMode } from "@/store/slices/composerSlice";
 
 export function ChatSparkToggle() {
   const dispatch = useAppDispatch();

@@ -5,12 +5,12 @@ import Image from "next/image";
 import { Paperclip, Sparkles, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import type { McpConnectionPublic } from "@satyaki/types";
-import type { GeminiToolOption } from "@/common/config/tools";
 import type {
   GeminiAttachment,
   GeminiGem,
   GeminiGeneratedImage,
-} from "@/common/types";
+  GeminiToolOption,
+} from "@/common";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { DocumentAttachmentChip } from "../pdf/documentAttachmentChip";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";

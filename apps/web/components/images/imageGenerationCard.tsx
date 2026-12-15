@@ -20,15 +20,15 @@ import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import type { ImageAspectRatio } from "@satyaki/types";
-import type { GeminiGeneratedImage } from "@/common/types";
-import { useGeneratedImageActions } from "@/hooks/images/useGeneratedImageActions";
+import type { GeminiGeneratedImage } from "@/common";
+import { useGeneratedImageActions } from "@/hooks";
 import { TooltipIconButton } from "@/components/gemini/shared/tooltipIconButton";
 import {
   getAspectRatioClass,
   OVERLAY_CONTROL_CLASS,
   shouldBypassNextImageOptimization,
 } from "./imageUtils";
-import { LumaVeilLoader } from "./shaders/lumaVeil";
+import { LumaVeilLoader } from "./shaders";
 
 const ImagePreviewDialog = dynamic(
   () => import("./imagePreviewDialog").then((mod) => mod.ImagePreviewDialog),

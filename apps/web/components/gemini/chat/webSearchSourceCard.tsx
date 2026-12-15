@@ -5,7 +5,7 @@ import {
   safeWebHref,
   sourceDisplayLabel,
   sourceHostname,
-} from "@/common/utils/url";
+} from "@/common";
 
 export function WebSearchSourceItem({
   source,

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PanelLeft, PanelLeftClose, Search, X } from "lucide-react";
 import { buttonVariants } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
-import { APP_ROUTES } from "@/common/config/routes";
+import { APP_ROUTES } from "@/common";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 

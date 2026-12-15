@@ -22,14 +22,13 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
-import type { ResponseRewriteStyle } from "@/common/utils/text";
-import { useSpeechSynthesis } from "@/hooks/speech/useSpeechSynthesis";
-import { useAppDispatch } from "@/store/hooks";
+import type { ResponseRewriteStyle } from "@/common";
+import { useClipboardCopy, useSpeechSynthesis } from "@/hooks";
 import {
   rewriteAssistantMessageContent,
   toggleMessageFeedback,
-} from "@/store/slices/conversations";
+} from "@/store";
+import { useAppDispatch } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 const REWRITE_OPTIONS: ReadonlyArray<{

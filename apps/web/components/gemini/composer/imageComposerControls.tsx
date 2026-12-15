@@ -12,10 +12,7 @@ import {
 } from "@repo/ui/dropdown-menu";
 import type { ImageAspectRatio } from "@satyaki/types";
 import { IMAGE_ASPECT_RATIOS } from "@/components/images/imageUtils";
-import {
-  setImageAspectRatio,
-  setImageSteps,
-} from "@/store/slices/composerSlice";
+import { setImageAspectRatio, setImageSteps } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 const IMAGE_QUALITY_PRESETS: ReadonlyArray<{

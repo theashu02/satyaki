@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import type { GeminiConversation } from "@/common/types";
-import { STORAGE_KEYS } from "@/common/utils/storage";
-import { makeStore } from "@/store";
-import { finishStream, startStream } from "@/store/slices/chatStreamSlice";
-import { setDraft } from "@/store/slices/composerSlice";
+import { STORAGE_KEYS, type GeminiConversation } from "@/common";
 import {
   addGem,
   appendAssistantDelta,
+  finishStream,
   hydrateWorkspaceData,
+  makeStore,
   prependConversation,
   setCustomInstructions,
-} from "@/store/slices/conversations";
+  setDraft,
+  startStream,
+} from "@/store";
 import { subscribeWorkspacePersistence } from "./workspacePersistence";
 
 const conversation: GeminiConversation = {

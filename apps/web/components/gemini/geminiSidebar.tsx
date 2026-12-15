@@ -15,15 +15,15 @@ import { buttonVariants } from "@repo/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { APP_ROUTES } from "@/common/config/routes";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { APP_ROUTES } from "@/common";
 import {
   setMobileSidebarOpen,
   setSearchOpen,
   setSettingsTab,
+  startNewChatThunk,
   toggleDesktopSidebar,
-} from "@/store/slices/workspaceUiSlice";
-import { startNewChatThunk } from "@/store/thunks";
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { SidebarChatsList } from "./sidebar/sidebarChatsList";
 import { SidebarFooter } from "./sidebar/sidebarFooter";
 import { SidebarHeader } from "./sidebar/sidebarHeader";

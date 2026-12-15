@@ -14,11 +14,11 @@ import { Button } from "@repo/ui/button";
 import { Skeleton } from "@repo/ui/skeleton";
 import { Textarea } from "@repo/ui/textarea";
 import type { PdfCompileError } from "@satyaki/types";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
+import { useClipboardCopy } from "@/hooks";
 import {
   useCompileManualTexMutation,
   useDocumentLatexSourceQuery,
-} from "@/hooks/queries/documents";
+} from "@/hooks/queries";
 import { DocumentCompileFailedError } from "@/lib/api";
 import { LatexCompileFeedback } from "./latexCompileFeedback";
 

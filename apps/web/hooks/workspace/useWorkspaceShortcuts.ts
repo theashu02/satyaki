@@ -2,11 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
-import { APP_ROUTES } from "@/common/config/routes";
-import { cycleSelectedModel } from "@/store/slices/composerSlice";
+import { APP_ROUTES } from "@/common";
+import {
+  cycleSelectedModel,
+  setSearchOpen,
+  startNewChatThunk,
+} from "@/store";
 import { useAppStore } from "@/store/hooks";
-import { startNewChatThunk } from "@/store/thunks";
-import { setSearchOpen } from "@/store/slices/workspaceUiSlice";
 
 export function useWorkspaceShortcuts(): void {
   const store = useAppStore();

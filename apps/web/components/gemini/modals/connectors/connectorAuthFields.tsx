@@ -4,7 +4,7 @@ import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import type { McpConnectorPresetOption } from "@satyaki/types";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
+import { useClipboardCopy } from "@/hooks";
 
 interface ConnectorAuthFieldsProps {
   selectedPreset: McpConnectorPresetOption;

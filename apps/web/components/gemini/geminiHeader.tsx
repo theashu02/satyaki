@@ -17,25 +17,18 @@ import { Button } from "@repo/ui/button";
 import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { cn } from "@repo/ui/utils";
+import { APP_ROUTES, NON_CHAT_WORKSPACE_SEGMENTS } from "@/common";
 import {
-  APP_ROUTES,
-  NON_CHAT_WORKSPACE_SEGMENTS,
-} from "@/common/config/routes";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import {
+  renameConversation,
   selectActiveConversationHeader,
   selectHasCanvasInActiveConversation,
-} from "@/store/selectors";
-import { renameConversation } from "@/store/slices/conversations";
-import {
   setMobileSidebarOpen,
-  toggleCanvasOpen,
-} from "@/store/slices/workspaceUiSlice";
-import {
   startNewChatThunk,
+  toggleCanvasOpen,
   toggleTemporaryModeThunk,
-} from "@/store/thunks";
-import { ModelPickerMenu } from "./composer/modelPickerMenu";
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { ModelPickerMenu } from "./composer";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 const ChatActionsMenuContent = dynamic(

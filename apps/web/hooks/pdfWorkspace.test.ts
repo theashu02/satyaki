@@ -8,36 +8,34 @@ import { TooltipProvider } from "@repo/ui/tooltip";
 import { DocumentArtifactMessageCard } from "../components/gemini/pdf/documentArtifactMessageCard";
 import { DocumentAttachmentChip } from "../components/gemini/pdf/documentAttachmentChip";
 import { DocumentStatusIndicator } from "../components/gemini/pdf/documentStatusIndicator";
-import { getDocumentPdfFileUrl } from "../lib/api";
-import { makeStore } from "../store";
-import chatStreamReducer, {
-  finishStream,
-  setDocumentStatus,
-  startStream,
-} from "../store/chatStreamSlice";
-import conversationsReducer, {
-  finalizeAssistantMessage,
-  prependConversation,
-  setAssistantDocumentStatus,
-  upsertAssistantDocumentArtifact,
-} from "../store/conversationsSlice";
-import pdfWorkspaceReducer, {
+import {
+  chatStreamReducer,
   closePdfDocument,
-  openPdfDocument,
-  setActivePdfVersion,
-  setPdfViewMode,
-  setPdfWorkspaceZoom,
-} from "../store/pdfWorkspaceSlice";
-import workspaceUiReducer, {
+  conversationsReducer,
+  finalizeAssistantMessage,
+  finishStream,
+  makeStore,
   openCanvasArtifact,
+  openPdfDocument,
+  pdfWorkspaceReducer,
+  prependConversation,
   resetForNewChat,
   setActiveConversationId,
-} from "../store/workspaceUiSlice";
+  setActivePdfVersion,
+  setAssistantDocumentStatus,
+  setDocumentStatus,
+  setPdfViewMode,
+  setPdfWorkspaceZoom,
+  startStream,
+  upsertAssistantDocumentArtifact,
+  workspaceUiReducer,
+} from "../store";
+import { getDocumentPdfFileUrl } from "../lib/api";
 import {
   classifyDocumentUploadFile,
   resolveConversationDefaultDocumentId,
-} from "./chatStreamHelpers";
-import { parseChatEvent } from "./queries/chat";
+} from ".";
+import { parseChatEvent } from "./queries";
 
 function renderWithProviders(
   store: ReturnType<typeof makeStore>,

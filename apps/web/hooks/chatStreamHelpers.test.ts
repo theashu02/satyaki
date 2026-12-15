@@ -5,45 +5,44 @@ import { Provider } from "react-redux";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   CLOUDFLARE_FLUX_MODEL_ID,
+  CONNECTOR_MENTIONS,
+  GEMINI_TOOLS,
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
-} from "../lib/gemini/models";
+  serializeConversationsForStorage,
+} from "../common";
 import {
   getDocumentPdfFileUrl,
   PDF_VIEWER_DOCUMENT_OPTIONS,
 } from "../lib/api";
-import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "../lib/gemini/constants";
-import { serializeConversationsForStorage } from "../lib/gemini/workspaceStorage";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
 import { partitionMcpCatalog } from "../lib/mcp/connectorViews";
-import { makeStore } from "../store";
-import workspaceUiReducer, {
+import {
+  appendConversationTurn,
+  chatStreamReducer,
   clearPendingConnectorProvider,
-  openConnectorSetup,
-  setSettingsTab,
-} from "../store/workspaceUiSlice";
-import chatStreamReducer, {
+  composerReducer,
+  conversationsReducer,
+  disableConnectorId,
+  enableConnectorId,
   finishStream,
+  makeStore,
+  openConnectorSetup,
+  setActiveTool,
+  setAssistantWebSearchResults,
+  setAssistantWebSearchStatus,
+  setChatModelId,
+  setSettingsTab,
+  setWebSearchMode,
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
-  upsertMcpToolCall,
-} from "../store/chatStreamSlice";
-import composerReducer, {
-  disableConnectorId,
-  enableConnectorId,
-  setActiveTool,
-  setChatModelId,
-  setWebSearchMode,
-  toggleEnabledConnectorId,
-} from "../store/composerSlice";
-import conversationsReducer, {
-  appendConversationTurn,
-  setAssistantWebSearchResults,
-  setAssistantWebSearchStatus,
   stopAllStreamingMessages,
+  toggleEnabledConnectorId,
   upsertAssistantMcpToolCall,
-} from "../store/conversationsSlice";
+  upsertMcpToolCall,
+  workspaceUiReducer,
+} from "../store";
 import { LiveStatusIndicator } from "../components/gemini/chat/liveStatusIndicator";
 import { MarkdownContent } from "../components/gemini/chat/markdownContent";
 import { McpToolCard } from "../components/gemini/chat/mcpToolCard";
@@ -52,9 +51,11 @@ import {
   safeWebHref,
   sourceDisplayLabel,
 } from "../components/gemini/chat/webSearchCard";
-import { computeMentionsPopoverLayout } from "../components/gemini/composer/mentionsPopover";
-import { ModelPickerMenu } from "../components/gemini/composer/modelPickerMenu";
-import { parseChatEvent } from "./queries/chat";
+import {
+  ModelPickerMenu,
+  computeMentionsPopoverLayout,
+} from "../components/gemini/composer";
+import { parseChatEvent } from "./queries";
 import {
   buildImageGenerationPrompt,
   buildPendingAssistantMessage,
@@ -63,7 +64,7 @@ import {
   createPendingWebSearchState,
   resolveActiveConnectorIds,
   resolveTurnModelId,
-} from "./chatStreamHelpers";
+} from ".";
 
 function renderWithProviders(
   store: ReturnType<typeof makeStore>,

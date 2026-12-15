@@ -14,12 +14,11 @@ import {
 import dynamic from "next/dynamic";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
-import { CONNECTOR_MENTIONS } from "@/common/config/tools";
-import { useAutoResizeTextarea } from "@/common/hooks/useAutoResizeTextarea";
-import type { GeminiMentionOption } from "@/common/types";
-import { useConnectorsListQuery } from "@/hooks/queries/connectors";
+import { CONNECTOR_MENTIONS, type GeminiMentionOption } from "@/common";
+import { useAutoResizeTextarea } from "@/hooks";
+import { useConnectorsListQuery } from "@/hooks/queries";
+import { enableConnectorId, setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
-import { enableConnectorId, setActiveTool } from "@/store/slices/composerSlice";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 const MentionsPopover = dynamic(

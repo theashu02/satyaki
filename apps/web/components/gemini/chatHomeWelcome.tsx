@@ -9,14 +9,12 @@ import {
   User,
   X,
 } from "lucide-react";
-import { ZERO_STATE_SUGGESTIONS } from "@/common/config/tools";
-import type { ZeroStateSuggestion } from "@/common/types";
+import { ZERO_STATE_SUGGESTIONS, type ZeroStateSuggestion } from "@/common";
+import { dismissSuggestion, selectActiveGem } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectActiveGem } from "@/store/selectors";
-import { dismissSuggestion } from "@/store/slices/workspaceUiSlice";
 import { useChatStreamActions } from "./chat/chatStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
-import { PromptComposer } from "./composer/promptComposer";
+import { PromptComposer } from "./composer";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 

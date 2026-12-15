@@ -3,7 +3,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { Check, Code2, Copy } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
+import { useClipboardCopy } from "@/hooks";
 
 interface CodeBlockCardProps {
   language: string;

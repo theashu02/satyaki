@@ -5,7 +5,7 @@ import { Code2 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
-import type { GeminiCanvasArtifact } from "@/common/types";
+import type { GeminiCanvasArtifact } from "@/common";
 
 export const AssistantCanvasCard = memo(function AssistantCanvasCard({
   artifact,

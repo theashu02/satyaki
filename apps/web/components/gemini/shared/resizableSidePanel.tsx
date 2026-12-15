@@ -11,8 +11,8 @@ import {
   clampSidePanelWidth,
   MAX_SIDE_PANEL_WIDTH_PX,
   MIN_SIDE_PANEL_WIDTH_PX,
-} from "@/common/config/sidePanel";
-import { useResizablePanelWidth } from "@/common/hooks/useResizablePanelWidth";
+} from "@/common";
+import { useResizablePanelWidth } from "@/hooks";
 
 export function useIsDesktopViewport(): boolean {
   const [isDesktop, setIsDesktop] = useState(true);

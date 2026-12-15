@@ -19,17 +19,17 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
-import { decodeRouteParam, getConversationPath } from "@/common/config/routes";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { decodeRouteParam, getConversationPath } from "@/common";
 import {
   areVisibleConversationListsEqual,
   makeSelectVisibleConversations,
+  renameConversation,
+  selectConversationThunk,
+  setMobileSidebarOpen,
   type ChatFilterMode,
   type VisibleConversationSummary,
-} from "@/store/selectors";
-import { renameConversation } from "@/store/slices/conversations";
-import { setMobileSidebarOpen } from "@/store/slices/workspaceUiSlice";
-import { selectConversationThunk } from "@/store/thunks";
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { ChatActionsMenuContent } from "../shared/chatActionsMenu";
 import { InlineRenameForm } from "../shared/inlineRenameForm";
 

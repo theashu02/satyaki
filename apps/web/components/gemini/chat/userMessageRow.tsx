@@ -6,9 +6,9 @@ import { Check, Copy, Paperclip, Pencil } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
+import { useClipboardCopy } from "@/hooks";
+import { selectIsAnyStreaming, selectMessageById } from "@/store";
 import { useAppSelector, useAppStore } from "@/store/hooks";
-import { selectIsAnyStreaming, selectMessageById } from "@/store/selectors";
 import { useChatStreamActions } from "./chatStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 

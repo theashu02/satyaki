@@ -3,16 +3,16 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@repo/ui/skeleton";
-import { APP_ROUTES } from "@/common/config/routes";
-import { isImageMessageOrThread } from "@/hooks/chat/helpers";
-import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
-import { selectWorkspaceHydrated } from "@/store/selectors";
-import { setActiveTool } from "@/store/slices/composerSlice";
+import { APP_ROUTES } from "@/common";
+import { isImageMessageOrThread } from "@/hooks";
 import {
+  selectConversationThunk,
+  selectWorkspaceHydrated,
   setActiveCanvas,
   setActiveConversationId,
-} from "@/store/slices/workspaceUiSlice";
-import { selectConversationThunk } from "@/store/thunks";
+  setActiveTool,
+} from "@/store";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { ChatThreadView } from "../chatThreadView";
 
 export function ConversationRoute({

@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { scheduleIdleTask } from "@/common/utils/async";
-import { loadPersistedWorkspace } from "@/common/utils/storage";
+import { loadPersistedWorkspace, scheduleIdleTask } from "@/common";
+import { hydrateWorkspaceData } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import { hydrateWorkspaceData } from "@/store/slices/conversations";
 import { subscribeWorkspacePersistence } from "./workspacePersistence";
 
 export function useWorkspacePersistence(): void {

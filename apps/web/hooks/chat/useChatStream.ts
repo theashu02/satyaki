@@ -8,39 +8,35 @@ import type {
   McpConnectionPublic,
   WebSearchMode,
 } from "@satyaki/types";
-import { getConversationPath } from "@/common/config/routes";
-import type {
-  GeminiAttachment,
-  GeminiConversation,
-  GeminiGem,
-  GeminiGeneratedImage,
-  GeminiMessage,
-  GeminiToolId,
-} from "@/common/types";
-import { createEntityId } from "@/common/utils/async";
-import { deriveConversationTitle } from "@/common/utils/text";
-import { queryKeys } from "@/hooks/queries/keys";
-import { finishStream } from "@/store/slices/chatStreamSlice";
 import {
-  clearAttachments,
-  setDraft,
-  setIsStreaming as setComposerStreaming,
-} from "@/store/slices/composerSlice";
+  createEntityId,
+  deriveConversationTitle,
+  getConversationPath,
+  type GeminiAttachment,
+  type GeminiConversation,
+  type GeminiGem,
+  type GeminiGeneratedImage,
+  type GeminiMessage,
+  type GeminiToolId,
+} from "@/common";
+import { queryKeys } from "@/hooks/queries";
 import {
   appendConversationTurn,
+  finishStream,
   prependConversation,
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
-} from "@/store/slices/conversations";
-import { useAppDispatch, useAppStore } from "@/store/hooks";
-import {
+  revokeMessageAttachmentsThunk,
   selectActiveConversation,
   selectActiveEditTargetImage,
   selectActiveGem,
   selectIsAnyStreaming,
-} from "@/store/selectors";
-import { revokeMessageAttachmentsThunk } from "@/store/thunks";
-import { setActiveConversationId } from "@/store/slices/workspaceUiSlice";
+  setActiveConversationId,
+  setDraft,
+  setIsStreaming as setComposerStreaming,
+  clearAttachments,
+} from "@/store";
+import { useAppDispatch, useAppStore } from "@/store/hooks";
 import { isImageAttachment } from "./attachments";
 import {
   buildImageGenerationPrompt,

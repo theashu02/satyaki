@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
-import { APP_ROUTES } from "@/common/config/routes";
+import { APP_ROUTES } from "@/common";
 import { GemIcon } from "../geminiIcons";
 import { SidebarRailButton } from "./sidebarRailButton";
 

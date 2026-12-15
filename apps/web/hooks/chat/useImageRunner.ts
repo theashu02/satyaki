@@ -1,18 +1,15 @@
 "use client";
 
 import { useCallback, type MutableRefObject } from "react";
-import { isAbortError } from "@/hooks/queries/chat";
-import { useImageGenerateMutation } from "@/hooks/queries/images";
-import { registerStoreAbortHandler } from "@/store";
+import { isAbortError, useImageGenerateMutation } from "@/hooks/queries";
 import {
+  applyAssistantImageEvent,
+  registerStoreAbortHandler,
+  setAssistantImageError,
   setDraft,
   setIsStreaming as setComposerStreaming,
   setUnlinkedEditConversationId,
-} from "@/store/slices/composerSlice";
-import {
-  applyAssistantImageEvent,
-  setAssistantImageError,
-} from "@/store/slices/conversations";
+} from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
 import { getStreamErrorMessage } from "./helpers";
 

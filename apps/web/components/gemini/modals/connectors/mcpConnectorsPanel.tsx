@@ -14,16 +14,16 @@ import {
   useDeleteConnectorMutation,
   useRefreshConnectorMutation,
   useUpdateConnectorMutation,
-} from "@/hooks/queries/connectors";
+} from "@/hooks/queries";
 import { API_URL } from "@/lib/api";
 import { partitionMcpCatalog } from "@/lib/mcp/connectorViews";
 import { parseHeadersText } from "@/lib/mcp/headersParser";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
+  clearPendingConnectorProvider,
   disableConnectorId,
   enableConnectorId,
-} from "@/store/slices/composerSlice";
-import { clearPendingConnectorProvider } from "@/store/slices/workspaceUiSlice";
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { ConnectedMcpRow, UnconnectedMcpRow } from "./connectorListRow";
 import {
   ConnectorSetupForm,

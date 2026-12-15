@@ -17,9 +17,9 @@ import { cn } from "@repo/ui/utils";
 import {
   useCarouselMomentum,
   type CarouselScrollProgress,
-} from "@/hooks/images/useCarouselMomentum";
+} from "@/hooks";
 import { CardMotifArt } from "./cardMotifArt";
-import type { CursorUniformState } from "./shaders/endCard";
+import type { CursorUniformState } from "./shaders";
 import { MediaGenEndCardShader } from "./mediaGenEndCardShader";
 import {
   DEFAULT_IMAGE_MESH_PALETTE,

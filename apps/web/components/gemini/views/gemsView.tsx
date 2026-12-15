@@ -14,11 +14,13 @@ import {
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Textarea } from "@repo/ui/textarea";
-import { APP_ROUTES } from "@/common/config/routes";
-import type { GeminiGem } from "@/common/types";
+import { APP_ROUTES, type GeminiGem } from "@/common";
+import {
+  createAndSelectGemThunk,
+  selectGemThunk,
+  selectGems,
+} from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectGems } from "@/store/selectors";
-import { createAndSelectGemThunk, selectGemThunk } from "@/store/thunks";
 
 function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
   switch (icon) {

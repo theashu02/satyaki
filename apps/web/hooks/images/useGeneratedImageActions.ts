@@ -2,14 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useClipboardCopy } from "@/common/hooks/useClipboardCopy";
-import { useTransientFlag } from "@/common/hooks/useTransientState";
-import {
-  convertImageBlobToPng,
-  downloadBlobFile,
-} from "@/common/utils/download";
-import { isAbortError } from "@/hooks/queries/chat";
-import { queryKeys } from "@/hooks/queries/keys";
+import { convertImageBlobToPng, downloadBlobFile } from "@/common";
+import { useClipboardCopy, useTransientFlag } from "@/common/hooks";
+import { isAbortError, queryKeys } from "@/hooks/queries";
 
 function resolveImageExtension(
   mimeType: string | undefined,
