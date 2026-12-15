@@ -24,10 +24,10 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
     <Popover open={settingsOpen} onOpenChange={setSettingsOpen}>
       <div
         className={cn(
-          "shrink-0 px-2.5 pb-3 pt-2",
+          "shrink-0",
           expanded
-            ? "flex items-center justify-between gap-2"
-            : "flex flex-col items-center gap-2",
+            ? "flex items-center justify-between gap-2 px-2.5 pb-3 pt-2"
+            : "flex flex-col items-center gap-1 px-1.5 pb-2.5 pt-1.5",
         )}
       >
         {!expanded ? (
@@ -38,9 +38,9 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
             size="icon"
             aria-label="Settings"
             onClick={() => setSettingsOpen((prev) => !prev)}
-            className="size-9 shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+            className="size-8 shrink-0 rounded-xl text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
           >
-            <Settings className="size-4.5" />
+            <Settings className="size-4" />
           </TooltipIconButton>
         ) : null}
 
@@ -53,11 +53,16 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
                     type="button"
                     aria-label="Workspace Account"
                     className={cn(
-                      "flex items-center gap-2.5 rounded-full transition-colors hover:bg-gemini-surface-hover",
+                      "flex items-center gap-2.5 rounded-full transition-colors duration-150 hover:bg-gemini-surface-hover motion-reduce:transition-none",
                       expanded ? "min-w-0 flex-1 p-1 pr-3" : "p-0.5",
                     )}
                   >
-                    <span className="gemini-avatar-ring flex size-8 shrink-0 items-center justify-center rounded-full p-[1.5px]">
+                    <span
+                      className={cn(
+                        "gemini-avatar-ring flex shrink-0 items-center justify-center rounded-full p-[1.5px]",
+                        expanded ? "size-8" : "size-7",
+                      )}
+                    >
                       <Avatar className="size-full after:border-0">
                         <AvatarFallback className="bg-gemini-sidebar text-xs font-semibold text-gemini-text">
                           A

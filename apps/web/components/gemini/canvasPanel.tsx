@@ -6,34 +6,33 @@ import {
   Code2,
   Copy,
   Download,
-  Eye,
   FileText,
   X,
 } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { ArtifactViewTabs } from "@repo/ui/artifact-view-tabs";
 import { Textarea } from "@repo/ui/textarea";
-import { MarkdownContent } from "./chat/markdownContent";
-import { useClipboardCopy } from "@/hooks/useClipboardCopy";
 import {
+  downloadTextFile,
   formatCodeAsMarkdownFence,
   isMarkdownLanguage,
   parseCanvasInput,
-} from "@/lib/gemini/canvasContent";
-import { downloadTextFile } from "@/lib/gemini/download";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { updateActiveCanvasContentThunk } from "@/store/workspaceThunks";
+  resolveArtifactExtension,
+  type GeminiCanvasArtifact,
+} from "@/common";
+import { useClipboardCopy } from "@/hooks";
 import {
   setCanvasOpen,
   setCanvasPanelWidth,
-} from "@/store/workspaceUiSlice";
-import type { GeminiCanvasArtifact } from "@/types/gemini";
+  updateActiveCanvasContentThunk,
+} from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { MarkdownContent } from "./chat/markdownContent";
 import {
   ResizableSidePanel,
   useIsDesktopViewport,
 } from "./shared/resizableSidePanel";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
-import { resolveArtifactExtension } from "@/lib/gemini/sidePanelSizing";
 
 function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
   const dispatch = useAppDispatch();
@@ -87,27 +86,11 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Tabs
+          <ArtifactViewTabs
             value={tab}
-            onValueChange={(next) => setTab(next as "preview" | "code")}
-          >
-            <TabsList className="h-8 rounded-full bg-gemini-surface p-0.5">
-              <TabsTrigger
-                value="preview"
-                className="rounded-full px-3 text-xs data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
-              >
-                <Eye className="size-3.5" />
-                <span>Preview</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="code"
-                className="rounded-full px-3 text-xs data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
-              >
-                <Code2 className="size-3.5" />
-                <span>Code</span>
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+            sourceMode="code"
+            onValueChange={setTab}
+          />
 
           <TooltipIconButton
             tooltip={copied ? "Copied" : "Copy content"}

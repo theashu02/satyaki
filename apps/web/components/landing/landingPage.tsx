@@ -10,8 +10,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
+import { APP_ROUTES } from "@/common";
 import { GeminiSparkleIcon } from "@/components/gemini/geminiIcons";
-import { APP_ROUTES } from "@/lib/routes";
 import {
   LANDING_FEATURES,
   LANDING_HIGHLIGHTS,

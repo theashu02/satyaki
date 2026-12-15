@@ -1,0 +1,127 @@
+import type {
+  GeminiMentionOption,
+  GeminiToolId,
+  ZeroStateSuggestion,
+} from "@/common/types";
+
+export interface GeminiToolOption {
+  id: GeminiToolId;
+  label: string;
+  description: string;
+  placeholder: string;
+}
+
+export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
+  {
+    id: "web-search",
+    label: "Web Search",
+    description: "Find real time news and info",
+    placeholder: "What would you like to research?",
+  },
+  {
+    id: "pdf",
+    label: "PDF",
+    description: "Read, create, and verify PDFs",
+    placeholder: "Describe the PDF to create, read, or edit...",
+  },
+  {
+    id: "create-images",
+    label: "Create images",
+    description: "Powered by Imagen",
+    placeholder: "Describe your image",
+  },
+  {
+    id: "canvas",
+    label: "Canvas",
+    description: "Create docs and code",
+    placeholder: "What should we build or edit in Canvas?",
+  },
+  {
+    id: "guided-learning",
+    label: "Guided Learning",
+    description: "Learn step by step",
+    placeholder: "What topic would you like to learn?",
+  },
+  {
+    id: "create-videos",
+    label: "Create videos",
+    description: "Powered by Veo",
+    placeholder: "Describe the scene or video concept...",
+  },
+];
+
+export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
+  {
+    id: "sug-mfe",
+    text: "Testing my hybrid MFE monorepo",
+    icon: "dynamic",
+    toolId: "canvas",
+  },
+  {
+    id: "sug-poster",
+    text: "Design a poster based on my taste",
+    icon: "person",
+    toolId: "create-images",
+  },
+  {
+    id: "sug-prep",
+    text: "System design & interview prep plan",
+    icon: "journal",
+    toolId: "guided-learning",
+  },
+];
+
+export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
+  {
+    id: "pdf-connector",
+    label: "PDF",
+    token: "@PDF",
+    category: "Connector",
+    description: "Read, create, and verify PDFs",
+    toolId: "pdf",
+  },
+  {
+    id: "google-drive",
+    label: "Google Drive",
+    token: "@Google Drive",
+    category: "Connector",
+    description: "Search docs, slides, and sheets in Drive",
+  },
+  {
+    id: "gmail",
+    label: "Gmail",
+    token: "@Gmail",
+    category: "Connector",
+    description: "Find and summarize email threads",
+  },
+  {
+    id: "youtube",
+    label: "YouTube",
+    token: "@YouTube",
+    category: "Connector",
+    description: "Find videos and extract key moments",
+  },
+  {
+    id: "google-maps",
+    label: "Google Maps",
+    token: "@Google Maps",
+    category: "Connector",
+    description: "Places, routes, and neighborhood details",
+  },
+  {
+    id: "canvas-skill",
+    label: "Canvas",
+    token: "@Canvas",
+    category: "Skill",
+    description: "Draft interactive code and documents side-by-side",
+    toolId: "canvas",
+  },
+  {
+    id: "web-search-skill",
+    label: "Web Search",
+    token: "@Web Search",
+    category: "Skill",
+    description: "Find real time news and info",
+    toolId: "web-search",
+  },
+];

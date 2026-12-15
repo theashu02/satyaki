@@ -2,7 +2,6 @@
 
 import { memo } from "react";
 import { Check, ChevronDown, Globe, Sparkles, Zap } from "lucide-react";
-import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import {
   DropdownMenu,
@@ -15,20 +14,65 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import { useComposerStatus } from "@/hooks/useComposerStatus";
 import {
   CHAT_MODEL_OPTIONS,
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
   getChatModelLabel,
   getWebSearchModeLabel,
-} from "@/lib/gemini/models";
-import { setChatModelId, setWebSearchMode } from "@/store/composerSlice";
+} from "@/common";
+import { useComposerStatus } from "@/hooks";
+import {
+  selectIsAnyStreaming,
+  setChatModelId,
+  setWebSearchMode,
+} from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { selectIsAnyStreaming } from "@/store/selectors";
 
 const MENU_SURFACE_CLASS =
-  "no-scrollbar w-84 max-w-[calc(100vw-1.5rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/[0.04]";
+  "no-scrollbar w-68 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-gemini-border/75 bg-gemini-surface-elevated/95 p-1.5 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.22)] backdrop-blur-xl ring-0 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55)]";
+
+function PickerOptionItem({
+  label,
+  meta,
+  description,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  meta: string;
+  description: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <DropdownMenuItem
+      onClick={onSelect}
+      className={cn(
+        "cursor-pointer justify-between gap-2.5 rounded-xl px-2.5 py-2 text-gemini-text transition-colors duration-150 focus:bg-gemini-surface-hover focus:text-gemini-text motion-reduce:transition-none",
+        selected &&
+          "bg-gemini-surface-active/45 focus:bg-gemini-surface-active/60",
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-1.5">
+          <span className="truncate text-[13px] font-medium leading-snug text-gemini-text">
+            {label}
+          </span>
+          <span className="shrink-0 text-[11px] font-normal text-gemini-text-subtle/85">
+            · {meta}
+          </span>
+        </div>
+        <p className="mt-0.5 truncate text-[11.5px] leading-snug text-gemini-text-subtle">
+          {description}
+        </p>
+      </div>
+      <span className="flex size-4 shrink-0 items-center justify-center text-gemini-accent">
+        {selected ? <Check className="size-3.5" strokeWidth={2.25} /> : null}
+      </span>
+    </DropdownMenuItem>
+  );
+}
 
 export const ModelPickerMenu = memo(function ModelPickerMenu({
   menuPlacement,
@@ -105,57 +149,31 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
           className={MENU_SURFACE_CLASS}
         >
           <DropdownMenuGroup>
-            <DropdownMenuLabel className="flex items-center justify-between px-2.5 pb-2 pt-1 text-[11px] font-medium uppercase tracking-wider text-gemini-text-subtle">
+            <DropdownMenuLabel className="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-gemini-text-subtle">
               <span>Parallel Search Mode</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-gemini-accent/12 px-2 py-0.5 text-[10.5px] font-medium normal-case tracking-normal text-gemini-accent">
-                <Globe className="size-3" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-gemini-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-gemini-accent">
+                <Globe className="size-2.5" />
                 live web
               </span>
             </DropdownMenuLabel>
 
-            <div className="no-scrollbar max-h-72 space-y-1 overflow-y-auto">
-              {PARALLEL_WEB_SEARCH_MODE_OPTIONS.map((option) => {
-                const selected = activeSearchMode === option.id;
-                return (
-                  <DropdownMenuItem
-                    key={option.id}
-                    onClick={() => dispatch(setWebSearchMode(option.id))}
-                    className={cn(
-                      "cursor-pointer justify-between gap-3 rounded-2xl px-3 py-2.5 transition-colors duration-150 focus:bg-gemini-surface-hover/90 motion-reduce:transition-none",
-                      selected &&
-                        "bg-gemini-surface-active/60 ring-1 ring-inset ring-gemini-accent/30",
-                    )}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-[13.5px] font-medium text-gemini-text">
-                          {option.label}
-                        </span>
-                        <Badge
-                          variant="secondary"
-                          className="h-4.5 rounded-full border border-gemini-border/60 bg-gemini-bg/75 px-2 text-[10px] font-medium text-gemini-text-muted"
-                        >
-                          {option.badge}
-                        </Badge>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11.5px] text-gemini-text-subtle">
-                        {option.description}
-                      </p>
-                    </div>
-                    {selected ? (
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-gemini-accent/18 text-gemini-accent">
-                        <Check className="size-3" />
-                      </span>
-                    ) : null}
-                  </DropdownMenuItem>
-                );
-              })}
+            <div className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto">
+              {PARALLEL_WEB_SEARCH_MODE_OPTIONS.map((option) => (
+                <PickerOptionItem
+                  key={option.id}
+                  label={option.label}
+                  meta={option.badge}
+                  description={option.description}
+                  selected={activeSearchMode === option.id}
+                  onSelect={() => dispatch(setWebSearchMode(option.id))}
+                />
+              ))}
             </div>
           </DropdownMenuGroup>
 
-          <DropdownMenuSeparator className="my-2 bg-gemini-border/60" />
+          <DropdownMenuSeparator className="my-1.5 bg-gemini-border/55" />
 
-          <div className="flex items-center justify-between rounded-2xl bg-gemini-bg/60 px-3 py-2 text-[11px] text-gemini-text-subtle">
+          <div className="flex items-center justify-between rounded-xl bg-gemini-surface/65 px-2.5 py-1.5 text-[11px] text-gemini-text-subtle">
             <span>Summary model</span>
             <span className="font-mono text-gemini-text">
               {OPENROUTER_FREE_MODEL_ID}
@@ -204,47 +222,21 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
         className={MENU_SURFACE_CLASS}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wider text-gemini-text-subtle">
+          <DropdownMenuLabel className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-gemini-text-subtle">
             Select model
           </DropdownMenuLabel>
 
-          <div className="no-scrollbar max-h-72 space-y-1 overflow-y-auto">
-            {CHAT_MODEL_OPTIONS.map((model) => {
-              const selected = chatModelId === model.id;
-              return (
-                <DropdownMenuItem
-                  key={model.id}
-                  onClick={() => dispatch(setChatModelId(model.id))}
-                  className={cn(
-                    "cursor-pointer justify-between gap-3 rounded-2xl px-3 py-2.5 transition-colors duration-150 focus:bg-gemini-surface-hover/90 motion-reduce:transition-none",
-                    selected &&
-                      "bg-gemini-surface-active/60 ring-1 ring-inset ring-gemini-accent/30",
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[13.5px] font-medium text-gemini-text">
-                        {model.label}
-                      </span>
-                      <Badge
-                        variant="secondary"
-                        className="h-4.5 rounded-full border border-gemini-border/60 bg-gemini-bg/75 px-2 text-[10px] font-medium text-gemini-text-muted"
-                      >
-                        {model.provider}
-                      </Badge>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11.5px] text-gemini-text-subtle">
-                      {model.description}
-                    </p>
-                  </div>
-                  {selected ? (
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-gemini-accent/18 text-gemini-accent">
-                      <Check className="size-3" />
-                    </span>
-                  ) : null}
-                </DropdownMenuItem>
-              );
-            })}
+          <div className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto">
+            {CHAT_MODEL_OPTIONS.map((model) => (
+              <PickerOptionItem
+                key={model.id}
+                label={model.label}
+                meta={model.provider}
+                description={model.description}
+                selected={chatModelId === model.id}
+                onSelect={() => dispatch(setChatModelId(model.id))}
+              />
+            ))}
           </div>
         </DropdownMenuGroup>
       </DropdownMenuContent>

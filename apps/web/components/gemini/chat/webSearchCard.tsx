@@ -3,9 +3,7 @@
 import { memo, useState } from "react";
 import {
   AlertCircle,
-  Calendar,
   ChevronDown,
-  ExternalLink,
   Globe,
   Search,
   Slash,
@@ -13,58 +11,15 @@ import {
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
-import { getWebSearchModeLabel } from "@/lib/gemini/models";
-import type { GeminiWebSearchState } from "@/types/gemini";
+import {
+  getWebSearchModeLabel,
+  safeWebHref,
+  sourceDisplayLabel,
+  type GeminiWebSearchState,
+} from "@/common";
+import { WebSearchSourceItem } from "./webSearchSourceCard";
 
-/**
- * Allows only `http:` and `https:` destinations for clickable source links,
- * keeping `javascript:`, `data:`, `file:`, and unparseable URLs non-navigable.
- */
-export function safeWebHref(url: string): string | undefined {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? url
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function cleanReadableText(text: string): string {
-  return text
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*$/g, "$1")
-    .replace(/(^|\s)#{1,6}\s+/g, "$1")
-    .replace(/\*{1,3}|_{1,2}|`/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Visible label for a search source: explicit title when non-blank, otherwise
- * URL hostname, falling back to the raw URL when hostname is empty/unparseable.
- */
-export function sourceDisplayLabel(url: string, title?: string): string {
-  const cleanedTitle = title ? cleanReadableText(title) : "";
-  if (cleanedTitle) return cleanedTitle;
-  try {
-    const { hostname } = new URL(url);
-    return hostname.replace(/^www\./, "") || url;
-  } catch {
-    return url;
-  }
-}
-
-function sourceHostname(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "") || url;
-  } catch {
-    return url;
-  }
-}
+export { safeWebHref, sourceDisplayLabel };
 
 interface WebSearchCardProps {
   webSearch: GeminiWebSearchState;
@@ -273,68 +228,20 @@ export const WebSearchCard = memo(function WebSearchCard({
 
           {webSearch.sources.length > 0 ? (
             <ol className="gemini-scrollbar grid max-h-80 grid-cols-1 gap-2.5 overflow-y-auto pr-1 text-xs sm:grid-cols-2">
-              {webSearch.sources.map((source, index) => {
-                const href = safeWebHref(source.url);
-                const label = sourceDisplayLabel(source.url, source.title);
-                const host = sourceHostname(source.url);
-                const preview = source.snippet
-                  ? cleanReadableText(source.snippet)
-                  : "";
-                return (
-                  <li
-                    key={`${source.url}-${index}`}
-                    value={index + 1}
-                    className="group flex flex-col justify-between rounded-xl border border-gemini-border/70 bg-gemini-bg/75 p-3 transition-colors hover:border-gemini-accent/45 hover:bg-gemini-surface-hover/50"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-[10.5px] text-gemini-text-subtle">
-                        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium">
-                          <span className="inline-flex size-4 shrink-0 items-center justify-center rounded bg-gemini-surface font-mono text-[10px] text-gemini-text-muted">
-                            {index + 1}
-                          </span>
-                          <span className="truncate">{host}</span>
-                        </span>
-                        {source.publishedAt ? (
-                          <span className="inline-flex shrink-0 items-center gap-1">
-                            <Calendar className="size-2.5" />
-                            <span>{source.publishedAt}</span>
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-1.5">
-                        {href ? (
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-start gap-1 text-[12.5px] leading-snug font-medium text-gemini-accent underline decoration-gemini-accent/35 underline-offset-2 transition-colors hover:decoration-gemini-accent"
-                          >
-                            <span className="line-clamp-2">{label}</span>
-                            <ExternalLink className="mt-0.5 size-3 shrink-0" />
-                          </a>
-                        ) : (
-                          <span className="line-clamp-2 text-[12.5px] leading-snug font-medium text-gemini-text">
-                            {label}
-                          </span>
-                        )}
-                      </div>
-
-                      {preview ? (
-                        <p className="mt-1.5 line-clamp-3 text-[11.5px] leading-relaxed text-gemini-text-muted">
-                          {preview}
-                        </p>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
+              {webSearch.sources.map((source, index) => (
+                <WebSearchSourceItem
+                  key={`${source.url}-${index}`}
+                  source={source}
+                  index={index}
+                />
+              ))}
             </ol>
           ) : null}
 
           {webSearch.truncated ? (
             <p className="text-[11px] text-gemini-text-subtle">
-              Source list truncated to the top {webSearch.sources.length} results.
+              Source list truncated to the top {webSearch.sources.length}{" "}
+              results.
             </p>
           ) : null}
         </div>

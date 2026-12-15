@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { ImageHomeWelcome } from "@/components/images/imageHomeWelcome";
+import { enterCreateImageModeThunk } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import { enterCreateImageModeThunk } from "@/store/workspaceThunks";
 
 export function ImageStudioRoute() {
   const dispatch = useAppDispatch();

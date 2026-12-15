@@ -6,9 +6,9 @@ import { Check, Copy, Paperclip, Pencil } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
-import { useClipboardCopy } from "@/hooks/useClipboardCopy";
+import { useClipboardCopy } from "@/hooks";
+import { selectIsAnyStreaming, selectMessageById } from "@/store";
 import { useAppSelector, useAppStore } from "@/store/hooks";
-import { selectIsAnyStreaming, selectMessageById } from "@/store/selectors";
 import { useChatStreamActions } from "./chatStreamContext";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
@@ -100,6 +100,11 @@ export const UserMessageRow = memo(function UserMessageRow({
                 <Paperclip className="size-3.5 text-gemini-text-muted" />
               )}
               <span className="max-w-40 truncate">{file.name}</span>
+              {file.documentAttachmentKind ? (
+                <span className="rounded-sm bg-gemini-surface-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase text-gemini-text-subtle">
+                  {file.documentAttachmentKind}
+                </span>
+              ) : null}
             </Badge>
           ))}
         </div>

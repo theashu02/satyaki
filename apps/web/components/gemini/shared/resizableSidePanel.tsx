@@ -7,12 +7,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { useResizablePanelWidth } from "@/hooks/useResizablePanelWidth";
 import {
   clampSidePanelWidth,
   MAX_SIDE_PANEL_WIDTH_PX,
   MIN_SIDE_PANEL_WIDTH_PX,
-} from "@/lib/gemini/sidePanelSizing";
+} from "@/common";
+import { useResizablePanelWidth } from "@/hooks";
 
 export function useIsDesktopViewport(): boolean {
   const [isDesktop, setIsDesktop] = useState(true);

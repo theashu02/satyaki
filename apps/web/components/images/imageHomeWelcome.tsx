@@ -7,10 +7,9 @@ import type {
 } from "@/components/images/imageTemplates";
 import { ImageMeshBackdrop, type ImageMeshBackdropHandle } from "@/components/images/imageMeshBackdrop";
 import { ImageZeroStateView } from "@/components/images/imageZeroStateView";
-import { setDraft } from "@/store/composerSlice";
+import { PromptComposer } from "@/components/gemini/composer";
+import { addAttachmentsThunk, setDraft } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { addAttachmentsThunk } from "@/store/workspaceThunks";
-import { PromptComposer } from "@/components/gemini/promptComposer";
 
 export function ImageHomeWelcome() {
   const dispatch = useAppDispatch();

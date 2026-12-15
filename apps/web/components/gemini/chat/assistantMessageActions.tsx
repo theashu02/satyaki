@@ -22,13 +22,12 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
-import { useClipboardCopy } from "@/hooks/useClipboardCopy";
-import { useSpeechSynthesis } from "@/hooks/useSpeechSynthesis";
-import type { ResponseRewriteStyle } from "@/lib/gemini/textTransform";
+import type { ResponseRewriteStyle } from "@/common";
+import { useClipboardCopy, useSpeechSynthesis } from "@/hooks";
 import {
   rewriteAssistantMessageContent,
   toggleMessageFeedback,
-} from "@/store/conversationsSlice";
+} from "@/store";
 import { useAppDispatch } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 

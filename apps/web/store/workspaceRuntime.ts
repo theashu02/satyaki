@@ -1,5 +1,5 @@
-import { revokePendingDownloads } from "@/lib/gemini/download";
-import type { GeminiMessage } from "@/types/gemini";
+import type { GeminiMessage } from "@/common/types";
+import { revokePendingDownloads } from "@/common/utils/download";
 
 export interface WorkspaceRuntime {
   registerExternalAbort: (handler: () => void) => () => void;

@@ -1,79 +1,22 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Document, Page, pdfjs } from "react-pdf";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Document, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 import { AlertCircle } from "lucide-react";
 import { Skeleton } from "@repo/ui/skeleton";
 import { PDF_VIEWER_DOCUMENT_OPTIONS } from "@/lib/api";
+import { PdfPageSlot } from "./pdfPageSlot";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 const PAGE_BUFFER = 1;
-const ESTIMATED_PAGE_ASPECT = 1.414;
 const DOCUMENT_LOADING_FALLBACK = (
   <div className="mx-auto flex max-w-lg flex-col gap-4">
     <Skeleton className="h-155 w-full rounded-xl" />
   </div>
 );
-
-interface PdfPageSlotProps {
-  pageNumber: number;
-  width: number;
-  shouldRender: boolean;
-  registerSlot: (pageNumber: number, node: HTMLDivElement | null) => void;
-}
-
-const PdfPageSlot = memo(function PdfPageSlot({
-  pageNumber,
-  width,
-  shouldRender,
-  registerSlot,
-}: PdfPageSlotProps) {
-  const estimatedHeight = Math.round(width * ESTIMATED_PAGE_ASPECT);
-
-  const handleRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      registerSlot(pageNumber, node);
-    },
-    [pageNumber, registerSlot],
-  );
-
-  return (
-    <div
-      ref={handleRef}
-      data-pdf-page={pageNumber}
-      className="relative mx-auto flex justify-center overflow-hidden rounded-lg border border-gemini-border bg-white shadow-sm"
-      style={{
-        width,
-        minHeight: shouldRender ? undefined : estimatedHeight,
-      }}
-    >
-      {shouldRender ? (
-        <Page
-          pageNumber={pageNumber}
-          width={width}
-          renderTextLayer
-          renderAnnotationLayer
-          loading={
-            <Skeleton
-              className="w-full rounded-none"
-              style={{ height: estimatedHeight }}
-            />
-          }
-        />
-      ) : (
-        <div
-          className="flex w-full items-center justify-center text-xs text-gemini-text-subtle"
-          style={{ height: estimatedHeight }}
-        >
-          Page {pageNumber}
-        </div>
-      )}
-    </div>
-  );
-});
 
 export interface PdfDocumentCanvasProps {
   fileUrl: string;
@@ -99,7 +42,10 @@ export function PdfDocumentCanvas({
   const [numPages, setNumPages] = useState<number>(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(480);
-  const [mountedRange, setMountedRange] = useState<{ start: number; end: number }>({
+  const [mountedRange, setMountedRange] = useState<{
+    start: number;
+    end: number;
+  }>({
     start: 1,
     end: 3,
   });
@@ -145,7 +91,10 @@ export function PdfDocumentCanvas({
   const recomputeMountedRange = useCallback((totalPages: number) => {
     const visible = visiblePagesRef.current;
     if (visible.size === 0) {
-      setMountedRange({ start: 1, end: Math.min(totalPages || 3, 1 + PAGE_BUFFER) });
+      setMountedRange({
+        start: 1,
+        end: Math.min(totalPages || 3, 1 + PAGE_BUFFER),
+      });
       return;
     }
     let minPage = Infinity;
@@ -155,7 +104,10 @@ export function PdfDocumentCanvas({
       if (p > maxPage) maxPage = p;
     }
     const start = Math.max(1, minPage - PAGE_BUFFER);
-    const end = Math.min(totalPages || maxPage + PAGE_BUFFER, maxPage + PAGE_BUFFER);
+    const end = Math.min(
+      totalPages || maxPage + PAGE_BUFFER,
+      maxPage + PAGE_BUFFER,
+    );
     setMountedRange((prev) =>
       prev.start === start && prev.end === end ? prev : { start, end },
     );

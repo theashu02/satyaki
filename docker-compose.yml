@@ -67,31 +67,32 @@ services:
       timeout: 3s
       retries: 10
 
-  gotenberg:
-    image: gotenberg/gotenberg:9.0
-    container_name: local-gotenberg
+  latex-compiler:
+    build:
+      context: ./docker/latex-compiler
+    container_name: local-latex-compiler
     profiles:
       - pdf
     restart: unless-stopped
-    command:
-      - "gotenberg"
-      - "--chromium-disable-javascript=true"
-      - "--api-disable-download-from=true"
-      - "--chromium-deny-private-ips=true"
-      - "--chromium-deny-public-ips=true"
-      - "--webhook-disable=true"
-      - "--api-body-limit=10MB"
-      - "--api-timeout=30s"
-      - "--chromium-max-concurrency=4"
-      - "--chromium-max-queue-size=32"
+    expose:
+      - "4100"
+    environment:
+      PORT: "4100"
+      LATEX_JOBS_DIR: /tmp/jobs
+      LATEX_COMPILER_URL: http://latex-compiler:4100
     networks:
       - pdf_internal
     mem_limit: 1g
-    cpus: 2
+    cpus: 1.0
+    read_only: true
+    tmpfs:
+      - /tmp/jobs:rw,noexec,nosuid,nodev,size=256m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:4100/health'); if (!r.ok) process.exit(1);"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -132,33 +133,6 @@ services:
       - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }) }"
     restart: "no"
 
-  pdf-worker:
-    image: oven/bun:1.4.4-alpine
-    container_name: local-pdf-worker
-    profiles:
-      - pdf-worker
-    working_dir: /workspace
-    command: ["bun", "run", "--filter", "@satyaki/pdf-worker", "start"]
-    depends_on:
-      gotenberg:
-        condition: service_healthy
-      mongodb-init:
-        condition: service_completed_successfully
-    environment:
-      NODE_ENV: production
-      GOTENBERG_URL: http://gotenberg:3000
-      MONGODB_URI: mongodb://mongodb:27017/satyaki_pdf?replicaSet=rs0
-      PDF_STORAGE_BACKEND: local
-      PDF_STORAGE_DIR: /data/pdf-artifacts
-    networks:
-      - pdf_internal
-    volumes:
-      - .:/workspace:ro
-      - pdf_artifacts_data:/data/pdf-artifacts
-    security_opt:
-      - no-new-privileges:true
-    restart: unless-stopped
-
 networks:
   pdf_internal:
     internal: true
@@ -167,4 +141,3 @@ volumes:
   minio_data:
   isolated_browser_profile:
   mongodb_data:
-  pdf_artifacts_data:

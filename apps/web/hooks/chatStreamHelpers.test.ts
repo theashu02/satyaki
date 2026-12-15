@@ -5,45 +5,43 @@ import { Provider } from "react-redux";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   CLOUDFLARE_FLUX_MODEL_ID,
+  CONNECTOR_MENTIONS,
+  GEMINI_TOOLS,
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
-} from "../lib/gemini/models";
+  serializeConversationsForStorage,
+} from "../common";
 import {
-  getPdfVersionFileUrl,
+  getDocumentPdfFileUrl,
   PDF_VIEWER_DOCUMENT_OPTIONS,
 } from "../lib/api";
-import { CONNECTOR_MENTIONS, GEMINI_TOOLS } from "../lib/gemini/constants";
-import { serializeConversationsForStorage } from "../lib/gemini/workspaceStorage";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
-import { partitionMcpCatalog } from "../lib/mcp/connectorViews";
-import { makeStore } from "../store";
-import workspaceUiReducer, {
+import {
+  appendConversationTurn,
+  chatStreamReducer,
   clearPendingConnectorProvider,
-  openConnectorSetup,
-  setSettingsTab,
-} from "../store/workspaceUiSlice";
-import chatStreamReducer, {
+  composerReducer,
+  conversationsReducer,
+  disableConnectorId,
+  enableConnectorId,
   finishStream,
+  makeStore,
+  openConnectorSetup,
+  setActiveTool,
+  setAssistantWebSearchResults,
+  setAssistantWebSearchStatus,
+  setChatModelId,
+  setSettingsTab,
+  setWebSearchMode,
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
-  upsertMcpToolCall,
-} from "../store/chatStreamSlice";
-import composerReducer, {
-  disableConnectorId,
-  enableConnectorId,
-  setActiveTool,
-  setChatModelId,
-  setWebSearchMode,
-  toggleEnabledConnectorId,
-} from "../store/composerSlice";
-import conversationsReducer, {
-  appendConversationTurn,
-  setAssistantWebSearchResults,
-  setAssistantWebSearchStatus,
   stopAllStreamingMessages,
+  toggleEnabledConnectorId,
   upsertAssistantMcpToolCall,
-} from "../store/conversationsSlice";
+  upsertMcpToolCall,
+  workspaceUiReducer,
+} from "../store";
 import { LiveStatusIndicator } from "../components/gemini/chat/liveStatusIndicator";
 import { MarkdownContent } from "../components/gemini/chat/markdownContent";
 import { McpToolCard } from "../components/gemini/chat/mcpToolCard";
@@ -52,9 +50,11 @@ import {
   safeWebHref,
   sourceDisplayLabel,
 } from "../components/gemini/chat/webSearchCard";
-import { computeMentionsPopoverLayout } from "../components/gemini/composer/mentionsPopover";
-import { ModelPickerMenu } from "../components/gemini/composer/modelPickerMenu";
-import { parseChatEvent } from "./queries/chat";
+import {
+  ModelPickerMenu,
+  computeMentionsPopoverLayout,
+} from "../components/gemini/composer";
+import { parseChatEvent } from "./queries";
 import {
   buildImageGenerationPrompt,
   buildPendingAssistantMessage,
@@ -63,7 +63,7 @@ import {
   createPendingWebSearchState,
   resolveActiveConnectorIds,
   resolveTurnModelId,
-} from "./chatStreamHelpers";
+} from ".";
 
 function renderWithProviders(
   store: ReturnType<typeof makeStore>,
@@ -694,63 +694,6 @@ describe("chatStreamHelpers", () => {
     expect(cardHtml).toContain("search_messages");
     expect(cardHtml).toContain("42ms");
 
-    const partitioned = partitionMcpCatalog(
-      [
-        {
-          providerId: "github",
-          name: "GitHub (Official)",
-          description: "Repos",
-          category: "engineering",
-          defaultTransport: "http",
-          supportedAuthModes: ["oauth", "token"],
-          presets: [],
-        },
-        {
-          providerId: "notion",
-          name: "Notion",
-          description: "Docs",
-          category: "productivity",
-          defaultTransport: "http",
-          supportedAuthModes: ["oauth"],
-          presets: [],
-        },
-        {
-          providerId: "linear",
-          name: "Linear",
-          description: "Issues",
-          category: "engineering",
-          defaultTransport: "http",
-          supportedAuthModes: ["oauth"],
-          presets: [],
-        },
-      ],
-      [
-        {
-          id: "mcp_gh",
-          providerId: "github",
-          name: "GitHub",
-          slug: "github",
-          transport: "http",
-          authMode: "token",
-          hasCredentials: true,
-          enabled: true,
-          status: "connected",
-          tools: [],
-          toolCount: 46,
-          createdAt: "2026-12-11T00:00:00Z",
-          updatedAt: "2026-12-11T00:00:00Z",
-        },
-      ],
-    );
-    expect(partitioned.unconnectedCatalog.map((i) => i.providerId)).toEqual([
-      "notion",
-      "linear",
-    ]);
-    expect(partitioned.connectedCatalog.map((i) => i.providerId)).toEqual([
-      "github",
-    ]);
-    expect(partitioned.connectedCountByProvider.get("github")).toBe(1);
-
     let uiState = workspaceUiReducer(undefined, openConnectorSetup("notion"));
     expect(uiState.settingsTab).toBe("apps");
     expect(uiState.pendingConnectorProviderId).toBe("notion");
@@ -941,7 +884,7 @@ describe("chatStreamHelpers", () => {
 
     expect(Object.isFrozen(PDF_VIEWER_DOCUMENT_OPTIONS)).toBe(true);
     expect(PDF_VIEWER_DOCUMENT_OPTIONS.withCredentials).toBe(true);
-    expect(typeof getPdfVersionFileUrl("art_1", 2, { chatId: "c1" })).toBe(
+    expect(typeof getDocumentPdfFileUrl("doc_1", 2, { chatId: "c1" })).toBe(
       "string",
     );
   });

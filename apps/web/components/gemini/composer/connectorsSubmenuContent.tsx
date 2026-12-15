@@ -9,11 +9,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuSubContent,
 } from "@repo/ui/dropdown-menu";
-import { resolveActiveConnectorIds } from "@/hooks/chatStreamHelpers";
-import { useConnectorsListQuery } from "@/hooks/queries/connectors";
-import { disableConnectorId, enableConnectorId } from "@/store/composerSlice";
+import { resolveActiveConnectorIds } from "@/hooks";
+import { useConnectorsListQuery } from "@/hooks/queries";
+import {
+  disableConnectorId,
+  enableConnectorId,
+  setSettingsTab,
+} from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setSettingsTab } from "@/store/workspaceUiSlice";
 import { ConnectorPickerItem } from "./connectorPickerItem";
 
 const SUBMENU_SURFACE_CLASS =

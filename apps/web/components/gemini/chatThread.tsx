@@ -1,14 +1,14 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { useAppSelector } from "@/store/hooks";
 import {
   selectActiveConversationMessageIds,
   selectIsAnyStreaming,
   selectMessageById,
-} from "@/store/selectors";
+} from "@/store";
+import { useAppSelector } from "@/store/hooks";
 import { AssistantMessageRow } from "./chat/assistantMessageRow";
 import { UserMessageRow } from "./chat/userMessageRow";
 
@@ -49,7 +49,6 @@ export function ChatThread() {
   const contentRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
   const rafScrollRef = useRef<number | null>(null);
-  const autoScrollRafRef = useRef<number | null>(null);
   const stickToBottomRef = useRef(true);
   const lastScrollTopRef = useRef(0);
   const lastUserScrollIntentRef = useRef(0);
@@ -64,20 +63,26 @@ export function ChatThread() {
     scrollDownState.conversationId === activeConversationId &&
     scrollDownState.visible;
 
-  const setShowScrollDown = (visible: boolean) => {
-    setScrollDownState({ conversationId: activeConversationId, visible });
-  };
+  const setShowScrollDown = useCallback(
+    (visible: boolean) => {
+      setScrollDownState((prev) =>
+        prev.conversationId === activeConversationId && prev.visible === visible
+          ? prev
+          : { conversationId: activeConversationId, visible },
+      );
+    },
+    [activeConversationId],
+  );
 
-  const pinScrollToBottom = (el: HTMLDivElement) => {
-    programmaticScrollRef.current = true;
-    el.scrollTop = el.scrollHeight;
-    lastScrollTopRef.current = el.scrollTop;
-    setScrollDownState((prev) =>
-      prev.conversationId === activeConversationId && !prev.visible
-        ? prev
-        : { conversationId: activeConversationId, visible: false },
-    );
-  };
+  const pinScrollToBottom = useCallback(
+    (el: HTMLDivElement) => {
+      programmaticScrollRef.current = true;
+      el.scrollTop = el.scrollHeight;
+      lastScrollTopRef.current = el.scrollTop;
+      setShowScrollDown(false);
+    },
+    [setShowScrollDown],
+  );
 
   useEffect(() => {
     stickToBottomRef.current = true;
@@ -94,19 +99,16 @@ export function ChatThread() {
 
     if (!stickToBottomRef.current || !el) return;
 
-    if (autoScrollRafRef.current !== null) {
-      window.cancelAnimationFrame(autoScrollRafRef.current);
-    }
-    autoScrollRafRef.current = window.requestAnimationFrame(() => {
-      autoScrollRafRef.current = null;
+    const rafId = window.requestAnimationFrame(() => {
       pinScrollToBottom(el);
     });
-  }, [activeConversationId, isStreaming, messageIds.length]);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [activeConversationId, isStreaming, messageIds.length, pinScrollToBottom]);
 
   useEffect(() => {
     const el = scrollRef.current;
     const contentEl = contentRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
+    if (!el) return;
 
     let lastHeight = el.clientHeight;
     let lastContentHeight = contentEl?.scrollHeight ?? 0;
@@ -121,40 +123,39 @@ export function ChatThread() {
       setShowScrollDown(distanceFromBottom > 140);
     };
 
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.target === el) {
-          const nextHeight = entry.contentRect.height ?? el.clientHeight;
-          if (Math.abs(nextHeight - lastHeight) > 2) {
-            lastHeight = nextHeight;
-            handleResize();
-          }
-        } else if (contentEl && entry.target === contentEl) {
-          const nextContentHeight = contentEl.scrollHeight;
-          if (Math.abs(nextContentHeight - lastContentHeight) > 2) {
-            lastContentHeight = nextContentHeight;
-            handleResize();
-          }
-        }
-      }
-    });
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              if (entry.target === el) {
+                const nextHeight = entry.contentRect.height ?? el.clientHeight;
+                if (Math.abs(nextHeight - lastHeight) > 2) {
+                  lastHeight = nextHeight;
+                  handleResize();
+                }
+              } else if (contentEl && entry.target === contentEl) {
+                const nextContentHeight = contentEl.scrollHeight;
+                if (Math.abs(nextContentHeight - lastContentHeight) > 2) {
+                  lastContentHeight = nextContentHeight;
+                  handleResize();
+                }
+              }
+            }
+          });
 
-    observer.observe(el);
+    observer?.observe(el);
     if (contentEl) {
-      observer.observe(contentEl);
+      observer?.observe(contentEl);
     }
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       if (rafScrollRef.current !== null) {
         window.cancelAnimationFrame(rafScrollRef.current);
         rafScrollRef.current = null;
       }
-      if (autoScrollRafRef.current !== null) {
-        window.cancelAnimationFrame(autoScrollRafRef.current);
-        autoScrollRafRef.current = null;
-      }
     };
-  }, [activeConversationId]);
+  }, [pinScrollToBottom, setShowScrollDown]);
 
   const markUserScrollIntent = () => {
     lastUserScrollIntentRef.current = performance.now();

@@ -1,44 +1,13 @@
 "use client";
 
 import { memo, useState } from "react";
-import {
-  AlertCircle,
-  CheckCircle2,
-  ChevronDown,
-  Database,
-  FileText,
-  GitBranch,
-  Hash,
-  Layers,
-  Loader2,
-  PenTool,
-  Plug,
-} from "lucide-react";
+import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Plug } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
-import type { McpProviderId, McpToolCallEvent } from "@satyaki/types";
+import type { McpToolCallEvent } from "@satyaki/types";
+import { renderProviderIcon } from "../shared/mcpProviderIcon";
 
-export function renderProviderIcon(
-  providerId: McpProviderId,
-  className = "size-4",
-) {
-  switch (providerId) {
-    case "database":
-      return <Database className={className} />;
-    case "notion":
-      return <FileText className={className} />;
-    case "linear":
-      return <Layers className={className} />;
-    case "slack":
-      return <Hash className={className} />;
-    case "figma":
-      return <PenTool className={className} />;
-    case "github":
-      return <GitBranch className={className} />;
-    case "custom":
-      return <Plug className={className} />;
-  }
-}
+export { renderProviderIcon };
 
 interface McpToolCardProps {
   calls: readonly McpToolCallEvent[];

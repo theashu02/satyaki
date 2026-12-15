@@ -1,0 +1,97 @@
+import type {
+  DocumentArtifactRefEvent,
+  DocumentToolStatusEvent,
+  McpToolCallEvent,
+  WebSearchMode,
+  WebSearchSource,
+  WebSearchStatus,
+} from "@satyaki/types";
+import type { GeminiConnectedApp } from "./connectors";
+import type { GeminiAttachment, GeminiCanvasArtifact } from "./documents";
+import type { GeminiGeneratedImage } from "./images";
+
+export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
+
+export type GeminiComposerMode = "chat" | "task";
+
+export type GeminiToolId =
+  | "create-images"
+  | "web-search"
+  | "pdf"
+  | "canvas"
+  | "guided-learning"
+  | "create-videos";
+
+export type LibrarySectionMode =
+  | "library"
+  | "scheduled"
+  | "students"
+  | "notebooks";
+
+export interface GeminiWebSearchState {
+  status: WebSearchStatus;
+  queries: string[];
+  sources: WebSearchSource[];
+  truncated: boolean;
+  answer?: string;
+  provider?: string;
+  mode?: WebSearchMode;
+  error?: string;
+}
+
+export interface GeminiMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: number;
+  modelId?: GeminiModelId;
+  composerMode?: GeminiComposerMode;
+  toolId?: GeminiToolId | null;
+  attachments?: GeminiAttachment[];
+  thinkingSummary?: string;
+  thinkingDurationSec?: number;
+  canvasArtifact?: GeminiCanvasArtifact;
+  generatedImage?: GeminiGeneratedImage;
+  webSearch?: GeminiWebSearchState;
+  mcpToolCalls?: McpToolCallEvent[];
+  documentStatus?: DocumentToolStatusEvent | null;
+  documentArtifacts?: DocumentArtifactRefEvent[];
+  feedback?: "up" | "down" | null;
+  isStreaming?: boolean;
+  singleModelId?: string;
+}
+
+export interface GeminiConversation {
+  id: string;
+  title: string;
+  updatedAt: number;
+  pinned: boolean;
+  isTemporary: boolean;
+  isTask?: boolean;
+  gemId: string | null;
+  messages: GeminiMessage[];
+}
+
+export interface GeminiGem {
+  id: string;
+  name: string;
+  description: string;
+  instruction: string;
+  accentColor: string;
+  icon: "code" | "pen" | "graduation" | "sparkles" | "compass";
+  isCustom?: boolean;
+}
+
+export interface GeminiSettings {
+  customInstructions: string;
+  connectedApps: GeminiConnectedApp[];
+}
+
+export interface ZeroStateSuggestion {
+  id: string;
+  text: string;
+  icon: "dynamic" | "person" | "journal";
+  toolId?: GeminiToolId;
+}
+
+export type GeminiSettingsTab = "instructions" | "apps" | "shortcuts";

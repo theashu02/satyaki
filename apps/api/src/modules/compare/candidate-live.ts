@@ -8,20 +8,27 @@ import {
   type ToolSet,
 } from "@satyaki/ai";
 import {
-  buildPdfAgentTools,
-  PDF_TOOL_NAME_SET,
-  type PdfToolServices,
-} from "@satyaki/ai-agents/pdf";
-import {
   buildAiSdkMcpTools,
   findMatchingMcpToolName,
   type McpConnectorManager,
 } from "@satyaki/mcp";
-import { formatErrorMessage, waitAbortable } from "../../common/async/async-event-queue.js";
-import { MAX_MCP_TOOL_STEPS, MAX_OUTPUT_TOKENS, MAX_SUMMARY_OUTPUT_TOKENS } from "./constants.js";
+import {
+  formatErrorMessage,
+  waitAbortable,
+} from "../../common/async/async-event-queue.js";
+import { buildPdfAgentHandoffTool } from "./document-agent-candidate/handoff.js";
+import { runLatexPdfAgentStream } from "./document-agent-candidate/stream.js";
+import type { LatexPdfCandidateContext } from "./document-agent-candidate/types.js";
+import {
+  MAX_MCP_TOOL_STEPS,
+  MAX_OUTPUT_TOKENS,
+  MAX_SUMMARY_OUTPUT_TOKENS,
+} from "./constants.js";
 
 const TRIVIAL_GREETING_RE =
   /^(?:hi|hey|hello|yo|thanks|thank you|ok|okay|bye|good (?:morning|afternoon|evening))[\s!.?]*$/i;
+
+export type { LatexPdfCandidateContext } from "./document-agent-candidate/types.js";
 
 function buildMcpSystemGuidance(connectorNames: readonly string[]): string {
   const connectedList =
@@ -80,15 +87,8 @@ export async function streamLiveCandidate(params: {
   maxOutputTokens?: number;
   enabledConnectors?: readonly string[];
   mcpManager?: McpConnectorManager;
-  pdfContext?: {
-    ownerId: string;
-    chatId: string;
-    requestId: string;
-    activeArtifactId?: string;
-    selectedVersion?: number;
-    services: PdfToolServices;
-    disableExternalToolsForPdfGeneration?: boolean;
-  };
+  latexPdfContext?: LatexPdfCandidateContext;
+  handoffLatexPdfContext?: LatexPdfCandidateContext;
   signal: AbortSignal;
   emit: (event: CompareEvent) => void;
 }): Promise<void> {
@@ -100,10 +100,24 @@ export async function streamLiveCandidate(params: {
     maxOutputTokens = MAX_OUTPUT_TOKENS,
     enabledConnectors,
     mcpManager,
-    pdfContext,
+    latexPdfContext,
+    handoffLatexPdfContext,
     signal,
     emit,
   } = params;
+
+  if (latexPdfContext) {
+    await runLatexPdfAgentStream({
+      modelId,
+      prompt,
+      latexPdfContext,
+      disableReasoning,
+      signal,
+      emit,
+    });
+    return;
+  }
+
   const startedAt = performance.now();
   let ttftMs: number | null = null;
   let hasOutput = false;
@@ -117,27 +131,23 @@ export async function streamLiveCandidate(params: {
     if (effectiveSystem) systemNotes.push(effectiveSystem);
 
     let mcpToolNames: string[] = [];
-    let pdfBundle: Awaited<ReturnType<typeof buildPdfAgentTools>> | null = null;
 
-    if (pdfContext) {
-      pdfBundle = await buildPdfAgentTools({
-        ownerId: pdfContext.ownerId,
-        chatId: pdfContext.chatId,
-        requestId: pdfContext.requestId,
-        activeArtifactId: pdfContext.activeArtifactId,
-        selectedVersion: pdfContext.selectedVersion,
-        services: pdfContext.services,
-        onStageEvent: (ev) => emit({ event: "pdf_stage", data: ev }),
-      });
-      if (pdfBundle.toolNames.length > 0) {
-        tools = { ...(tools ?? {}), ...pdfBundle.tools };
-        systemNotes.push(pdfBundle.systemGuidance);
-      }
+    if (handoffLatexPdfContext) {
+      tools = {
+        ...(tools ?? {}),
+        handoff_pdf_agent: buildPdfAgentHandoffTool({
+          modelId,
+          context: handoffLatexPdfContext,
+          disableReasoning,
+          signal,
+          emit,
+        }),
+      };
     }
 
-    const allowExternalMcp =
-      !pdfContext?.disableExternalToolsForPdfGeneration &&
-      Boolean(enabledConnectors && enabledConnectors.length > 0 && mcpManager);
+    const allowExternalMcp = Boolean(
+      enabledConnectors && enabledConnectors.length > 0 && mcpManager,
+    );
 
     if (allowExternalMcp && enabledConnectors && mcpManager) {
       const toolkit = await buildAiSdkMcpTools({
@@ -187,16 +197,11 @@ export async function streamLiveCandidate(params: {
     }
 
     const availableToolNames = tools ? Object.keys(tools) : [];
-    const pdfToolNames = pdfBundle ? pdfBundle.toolNames : [];
-    const activePdfToolNames = pdfToolNames.filter((name) =>
-      PDF_TOOL_NAME_SET.has(name),
-    );
     const requireFirstTool = Boolean(
       tools &&
-        mcpToolNames.length > 0 &&
-        !pdfBundle &&
-        availableToolNames.length <= 16 &&
-        shouldRequireInitialMcpTool(prompt),
+      mcpToolNames.length > 0 &&
+      availableToolNames.length <= 16 &&
+      shouldRequireInitialMcpTool(prompt),
     );
     const maxAttempts = tools ? 2 : 1;
 
@@ -215,22 +220,11 @@ export async function streamLiveCandidate(params: {
                   if (stepNumber >= MAX_MCP_TOOL_STEPS - 1) {
                     return { toolChoice: "none" };
                   }
-                  // Security boundary: once untrusted PDF content has been read or
-                  // a PDF write has started, restrict activeTools strictly to PDF tools
-                  // so embedded prompt-injection text can never trigger MCP connectors.
-                  const isolateExternalTools = Boolean(
-                    pdfBundle &&
-                      (pdfBundle.state.hasReadUntrustedPdf ||
-                        pdfBundle.state.writesCount > 0),
-                  );
                   return {
-                    ...(isolateExternalTools
-                      ? {
-                          activeTools: activePdfToolNames,
-                        }
-                      : {}),
                     toolChoice:
-                      stepNumber === 0 && requireFirstTool ? "required" : "auto",
+                      stepNumber === 0 && requireFirstTool
+                        ? "required"
+                        : "auto",
                   };
                 },
                 experimental_repairToolCall: async ({ toolCall }) => {
@@ -324,4 +318,3 @@ export async function streamLiveCandidate(params: {
     }
   }
 }
-

@@ -5,7 +5,7 @@ import { Switch } from "@repo/ui/switch";
 import { cn } from "@repo/ui/utils";
 import type { McpConnectionPublic } from "@satyaki/types";
 import { getConnectorStatusPresentation } from "@/lib/mcp/connectorViews";
-import { renderProviderIcon } from "../chat/mcpToolCard";
+import { renderProviderIcon } from "../shared/mcpProviderIcon";
 
 interface ConnectorPickerItemProps {
   connector: McpConnectionPublic;
