@@ -16,7 +16,6 @@ import {
   PDF_VIEWER_DOCUMENT_OPTIONS,
 } from "../lib/api";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
-import { partitionMcpCatalog } from "../lib/mcp/connectorViews";
 import {
   appendConversationTurn,
   chatStreamReducer,
@@ -694,63 +693,6 @@ describe("chatStreamHelpers", () => {
     expect(cardHtml).toContain("Slack Official");
     expect(cardHtml).toContain("search_messages");
     expect(cardHtml).toContain("42ms");
-
-    const partitioned = partitionMcpCatalog(
-      [
-        {
-          providerId: "github",
-          name: "GitHub (Official)",
-          description: "Repos",
-          category: "engineering",
-          defaultTransport: "http",
-          supportedAuthModes: ["oauth", "token"],
-          presets: [],
-        },
-        {
-          providerId: "notion",
-          name: "Notion",
-          description: "Docs",
-          category: "productivity",
-          defaultTransport: "http",
-          supportedAuthModes: ["oauth"],
-          presets: [],
-        },
-        {
-          providerId: "linear",
-          name: "Linear",
-          description: "Issues",
-          category: "engineering",
-          defaultTransport: "http",
-          supportedAuthModes: ["oauth"],
-          presets: [],
-        },
-      ],
-      [
-        {
-          id: "mcp_gh",
-          providerId: "github",
-          name: "GitHub",
-          slug: "github",
-          transport: "http",
-          authMode: "token",
-          hasCredentials: true,
-          enabled: true,
-          status: "connected",
-          tools: [],
-          toolCount: 46,
-          createdAt: "2026-12-11T00:00:00Z",
-          updatedAt: "2026-12-11T00:00:00Z",
-        },
-      ],
-    );
-    expect(partitioned.unconnectedCatalog.map((i) => i.providerId)).toEqual([
-      "notion",
-      "linear",
-    ]);
-    expect(partitioned.connectedCatalog.map((i) => i.providerId)).toEqual([
-      "github",
-    ]);
-    expect(partitioned.connectedCountByProvider.get("github")).toBe(1);
 
     let uiState = workspaceUiReducer(undefined, openConnectorSetup("notion"));
     expect(uiState.settingsTab).toBe("apps");

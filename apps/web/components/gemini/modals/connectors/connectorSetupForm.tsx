@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { Input } from "@repo/ui/input";
 import { cn } from "@repo/ui/utils";
 import type {
   McpConnectorCatalogItem,
   McpConnectorPresetOption,
 } from "@satyaki/types";
-import { renderProviderIcon } from "../../shared/mcpProviderIcon";
+import { McpProviderTile } from "../../shared/mcpProviderIcon";
 import { ConnectorAuthFields } from "./connectorAuthFields";
+import { ConnectorField } from "./connectorField";
 
 export interface ConnectorSetupSubmission {
   catalogItem: McpConnectorCatalogItem;
@@ -37,6 +37,41 @@ interface ConnectorSetupFormProps {
   onSubmit: (payload: ConnectorSetupSubmission) => Promise<void>;
 }
 
+interface SetupFormDraft {
+  preset: McpConnectorPresetOption | null;
+  name: string;
+  url: string;
+  command: string;
+  args: string;
+  token: string;
+  oauthClientId: string;
+  oauthClientSecret: string;
+  oauthScopes: string;
+  headers: string;
+  env: Record<string, string>;
+  revealSecret: boolean;
+}
+
+function createPresetDraft(
+  catalogItem: McpConnectorCatalogItem,
+  preset: McpConnectorPresetOption | null,
+): SetupFormDraft {
+  return {
+    preset,
+    name: preset?.label ?? catalogItem.name,
+    url: preset?.url ?? catalogItem.defaultUrl ?? "",
+    command: preset?.command ?? "npx",
+    args: preset?.args?.join(" ") ?? "",
+    token: "",
+    oauthClientId: "",
+    oauthClientSecret: "",
+    oauthScopes: preset?.defaultOAuthScopes?.join(", ") ?? "",
+    headers: "",
+    env: {},
+    revealSecret: false,
+  };
+}
+
 export function ConnectorSetupForm({
   catalogItem,
   oauthCallbackUrl,
@@ -46,144 +81,135 @@ export function ConnectorSetupForm({
   onError,
   onSubmit,
 }: ConnectorSetupFormProps) {
-  const initialPreset = catalogItem.presets[0] ?? null;
-  const [selectedPreset, setSelectedPreset] =
-    useState<McpConnectorPresetOption | null>(initialPreset);
-  const [nameInput, setNameInput] = useState(
-    initialPreset?.label ?? catalogItem.name,
+  const [draft, setDraft] = useState<SetupFormDraft>(() =>
+    createPresetDraft(catalogItem, catalogItem.presets[0] ?? null),
   );
-  const [urlInput, setUrlInput] = useState(
-    initialPreset?.url ?? catalogItem.defaultUrl ?? "",
-  );
-  const [commandInput, setCommandInput] = useState(
-    initialPreset?.command ?? "npx",
-  );
-  const [argsInput, setArgsInput] = useState(
-    initialPreset?.args?.join(" ") ?? "",
-  );
-  const [tokenInput, setTokenInput] = useState("");
-  const [oauthClientIdInput, setOauthClientIdInput] = useState("");
-  const [oauthClientSecretInput, setOauthClientSecretInput] = useState("");
-  const [oauthScopesInput, setOauthScopesInput] = useState(
-    initialPreset?.defaultOAuthScopes?.join(", ") ?? "",
-  );
-  const [headersInput, setHeadersInput] = useState("");
-  const [envInputs, setEnvInputs] = useState<Record<string, string>>({});
-  const [revealSecret, setRevealSecret] = useState(false);
 
+  const selectedPreset = draft.preset;
   if (!selectedPreset) return null;
 
+  const updateField = <K extends keyof SetupFormDraft>(
+    key: K,
+    value: SetupFormDraft[K],
+  ) => {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  };
+
   const selectPresetOption = (preset: McpConnectorPresetOption) => {
-    setSelectedPreset(preset);
-    setNameInput(preset.label);
-    setUrlInput(preset.url ?? "");
-    setCommandInput(preset.command ?? "npx");
-    setArgsInput(preset.args?.join(" ") ?? "");
-    setTokenInput("");
-    setOauthClientIdInput("");
-    setOauthClientSecretInput("");
-    setOauthScopesInput(preset.defaultOAuthScopes?.join(", ") ?? "");
-    setEnvInputs({});
+    setDraft(createPresetDraft(catalogItem, preset));
     onError(null);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSubmitting) return;
+    void onSubmit({
+      catalogItem,
+      preset: selectedPreset,
+      name: draft.name,
+      url: draft.url,
+      command: draft.command,
+      args: draft.args,
+      token: draft.token,
+      oauthClientId: draft.oauthClientId,
+      oauthClientSecret: draft.oauthClientSecret,
+      oauthScopes: draft.oauthScopes,
+      headers: draft.headers,
+      env: draft.env,
+    });
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={onCancel}
-            aria-label="Back to connectors"
-            className="rounded-full text-gemini-text-muted hover:text-gemini-text"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          <span className="flex size-8 items-center justify-center rounded-xl bg-gemini-surface text-gemini-accent">
-            {renderProviderIcon(catalogItem.providerId, "size-4")}
-          </span>
-          <div>
-            <h4 className="text-sm font-medium text-gemini-text">
-              Connect {catalogItem.name}
-            </h4>
-            <p className="text-xs text-gemini-text-subtle">
-              {selectedPreset.description}
-            </p>
-          </div>
+      <div className="flex items-start gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={onCancel}
+          aria-label="Back to connectors"
+          className="mt-0.5 shrink-0 rounded-full text-gemini-text-muted hover:text-gemini-text"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+
+        <McpProviderTile
+          providerId={catalogItem.providerId}
+          size="sm"
+          className="mt-0.5"
+        />
+
+        <div className="min-w-0 flex-1">
+          <h4 className="truncate text-sm font-medium text-gemini-text">
+            Connect {catalogItem.name}
+          </h4>
+          <p className="text-xs leading-relaxed text-gemini-text-subtle">
+            {selectedPreset.description}
+          </p>
         </div>
       </div>
 
       {catalogItem.presets.length > 1 ? (
         <div className="flex flex-wrap gap-1.5">
-          {catalogItem.presets.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              onClick={() => selectPresetOption(preset)}
-              className={cn(
-                "cursor-pointer rounded-full border px-3 py-1 text-xs transition-colors duration-150 motion-reduce:transition-none",
-                selectedPreset.id === preset.id
-                  ? "border-gemini-accent bg-gemini-surface-active text-gemini-surface-active-fg"
-                  : "border-gemini-border bg-gemini-bg text-gemini-text-muted hover:text-gemini-text",
-              )}
-            >
-              {preset.label}
-            </button>
-          ))}
+          {catalogItem.presets.map((preset) => {
+            const selected = selectedPreset.id === preset.id;
+            return (
+              <Button
+                key={preset.id}
+                type="button"
+                variant={selected ? "secondary" : "outline"}
+                size="xs"
+                onClick={() => selectPresetOption(preset)}
+                className={cn(
+                  "rounded-full text-xs",
+                  selected
+                    ? "border border-gemini-accent/60 bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
+                    : "border-gemini-border bg-gemini-bg text-gemini-text-muted hover:text-gemini-text",
+                )}
+              >
+                {preset.label}
+              </Button>
+            );
+          })}
         </div>
       ) : null}
 
-      <div className="space-y-3 rounded-2xl border border-gemini-border/70 bg-gemini-surface/50 p-4">
-        <div>
-          <label className="mb-1 block text-xs text-gemini-text-muted">
-            Display name
-          </label>
-          <Input
-            value={nameInput}
-            onChange={(e) => setNameInput(e.target.value)}
-            placeholder={selectedPreset.label}
-            className="h-9 rounded-xl border-gemini-border bg-gemini-bg text-sm"
-          />
-        </div>
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-3 rounded-2xl border border-gemini-border/75 bg-gemini-surface/40 p-4"
+      >
+        <ConnectorField
+          label="Display name"
+          value={draft.name}
+          onChange={(val) => updateField("name", val)}
+          placeholder={selectedPreset.label}
+        />
 
         {selectedPreset.transport === "http" ? (
-          <div>
-            <label className="mb-1 block text-xs text-gemini-text-muted">
-              MCP Endpoint URL
-            </label>
-            <Input
-              value={urlInput}
-              onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="https://..."
-              className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-            />
-          </div>
+          <ConnectorField
+            label="MCP Endpoint URL"
+            value={draft.url}
+            onChange={(val) => updateField("url", val)}
+            placeholder="https://..."
+            mono
+          />
         ) : (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-xs text-gemini-text-muted">
-                Executable
-              </label>
-              <Input
-                value={commandInput}
-                onChange={(e) => setCommandInput(e.target.value)}
-                placeholder="npx"
-                className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs text-gemini-text-muted">
-                Arguments
-              </label>
-              <Input
-                value={argsInput}
-                onChange={(e) => setArgsInput(e.target.value)}
-                placeholder="-y mongodb-mcp-server@latest --readOnly"
-                className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-              />
-            </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <ConnectorField
+              label="Executable"
+              value={draft.command}
+              onChange={(val) => updateField("command", val)}
+              placeholder="npx"
+              mono
+            />
+            <ConnectorField
+              label="Arguments"
+              value={draft.args}
+              onChange={(val) => updateField("args", val)}
+              placeholder="-y mongodb-mcp-server@latest --readOnly"
+              mono
+              className="sm:col-span-2"
+            />
           </div>
         )}
 
@@ -191,58 +217,46 @@ export function ConnectorSetupForm({
           selectedPreset={selectedPreset}
           oauthCallbackUrl={oauthCallbackUrl}
           isServerOAuthPreconfigured={isServerOAuthPreconfigured}
-          revealSecret={revealSecret}
-          onToggleRevealSecret={() => setRevealSecret((v) => !v)}
-          oauthClientId={oauthClientIdInput}
-          onOAuthClientIdChange={setOauthClientIdInput}
-          oauthClientSecret={oauthClientSecretInput}
-          onOAuthClientSecretChange={setOauthClientSecretInput}
-          oauthScopes={oauthScopesInput}
-          onOAuthScopesChange={setOauthScopesInput}
-          token={tokenInput}
-          onTokenChange={setTokenInput}
-          headers={headersInput}
-          onHeadersChange={setHeadersInput}
-          env={envInputs}
+          revealSecret={draft.revealSecret}
+          onToggleRevealSecret={() =>
+            updateField("revealSecret", !draft.revealSecret)
+          }
+          oauthClientId={draft.oauthClientId}
+          onOAuthClientIdChange={(val) => updateField("oauthClientId", val)}
+          oauthClientSecret={draft.oauthClientSecret}
+          onOAuthClientSecretChange={(val) =>
+            updateField("oauthClientSecret", val)
+          }
+          oauthScopes={draft.oauthScopes}
+          onOAuthScopesChange={(val) => updateField("oauthScopes", val)}
+          token={draft.token}
+          onTokenChange={(val) => updateField("token", val)}
+          headers={draft.headers}
+          onHeadersChange={(val) => updateField("headers", val)}
+          env={draft.env}
           onEnvChange={(key, val) =>
-            setEnvInputs((prev) => ({
+            setDraft((prev) => ({
               ...prev,
-              [key]: val,
+              env: { ...prev.env, [key]: val },
             }))
           }
         />
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:items-center sm:justify-end">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onCancel}
-            className="rounded-full text-xs text-gemini-text-muted"
+            className="w-full rounded-full text-xs text-gemini-text-muted sm:w-auto"
           >
             Cancel
           </Button>
           <Button
-            type="button"
+            type="submit"
             size="sm"
             disabled={isSubmitting}
-            onClick={() =>
-              void onSubmit({
-                catalogItem,
-                preset: selectedPreset,
-                name: nameInput,
-                url: urlInput,
-                command: commandInput,
-                args: argsInput,
-                token: tokenInput,
-                oauthClientId: oauthClientIdInput,
-                oauthClientSecret: oauthClientSecretInput,
-                oauthScopes: oauthScopesInput,
-                headers: headersInput,
-                env: envInputs,
-              })
-            }
-            className="rounded-full bg-gemini-accent px-4 text-xs text-gemini-accent-fg hover:bg-gemini-accent/90"
+            className="w-full rounded-full bg-gemini-accent px-4 text-xs text-gemini-accent-fg hover:bg-gemini-accent/90 sm:w-auto"
           >
             {isSubmitting ? (
               <Loader2 className="mr-1.5 size-3.5 animate-spin" />
@@ -256,7 +270,7 @@ export function ConnectorSetupForm({
             </span>
           </Button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

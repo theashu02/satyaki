@@ -1,280 +1,74 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
-import type {
-  McpConnectionPublic,
-  McpConnectorCatalogItem,
-} from "@satyaki/types";
-import {
-  authorizeConnectorInPopup,
-  useConnectorsCatalogMetaQuery,
-  useConnectorsListQuery,
-  useCreateConnectorMutation,
-  useDeleteConnectorMutation,
-  useRefreshConnectorMutation,
-  useUpdateConnectorMutation,
-} from "@/hooks/queries";
-import { API_URL } from "@/lib/api";
-import { partitionMcpCatalog } from "@/lib/mcp/connectorViews";
-import { parseHeadersText } from "@/lib/mcp/headersParser";
-import {
-  clearPendingConnectorProvider,
-  disableConnectorId,
-  enableConnectorId,
-} from "@/store";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { AlertCircle, Search, X } from "lucide-react";
+import { Alert, AlertDescription } from "@repo/ui/alert";
+import { Button } from "@repo/ui/button";
+import { Input } from "@repo/ui/input";
 import { ConnectedMcpRow, UnconnectedMcpRow } from "./connectorListRow";
 import {
-  ConnectorSetupForm,
-  type ConnectorSetupSubmission,
-} from "./connectorSetupForm";
+  ConnectorDirectorySkeleton,
+  ConnectorSection,
+} from "./connectorSection";
+import { ConnectorSetupForm } from "./connectorSetupForm";
+import { useMcpConnectorsController } from "./useMcpConnectorsController";
+
+const SECTION_OVERVIEW_LIMIT = 6;
+const SEARCH_THRESHOLD = 8;
 
 export function McpConnectorsPanel() {
-  const dispatch = useAppDispatch();
-  const pendingProviderId = useAppSelector(
-    (state) => state.workspaceUi.pendingConnectorProviderId,
-  );
-  const { data: catalogMeta, isLoading: catalogLoading } =
-    useConnectorsCatalogMetaQuery();
-  const catalog = useMemo(() => catalogMeta?.catalog ?? [], [catalogMeta]);
-  const oauthCallbackUrl =
-    catalogMeta?.oauthCallbackUrl ??
-    `${API_URL.replace(/\/$/, "")}/api/connectors/oauth/callback`;
-  const preconfiguredOAuthProviders = useMemo(
-    () => new Set(catalogMeta?.preconfiguredOAuthProviders ?? []),
-    [catalogMeta],
-  );
   const {
-    data: connectors = [],
-    isLoading: listLoading,
-    refetch: refetchConnectors,
-  } = useConnectorsListQuery();
+    catalogCount,
+    connectors,
+    directorySections,
+    activeSetupItem,
+    oauthCallbackUrl,
+    preconfiguredOAuthProviders,
+    error,
+    setError,
+    isLoading,
+    isSubmitting,
+    oauthBusyId,
+    busyConnectorIds,
+    refreshingConnectorId,
+    searchQuery,
+    setSearchQuery,
+    focusedSectionId,
+    setFocusedSectionId,
+    openProviderSetup,
+    closeSetupForm,
+    handleCreateConnector,
+    handleOAuthConnect,
+    handleToggleEnabled,
+    handleDelete,
+    handleRefresh,
+  } = useMcpConnectorsController();
 
-  const createMutation = useCreateConnectorMutation();
-  const updateMutation = useUpdateConnectorMutation();
-  const refreshMutation = useRefreshConnectorMutation();
-  const deleteMutation = useDeleteConnectorMutation();
-
-  const [selectedCatalog, setSelectedCatalog] =
-    useState<McpConnectorCatalogItem | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [oauthBusyId, setOauthBusyId] = useState<string | null>(null);
-
-  const pendingCatalogItem = useMemo(
-    () =>
-      pendingProviderId
-        ? (catalog.find((item) => item.providerId === pendingProviderId) ??
-          null)
-        : null,
-    [catalog, pendingProviderId],
-  );
-  const activeSetupItem = selectedCatalog ?? pendingCatalogItem;
-
-  const { unconnectedCatalog } = useMemo(
-    () => partitionMcpCatalog(catalog, connectors),
-    [catalog, connectors],
-  );
-
-  const closeSetupForm = useCallback(() => {
-    setSelectedCatalog(null);
-    if (pendingProviderId) {
-      dispatch(clearPendingConnectorProvider());
-    }
-    setFormError(null);
-  }, [dispatch, pendingProviderId]);
-
-  const openProviderSetup = useCallback(
-    (item: McpConnectorCatalogItem) => {
-      setSelectedCatalog(item);
-      if (pendingProviderId) {
-        dispatch(clearPendingConnectorProvider());
-      }
-      setFormError(null);
-    },
-    [dispatch, pendingProviderId],
-  );
-
-  const handleOAuthConnect = useCallback(
-    async (connectorId: string) => {
-      setFormError(null);
-      setOauthBusyId(connectorId);
-      try {
-        const outcome = await authorizeConnectorInPopup(connectorId);
-        await refetchConnectors();
-        if (outcome.ok) {
-          dispatch(enableConnectorId(connectorId));
-        } else if (outcome.error) {
-          setFormError(outcome.error);
-        }
-      } catch (error) {
-        setFormError(
-          error instanceof Error
-            ? error.message
-            : "OAuth authorization failed.",
-        );
-      } finally {
-        setOauthBusyId(null);
-      }
-    },
-    [dispatch, refetchConnectors],
-  );
-
-  const handleCreateConnector = useCallback(
-    async ({
-      catalogItem,
-      preset,
-      name,
-      url,
-      command,
-      args,
-      token,
-      oauthClientId,
-      oauthClientSecret,
-      oauthScopes,
-      headers,
-      env,
-    }: ConnectorSetupSubmission) => {
-      setFormError(null);
-
-      try {
-        const parsedArgs =
-          preset.transport === "stdio"
-            ? args
-                .trim()
-                .split(/\s+/)
-                .filter(Boolean)
-            : undefined;
-
-        const parsedHeaders =
-          preset.authMode === "headers" ? parseHeadersText(headers) : undefined;
-
-        const filteredEnv: Record<string, string> = {};
-        for (const [k, v] of Object.entries(env)) {
-          if (v.trim()) filteredEnv[k] = v.trim();
-        }
-
-        if (preset.envKeys) {
-          for (const spec of preset.envKeys) {
-            if (spec.required && !filteredEnv[spec.key]) {
-              setFormError(`${spec.label} is required.`);
-              return;
-            }
-          }
-        }
-
-        const hasServerOAuth = preconfiguredOAuthProviders.has(
-          catalogItem.providerId,
-        );
-        if (
-          preset.authMode === "oauth" &&
-          preset.requiresOAuthClientCredentials &&
-          !hasServerOAuth
-        ) {
-          if (!oauthClientId.trim() || !oauthClientSecret.trim()) {
-            setFormError(
-              `${catalogItem.name} requires an OAuth Client ID and Client Secret from your Slack App.`,
-            );
-            return;
-          }
-        }
-
-        const created = await createMutation.mutateAsync({
-          providerId: catalogItem.providerId,
-          presetId: preset.id,
-          name: name.trim() || preset.label,
-          transport: preset.transport,
-          authMode: preset.authMode,
-          ...(preset.transport === "http" ? { url: url.trim() } : {}),
-          ...(preset.transport === "stdio"
-            ? { command: command.trim(), args: parsedArgs }
-            : {}),
-          ...(preset.authMode === "token" && token.trim()
-            ? { bearerToken: token.trim() }
-            : {}),
-          ...(preset.authMode === "oauth" && oauthClientId.trim()
-            ? { oauthClientId: oauthClientId.trim() }
-            : {}),
-          ...(preset.authMode === "oauth" && oauthClientSecret.trim()
-            ? { oauthClientSecret: oauthClientSecret.trim() }
-            : {}),
-          ...(preset.authMode === "oauth" && oauthScopes.trim()
-            ? { oauthScopes: oauthScopes.trim() }
-            : {}),
-          ...(parsedHeaders && Object.keys(parsedHeaders).length > 0
-            ? { headers: parsedHeaders }
-            : {}),
-          ...(Object.keys(filteredEnv).length > 0 ? { env: filteredEnv } : {}),
-          enabled: true,
-          testOnCreate: preset.authMode !== "oauth",
-        });
-
-        dispatch(enableConnectorId(created.id));
-        closeSetupForm();
-
-        if (created.authMode === "oauth") {
-          await handleOAuthConnect(created.id);
-        }
-      } catch (error) {
-        setFormError(
-          error instanceof Error
-            ? error.message
-            : "Failed to save MCP connector.",
-        );
-      }
-    },
-    [
-      closeSetupForm,
-      createMutation,
-      dispatch,
-      handleOAuthConnect,
-      preconfiguredOAuthProviders,
-    ],
-  );
-
-  const handleToggleEnabled = useCallback(
-    async (connector: McpConnectionPublic) => {
-      const nextEnabled = !connector.enabled;
-      await updateMutation.mutateAsync({
-        id: connector.id,
-        patch: { enabled: nextEnabled },
-      });
-      if (nextEnabled) {
-        dispatch(enableConnectorId(connector.id));
-      } else {
-        dispatch(disableConnectorId(connector.id));
-      }
-    },
-    [dispatch, updateMutation],
-  );
-
-  const handleDelete = useCallback(
-    async (connectorId: string) => {
-      await deleteMutation.mutateAsync(connectorId);
-      dispatch(disableConnectorId(connectorId));
-    },
-    [deleteMutation, dispatch],
-  );
-
-  const handleRefresh = useCallback(
-    (connectorId: string) => {
-      refreshMutation.mutate(connectorId);
-    },
-    [refreshMutation],
-  );
-
-  const isLoading =
-    (listLoading || catalogLoading) &&
-    connectors.length === 0 &&
-    unconnectedCatalog.length === 0;
+  const showSearch = catalogCount > SEARCH_THRESHOLD || focusedSectionId !== null;
+  const visibleSections = focusedSectionId
+    ? directorySections.filter((section) => section.id === focusedSectionId)
+    : directorySections;
+  const showConnected =
+    connectors.length > 0 &&
+    (focusedSectionId === null || focusedSectionId === "connected");
+  const hasVisibleResults = showConnected || visibleSections.length > 0;
 
   return (
-    <div className="space-y-3">
-      {formError ? (
-        <div className="flex items-start gap-2 rounded-2xl border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
-          <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <span>{formError}</span>
-        </div>
+    <div className="space-y-5">
+      {error ? (
+        <Alert variant="destructive" className="pr-9">
+          <AlertCircle className="size-4" />
+          <AlertDescription>{error}</AlertDescription>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => setError(null)}
+            aria-label="Dismiss error"
+            className="absolute right-2 top-2 rounded-full text-destructive hover:bg-destructive/15 hover:text-destructive"
+          >
+            <X className="size-3.5" />
+          </Button>
+        </Alert>
       ) : null}
 
       {activeSetupItem ? (
@@ -285,41 +79,111 @@ export function McpConnectorsPanel() {
           isServerOAuthPreconfigured={preconfiguredOAuthProviders.has(
             activeSetupItem.providerId,
           )}
-          isSubmitting={createMutation.isPending}
+          isSubmitting={isSubmitting}
           onCancel={closeSetupForm}
-          onError={setFormError}
+          onError={setError}
           onSubmit={handleCreateConnector}
         />
       ) : isLoading ? (
-        <div className="flex items-center justify-center py-8 text-gemini-text-muted">
-          <Loader2 className="size-4 animate-spin" />
-        </div>
+        <ConnectorDirectorySkeleton />
       ) : (
-        <div className="space-y-2">
-          {connectors.map((connector) => (
-            <ConnectedMcpRow
-              key={connector.id}
-              connector={connector}
-              isOauthBusy={oauthBusyId === connector.id}
-              isRefreshing={
-                refreshMutation.isPending &&
-                refreshMutation.variables === connector.id
-              }
-              isDeleting={deleteMutation.isPending}
-              onOAuth={(id) => void handleOAuthConnect(id)}
-              onRefresh={handleRefresh}
-              onDelete={(id) => void handleDelete(id)}
-              onToggleEnabled={(conn) => void handleToggleEnabled(conn)}
-            />
-          ))}
+        <div className="space-y-6">
+          {showSearch ? (
+            <div className="relative px-2">
+              <Search className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-gemini-text-subtle" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search connectors..."
+                aria-label="Search connectors"
+                className="h-9 rounded-xl border-gemini-border/80 bg-gemini-bg/70 pl-9 pr-8 text-sm text-gemini-text placeholder:text-gemini-text-subtle focus-visible:border-gemini-accent focus-visible:ring-0"
+              />
+              {searchQuery ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full text-gemini-text-subtle hover:text-gemini-text"
+                >
+                  <X className="size-3.5" />
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
 
-          {unconnectedCatalog.map((item) => (
-            <UnconnectedMcpRow
-              key={item.providerId}
-              item={item}
-              onConnect={openProviderSetup}
-            />
-          ))}
+          {showConnected ? (
+            <ConnectorSection
+              title="Connected"
+              isFocused={focusedSectionId === "connected"}
+              onToggleFocus={() =>
+                setFocusedSectionId((prev) =>
+                  prev === "connected" ? null : "connected",
+                )
+              }
+            >
+              {connectors.map((connector) => (
+                <ConnectedMcpRow
+                  key={connector.id}
+                  connector={connector}
+                  isOauthBusy={oauthBusyId === connector.id}
+                  isRefreshing={refreshingConnectorId === connector.id}
+                  isBusy={busyConnectorIds.has(connector.id)}
+                  onOAuth={handleOAuthConnect}
+                  onRefresh={handleRefresh}
+                  onDelete={handleDelete}
+                  onToggleEnabled={handleToggleEnabled}
+                />
+              ))}
+            </ConnectorSection>
+          ) : null}
+
+          {visibleSections.map((section) => {
+            const isFocused = focusedSectionId === section.id;
+            const items = isFocused
+              ? section.items
+              : section.items.slice(0, SECTION_OVERVIEW_LIMIT);
+
+            return (
+              <ConnectorSection
+                key={section.id}
+                title={section.title}
+                isFocused={isFocused}
+                onToggleFocus={() =>
+                  setFocusedSectionId((prev) =>
+                    prev === section.id ? null : section.id,
+                  )
+                }
+              >
+                {items.map((item) => (
+                  <UnconnectedMcpRow
+                    key={item.providerId}
+                    item={item}
+                    onConnect={openProviderSetup}
+                  />
+                ))}
+              </ConnectorSection>
+            );
+          })}
+
+          {!hasVisibleResults ? (
+            <div className="space-y-2 py-6 text-center">
+              <p className="text-xs text-gemini-text-subtle">
+                No matching connectors found.
+              </p>
+              {focusedSectionId ? (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setFocusedSectionId(null)}
+                  className="rounded-full text-xs text-gemini-accent"
+                >
+                  Show all sections
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       )}
     </div>

@@ -53,8 +53,8 @@ function SettingsDialogContent({
         if (!nextOpen) handleClose();
       }}
     >
-      <DialogContent className="flex max-h-[82vh] max-w-xl flex-col gap-0 overflow-hidden rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-0 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.5)] backdrop-blur-xl ring-1 ring-foreground/4 sm:max-w-xl">
-        <DialogHeader className="px-5 pb-3 pt-4">
+      <DialogContent className="flex max-h-[85dvh] w-full max-w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-0 shadow-[0_24px_64px_-16px_rgba(0,0,0,0.5)] backdrop-blur-xl ring-1 ring-foreground/4 sm:max-w-2xl">
+        <DialogHeader className="px-4 pb-3 pt-4 sm:px-6">
           <DialogTitle className="text-base font-medium text-gemini-text">
             Settings
           </DialogTitle>
@@ -67,8 +67,8 @@ function SettingsDialogContent({
           }
           className="flex min-h-0 flex-1 flex-col gap-0"
         >
-          <div className="border-b border-gemini-border/70 px-5 pb-3">
-            <TabsList className="h-auto gap-1 bg-transparent p-0">
+          <div className="border-b border-gemini-border/70 px-4 pb-3 sm:px-6">
+            <TabsList className="no-scrollbar h-auto w-full justify-start gap-1 overflow-x-auto bg-transparent p-0">
               <TabsTrigger value="instructions" className={TAB_TRIGGER_CLASS}>
                 Saved info
               </TabsTrigger>
@@ -81,7 +81,7 @@ function SettingsDialogContent({
             </TabsList>
           </div>
 
-          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-5">
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
             <TabsContent value="instructions" className="space-y-4">
               <p className="text-sm text-gemini-text-muted">
                 Share preferences or context you want Satyaki to remember across

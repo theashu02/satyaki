@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
@@ -13,24 +13,27 @@ interface SidebarRailButtonProps {
   href?: string;
   onClick?: () => void;
   icon: ReactNode;
+  className?: string;
 }
 
-export function SidebarRailButton({
+export const SidebarRailButton = memo(function SidebarRailButton({
   label,
   active = false,
   expanded,
   href,
   onClick,
   icon,
+  className,
 }: SidebarRailButtonProps) {
   const sharedClassName = cn(
-    "transition-colors",
+    "transition-colors duration-150 motion-reduce:transition-none",
     expanded
       ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
-      : "size-10 justify-center rounded-full p-0",
+      : "size-8 justify-center rounded-xl p-0",
     active
       ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
       : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+    className,
   );
 
   const control = href ? (
@@ -46,7 +49,6 @@ export function SidebarRailButton({
     </Link>
   ) : (
     <Button
-      type="button"
       variant="ghost"
       onClick={onClick}
       aria-label={label}
@@ -67,4 +69,4 @@ export function SidebarRailButton({
       </TooltipContent>
     </Tooltip>
   );
-}
+});

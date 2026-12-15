@@ -1,7 +1,6 @@
 "use client";
 
-import { memo } from "react";
-import Link from "next/link";
+import { memo, useCallback } from "react";
 import { useSelectedLayoutSegment } from "next/navigation";
 import {
   Clock,
@@ -11,9 +10,7 @@ import {
   Search,
   SquarePen,
 } from "lucide-react";
-import { buttonVariants } from "@repo/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { APP_ROUTES } from "@/common";
 import {
@@ -71,22 +68,40 @@ const SidebarContent = memo(function SidebarContent({
 }) {
   const dispatch = useAppDispatch();
   const segment = useSelectedLayoutSegment();
-  const activeConversationId = useAppSelector(
-    (state) => state.workspaceUi.activeConversationId,
+  const isZeroStateActive = useAppSelector(
+    (state) =>
+      segment === null && state.workspaceUi.activeConversationId === null,
   );
+  const iconClass = expanded ? "size-4.5 shrink-0" : "size-4 shrink-0";
 
-  const isZeroStateActive = segment === null && activeConversationId === null;
-
-  const closeMobileIfNeeded = () => {
+  const closeMobileIfNeeded = useCallback(() => {
     if (isMobile) {
       dispatch(setMobileSidebarOpen(false));
     }
-  };
+  }, [dispatch, isMobile]);
 
-  const handleNewChat = () => {
+  const handleNewChat = useCallback(() => {
     dispatch(startNewChatThunk());
     closeMobileIfNeeded();
-  };
+  }, [closeMobileIfNeeded, dispatch]);
+
+  const handleOpenSearch = useCallback(() => {
+    dispatch(setSearchOpen(true));
+    closeMobileIfNeeded();
+  }, [closeMobileIfNeeded, dispatch]);
+
+  const handleToggleSidebar = useCallback(() => {
+    if (isMobile) {
+      dispatch(setMobileSidebarOpen(false));
+    } else {
+      dispatch(toggleDesktopSidebar());
+    }
+  }, [dispatch, isMobile]);
+
+  const handleOpenConnectedApps = useCallback(() => {
+    dispatch(setSettingsTab("apps"));
+    closeMobileIfNeeded();
+  }, [closeMobileIfNeeded, dispatch]);
 
   return (
     <div
@@ -99,74 +114,42 @@ const SidebarContent = memo(function SidebarContent({
         expanded={expanded}
         isMobile={isMobile}
         onNewChat={handleNewChat}
-        onOpenSearch={() => {
-          dispatch(setSearchOpen(true));
-          closeMobileIfNeeded();
-        }}
-        onToggleSidebar={
-          isMobile
-            ? () => dispatch(setMobileSidebarOpen(false))
-            : () => dispatch(toggleDesktopSidebar())
-        }
+        onOpenSearch={handleOpenSearch}
+        onToggleSidebar={handleToggleSidebar}
       />
 
       {/* Scrollable Rail Actions & Chats */}
       <div
         className={cn(
           "no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-2",
-          expanded ? "px-2.5" : "flex flex-col items-center gap-1 px-1.5 pt-1",
+          expanded ? "px-2.5" : "flex flex-col items-center gap-0.5 px-1.5 pt-0.5",
         )}
       >
-        {expanded ? (
-          <Link
-            href={APP_ROUTES.chat}
-            onClick={handleNewChat}
-            className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "mb-1 h-10 w-full justify-start gap-3 rounded-full px-3 text-[13.5px] font-medium",
-              isZeroStateActive
-                ? "bg-gemini-bg/75 text-gemini-text dark:bg-gemini-bg/85"
-                : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-            )}
-          >
-            <SquarePen className="size-4.5 shrink-0" />
-            <span className="truncate">New chat</span>
-          </Link>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Link
-                  href={APP_ROUTES.chat}
-                  onClick={handleNewChat}
-                  aria-label="New chat"
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "icon" }),
-                    "size-9.5 rounded-full",
-                    isZeroStateActive
-                      ? "bg-gemini-surface-hover text-gemini-text"
-                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-                  )}
-                >
-                  <SquarePen className="size-4.5" />
-                </Link>
-              }
-            />
-            <TooltipContent side="right" sideOffset={8}>
-              New chat
-            </TooltipContent>
-          </Tooltip>
-        )}
+        <SidebarRailButton
+          label="New chat"
+          href={APP_ROUTES.chat}
+          expanded={expanded}
+          onClick={handleNewChat}
+          icon={<SquarePen className={iconClass} />}
+          className={
+            expanded
+              ? cn(
+                  "mb-1 h-10 px-3 font-medium",
+                  isZeroStateActive &&
+                    "bg-gemini-bg/75 text-gemini-text hover:bg-gemini-bg/75 dark:bg-gemini-bg/85",
+                )
+              : isZeroStateActive
+                ? "bg-gemini-surface-hover text-gemini-text"
+                : undefined
+          }
+        />
 
         {!expanded ? (
           <SidebarRailButton
             label="Search chats"
             expanded={false}
-            onClick={() => {
-              dispatch(setSearchOpen(true));
-              closeMobileIfNeeded();
-            }}
-            icon={<Search className="size-4.5 shrink-0" />}
+            onClick={handleOpenSearch}
+            icon={<Search className={iconClass} />}
           />
         ) : null}
 
@@ -178,7 +161,7 @@ const SidebarContent = memo(function SidebarContent({
             active={segment === itemSegment}
             expanded={expanded}
             onClick={closeMobileIfNeeded}
-            icon={<Icon className="size-4.5 shrink-0" />}
+            icon={<Icon className={iconClass} />}
           />
         ))}
 
@@ -187,10 +170,7 @@ const SidebarContent = memo(function SidebarContent({
             <SidebarMoreSection
               segment={segment}
               onNavigate={closeMobileIfNeeded}
-              onOpenConnectedApps={() => {
-                dispatch(setSettingsTab("apps"));
-                closeMobileIfNeeded();
-              }}
+              onOpenConnectedApps={handleOpenConnectedApps}
             />
             <SidebarChatsList isMobile={isMobile} />
           </>
@@ -217,7 +197,7 @@ export function GeminiSidebar() {
         aria-label="Side navigation"
         className={cn(
           "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none motion-reduce:duration-0 md:block",
-          isDesktopExpanded ? "w-72" : "w-13",
+          isDesktopExpanded ? "w-72" : "w-12",
         )}
       >
         <SidebarContent expanded={isDesktopExpanded} isMobile={false} />

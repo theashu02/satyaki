@@ -1,10 +1,12 @@
 "use client";
 
-import { Check, Copy, Eye, EyeOff } from "lucide-react";
+import { Check, CheckCircle2, Copy } from "lucide-react";
+import { Alert, AlertDescription } from "@repo/ui/alert";
 import { Button } from "@repo/ui/button";
-import { Input } from "@repo/ui/input";
+import { Separator } from "@repo/ui/separator";
 import type { McpConnectorPresetOption } from "@satyaki/types";
 import { useClipboardCopy } from "@/hooks";
+import { ConnectorField } from "./connectorField";
 
 interface ConnectorAuthFieldsProps {
   selectedPreset: McpConnectorPresetOption;
@@ -54,24 +56,22 @@ export function ConnectorAuthFields({
   return (
     <>
       {needsOAuthCredentials ? (
-        <div className="space-y-2.5 border-t border-gemini-border/50 pt-2.5">
+        <div className="space-y-3 pt-1">
+          <Separator className="bg-gemini-border/60" />
+
           {selectedPreset.oauthSetupHelp ? (
             <p className="text-[11.5px] leading-relaxed text-gemini-text-subtle">
               {selectedPreset.oauthSetupHelp}
             </p>
           ) : null}
 
-          <div>
-            <label className="mb-1 block text-xs text-gemini-text-muted">
-              Redirect URL
-            </label>
-            <div className="flex items-center gap-1.5">
-              <Input
-                readOnly
-                value={oauthCallbackUrl}
-                aria-label="OAuth Redirect URL"
-                className="h-9 rounded-xl border-gemini-border bg-gemini-bg/70 font-mono text-xs text-gemini-text-muted"
-              />
+          <ConnectorField
+            label="Redirect URL"
+            value={oauthCallbackUrl}
+            readOnly
+            mono
+            ariaLabel="OAuth Redirect URL"
+            trailing={
               <Button
                 type="button"
                 variant="outline"
@@ -86,151 +86,85 @@ export function ConnectorAuthFields({
                   <Copy className="size-3.5 text-gemini-text-muted" />
                 )}
               </Button>
-            </div>
-          </div>
+            }
+          />
 
           {isServerOAuthPreconfigured ? (
-            <p className="text-xs text-emerald-500">
-              Server OAuth credentials are already configured. Leave blank to
-              use them or enter app credentials to override.
-            </p>
+            <Alert variant="success">
+              <CheckCircle2 className="size-4" />
+              <AlertDescription className="text-emerald-500">
+                Server OAuth credentials are configured. Leave blank to use them
+                or enter app credentials to override.
+              </AlertDescription>
+            </Alert>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs text-gemini-text-muted">
-                OAuth Client ID
-              </label>
-              <Input
-                value={oauthClientId}
-                onChange={(e) => onOAuthClientIdChange(e.target.value)}
-                placeholder="1234567890.1234567890"
-                className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-              />
-            </div>
-
-            <div>
-              <div className="mb-1 flex items-center justify-between">
-                <label className="text-xs text-gemini-text-muted">
-                  OAuth Client Secret
-                </label>
-                <button
-                  type="button"
-                  onClick={onToggleRevealSecret}
-                  className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-gemini-text-subtle hover:text-gemini-text"
-                >
-                  {revealSecret ? (
-                    <EyeOff className="size-3" />
-                  ) : (
-                    <Eye className="size-3" />
-                  )}
-                </button>
-              </div>
-              <Input
-                type={revealSecret ? "text" : "password"}
-                value={oauthClientSecret}
-                onChange={(e) => onOAuthClientSecretChange(e.target.value)}
-                placeholder="Slack App Client Secret"
-                className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs text-gemini-text-muted">
-              User Scopes
-            </label>
-            <Input
-              value={oauthScopes}
-              onChange={(e) => onOAuthScopesChange(e.target.value)}
-              placeholder="channels:read, channels:history, users:read, search:read.public"
-              className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <ConnectorField
+              label="OAuth Client ID"
+              value={oauthClientId}
+              onChange={onOAuthClientIdChange}
+              placeholder="1234567890.1234567890"
+              mono
+            />
+            <ConnectorField
+              label="OAuth Client Secret"
+              value={oauthClientSecret}
+              onChange={onOAuthClientSecretChange}
+              placeholder="App Client Secret"
+              mono
+              secret
+              revealed={revealSecret}
+              onToggleReveal={onToggleRevealSecret}
             />
           </div>
+
+          <ConnectorField
+            label="User Scopes"
+            value={oauthScopes}
+            onChange={onOAuthScopesChange}
+            placeholder="channels:read, channels:history, users:read"
+            mono
+          />
         </div>
       ) : null}
 
       {selectedPreset.authMode === "token" ? (
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs text-gemini-text-muted">
-              Access / API Token
-            </label>
-            <button
-              type="button"
-              onClick={onToggleRevealSecret}
-              className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-gemini-text-subtle hover:text-gemini-text"
-            >
-              {revealSecret ? (
-                <>
-                  <EyeOff className="size-3" />
-                  <span>Hide</span>
-                </>
-              ) : (
-                <>
-                  <Eye className="size-3" />
-                  <span>Show</span>
-                </>
-              )}
-            </button>
-          </div>
-          <Input
-            type={revealSecret ? "text" : "password"}
-            value={token}
-            onChange={(e) => onTokenChange(e.target.value)}
-            placeholder={selectedPreset.tokenPlaceholder ?? "Bearer token"}
-            className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-          />
-          {selectedPreset.tokenHelp ? (
-            <p className="mt-1 text-[11px] text-gemini-text-subtle">
-              {selectedPreset.tokenHelp}
-            </p>
-          ) : null}
-        </div>
+        <ConnectorField
+          label="Access / API Token"
+          value={token}
+          onChange={onTokenChange}
+          placeholder={selectedPreset.tokenPlaceholder ?? "Bearer token"}
+          helpText={selectedPreset.tokenHelp}
+          mono
+          secret
+          revealed={revealSecret}
+          onToggleReveal={onToggleRevealSecret}
+        />
       ) : null}
 
       {selectedPreset.authMode === "headers" ? (
-        <div>
-          <label className="mb-1 block text-xs text-gemini-text-muted">
-            Custom HTTP Headers (optional, one per line: Header: value)
-          </label>
-          <Input
-            value={headers}
-            onChange={(e) => onHeadersChange(e.target.value)}
-            placeholder="X-API-Key: your-secret"
-            className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-          />
-        </div>
+        <ConnectorField
+          label="Custom HTTP Headers (optional, one per line: Header: value)"
+          value={headers}
+          onChange={onHeadersChange}
+          placeholder="X-API-Key: your-secret"
+          mono
+        />
       ) : null}
 
       {selectedPreset.envKeys?.map((envSpec) => (
-        <div key={envSpec.key}>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs text-gemini-text-muted">
-              {envSpec.label}
-            </label>
-            {envSpec.secret ? (
-              <button
-                type="button"
-                onClick={onToggleRevealSecret}
-                className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-gemini-text-subtle hover:text-gemini-text"
-              >
-                {revealSecret ? (
-                  <EyeOff className="size-3" />
-                ) : (
-                  <Eye className="size-3" />
-                )}
-              </button>
-            ) : null}
-          </div>
-          <Input
-            type={envSpec.secret && !revealSecret ? "password" : "text"}
-            value={env[envSpec.key] ?? ""}
-            onChange={(e) => onEnvChange(envSpec.key, e.target.value)}
-            placeholder={envSpec.placeholder}
-            className="h-9 rounded-xl border-gemini-border bg-gemini-bg font-mono text-xs"
-          />
-        </div>
+        <ConnectorField
+          key={envSpec.key}
+          label={envSpec.label}
+          value={env[envSpec.key] ?? ""}
+          onChange={(val) => onEnvChange(envSpec.key, val)}
+          placeholder={envSpec.placeholder}
+          mono
+          secret={Boolean(envSpec.secret)}
+          revealed={revealSecret}
+          onToggleReveal={onToggleRevealSecret}
+        />
       ))}
     </>
   );

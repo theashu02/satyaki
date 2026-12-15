@@ -41,6 +41,7 @@ const barrelPairs: Array<[string, string[]]> = [
     "../components/gemini/modals/connectors",
     [
       "../components/gemini/modals/connectors/connectorListRow",
+      "../components/gemini/modals/connectors/connectorSection",
       "../components/gemini/modals/connectors/connectorSetupForm",
       "../components/gemini/modals/connectors/mcpConnectorsPanel",
     ],

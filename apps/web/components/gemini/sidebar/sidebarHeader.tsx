@@ -26,8 +26,8 @@ export function SidebarHeader({
   return (
     <div
       className={cn(
-        "flex h-14 shrink-0 items-center",
-        expanded ? "justify-between px-3" : "justify-center px-2",
+        "flex shrink-0 items-center",
+        expanded ? "h-14 justify-between px-3" : "h-12 justify-center px-1.5",
       )}
     >
       {expanded ? (
@@ -35,7 +35,7 @@ export function SidebarHeader({
           <Link
             href={APP_ROUTES.chat}
             onClick={onNewChat}
-            aria-label="Satyaki – new chat"
+            aria-label="Satyaki - new chat"
             className={cn(
               buttonVariants({ variant: "ghost" }),
               "h-auto gap-2.5 rounded-full px-2 py-1.5 font-normal hover:bg-gemini-surface-hover",
@@ -83,10 +83,10 @@ export function SidebarHeader({
           size="icon"
           onClick={onToggleSidebar}
           aria-label="Open sidebar"
-          className="group relative size-9 rounded-full hover:bg-gemini-surface-hover"
+          className="group relative size-8 rounded-xl hover:bg-gemini-surface-hover"
         >
-          <GeminiSparkleIcon className="size-5.5 transition-opacity duration-150 group-hover:opacity-0" />
-          <PanelLeft className="absolute size-4.75 text-gemini-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+          <GeminiSparkleIcon className="size-7 transition-opacity duration-150 group-hover:opacity-0 motion-reduce:transition-none" />
+          <PanelLeft className="absolute size-4 text-gemini-text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none" />
         </TooltipIconButton>
       )}
     </div>

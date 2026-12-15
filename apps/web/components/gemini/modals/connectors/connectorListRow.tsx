@@ -4,26 +4,38 @@ import { memo, useState } from "react";
 import {
   ExternalLink,
   Loader2,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@repo/ui/dropdown-menu";
 import { Switch } from "@repo/ui/switch";
 import { cn } from "@repo/ui/utils";
 import type {
   McpConnectionPublic,
   McpConnectorCatalogItem,
 } from "@satyaki/types";
-import { getConnectorStatusPresentation } from "@/lib/mcp/connectorViews";
-import { renderProviderIcon } from "../../shared/mcpProviderIcon";
+import {
+  formatConnectorSubtitle,
+  getConnectorStatusPresentation,
+} from "@/lib/mcp/connectorViews";
+import { McpProviderTile } from "../../shared/mcpProviderIcon";
 
 interface ConnectedMcpRowProps {
   connector: McpConnectionPublic;
   isOauthBusy: boolean;
   isRefreshing: boolean;
-  isDeleting: boolean;
+  isBusy: boolean;
   onOAuth: (connectorId: string) => void;
   onRefresh: (connectorId: string) => void;
   onDelete: (connectorId: string) => void;
@@ -34,7 +46,7 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
   connector,
   isOauthBusy,
   isRefreshing,
-  isDeleting,
+  isBusy,
   onOAuth,
   onRefresh,
   onDelete,
@@ -42,67 +54,33 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
 }: ConnectedMcpRowProps) {
   const [toolsOpen, setToolsOpen] = useState(false);
   const statusMeta = getConnectorStatusPresentation(connector.status);
+  const subtitle = formatConnectorSubtitle(connector);
 
   return (
-    <div className="rounded-2xl border border-gemini-border/75 bg-gemini-surface/55 px-3.5 py-3 transition-colors duration-150 hover:border-gemini-border motion-reduce:transition-none">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-gemini-surface-elevated text-gemini-accent">
-            {renderProviderIcon(connector.providerId, "size-4")}
-            <span
-              aria-hidden="true"
-              className={cn(
-                "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-gemini-surface",
-                statusMeta.dotClass,
-              )}
-            />
-          </span>
+    <div className="rounded-xl px-2 py-2 transition-colors duration-150 hover:bg-gemini-surface-hover/55 motion-reduce:transition-none">
+      <div className="flex items-center gap-3">
+        <McpProviderTile
+          providerId={connector.providerId}
+          statusDotClass={statusMeta.dotClass}
+        />
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="truncate text-sm font-medium text-gemini-text">
-                {connector.name}
-              </p>
-              <span
-                className={cn(
-                  "shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
-                  statusMeta.badgeTone,
-                )}
-              >
-                {statusMeta.label}
-              </span>
-            </div>
-
-            <div className="mt-0.5 flex items-center gap-2 text-xs text-gemini-text-subtle">
-              {connector.tools.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setToolsOpen((prev) => !prev)}
-                  className="cursor-pointer text-xs text-gemini-text-subtle transition-colors hover:text-gemini-text"
-                >
-                  {connector.toolCount} tools {toolsOpen ? "· Hide" : ""}
-                </button>
-              ) : (
-                <span>
-                  {connector.toolCount > 0
-                    ? `${connector.toolCount} tools`
-                    : connector.transport === "http"
-                      ? "Remote MCP"
-                      : "Local MCP"}
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium text-gemini-text">
+            {connector.name}
+          </p>
+          <p className="truncate text-xs text-gemini-text-subtle">
+            {subtitle}
+          </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           {connector.authMode === "oauth" &&
           connector.status !== "connected" ? (
             <Button
               type="button"
               variant="outline"
               size="xs"
-              disabled={isOauthBusy}
+              disabled={isOauthBusy || isBusy}
               onClick={() => onOAuth(connector.id)}
               className="rounded-full"
             >
@@ -115,42 +93,87 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
             </Button>
           ) : null}
 
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={isRefreshing}
-            onClick={() => onRefresh(connector.id)}
-            aria-label={`Refresh ${connector.name}`}
-            className="rounded-full text-gemini-text-muted hover:text-gemini-text"
-          >
-            <RefreshCw
-              className={cn("size-3.5", isRefreshing && "animate-spin")}
-            />
-          </Button>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            disabled={isDeleting}
-            onClick={() => onDelete(connector.id)}
-            aria-label={`Remove ${connector.name}`}
-            className="rounded-full text-gemini-text-muted hover:text-destructive"
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-
           <Switch
             checked={connector.enabled}
+            disabled={isBusy}
             onCheckedChange={() => onToggleEnabled(connector)}
             aria-label={`Toggle ${connector.name}`}
           />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  disabled={isBusy}
+                  aria-label={`Manage ${connector.name}`}
+                  className="rounded-full text-gemini-text-muted hover:text-gemini-text"
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              }
+            />
+            <DropdownMenuContent
+              align="end"
+              sideOffset={4}
+              className="w-44 rounded-2xl border border-gemini-border/80 bg-gemini-surface-elevated p-1"
+            >
+              <DropdownMenuItem
+                disabled={isRefreshing}
+                onClick={() => onRefresh(connector.id)}
+                className="rounded-xl text-xs"
+              >
+                <RefreshCw
+                  className={cn("size-3.5", isRefreshing && "animate-spin")}
+                />
+                <span>Refresh tools</span>
+              </DropdownMenuItem>
+
+              {connector.authMode === "oauth" &&
+              connector.status === "connected" ? (
+                <DropdownMenuItem
+                  disabled={isOauthBusy || isBusy}
+                  onClick={() => onOAuth(connector.id)}
+                  className="rounded-xl text-xs"
+                >
+                  <ExternalLink className="size-3.5" />
+                  <span>Re-authorize</span>
+                </DropdownMenuItem>
+              ) : null}
+
+              {connector.tools.length > 0 ? (
+                <DropdownMenuItem
+                  onClick={() => setToolsOpen((prev) => !prev)}
+                  className="rounded-xl text-xs"
+                >
+                  <Wrench className="size-3.5" />
+                  <span>
+                    {toolsOpen
+                      ? "Hide tools"
+                      : `View tools (${connector.toolCount})`}
+                  </span>
+                </DropdownMenuItem>
+              ) : null}
+
+              <DropdownMenuSeparator className="my-1 bg-gemini-border/60" />
+
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => onDelete(connector.id)}
+                className="rounded-xl text-xs"
+              >
+                <Trash2 className="size-3.5" />
+                <span>Remove</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
       {connector.lastError ? (
-        <p className="mt-2 truncate text-xs text-destructive">
+        <p className="mt-1.5 line-clamp-2 pl-13 text-xs text-destructive">
           {connector.lastError}
         </p>
       ) : null}
@@ -183,41 +206,27 @@ export const UnconnectedMcpRow = memo(function UnconnectedMcpRow({
   onConnect,
 }: UnconnectedMcpRowProps) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-gemini-border/60 bg-gemini-bg/45 px-3.5 py-3 transition-colors duration-150 hover:border-gemini-border hover:bg-gemini-surface/40 motion-reduce:transition-none">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className="relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-gemini-surface text-gemini-text-muted">
-          {renderProviderIcon(item.providerId, "size-4")}
-          <span
-            aria-hidden="true"
-            className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-gemini-text-subtle/50 ring-2 ring-gemini-surface-elevated"
-          />
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={() => onConnect(item)}
+      className="h-auto w-full justify-start gap-3 rounded-xl px-2 py-2 text-left font-normal transition-colors duration-150 hover:bg-gemini-surface-hover/70 dark:hover:bg-gemini-surface-hover/70 motion-reduce:transition-none"
+    >
+      <McpProviderTile providerId={item.providerId} />
+
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-gemini-text">
+          {item.name}
         </span>
+        <span className="block truncate text-xs text-gemini-text-subtle">
+          {item.description}
+        </span>
+      </span>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="truncate text-sm font-medium text-gemini-text">
-              {item.name}
-            </p>
-            <span className="shrink-0 rounded-full border border-gemini-border/70 bg-gemini-surface/70 px-2 py-0.5 text-[10.5px] font-medium text-gemini-text-subtle">
-              Not connected
-            </span>
-          </div>
-          <p className="mt-0.5 truncate text-xs text-gemini-text-subtle">
-            {item.description}
-          </p>
-        </div>
-      </div>
-
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        onClick={() => onConnect(item)}
-        className="shrink-0 gap-1 rounded-full border-gemini-border/80 bg-gemini-surface-elevated px-3 text-xs font-medium text-gemini-text hover:border-gemini-accent/50 hover:text-gemini-accent"
-      >
-        <Plus className="size-3.5" />
-        <span>Connect</span>
-      </Button>
-    </div>
+      <Plus
+        aria-hidden="true"
+        className="size-4 shrink-0 text-gemini-text-muted transition-colors duration-150 group-hover/button:text-gemini-text motion-reduce:transition-none"
+      />
+    </Button>
   );
 });

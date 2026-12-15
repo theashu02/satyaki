@@ -9,13 +9,22 @@ export interface OAuthPopupResult {
 }
 
 /**
- * Initiates MCP OAuth 2.1 + PKCE in a popup window, cleaning up message and
- * close-watcher timers deterministically on completion, cancel, or timeout.
+ * Initiates MCP OAuth 2.1 + PKCE in a popup window, cleaning up message,
+ * close-watcher timers, and abort listeners deterministically on completion,
+ * cancel, unmount, or timeout.
  */
 export async function authorizeConnectorInPopup(
   connectorId: string,
+  signal?: AbortSignal,
 ): Promise<OAuthPopupResult> {
+  if (signal?.aborted) {
+    return { ok: false, connectorId };
+  }
+
   const started = await startMcpConnectorOAuth(connectorId, API_URL);
+  if (signal?.aborted) {
+    return { ok: false, connectorId };
+  }
   if (started.status === "authorized") {
     return { ok: true, connectorId: started.connector.id };
   }
@@ -62,8 +71,17 @@ export async function authorizeConnectorInPopup(
     let pollId: number | null = null;
     let timeoutId: number | null = null;
 
+    const closePopup = () => {
+      try {
+        popup.close();
+      } catch {
+        // Ignore cross-origin close restrictions
+      }
+    };
+
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
+      signal?.removeEventListener("abort", onAbort);
       if (pollId !== null) {
         window.clearInterval(pollId);
         pollId = null;
@@ -79,6 +97,11 @@ export async function authorizeConnectorInPopup(
       settled = true;
       cleanup();
       resolve(result);
+    };
+
+    const onAbort = () => {
+      closePopup();
+      finish({ ok: false, connectorId });
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -101,6 +124,7 @@ export async function authorizeConnectorInPopup(
     };
 
     window.addEventListener("message", onMessage);
+    signal?.addEventListener("abort", onAbort, { once: true });
 
     pollId = window.setInterval(() => {
       if (popup.closed) {
@@ -113,11 +137,7 @@ export async function authorizeConnectorInPopup(
     }, 350);
 
     timeoutId = window.setTimeout(() => {
-      try {
-        popup.close();
-      } catch {
-        // Ignore cross-origin close restrictions
-      }
+      closePopup();
       finish({
         ok: false,
         connectorId,
