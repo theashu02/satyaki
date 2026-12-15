@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { createEntityId } from "@/common/utils/async";
 import { classifyDocumentUploadFile } from "@/hooks/chat/attachments";
 import { useUploadDocumentAttachmentMutation } from "@/hooks/queries/documents";
@@ -21,6 +21,51 @@ export function useComposerFileUpload(params: {
   const store = useAppStore();
   const { mutateAsync: uploadDocumentAttachmentAsync } =
     useUploadDocumentAttachmentMutation();
+  const uploadsRef = useRef(new Map<string, AbortController>());
+
+  useEffect(() => {
+    const uploads = uploadsRef.current;
+    let previousAttachments = store.getState().composer.attachments;
+    const unsubscribe = store.subscribe(() => {
+      const attachments = store.getState().composer.attachments;
+      if (attachments === previousAttachments) return;
+      previousAttachments = attachments;
+      if (uploads.size === 0) return;
+
+      const attachmentIds = new Set(
+        attachments.map((attachment) => attachment.id),
+      );
+      for (const [id, controller] of uploads) {
+        if (!attachmentIds.has(id)) {
+          controller.abort();
+          uploads.delete(id);
+        }
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      for (const [id, controller] of uploads) {
+        controller.abort();
+        const attachment = store
+          .getState()
+          .composer.attachments.find((item) => item.id === id);
+        if (attachment?.documentUploadStage !== "uploading") continue;
+        // Attachments can survive route changes in the workspace store. Do not
+        // leave an aborted upload permanently disabling the next composer.
+        dispatch(
+          updateAttachment({
+            id,
+            patch: {
+              documentUploadStage: "error",
+              documentUploadError: "File upload cancelled.",
+            },
+          }),
+        );
+      }
+      uploads.clear();
+    };
+  }, [dispatch, store]);
 
   return useCallback(
     (files: FileList | File[]) => {
@@ -40,9 +85,7 @@ export function useComposerFileUpload(params: {
       }
 
       if (otherFiles.length > 0) {
-        const dt = new DataTransfer();
-        for (const f of otherFiles) dt.items.add(f);
-        dispatch(addAttachmentsThunk(dt.files));
+        dispatch(addAttachmentsThunk(otherFiles));
       }
 
       if (docFiles.length > 0) {
@@ -75,11 +118,15 @@ export function useComposerFileUpload(params: {
             ]),
           );
 
+          const controller = new AbortController();
+          uploadsRef.current.set(attId, controller);
           void uploadDocumentAttachmentAsync({
             chatId: targetChatId,
             file,
+            signal: controller.signal,
           })
             .then((res) => {
+              if (controller.signal.aborted) return;
               dispatch(
                 updateAttachment({
                   id: attId,
@@ -92,6 +139,7 @@ export function useComposerFileUpload(params: {
               );
             })
             .catch((err) => {
+              if (controller.signal.aborted) return;
               const message =
                 err instanceof Error ? err.message : "File upload failed.";
               dispatch(
@@ -104,6 +152,9 @@ export function useComposerFileUpload(params: {
                 }),
               );
               onNotice(message);
+            })
+            .finally(() => {
+              uploadsRef.current.delete(attId);
             });
         }
       }

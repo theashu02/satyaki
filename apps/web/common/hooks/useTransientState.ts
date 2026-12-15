@@ -9,6 +9,7 @@ function useAutoResetState<T>(initialValue: T, durationMs: number) {
   const [value, setValue] = useState<T>(initialValue);
   const timerRef = useRef<number | null>(null);
   const initialRef = useRef(initialValue);
+  const mountedRef = useRef(false);
 
   const cancelTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -19,11 +20,15 @@ function useAutoResetState<T>(initialValue: T, durationMs: number) {
 
   const clear = useCallback(() => {
     cancelTimer();
-    setValue(initialRef.current);
+    if (mountedRef.current) {
+      setValue(initialRef.current);
+    }
   }, [cancelTimer]);
 
   const setTransient = useCallback(
     (nextValue: T) => {
+      // Clipboard/share promises can settle after the consuming UI unmounts.
+      if (!mountedRef.current) return;
       cancelTimer();
       setValue(nextValue);
       timerRef.current = window.setTimeout(() => {
@@ -34,7 +39,13 @@ function useAutoResetState<T>(initialValue: T, durationMs: number) {
     [cancelTimer, durationMs],
   );
 
-  useEffect(() => cancelTimer, [cancelTimer]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cancelTimer();
+    };
+  }, [cancelTimer]);
 
   return { value, setTransient, clear };
 }

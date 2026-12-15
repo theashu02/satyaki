@@ -91,7 +91,9 @@ export function PromptComposer({
   } = useComposerStatus({ imageMode });
   const isStreaming = useAppSelector(selectIsAnyStreaming);
   const activeGem = useAppSelector(selectActiveGem);
-  const activeEditTargetImage = useAppSelector(selectActiveEditTargetImage);
+  const activeEditTargetImage = useAppSelector((state) =>
+    isImageMode ? selectActiveEditTargetImage(state) : null,
+  );
 
   const [isDragging, setIsDragging] = useState(false);
   const [hasDraft, setHasDraft] = useState(

@@ -39,7 +39,7 @@ export function useUploadDocumentAttachmentMutation() {
   return useMutation<
     UploadDocumentAttachmentResponse,
     Error,
-    { chatId?: string; file: File }
+    Parameters<typeof uploadDocumentAttachment>[0]
   >({
     mutationFn: (vars) => uploadDocumentAttachment(vars),
   });
