@@ -250,7 +250,7 @@ describe("connectorViews and modular connector UI", () => {
       headers: "",
       env: { API_TOKEN: " secret_123 " },
     });
-    expect(validStdio).toEqual({
+      expect(validStdio).toEqual({
       ok: true,
       payload: {
         providerId: "custom",
@@ -261,6 +261,54 @@ describe("connectorViews and modular connector UI", () => {
         command: "npx",
         args: ["-y", "example-mcp", "--flag"],
         env: { API_TOKEN: "secret_123" },
+        enabled: true,
+        testOnCreate: true,
+      },
+    });
+
+    const firecrawlItem: McpConnectorCatalogItem = {
+      providerId: "firecrawl",
+      name: "Firecrawl",
+      description: "Scrape, search, and crawl the web.",
+      category: "data",
+      defaultTransport: "http",
+      defaultUrl: "https://mcp.firecrawl.dev/v2/mcp",
+      supportedAuthModes: ["headers", "oauth", "token", "stdio"],
+      presets: [
+        {
+          id: "firecrawl-keyless",
+          label: "Hosted Keyless (No API key)",
+          description: "Keyless Streamable HTTP MCP",
+          transport: "http",
+          authMode: "headers",
+          url: "https://mcp.firecrawl.dev/v2/mcp",
+        },
+      ],
+    };
+    const firecrawlKeyless = buildConnectorCreatePayload({
+      catalogItem: firecrawlItem,
+      preset: firecrawlItem.presets[0]!,
+      isServerOAuthPreconfigured: false,
+      name: "Firecrawl Keyless",
+      url: "https://mcp.firecrawl.dev/v2/mcp",
+      command: "",
+      args: "",
+      token: "",
+      oauthClientId: "",
+      oauthClientSecret: "",
+      oauthScopes: "",
+      headers: "",
+      env: {},
+    });
+    expect(firecrawlKeyless).toEqual({
+      ok: true,
+      payload: {
+        providerId: "firecrawl",
+        presetId: "firecrawl-keyless",
+        name: "Firecrawl Keyless",
+        transport: "http",
+        authMode: "headers",
+        url: "https://mcp.firecrawl.dev/v2/mcp",
         enabled: true,
         testOnCreate: true,
       },

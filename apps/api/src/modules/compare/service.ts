@@ -2,15 +2,8 @@ import { randomBytes } from "node:crypto";
 import {
   DEFAULT_CHAT_MODEL,
   FREE_ROUTER_MODEL_ID,
-  executeWebSearch,
-  formatWebSearchPromptContext,
-  prepareSearchQueries,
-  resolveConfiguredWebSearchProvider,
-  resolveParallelSearchMode,
-  resolveWebSearchMaxQueries,
-  resolveWebSearchMaxResults,
-  sanitizeProviderError,
   type CompareEvent,
+  type FirecrawlScrapeProvider,
   type LanguageModel,
   type WebSearchProvider,
   type WebSearchResultData,
@@ -22,10 +15,7 @@ import {
 } from "@satyaki/db/documents";
 import type { McpConnectorManager } from "@satyaki/mcp";
 import { getAuthorizedAttachmentMeta } from "../document-pdf/index.js";
-import {
-  createMockWebSearchProvider,
-  streamMockCandidateOutput,
-} from "./candidate-mock.js";
+import { streamMockCandidateOutput } from "./candidate-mock.js";
 import {
   streamLiveCandidate,
   type LatexPdfCandidateContext,
@@ -37,6 +27,7 @@ import {
 } from "./constants.js";
 import { runSingleCandidate, type CandidateExecutor } from "./event-stream.js";
 import type { CompareInput } from "./model.js";
+import { streamWebGrounding } from "./web-grounding.js";
 
 const PDF_INTENT_RE =
   /\b(pdf|two[\s-]page report|2[\s-]page report|create a report|generate a report|letter pdf|export .*pdf|make .*pdf|stamp .*pdf|fill .*form|shorten the .*section|invoice|proposal|latex)\b/i;
@@ -45,6 +36,7 @@ const MAX_INLINE_DATA_ATTACHMENT_BYTES = 64 * 1024;
 
 export interface StreamCompareDeps {
   searchProvider?: WebSearchProvider;
+  scrapeProvider?: FirecrawlScrapeProvider;
   mcpManager?: McpConnectorManager;
   documentServices?: DocumentAgentServices;
   pdfAgentModelOverride?: LanguageModel;
@@ -54,17 +46,6 @@ export interface StreamCompareDeps {
     maxQueries: number;
     signal: AbortSignal;
   }) => Promise<string[]>;
-}
-
-function buildGroundedPrompt(
-  prompt: string,
-  searchResult: WebSearchResultData,
-): string {
-  return [
-    formatWebSearchPromptContext(searchResult),
-    "User question:",
-    prompt,
-  ].join("\n\n");
 }
 
 async function buildAttachmentsPromptNote(params: {
@@ -183,146 +164,22 @@ export async function* streamCompare(params: {
       }
     }
 
-    if (input.webSearch) {
-      const rawQuery =
-        (input.searchQuery ?? input.prompt).trim() || input.prompt;
-      const searchMode = input.searchMode ?? resolveParallelSearchMode();
-      const maxQueries = resolveWebSearchMaxQueries();
-      const maxResults = resolveWebSearchMaxResults();
-      const provider =
-        deps?.searchProvider ??
-        (isMock
-          ? createMockWebSearchProvider()
-          : resolveConfiguredWebSearchProvider());
-
-      yield {
-        event: "search_status",
-        data: {
-          status: "preparing",
-          queries: [],
-          provider: provider.id,
-          mode: searchMode,
-        },
-      };
-
-      let queries: string[];
-      let objective: string | undefined;
-      try {
-        if (deps?.planQueries) {
-          queries = await deps.planQueries({
-            prompt: rawQuery,
-            maxQueries,
-            signal: streamController.signal,
-          });
-        } else {
-          const prepared = prepareSearchQueries(rawQuery, maxQueries);
-          queries = prepared.queries;
-          objective = prepared.objective;
-        }
-      } catch (error) {
-        if (streamController.signal.aborted) {
-          return;
-        }
-        const safeError = sanitizeProviderError(
-          error,
-          "Failed to prepare web search queries.",
-        );
-        yield {
-          event: "search_status",
-          data: {
-            status: "error",
-            queries: [],
-            provider: provider.id,
-            mode: searchMode,
-            error: safeError,
-          },
-        };
-        yield {
-          event: "model_error",
-          data: { modelId, error: safeError },
-        };
-        yield { event: "done", data: {} };
-        return;
-      }
-
-      if (streamController.signal.aborted) {
-        return;
-      }
-
-      yield {
-        event: "search_status",
-        data: {
-          status: "searching",
-          queries,
-          provider: provider.id,
-          mode: searchMode,
-        },
-      };
-
-      try {
-        searchResult = await executeWebSearch({
-          queries,
-          objective,
-          mode: searchMode,
-          provider,
-          maxResults,
-          maxQueries,
-          signal: streamController.signal,
-        });
-      } catch (error) {
-        if (streamController.signal.aborted) {
-          return;
-        }
-        const safeError = sanitizeProviderError(error, "Web search failed.");
-        yield {
-          event: "search_status",
-          data: {
-            status: "error",
-            queries,
-            provider: provider.id,
-            mode: searchMode,
-            error: safeError,
-          },
-        };
-        yield {
-          event: "model_error",
-          data: { modelId, error: safeError },
-        };
-        yield { event: "done", data: {} };
-        return;
-      }
-
-      if (streamController.signal.aborted) {
-        return;
-      }
-
-      const isEmpty =
-        searchResult.sources.length === 0 && !searchResult.answer?.trim();
-      const settledSearchResult: WebSearchResultData = {
-        ...searchResult,
-        mode: searchResult.mode ?? searchMode,
-      };
-      searchResult = settledSearchResult;
-
-      yield {
-        event: "search_results",
-        data: settledSearchResult,
-      };
-      yield {
-        event: "search_status",
-        data: {
-          status: isEmpty ? "empty" : "done",
-          queries: settledSearchResult.queries,
-          provider: settledSearchResult.provider,
-          mode: searchMode,
-        },
-      };
-
-      effectivePrompt = buildGroundedPrompt(
-        effectivePrompt,
-        settledSearchResult,
-      );
+    let usedWebContext = false;
+    const grounding = yield* streamWebGrounding({
+      input,
+      effectivePrompt,
+      modelId,
+      signal: streamController.signal,
+      searchProvider: deps?.searchProvider,
+      scrapeProvider: deps?.scrapeProvider,
+      planQueries: deps?.planQueries,
+    });
+    if (!grounding.ok) {
+      return;
     }
+    effectivePrompt = grounding.prompt;
+    searchResult = grounding.searchResult;
+    usedWebContext = grounding.usedWebContext;
 
     const resolvedDocumentServices = deps?.documentServices;
     const resolveUploadedPdf =
@@ -390,7 +247,7 @@ export async function* streamCompare(params: {
             ...(input.webSearch ? { system: WEB_SUMMARY_SYSTEM_PROMPT } : {}),
             disableReasoning:
               Boolean(input.webSearch) || modelId === FREE_ROUTER_MODEL_ID,
-            maxOutputTokens: input.webSearch
+            maxOutputTokens: usedWebContext
               ? MAX_SUMMARY_OUTPUT_TOKENS
               : MAX_OUTPUT_TOKENS,
             enabledConnectors: input.enabledConnectors,

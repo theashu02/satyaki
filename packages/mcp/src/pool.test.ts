@@ -1,5 +1,4 @@
 import { describe, expect, it } from "bun:test";
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -8,11 +7,136 @@ import { z } from "zod";
 import {
   buildAiSdkMcpTools,
   McpConnectorManager,
+  McpReauthRequiredError,
   MemoryMcpConnectionStore,
   readSecretsFromRecord,
 } from "./index.js";
 
 describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
+  it("preserves reauthorization status and scrubs errors across the pool boundary", async () => {
+    const token = "private-connector-token";
+    const manager = new McpConnectorManager({
+      store: new MemoryMcpConnectionStore(),
+      openClient: async () => {
+        throw new McpReauthRequiredError(`Please reauthorize ${token}`);
+      },
+    });
+    try {
+      const connector = await manager.createConnector({
+        providerId: "custom",
+        url: "https://example.com/mcp",
+        bearerToken: token,
+      });
+      await expect(manager.ensureConnected(connector.id)).rejects.toThrow(
+        "Please reauthorize [REDACTED]",
+      );
+      const persisted = await manager.getConnector(connector.id);
+      expect(persisted?.status).toBe("requires_auth");
+      expect(persisted?.lastError).not.toContain(token);
+      expect(manager.activeConnectionCount).toBe(0);
+    } finally {
+      await manager.disposeAll();
+    }
+  });
+
+  it("closes a pending handshake when its connector is deleted", async () => {
+    const started = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let closes = 0;
+    const manager = new McpConnectorManager({
+      store: new MemoryMcpConnectionStore(),
+      openClient: async () => {
+        started.resolve();
+        await release.promise;
+        return {
+          client: {} as Client,
+          transport: {} as never,
+          close: async () => {
+            closes++;
+          },
+          getRecentStderr: () => "",
+        };
+      },
+    });
+    try {
+      const connector = await manager.createConnector({
+        providerId: "custom",
+        url: "https://example.com/mcp",
+      });
+      const connecting = manager.ensureConnected(connector.id);
+      const outcome = connecting.catch((error: unknown) => error);
+      await started.promise;
+      await manager.deleteConnector(connector.id);
+      release.resolve();
+      expect(await outcome).toBeInstanceOf(Error);
+      expect(((await outcome) as Error).message).toContain(
+        "Connector was modified",
+      );
+      expect(closes).toBe(1);
+      expect(manager.activeConnectionCount).toBe(0);
+      expect(await manager.getConnector(connector.id)).toBeNull();
+    } finally {
+      release.resolve();
+      await manager.disposeAll();
+    }
+  });
+
+  it("uses current credentials when an update completes during a refresh read", async () => {
+    const store = new MemoryMcpConnectionStore();
+    const originalGet = store.get.bind(store);
+    const captured = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    let pauseNextRead = false;
+    store.get = async (id) => {
+      const record = await originalGet(id);
+      if (pauseNextRead) {
+        pauseNextRead = false;
+        captured.resolve();
+        await resume.promise;
+      }
+      return record;
+    };
+    const openedTokens: Array<string | undefined> = [];
+    const manager = new McpConnectorManager({
+      store,
+      openClient: async ({ secrets }) => {
+        openedTokens.push(secrets.bearerToken);
+        return {
+          client: {
+            listTools: async () => ({ tools: [] }),
+          } as unknown as Client,
+          transport: {} as never,
+          close: async () => {},
+          getRecentStderr: () => "",
+        };
+      },
+    });
+    try {
+      const connector = await manager.createConnector({
+        providerId: "custom",
+        url: "https://example.com/mcp",
+        authMode: "token",
+        bearerToken: "old-credential",
+      });
+      pauseNextRead = true;
+      const refreshing = manager.refreshConnector(connector.id);
+      await captured.promise;
+      try {
+        await manager.updateConnector(connector.id, {
+          bearerToken: "new-credential",
+        });
+      } finally {
+        resume.resolve();
+      }
+      await refreshing;
+      expect(openedTokens).toEqual(["new-credential"]);
+      expect(manager.activeConnectionCount).toBe(1);
+    } finally {
+      resume.resolve();
+      await manager.disposeAll();
+    }
+  });
+
   it("deduplicates concurrent connects, evicts LRU, and closes idle connections", async () => {
     let openCalls = 0;
     let closeCalls = 0;
@@ -122,7 +246,7 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
     );
 
     const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: () => randomUUID(),
+      sessionIdGenerator: () => crypto.randomUUID(),
     });
     await mcpServer.connect(transport);
 
@@ -205,7 +329,11 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
       abortController.abort(new Error("User stopped generation"));
       const runAbort = searchTool.execute as unknown as (
         input: Record<string, unknown>,
-        options: { toolCallId: string; messages: never[]; abortSignal: AbortSignal },
+        options: {
+          toolCallId: string;
+          messages: never[];
+          abortSignal: AbortSignal;
+        },
       ) => Promise<unknown>;
       await expect(
         runAbort(
@@ -273,7 +401,9 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
           JSON.stringify({
             client_id: "dyn_client_notion_123",
             client_name: "Satyaki AI",
-            redirect_uris: ["http://localhost:4000/api/connectors/oauth/callback"],
+            redirect_uris: [
+              "http://localhost:4000/api/connectors/oauth/callback",
+            ],
             token_endpoint_auth_method: "none",
           }),
           { status: 201, headers: { "Content-Type": "application/json" } },
@@ -369,7 +499,9 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
     const slackFetch = (async (input: string | URL, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input.toString();
 
-      if (url === "https://mcp.slack.com/.well-known/oauth-protected-resource") {
+      if (
+        url === "https://mcp.slack.com/.well-known/oauth-protected-resource"
+      ) {
         return new Response(
           JSON.stringify({
             resource: "https://mcp.slack.com",
@@ -387,7 +519,9 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
         );
       }
 
-      if (url === "https://mcp.slack.com/.well-known/oauth-authorization-server") {
+      if (
+        url === "https://mcp.slack.com/.well-known/oauth-authorization-server"
+      ) {
         // Mirrors Slack's live metadata: NO registration_endpoint, client_secret_post only.
         return new Response(
           JSON.stringify({

@@ -4,39 +4,9 @@ import {
 } from "@satyaki/mcp";
 import {
   type CompareEvent,
-  type WebSearchProvider,
   type WebSearchResultData,
 } from "@satyaki/ai";
 import { waitAbortable } from "../../common/async/async-event-queue.js";
-
-export function createMockWebSearchProvider(): WebSearchProvider {
-  return {
-    id: "mock-web-search",
-    available: () => true,
-    async search({ query }, signal) {
-      if (!(await waitAbortable(60, signal ?? new AbortController().signal))) {
-        throw new DOMException("Mock web search aborted", "AbortError");
-      }
-      const encoded = encodeURIComponent(query);
-      return {
-        sources: [
-          {
-            url: `https://developer.mozilla.org/en-US/search?q=${encoded}`,
-            title: `MDN Reference: ${query}`,
-            snippet: `Documentation and guides matching "${query}".`,
-            publishedAt: "2026-12-01",
-          },
-          {
-            url: `https://en.wikipedia.org/wiki/Special:Search?search=${encoded}`,
-            title: `Overview of ${query}`,
-            snippet: `Encyclopedic background and references for "${query}".`,
-          },
-        ],
-        truncated: false,
-      };
-    },
-  };
-}
 
 function buildMockChunks(params: {
   modelId: string;
@@ -59,8 +29,10 @@ function buildMockChunks(params: {
   if (searchResult.sources.length === 0) {
     return [
       `[${modelId}] `,
-      `No web search results were found for "${preview}". `,
-      "Try refining your search terms or disabling web search to answer from general knowledge.",
+      searchResult.provider === "firecrawl"
+        ? `No readable content could be scraped for "${preview}". `
+        : `No web search results were found for "${preview}". `,
+      "Try refining your request or checking the target URL.",
     ];
   }
 
@@ -74,7 +46,9 @@ function buildMockChunks(params: {
   return [
     `[${modelId}] `,
     citationLine,
-    `verified sources for "${preview}" highlight up-to-date reference guidance.`,
+    searchResult.provider === "firecrawl"
+      ? `the scraped page content for "${preview}" provides live website details.`
+      : `verified sources for "${preview}" highlight up-to-date reference guidance.`,
   ];
 }
 

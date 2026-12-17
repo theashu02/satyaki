@@ -1,6 +1,7 @@
 import type { McpToolCallEvent } from "@satyaki/types";
 import {
   formatSourceHostsPreview,
+  formatWebSourceCountLabel,
   type GeminiWebSearchState,
 } from "@/common";
 
@@ -11,12 +12,9 @@ export type LiveAssistantStatusPhase =
   | "tool";
 
 export interface LiveAssistantStatus {
-  /** Stable transition key that triggers the smooth handoff wipe when stage changes. */
   key: string;
   phase: LiveAssistantStatusPhase;
-  /** Primary shimmering status label (e.g. "Thinking...", "Searching...", "Reading 5 sources..."). */
   label: string;
-  /** Optional real-time progress text shown inline beside the label. */
   detail?: string;
 }
 
@@ -28,11 +26,6 @@ export interface ResolveLiveAssistantStatusInput {
   mcpToolCalls?: readonly McpToolCallEvent[];
 }
 
-/**
- * Derives the live ChatGPT-style status indicator state from real streaming,
- * web search, MCP tool-call, and PDF job progress. Returns `null` once answer
- * text starts streaming or streaming finishes.
- */
 export function resolveLiveAssistantStatus(
   input: ResolveLiveAssistantStatusInput,
 ): LiveAssistantStatus | null {
@@ -49,19 +42,33 @@ export function resolveLiveAssistantStatus(
   }
 
   if (webSearch) {
+    const isScrape = webSearch.provider === "firecrawl";
+
     if (webSearch.status === "error" || webSearch.status === "cancelled") {
       return null;
     }
 
     if (webSearch.status === "preparing") {
       return {
-        key: "thinking",
-        phase: "thinking",
-        label: "Thinking...",
+        key: isScrape ? "scraping-preparing" : "thinking",
+        phase: isScrape ? "searching" : "thinking",
+        label: isScrape ? "Scraping website..." : "Thinking...",
       };
     }
 
     if (webSearch.status === "searching") {
+      if (isScrape) {
+        const hostPreview = formatSourceHostsPreview(
+          webSearch.queries.map((url) => ({ url })),
+        );
+        return {
+          key: `scraping:${hostPreview ?? ""}`,
+          phase: "searching",
+          label: "Scraping website...",
+          ...(hostPreview ? { detail: hostPreview } : {}),
+        };
+      }
+
       const activeQuery = webSearch.queries.find((q) => q.trim().length > 0)?.trim();
       const extraCount =
         webSearch.queries.length > 1 ? webSearch.queries.length - 1 : 0;
@@ -86,7 +93,7 @@ export function resolveLiveAssistantStatus(
         return {
           key: `reading:${count}`,
           phase: "reading",
-          label: `Reading ${count} ${count === 1 ? "source" : "sources"}...`,
+          label: `Reading ${formatWebSourceCountLabel(count, isScrape)}...`,
           detail: hostPreview,
         };
       }

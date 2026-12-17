@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
@@ -8,9 +7,6 @@ export interface LoopbackMcpServerHandle {
   close: () => Promise<void>;
 }
 
-/**
- * Starts an ephemeral loopback Streamable HTTP MCP test server on 127.0.0.1.
- */
 export async function startLoopbackTestMcpServer(): Promise<LoopbackMcpServerHandle> {
   const mcpServer = new McpServer({
     name: "satyaki-test-mcp",
@@ -39,7 +35,7 @@ export async function startLoopbackTestMcpServer(): Promise<LoopbackMcpServerHan
   );
 
   const transport = new WebStandardStreamableHTTPServerTransport({
-    sessionIdGenerator: () => randomUUID(),
+    sessionIdGenerator: () => crypto.randomUUID(),
   });
   await mcpServer.connect(transport);
 

@@ -21,7 +21,7 @@ import {
 } from "./index.js";
 
 describe("@satyaki/mcp naming & catalog", () => {
-  it("exposes database, notion, linear, slack, figma, github, and custom connectors", () => {
+  it("exposes database, notion, linear, slack, figma, github, firecrawl, and custom connectors", () => {
     const ids = MCP_CONNECTOR_CATALOG.map((item) => item.providerId);
     expect(ids).toEqual([
       "database",
@@ -30,12 +30,27 @@ describe("@satyaki/mcp naming & catalog", () => {
       "slack",
       "figma",
       "github",
+      "firecrawl",
       "custom",
     ]);
 
     const db = MCP_CONNECTOR_CATALOG.find((item) => item.providerId === "database");
     expect(db?.presets.some((p) => p.id === "mongodb-official")).toBe(true);
     expect(db?.presets.some((p) => p.id === "postgres-mcp")).toBe(true);
+
+    const firecrawl = MCP_CONNECTOR_CATALOG.find((item) => item.providerId === "firecrawl");
+    expect(firecrawl?.presets.map((p) => p.id)).toEqual([
+      "firecrawl-keyless",
+      "firecrawl-oauth",
+      "firecrawl-token",
+      "firecrawl-stdio",
+    ]);
+    expect(firecrawl?.presets.find((p) => p.id === "firecrawl-keyless")?.url).toBe(
+      "https://mcp.firecrawl.dev/v2/mcp",
+    );
+    expect(firecrawl?.presets.find((p) => p.id === "firecrawl-oauth")?.url).toBe(
+      "https://mcp.firecrawl.dev/v2/mcp-oauth",
+    );
   });
 
   it("generates bounded collision-safe tool names under 64 chars", () => {
@@ -94,9 +109,11 @@ describe("@satyaki/mcp naming & catalog", () => {
 
   it("blocks SSRF metadata IPs, private CIDRs, and insecure non-loopback HTTP URLs", () => {
     expect(() => assertSafeMcpUrl("https://mcp.notion.com/mcp")).not.toThrow();
+    expect(() => assertSafeMcpUrl("https://mcp.firecrawl.dev/v2/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("http://127.0.0.1:3845/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("http://remote-mcp.example.com/mcp")).toThrow();
     expect(() => assertSafeMcpUrl("https://169.254.169.254/latest/meta-data")).toThrow();
+    expect(() => assertSafeMcpUrl("https://[fe90::1]/mcp")).toThrow();
     expect(() => assertSafeMcpUrl("https://10.0.0.12/mcp")).toThrow();
     expect(() => assertSafeMcpUrl("https://192.168.1.10/mcp")).toThrow();
     expect(() => assertSafeMcpUrl("file:///etc/passwd")).toThrow();
@@ -176,11 +193,12 @@ describe("@satyaki/mcp crypto & secret scrubbing", () => {
 
   it("scrubs database URIs, Bearer tokens, headers, and vendor API keys", () => {
     const raw =
-      "Error connecting to mongodb+srv://alice:SuperSecret99@cluster0.mongodb.net/app with Authorization: Bearer top_secret_jwt_value and ghp_1234567890abcdef";
+      "Error connecting to mongodb+srv://alice:SuperSecret99@cluster0.mongodb.net/app with Authorization: Bearer top_secret_jwt_value, ghp_1234567890abcdef, and fc-firecrawlsecret123";
     const cleaned = scrubMcpSecret(raw, ["top_secret_jwt_value"]);
     expect(cleaned).not.toContain("SuperSecret99");
     expect(cleaned).not.toContain("top_secret_jwt_value");
     expect(cleaned).not.toContain("ghp_1234567890abcdef");
+    expect(cleaned).not.toContain("fc-firecrawlsecret123");
     expect(cleaned).toContain("[REDACTED]");
   });
 });

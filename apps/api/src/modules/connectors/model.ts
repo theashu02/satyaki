@@ -7,6 +7,7 @@ const McpProviderIdSchema = t.Union([
   t.Literal("slack"),
   t.Literal("figma"),
   t.Literal("github"),
+  t.Literal("firecrawl"),
   t.Literal("custom"),
 ]);
 

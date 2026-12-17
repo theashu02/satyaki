@@ -50,6 +50,7 @@ export type McpProviderId =
   | "slack"
   | "figma"
   | "github"
+  | "firecrawl"
   | "custom";
 
 export type McpTransportKind = "http" | "stdio";
@@ -165,6 +166,7 @@ export interface DocumentArtifactRefEvent {
 
 export interface CompareRequest {
   prompt: string;
+  userPrompt?: string;
   chatId?: string;
   requestId?: string;
   activeArtifactId?: string;

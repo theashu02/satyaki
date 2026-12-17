@@ -11,6 +11,7 @@ const ChatAgentModeSchema = t.Union([t.Literal("auto"), t.Literal("pdf")]);
 
 export const CompareBodySchema = t.Object({
   prompt: t.String({ minLength: 1 }),
+  userPrompt: t.Optional(t.String({ minLength: 1 })),
   chatId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
   requestId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
   activeArtifactId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),

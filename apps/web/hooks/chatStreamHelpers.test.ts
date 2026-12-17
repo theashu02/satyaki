@@ -26,12 +26,20 @@ import {
   enableConnectorId,
   finishStream,
   makeStore,
+  openCanvasArtifact,
   openConnectorSetup,
+  openPdfDocument,
+  openSourcesForMessage,
+  prependConversation,
+  resetForNewChat,
+  selectActiveSourcesMessageId,
+  setActiveConversationId,
   setActiveTool,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
   setChatModelId,
   setSettingsTab,
+  setSourcesPanelCollapsed,
   setWebSearchMode,
   setWebSearchResults,
   setWebSearchStatus,
@@ -42,6 +50,7 @@ import {
   upsertMcpToolCall,
   workspaceUiReducer,
 } from "../store";
+import { sourceFaviconUrl } from "../common";
 import { LiveStatusIndicator } from "../components/gemini/chat/liveStatusIndicator";
 import { MarkdownContent } from "../components/gemini/chat/markdownContent";
 import { McpToolCard } from "../components/gemini/chat/mcpToolCard";
@@ -50,6 +59,10 @@ import {
   safeWebHref,
   sourceDisplayLabel,
 } from "../components/gemini/chat/webSearchCard";
+import {
+  WebSearchRightPanel,
+  WebSearchSourcesTriggerChip,
+} from "../components/gemini/chat/webSearchSourcesPanel";
 import {
   ModelPickerMenu,
   computeMentionsPopoverLayout,
@@ -455,7 +468,13 @@ describe("chatStreamHelpers", () => {
         },
       }),
     );
+    expect(successHtml).toContain("Sources");
+    expect(successHtml).toContain('aria-expanded="true"');
+    expect(successHtml).toContain('data-slot="collapsible-trigger"');
+    expect(successHtml).toContain("rounded-full");
     expect(successHtml).toContain("Searched the web");
+    expect(successHtml).toContain('data-slot="card"');
+    expect(successHtml).toContain("gemini-scrollbar");
     expect(successHtml).toContain("Turbo");
     expect(successHtml).toContain("bun.sh");
     expect(successHtml).toContain('href="https://bun.sh/docs"');
@@ -464,6 +483,57 @@ describe("chatStreamHelpers", () => {
     expect(successHtml).toContain("Source list truncated");
     expect(successHtml).not.toContain('href="javascript:alert(1)"');
     expect(successHtml).toContain("Blocked URL");
+
+    // Collapsed pill shows stacked favicons + count and unmounts the heavy list DOM
+    const collapsedPillHtml = renderToStaticMarkup(
+      createElement(WebSearchCard, {
+        defaultExpanded: false,
+        webSearch: {
+          status: "done",
+          queries: ["bun sse"],
+          truncated: false,
+          sources: [
+            {
+              url: "https://bun.sh/docs",
+              title: "Bun Docs",
+              snippet: "Fast JS runtime",
+            },
+            {
+              url: "https://nodejs.org/en",
+              title: "Node.js",
+              snippet: "JS runtime",
+            },
+          ],
+        },
+      }),
+    );
+    expect(collapsedPillHtml).toContain("Sources");
+    expect(collapsedPillHtml).toContain('aria-expanded="false"');
+    expect(collapsedPillHtml).toContain('data-slot="avatar"');
+    expect(collapsedPillHtml).toContain(">2<");
+    expect(collapsedPillHtml).not.toContain("Fast JS runtime");
+
+    const sheetHtml = renderToStaticMarkup(
+      createElement(WebSearchCard, {
+        variant: "sheet",
+        onClose: () => {},
+        webSearch: {
+          status: "done",
+          queries: ["bun sse"],
+          truncated: false,
+          sources: [
+            {
+              url: "https://bun.sh/docs",
+              title: "Bun Docs",
+              snippet: "Fast JS runtime",
+            },
+          ],
+        },
+      }),
+    );
+    expect(sheetHtml).toContain('aria-label="Close sources"');
+    expect(sheetHtml).toContain("h-14");
+    expect(sheetHtml).toContain("Bun Docs");
 
     const emptyHtml = renderToStaticMarkup(
       createElement(WebSearchCard, {
@@ -498,6 +568,46 @@ describe("chatStreamHelpers", () => {
     );
     expect(markdownHtml).toContain('href="https://bun.sh/docs"');
     expect(markdownHtml).not.toContain("javascript:alert(1)");
+
+    const scrapeCardHtml = renderToStaticMarkup(
+      createElement(WebSearchCard, {
+        webSearch: {
+          status: "done",
+          provider: "firecrawl",
+          queries: ["https://firecrawl.dev/"],
+          truncated: false,
+          sources: [
+            {
+              url: "https://firecrawl.dev/",
+              title: "Firecrawl",
+              snippet: "Turn websites into LLM-ready data.",
+            },
+          ],
+        },
+      }),
+    );
+    expect(scrapeCardHtml).toContain("Scraped website");
+    expect(scrapeCardHtml).toContain("1 page");
+    expect(scrapeCardHtml).toContain("firecrawl.dev");
+
+    expect(
+      resolveLiveAssistantStatus({
+        isStreaming: true,
+        hasContent: false,
+        webSearch: {
+          status: "searching",
+          provider: "firecrawl",
+          queries: ["https://firecrawl.dev/"],
+          sources: [],
+          truncated: false,
+        },
+      }),
+    ).toEqual({
+      key: "scraping:firecrawl.dev",
+      phase: "searching",
+      label: "Scraping website...",
+      detail: "firecrawl.dev",
+    });
   });
 
   test("ModelPickerMenu switches between single model selection and Parallel search modes with no 3-model option", () => {
@@ -887,5 +997,156 @@ describe("chatStreamHelpers", () => {
     expect(typeof getDocumentPdfFileUrl("doc_1", 2, { chatId: "c1" })).toBe(
       "string",
     );
+  });
+
+  test("right-side Sources panel tracks latest/selected search results, stays responsive, and cleans up on navigation", () => {
+    expect(sourceFaviconUrl("https://bun.sh/docs")).toBe(
+      "https://www.google.com/s2/favicons?domain=bun.sh&sz=32",
+    );
+    expect(sourceFaviconUrl("http://localhost:3000")).toBeUndefined();
+    expect(sourceFaviconUrl("http://127.0.0.1/test")).toBeUndefined();
+    expect(sourceFaviconUrl("javascript:alert(1)")).toBeUndefined();
+
+    const store = makeStore();
+    store.dispatch(
+      prependConversation({
+        id: "conv_sources",
+        title: "Gaza & Firecrawl",
+        updatedAt: 201,
+        pinned: false,
+        isTemporary: false,
+        gemId: null,
+        messages: [
+          {
+            id: "u_1",
+            role: "user",
+            content: "search Gaza news",
+            createdAt: 100,
+          },
+          {
+            id: "a_1",
+            role: "assistant",
+            content: "First summary",
+            createdAt: 101,
+            webSearch: {
+              status: "done",
+              queries: ["Gaza news"],
+              truncated: false,
+              sources: [
+                {
+                  url: "https://aljazeera.com/news",
+                  title: "Al Jazeera Coverage",
+                  snippet: "Latest updates",
+                },
+              ],
+            },
+          },
+          {
+            id: "u_2",
+            role: "user",
+            content: "check https://firecrawl.dev",
+            createdAt: 200,
+          },
+          {
+            id: "a_2",
+            role: "assistant",
+            content: "",
+            createdAt: 201,
+            isStreaming: true,
+          },
+        ],
+      }),
+    );
+    store.dispatch(setActiveConversationId("conv_sources"));
+
+    // Selecting the conversation automatically points to latest displayable sources (a_1)
+    // while a_2 is still preparing with zero sources.
+    store.dispatch(
+      startStream({
+        prompt: "check https://firecrawl.dev",
+        modelId: "openrouter/free",
+        conversationId: "conv_sources",
+        messageId: "a_2",
+        webSearch: createPendingWebSearchState(),
+      }),
+    );
+    expect(selectActiveSourcesMessageId(store.getState())).toBe("a_1");
+
+    // Simulate user having collapsed an earlier Sources panel; incoming data must auto-open it.
+    store.dispatch(setSourcesPanelCollapsed(true));
+    expect(store.getState().workspaceUi.isSourcesPanelCollapsed).toBe(true);
+
+    // Once live streaming receives sources for a_2, right panel switches and expands automatically.
+    store.dispatch(
+      setWebSearchResults({
+        queries: ["https://firecrawl.dev"],
+        provider: "firecrawl",
+        truncated: false,
+        sources: [
+          {
+            url: "https://firecrawl.dev",
+            title: "Firecrawl Docs",
+            snippet: "Web scraping API",
+          },
+        ],
+      }),
+    );
+    expect(selectActiveSourcesMessageId(store.getState())).toBe("a_2");
+    expect(store.getState().workspaceUi.isSourcesPanelCollapsed).toBe(false);
+
+    const panelHtml = renderWithProviders(
+      store,
+      createElement(WebSearchRightPanel),
+    );
+    expect(panelHtml).toContain('aria-label="Sources panel"');
+    expect(panelHtml).toContain("animate-gemini-panel-in");
+    expect(panelHtml).toContain('data-slot="collapsible-content"');
+    expect(panelHtml).toContain("Sources");
+    expect(panelHtml).toContain("Firecrawl Docs");
+
+    const focusedChipHtml = renderWithProviders(
+      store,
+      createElement(WebSearchSourcesTriggerChip, {
+        messageId: "a_2",
+        webSearch: store.getState().chatStream.webSearch!,
+      }),
+    );
+    expect(focusedChipHtml).toContain("lg:hidden");
+
+    // Selecting an older turn on desktop switches the right panel without popping mobile Sheet.
+    store.dispatch(openSourcesForMessage({ messageId: "a_1", openSheet: false }));
+    expect(selectActiveSourcesMessageId(store.getState())).toBe("a_1");
+    expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(false);
+
+    store.dispatch(openSourcesForMessage({ messageId: "a_1", openSheet: true }));
+    expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(true);
+
+    // Opening Canvas closes mobile sources sheet and hides desktop aside cleanly.
+    store.dispatch(
+      openCanvasArtifact({
+        id: "canvas_1",
+        title: "Notes",
+        kind: "document",
+        language: "markdown",
+        content: "# Notes",
+        updatedAt: 300,
+      }),
+    );
+    expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(false);
+    const hiddenAsideHtml = renderWithProviders(
+      store,
+      createElement(WebSearchRightPanel),
+    );
+    expect(hiddenAsideHtml).not.toContain('aria-label="Sources panel"');
+
+    // Opening PDF or switching conversations cleans up Sources UI state.
+    store.dispatch(openSourcesForMessage({ messageId: "a_1", openSheet: true }));
+    store.dispatch(openPdfDocument({ documentId: "doc_9", chatId: "conv_sources" }));
+    expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(false);
+
+    store.dispatch(setActiveConversationId("conv_other"));
+    expect(store.getState().workspaceUi.activeSourcesMessageId).toBeNull();
+    store.dispatch(resetForNewChat());
+    expect(store.getState().workspaceUi.isSourcesPanelCollapsed).toBe(false);
   });
 });

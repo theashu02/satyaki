@@ -21,6 +21,9 @@ export interface WorkspaceUiState {
   activeCanvas: GeminiCanvasArtifact | null;
   isCanvasOpen: boolean;
   canvasPanelWidthPx: number;
+  activeSourcesMessageId: string | null;
+  isSourcesPanelCollapsed: boolean;
+  isMobileSourcesSheetOpen: boolean;
   dismissedSuggestionIds: string[];
 }
 
@@ -38,6 +41,9 @@ const initialState: WorkspaceUiState = {
   activeCanvas: null,
   isCanvasOpen: false,
   canvasPanelWidthPx: initialCanvasPanelWidthPx,
+  activeSourcesMessageId: null,
+  isSourcesPanelCollapsed: false,
+  isMobileSourcesSheetOpen: false,
   dismissedSuggestionIds: [],
 };
 
@@ -46,6 +52,10 @@ const workspaceUiSlice = createSlice({
   initialState,
   reducers: {
     setActiveConversationId(state, action: PayloadAction<string | null>) {
+      if (state.activeConversationId !== action.payload) {
+        state.activeSourcesMessageId = null;
+        state.isMobileSourcesSheetOpen = false;
+      }
       state.activeConversationId = action.payload;
     },
     setActiveGemId(state, action: PayloadAction<string | null>) {
@@ -91,6 +101,23 @@ const workspaceUiSlice = createSlice({
     openCanvasArtifact(state, action: PayloadAction<GeminiCanvasArtifact>) {
       state.activeCanvas = action.payload;
       state.isCanvasOpen = true;
+      state.isMobileSourcesSheetOpen = false;
+    },
+    setSourcesPanelCollapsed(state, action: PayloadAction<boolean>) {
+      state.isSourcesPanelCollapsed = action.payload;
+    },
+    setMobileSourcesSheetOpen(state, action: PayloadAction<boolean>) {
+      state.isMobileSourcesSheetOpen = action.payload;
+    },
+    openSourcesForMessage(
+      state,
+      action: PayloadAction<{ messageId: string; openSheet?: boolean }>,
+    ) {
+      state.activeSourcesMessageId = action.payload.messageId;
+      state.isSourcesPanelCollapsed = false;
+      if (action.payload.openSheet) {
+        state.isMobileSourcesSheetOpen = true;
+      }
     },
     updateActiveCanvasDraft(
       state,
@@ -111,15 +138,32 @@ const workspaceUiSlice = createSlice({
       state.isCanvasOpen = false;
       state.activeCanvas = null;
       state.canvasPanelWidthPx = initialCanvasPanelWidthPx;
+      state.activeSourcesMessageId = null;
+      state.isSourcesPanelCollapsed = false;
+      state.isMobileSourcesSheetOpen = false;
     },
   },
   extraReducers: (builder) => {
-    builder.addMatcher(
-      (action) => action.type === "pdfWorkspace/openPdfDocument",
-      (state) => {
-        state.isCanvasOpen = false;
-      },
-    );
+    builder
+      .addMatcher(
+        (action) => action.type === "pdfWorkspace/openPdfDocument",
+        (state) => {
+          state.isCanvasOpen = false;
+          state.isMobileSourcesSheetOpen = false;
+        },
+      )
+      .addMatcher(
+        (action) =>
+          action.type === "chatStream/setWebSearchResults" ||
+          action.type === "conversations/setAssistantWebSearchResults" ||
+          (action.type === "chatStream/setWebSearchStatus" &&
+            (action as { payload?: { status?: string } }).payload?.status ===
+              "error"),
+        (state) => {
+          state.activeSourcesMessageId = null;
+          state.isSourcesPanelCollapsed = false;
+        },
+      );
   },
 });
 
@@ -128,6 +172,7 @@ export const {
   dismissSuggestion,
   openCanvasArtifact,
   openConnectorSetup,
+  openSourcesForMessage,
   resetForNewChat,
   setActiveCanvas,
   setActiveConversationId,
@@ -136,8 +181,10 @@ export const {
   setCanvasPanelWidth,
   setIsTemporaryMode,
   setMobileSidebarOpen,
+  setMobileSourcesSheetOpen,
   setSearchOpen,
   setSettingsTab,
+  setSourcesPanelCollapsed,
   toggleCanvasOpen,
   toggleDesktopSidebar,
   updateActiveCanvasDraft,

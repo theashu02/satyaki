@@ -462,7 +462,10 @@ export function useChatStream() {
           !isImageTurn &&
           (targetAssistantMsg?.toolId === "web-search" ||
             userPromptMsg.toolId === "web-search" ||
-            Boolean(targetAssistantMsg?.webSearch));
+            Boolean(
+              targetAssistantMsg?.webSearch &&
+                targetAssistantMsg.webSearch.provider !== "firecrawl",
+            ));
         const effectiveTool: GeminiToolId | null = isImageTurn
           ? "create-images"
           : isWebSearchTurn

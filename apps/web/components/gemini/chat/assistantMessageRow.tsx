@@ -12,6 +12,7 @@ import type {
 } from "@satyaki/types";
 import { getChatModelLabel, type GeminiWebSearchState } from "@/common";
 import { resolveLiveAssistantStatus } from "@/lib/gemini/liveStatus";
+import { isDisplayableWebSearchState } from "@/lib/gemini/webSearchPresentation";
 import {
   editImagePromptThunk,
   openCanvasArtifact,
@@ -26,6 +27,7 @@ import { AssistantMessageActions } from "./assistantMessageActions";
 import { AssistantThinkingSection } from "./assistantThinkingSection";
 import { useChatStreamActions } from "./chatStreamContext";
 import { LiveStatusIndicator } from "./liveStatusIndicator";
+import { WebSearchSourcesTriggerChip } from "./webSearchSourcesPanel";
 
 const MarkdownContent = dynamic(
   () => import("./markdownContent").then((mod) => mod.MarkdownContent),
@@ -46,13 +48,6 @@ const ImageGenerationCard = dynamic(
     ),
   {
     loading: () => <Skeleton className="h-72 w-full max-w-md rounded-3xl" />,
-  },
-);
-
-const WebSearchCard = dynamic(
-  () => import("./webSearchCard").then((mod) => mod.WebSearchCard),
-  {
-    loading: () => <Skeleton className="mb-3 h-14 w-full rounded-2xl" />,
   },
 );
 
@@ -309,11 +304,11 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           />
         ) : null}
 
-        {webSearch &&
-        (webSearch.sources.length > 0 ||
-          (webSearch.status !== "preparing" &&
-            webSearch.status !== "searching")) ? (
-          <WebSearchCard webSearch={webSearch} />
+        {isDisplayableWebSearchState(webSearch) ? (
+          <WebSearchSourcesTriggerChip
+            messageId={meta.id}
+            webSearch={webSearch}
+          />
         ) : null}
 
         {mcpToolCalls.length > 0 ? (
