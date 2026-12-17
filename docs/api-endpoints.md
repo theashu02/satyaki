@@ -4,7 +4,7 @@
 
 The API currently registers **18 HTTP endpoints** in `apps/api`. The server mounts them under `/api`; the web client uses `NEXT_PUBLIC_API_URL` as its base URL, defaulting to `http://localhost:4000`.
 
-| # | Method | Path | Purpose |
+| # | Method | Path | Purpose |||||||
 |---:|---|---|---|
 | 1 | GET | `/api/health` | Return API health status. |
 | 2 | GET | `/api/events` | Open a server-sent event stream. |
