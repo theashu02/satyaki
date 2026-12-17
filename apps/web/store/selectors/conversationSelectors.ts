@@ -4,6 +4,7 @@ import type {
   GeminiGeneratedImage,
   GeminiMessage,
 } from "@/common/types";
+import { isDisplayableWebSearchState } from "@/lib/gemini/webSearchPresentation";
 import type { RootState } from "../index";
 import {
   materializeConversation,
@@ -134,6 +135,74 @@ export const selectHasCanvasInActiveConversation = createSelector(
       if (messagesById[msgId]?.canvasArtifact) return true;
     }
     return false;
+  },
+);
+
+export const selectMessageEffectiveWebSearch = (
+  state: RootState,
+  messageId: string,
+) => {
+  if (
+    state.chatStream?.activeMessageId === messageId &&
+    state.chatStream.webSearch
+  ) {
+    return state.chatStream.webSearch;
+  }
+  return selectMessageById(state, messageId)?.webSearch ?? null;
+};
+
+export const selectIsWorkspaceSidePanelOpen = (state: RootState): boolean =>
+  state.workspaceUi.isCanvasOpen || state.pdfWorkspace.isPanelOpen;
+
+export const selectActiveSourcesMessageId = createSelector(
+  [
+    selectActiveConversationRecord,
+    selectMessagesById,
+    (state: RootState) => state.chatStream?.activeMessageId ?? null,
+    (state: RootState) => state.chatStream?.webSearch ?? null,
+    (state: RootState) => state.workspaceUi.activeSourcesMessageId,
+  ],
+  (
+    record,
+    messagesById,
+    streamingMessageId,
+    streamingWebSearch,
+    selectedMessageId,
+  ): string | null => {
+    if (!record) return null;
+
+    const getEffective = (msgId: string) =>
+      streamingMessageId === msgId && streamingWebSearch
+        ? streamingWebSearch
+        : (messagesById[msgId]?.webSearch ?? null);
+
+    if (selectedMessageId) {
+      const selectedEffective = getEffective(selectedMessageId);
+      if (
+        isDisplayableWebSearchState(selectedEffective) &&
+        record.messageIds.includes(selectedMessageId)
+      ) {
+        return selectedMessageId;
+      }
+    }
+
+    const lastMessageId = record.messageIds[record.messageIds.length - 1];
+    if (
+      lastMessageId &&
+      lastMessageId === streamingMessageId &&
+      isDisplayableWebSearchState(streamingWebSearch)
+    ) {
+      return lastMessageId;
+    }
+
+    for (let i = record.messageIds.length - 1; i >= 0; i -= 1) {
+      const msgId = record.messageIds[i];
+      if (msgId && isDisplayableWebSearchState(getEffective(msgId))) {
+        return msgId;
+      }
+    }
+
+    return null;
   },
 );
 
