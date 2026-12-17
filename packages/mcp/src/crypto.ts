@@ -118,7 +118,7 @@ const HEADER_SECRET_PATTERN =
 const QUERY_SECRET_PATTERN =
   /([?&](?:access_token|refresh_token|api_key|apikey|token|code|client_secret)=)([^&\s]+)/gi;
 const KNOWN_TOKEN_PREFIX_PATTERN =
-  /\b(?:ghp|github_pat|ntn|xoxb|xoxp|lin_api|figd|sk)_[A-Za-z0-9_-]{8,}\b/g;
+  /\b(?:(?:ghp|github_pat|ntn|xoxb|xoxp|lin_api|figd|sk)_|fc-)[A-Za-z0-9_-]{8,}\b/g;
 
 /**
  * Redacts credentials, tokens, database URIs, and auth headers from error/log text.

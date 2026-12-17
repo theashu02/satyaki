@@ -1,6 +1,7 @@
 import {
   Database,
   FileText,
+  Flame,
   GitBranch,
   Hash,
   Layers,
@@ -23,6 +24,8 @@ const PROVIDER_TILE_TONES: Record<McpProviderId, string> = {
     "bg-gemini-brand-cyan/16 text-gemini-brand-cyan ring-1 ring-gemini-brand-cyan/25",
   github:
     "bg-gemini-surface text-gemini-text ring-1 ring-gemini-border",
+  firecrawl:
+    "bg-gemini-brand-yellow/16 text-gemini-brand-yellow ring-1 ring-gemini-brand-yellow/25",
   custom:
     "bg-gemini-brand-green/16 text-gemini-brand-green ring-1 ring-gemini-brand-green/25",
 };
@@ -44,6 +47,8 @@ export function renderProviderIcon(
       return <PenTool className={className} />;
     case "github":
       return <GitBranch className={className} />;
+    case "firecrawl":
+      return <Flame className={className} />;
     case "custom":
       return <Plug className={className} />;
   }

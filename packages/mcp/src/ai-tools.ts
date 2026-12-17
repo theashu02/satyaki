@@ -425,7 +425,7 @@ export async function buildAiSdkMcpTools(params: {
     targets.map(async (connector) => {
       if (connector.status === "connected" && connector.tools.length > 0) {
         await manager.ensureConnected(connector.id, signal);
-        return (await manager.getConnector(connector.id)) ?? connector;
+        return connector;
       }
       return manager.refreshConnector(connector.id, signal);
     }),

@@ -50,6 +50,7 @@ export type McpProviderId =
   | "slack"
   | "figma"
   | "github"
+  | "firecrawl"
   | "custom";
 
 export type McpTransportKind = "http" | "stdio";

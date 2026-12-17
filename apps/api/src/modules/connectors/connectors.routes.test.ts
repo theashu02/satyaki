@@ -30,6 +30,7 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
       expect(catalogJson.catalog.some((c) => c.providerId === "notion")).toBe(true);
       expect(catalogJson.catalog.some((c) => c.providerId === "linear")).toBe(true);
       expect(catalogJson.catalog.some((c) => c.providerId === "github")).toBe(true);
+      expect(catalogJson.catalog.some((c) => c.providerId === "firecrawl")).toBe(true);
 
       // 2. Create & auto-discover tools on live loopback MCP server
       const createRes = await testApp.fetch(
@@ -107,6 +108,50 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
       } else {
         process.env.MOCK_STREAM = previousMock;
       }
+      await mcpManager.disposeAll();
+      await loopback.close();
+    }
+  });
+
+  it("connects a keyless Firecrawl MCP connector without credentials", async () => {
+    const loopback = await startLoopbackTestMcpServer();
+    const mcpManager = new McpConnectorManager({
+      store: new MemoryMcpConnectionStore(),
+    });
+    const testApp = createApp({ mcpManager });
+
+    try {
+      const firecrawlRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerId: "firecrawl",
+            presetId: "firecrawl-keyless",
+            name: "Firecrawl Keyless",
+            transport: "http",
+            authMode: "headers",
+            url: loopback.url,
+          }),
+        }),
+      );
+      expect(firecrawlRes.status).toBe(201);
+      const firecrawlJson = (await firecrawlRes.json()) as {
+        connector: McpConnectionPublic;
+      };
+      expect(firecrawlJson.connector.providerId).toBe("firecrawl");
+      expect(firecrawlJson.connector.status).toBe("connected");
+      expect(firecrawlJson.connector.toolCount).toBe(1);
+      expect(firecrawlJson.connector.hasCredentials).toBe(false);
+
+      const delRes = await testApp.fetch(
+        new Request(`http://localhost/api/connectors/${firecrawlJson.connector.id}`, {
+          method: "DELETE",
+        }),
+      );
+      expect(delRes.status).toBe(200);
+      expect(mcpManager.activeConnectionCount).toBe(0);
+    } finally {
       await mcpManager.disposeAll();
       await loopback.close();
     }

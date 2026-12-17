@@ -1,5 +1,4 @@
 import { Resolver, resolveSrv, resolveTxt } from "node:dns/promises";
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
@@ -294,8 +293,50 @@ const CLIENT_INFO = {
   version: "0.1.0",
 };
 
-// Keep createRequire available only if needed for diagnostics; suppress unused warning cleanly.
-void createRequire;
+async function connectClientTransport(params: {
+  transport: Transport;
+  connectSignal: AbortSignal;
+  onClose?: () => void;
+  cleanupBeforeClose?: () => void;
+  getRecentStderr?: () => string;
+}): Promise<OpenMcpClientResult> {
+  const { transport, connectSignal, onClose, cleanupBeforeClose, getRecentStderr } = params;
+  const client = new Client(CLIENT_INFO, { capabilities: {} });
+
+  let closed = false;
+  const close = async () => {
+    if (closed) return;
+    closed = true;
+    client.onclose = undefined;
+    client.onerror = undefined;
+    cleanupBeforeClose?.();
+    await client.close().catch(() => {});
+    await transport.close().catch(() => {});
+  };
+
+  client.onclose = () => {
+    if (!closed) {
+      onClose?.();
+    }
+  };
+  client.onerror = () => {
+    // Surfaced through caller operations; avoid crashing unhandled error listeners.
+  };
+
+  try {
+    await client.connect(transport, { signal: connectSignal });
+  } catch (error) {
+    await close();
+    throw error;
+  }
+
+  return {
+    client,
+    transport,
+    close,
+    getRecentStderr: getRecentStderr ?? (() => ""),
+  };
+}
 
 /**
  * Opens an initialized MCP Client + Transport pair for the given connector record.
@@ -350,45 +391,21 @@ export async function openMcpClient(params: {
       });
 
       const stderrTracker = attachStderrBuffer(transport);
-      const client = new Client(CLIENT_INFO, { capabilities: {} });
-
-      let closed = false;
-      const close = async () => {
-        if (closed) return;
-        closed = true;
-        client.onclose = undefined;
-        client.onerror = undefined;
-        stderrTracker.detach();
-        await client.close().catch(() => {});
-        await transport.close().catch(() => {});
-      };
-
-      client.onclose = () => {
-        if (!closed) {
-          onClose?.();
-        }
-      };
-      client.onerror = () => {
-        // Surfaced through caller operations; avoid crashing unhandled error listeners
-      };
-
       try {
-        await client.connect(transport, { signal: connectSignal });
+        return await connectClientTransport({
+          transport,
+          connectSignal,
+          onClose,
+          cleanupBeforeClose: () => stderrTracker.detach(),
+          getRecentStderr: () => scrubMcpSecret(stderrTracker.getText(), secretStrings),
+        });
       } catch (error) {
-        await close();
         const stderrTail = scrubMcpSecret(stderrTracker.getText().trim(), secretStrings);
         const rawMsg =
           error instanceof Error ? error.message : "Failed to connect stdio MCP server.";
         const enriched = stderrTail ? `${rawMsg} (${stderrTail})` : rawMsg;
         throw new Error(scrubMcpSecret(enriched, secretStrings), { cause: error });
       }
-
-      return {
-        client,
-        transport,
-        close,
-        getRecentStderr: () => scrubMcpSecret(stderrTracker.getText(), secretStrings),
-      };
     }
 
     if (!record.url) {
@@ -397,66 +414,27 @@ export async function openMcpClient(params: {
 
     const targetUrl = await assertSafeMcpHttpTarget(record.url);
     const headers = buildHttpAuthHeaders(secrets);
-
-    const createStreamable = () => {
-      const transport = new StreamableHTTPClientTransport(targetUrl, {
-        requestInit: Object.keys(headers).length > 0 ? { headers } : undefined,
-        authProvider,
-        fetch: fetchFn,
-        redirectPolicy: "same-origin",
-      });
-      return transport;
+    const httpTransportOptions = {
+      requestInit: Object.keys(headers).length > 0 ? { headers } : undefined,
+      authProvider,
+      fetch: fetchFn,
+      redirectPolicy: "same-origin" as const,
     };
 
-    const connectWithTransport = async (
-      transport: Transport,
-    ): Promise<OpenMcpClientResult> => {
-      const client = new Client(CLIENT_INFO, { capabilities: {} });
-      let closed = false;
-      const close = async () => {
-        if (closed) return;
-        closed = true;
-        client.onclose = undefined;
-        client.onerror = undefined;
-        await client.close().catch(() => {});
-        await transport.close().catch(() => {});
-      };
+    const connectHttp = (transport: Transport) =>
+      connectClientTransport({ transport, connectSignal, onClose });
 
-      client.onclose = () => {
-        if (!closed) {
-          onClose?.();
-        }
-      };
-      client.onerror = () => {};
-
-      try {
-        await client.connect(transport, { signal: connectSignal });
-      } catch (error) {
-        await close();
-        throw error;
-      }
-
-      return {
-        client,
-        transport,
-        close,
-        getRecentStderr: () => "",
-      };
-    };
-
-    const primaryTransport = createStreamable();
+    const primaryTransport = new StreamableHTTPClientTransport(
+      targetUrl,
+      httpTransportOptions,
+    );
     try {
-      return await connectWithTransport(primaryTransport);
+      return await connectHttp(primaryTransport);
     } catch (primaryError) {
       if (shouldFallbackToSse(primaryError) && !connectSignal.aborted) {
-        const sseTransport = new SSEClientTransport(targetUrl, {
-          requestInit: Object.keys(headers).length > 0 ? { headers } : undefined,
-          authProvider,
-          fetch: fetchFn,
-          redirectPolicy: "same-origin",
-        });
+        const sseTransport = new SSEClientTransport(targetUrl, httpTransportOptions);
         try {
-          return await connectWithTransport(sseTransport);
+          return await connectHttp(sseTransport);
         } catch (sseError) {
           const msg =
             sseError instanceof Error ? sseError.message : "SSE MCP fallback failed.";

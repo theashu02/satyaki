@@ -469,6 +469,47 @@ function resolveConnectorOAuthScope(record: McpConnectionRecord): string | undef
   return normalizeOAuthScopeString(preset?.defaultOAuthScopes);
 }
 
+function createConnectorOAuthRuntime(params: {
+  record: McpConnectionRecord;
+  redirectUri: string;
+  store: McpConnectionStore;
+  secretKey?: string;
+  oauthState?: string;
+  fetchFn?: FetchLike;
+  onRedirect?: (url: URL) => void;
+}) {
+  const { record, redirectUri, store, secretKey, oauthState, fetchFn, onRedirect } = params;
+  const existingSecrets = readSecretsFromRecord(record, secretKey);
+  const hasStoredClientSecret = Boolean(
+    existingSecrets.oauthClientInfo &&
+      "client_secret" in existingSecrets.oauthClientInfo &&
+      existingSecrets.oauthClientInfo.client_secret,
+  );
+  const preset = findPresetOption(record.providerId, record.presetId);
+  const oauthScope = resolveConnectorOAuthScope(record);
+  const preserveStaticClientInfo =
+    hasStoredClientSecret || Boolean(preset?.requiresOAuthClientCredentials);
+
+  const provider = createPersistedOAuthProvider({
+    connectorId: record.id,
+    providerId: record.providerId,
+    redirectUri,
+    oauthState,
+    oauthScope,
+    hasClientSecret: hasStoredClientSecret,
+    preserveStaticClientInfo,
+    store,
+    secretKey,
+    onRedirect,
+  });
+
+  return {
+    provider,
+    oauthScope,
+    compatFetch: createSlackCompatibleOAuthFetch(fetchFn),
+  };
+}
+
 export async function beginOAuthAuthorization(params: {
   record: McpConnectionRecord;
   redirectUri: string;
@@ -485,36 +526,20 @@ export async function beginOAuthAuthorization(params: {
     throw new Error("OAuth requires an HTTP MCP server URL.");
   }
 
-  const existingSecrets = readSecretsFromRecord(record, secretKey);
-  const hasStoredClientSecret = Boolean(
-    existingSecrets.oauthClientInfo &&
-      "client_secret" in existingSecrets.oauthClientInfo &&
-      existingSecrets.oauthClientInfo.client_secret,
-  );
-  const preset = findPresetOption(record.providerId, record.presetId);
-  const oauthScope = resolveConnectorOAuthScope(record);
-  const preserveStaticClientInfo =
-    hasStoredClientSecret || Boolean(preset?.requiresOAuthClientCredentials);
-
   const pending = stateRegistry.create(record.id, redirectUri);
   let capturedUrl: URL | null = null;
 
-  const provider = createPersistedOAuthProvider({
-    connectorId: record.id,
-    providerId: record.providerId,
+  const { provider, oauthScope, compatFetch } = createConnectorOAuthRuntime({
+    record,
     redirectUri,
-    oauthState: pending.state,
-    oauthScope,
-    hasClientSecret: hasStoredClientSecret,
-    preserveStaticClientInfo,
     store,
     secretKey,
+    oauthState: pending.state,
+    fetchFn,
     onRedirect(url) {
       capturedUrl = url;
     },
   });
-
-  const compatFetch = createSlackCompatibleOAuthFetch(fetchFn);
 
   let result: "AUTHORIZED" | "REDIRECT";
   try {
@@ -575,29 +600,13 @@ export async function finishOAuthAuthorization(params: {
     throw new Error("Target MCP connector no longer exists.");
   }
 
-  const existingSecrets = readSecretsFromRecord(record, secretKey);
-  const hasStoredClientSecret = Boolean(
-    existingSecrets.oauthClientInfo &&
-      "client_secret" in existingSecrets.oauthClientInfo &&
-      existingSecrets.oauthClientInfo.client_secret,
-  );
-  const preset = findPresetOption(record.providerId, record.presetId);
-  const oauthScope = resolveConnectorOAuthScope(record);
-  const preserveStaticClientInfo =
-    hasStoredClientSecret || Boolean(preset?.requiresOAuthClientCredentials);
-
-  const provider = createPersistedOAuthProvider({
-    connectorId: record.id,
-    providerId: record.providerId,
+  const { provider, oauthScope, compatFetch } = createConnectorOAuthRuntime({
+    record,
     redirectUri: pending.redirectUri,
-    oauthScope,
-    hasClientSecret: hasStoredClientSecret,
-    preserveStaticClientInfo,
     store,
     secretKey,
+    fetchFn,
   });
-
-  const compatFetch = createSlackCompatibleOAuthFetch(fetchFn);
 
   const authResult = await auth(provider, {
     serverUrl: record.url,
