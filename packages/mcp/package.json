@@ -5,14 +5,9 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./catalog": "./src/catalog.ts",
-    "./crypto": "./src/crypto.ts",
-    "./naming": "./src/naming.ts",
-    "./oauth": "./src/oauth.ts",
-    "./pool": "./src/pool.ts",
-    "./store": "./src/store.ts",
-    "./testing": "./src/testing.ts",
-    "./transport": "./src/transport.ts"
+    "./registry": "./src/registry.ts",
+    "./server": "./src/server.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "build": "bun build src/index.ts --target=bun --outdir=dist",

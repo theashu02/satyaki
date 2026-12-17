@@ -1,40 +1,18 @@
-import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import type {
-  OAuthClientInformationMixed,
-  OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { OAuthDiscoveryState } from "@modelcontextprotocol/sdk/client/auth.js";
+import { chmod, mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { McpConnectionPublic } from "@satyaki/types";
+import { resolveMcpStorePath } from "../core/config.js";
 import {
   decryptJson,
   decryptJsonWithKeyStatus,
   encryptJson,
-  type McpEncryptedPayload,
-} from "./crypto.js";
-
-export interface McpSecretData {
-  bearerToken?: string;
-  headers?: Record<string, string>;
-  env?: Record<string, string>;
-  oauthTokens?: OAuthTokens;
-  oauthClientInfo?: OAuthClientInformationMixed;
-  oauthCodeVerifier?: string;
-  oauthDiscoveryState?: OAuthDiscoveryState;
-}
-
-export interface McpConnectionRecord extends McpConnectionPublic {
-  encryptedSecrets?: McpEncryptedPayload;
-}
-
-export interface McpConnectionStore {
-  list(): Promise<McpConnectionRecord[]>;
-  get(id: string): Promise<McpConnectionRecord | null>;
-  upsert(record: McpConnectionRecord): Promise<McpConnectionRecord>;
-  delete(id: string): Promise<boolean>;
-  flush?(): Promise<void>;
-}
+  randomBytesWeb,
+} from "../core/crypto.js";
+import type {
+  McpConnectionRecord,
+  McpConnectionStore,
+  McpSecretData,
+} from "../core/types.js";
 
 export function stripSecretsForPublic(
   record: McpConnectionRecord,
@@ -47,9 +25,7 @@ export function readSecretsFromRecord(
   record: McpConnectionRecord,
   secretKey?: string,
 ): McpSecretData {
-  if (!record.encryptedSecrets) {
-    return {};
-  }
+  if (!record.encryptedSecrets) return {};
   return decryptJson<McpSecretData>(record.encryptedSecrets, secretKey);
 }
 
@@ -72,22 +48,26 @@ export function writeSecretsToRecord(
   secrets: McpSecretData,
   secretKey?: string,
 ): McpConnectionRecord {
+  const hasHeaders = Boolean(
+    secrets.headers && Object.keys(secrets.headers).length > 0,
+  );
+  const hasEnv = Boolean(secrets.env && Object.keys(secrets.env).length > 0);
   const hasAny =
     Boolean(secrets.bearerToken) ||
     Boolean(secrets.oauthTokens) ||
     Boolean(secrets.oauthClientInfo) ||
     Boolean(secrets.oauthCodeVerifier) ||
     Boolean(secrets.oauthDiscoveryState) ||
-    Boolean(secrets.headers && Object.keys(secrets.headers).length > 0) ||
-    Boolean(secrets.env && Object.keys(secrets.env).length > 0);
+    hasHeaders ||
+    hasEnv;
 
   return {
     ...record,
     hasCredentials:
       Boolean(secrets.bearerToken) ||
       Boolean(secrets.oauthTokens?.access_token) ||
-      Boolean(secrets.headers && Object.keys(secrets.headers).length > 0) ||
-      Boolean(secrets.env && Object.keys(secrets.env).length > 0),
+      hasHeaders ||
+      hasEnv,
     headerKeys: secrets.headers ? Object.keys(secrets.headers) : record.headerKeys,
     envKeys: secrets.env ? Object.keys(secrets.env) : record.envKeys,
     encryptedSecrets: hasAny ? encryptJson(secrets, secretKey) : undefined,
@@ -95,9 +75,6 @@ export function writeSecretsToRecord(
   };
 }
 
-/**
- * In-memory connector store ideal for fast isolated unit and HTTP route tests.
- */
 export class MemoryMcpConnectionStore implements McpConnectionStore {
   private readonly records = new Map<string, McpConnectionRecord>();
 
@@ -125,10 +102,6 @@ interface StoreFileEnvelope {
   records: McpConnectionRecord[];
 }
 
-/**
- * Zero-config file-backed MCP connector store with serialized writes,
- * atomic rename replacement, and 0o600 permissions for encrypted secrets.
- */
 export class FileMcpConnectionStore implements McpConnectionStore {
   private readonly filePath: string;
   private cache: Map<string, McpConnectionRecord> | null = null;
@@ -136,24 +109,17 @@ export class FileMcpConnectionStore implements McpConnectionStore {
   private loadPromise: Promise<Map<string, McpConnectionRecord>> | null = null;
 
   constructor(filePath?: string) {
-    this.filePath =
-      filePath ??
-      process.env.MCP_STORE_PATH ??
-      resolve(process.cwd(), ".satyaki", "mcp-connectors.json");
+    this.filePath = resolveMcpStorePath(filePath);
   }
 
   private async ensureLoaded(): Promise<Map<string, McpConnectionRecord>> {
-    if (this.cache) {
-      return this.cache;
-    }
-    if (this.loadPromise) {
-      return this.loadPromise;
-    }
+    if (this.cache) return this.cache;
+    if (this.loadPromise) return this.loadPromise;
 
     this.loadPromise = (async () => {
       const map = new Map<string, McpConnectionRecord>();
       try {
-        const raw = await readFile(this.filePath, "utf8");
+        const raw = await Bun.file(this.filePath).text();
         const parsed = JSON.parse(raw) as StoreFileEnvelope;
         if (parsed && Array.isArray(parsed.records)) {
           for (const rec of parsed.records) {
@@ -192,15 +158,13 @@ export class FileMcpConnectionStore implements McpConnectionStore {
         version: 1,
         records: Array.from(map.values()),
       };
-      const tmpPath = `${this.filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+      const tmpPath = `${this.filePath}.${process.pid}.${randomBytesWeb(6).toString("hex")}.tmp`;
       const content = `${JSON.stringify(envelope, null, 2)}\n`;
 
       try {
         await writeFile(tmpPath, content, { encoding: "utf8", mode: 0o600 });
         await rename(tmpPath, this.filePath);
-        await chmod(this.filePath, 0o600).catch(() => {
-          // Best-effort on Windows filesystems where POSIX bits are ignored
-        });
+        await chmod(this.filePath, 0o600).catch(() => {});
       } catch (error) {
         await unlink(tmpPath).catch(() => {});
         throw error;
