@@ -24,5 +24,6 @@ export {
   refineImagePrompt,
   sanitizeProviderError,
 } from "./image.js";
+export * from "./firecrawl.js";
 export * from "./registry.js";
 export * from "./web-search.js";

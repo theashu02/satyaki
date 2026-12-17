@@ -1,7 +1,3 @@
-/*
- * Allows only `http:` and `https:` destinations for clickable source links,
- * keeping `javascript:`, `data:`, `file:`, and unparseable URLs non-navigable.
- */
 export function safeWebHref(url: string): string | undefined {
   try {
     const parsed = new URL(url);
@@ -53,10 +49,14 @@ export function cleanReadableText(text: string): string {
     .trim();
 }
 
-/*
- * Visible label for a search source: explicit title when non-blank, otherwise
- * URL hostname, falling back to the raw URL when hostname is empty/unparseable.
- */
+export function formatWebSourceCountLabel(
+  count: number,
+  isScrape: boolean,
+): string {
+  const singular = isScrape ? "page" : "source";
+  return `${count} ${count === 1 ? singular : `${singular}s`}`;
+}
+
 export function sourceDisplayLabel(url: string, title?: string): string {
   const cleanedTitle = title ? cleanReadableText(title) : "";
   if (cleanedTitle) return cleanedTitle;

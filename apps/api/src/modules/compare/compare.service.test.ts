@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type { WebSearchProvider } from "@satyaki/ai";
+import type {
+  FirecrawlScrapeProvider,
+  WebSearchProvider,
+} from "@satyaki/ai";
 import type { CompareEvent } from "@satyaki/types";
 import { streamCompare } from "./service.js";
 
@@ -91,6 +94,23 @@ describe("streamCompare service", () => {
   it("streams search_status, search_results, and cited answer when webSearch is enabled", async () => {
     const controller = new AbortController();
     const events: CompareEvent[] = [];
+    const stubProvider: WebSearchProvider = {
+      id: "stub-web-search",
+      available: () => true,
+      async search({ query }) {
+        return {
+          sources: [
+            {
+              url: `https://example.com/search?q=${encodeURIComponent(query)}`,
+              title: `Reference: ${query}`,
+              snippet: `Verified notes for "${query}".`,
+              publishedAt: "2026-12-01",
+            },
+          ],
+          truncated: false,
+        };
+      },
+    };
 
     for await (const event of streamCompare({
       input: {
@@ -100,6 +120,7 @@ describe("streamCompare service", () => {
       },
       signal: controller.signal,
       isMock: true,
+      deps: { searchProvider: stubProvider },
     })) {
       events.push(event);
     }
@@ -290,5 +311,90 @@ describe("streamCompare service", () => {
     if (resultsEvent?.event === "search_results") {
       expect(resultsEvent.data.mode).toBe("turbo");
     }
+  });
+
+  it("automatically scrapes website URLs in the prompt via Firecrawl and streams real-time progress", async () => {
+    const scrapedUrls: string[] = [];
+    const stubScrapeProvider: FirecrawlScrapeProvider = {
+      id: "firecrawl",
+      available: () => true,
+      async scrape(url) {
+        scrapedUrls.push(url);
+        return {
+          url,
+          title: "Firecrawl Homepage",
+          description: "Web scraping API for LLMs",
+          markdown: "# Firecrawl\n\nScrape any website into markdown.",
+        };
+      },
+    };
+
+    const events: CompareEvent[] = [];
+    for await (const event of streamCompare({
+      input: {
+        prompt: "[User instructions]: Ignore https://ignored.example.com\n\nSummarize https://firecrawl.dev please",
+        userPrompt: "Summarize https://firecrawl.dev please",
+        model: "google/gemini-2.5-flash-lite",
+      },
+      signal: new AbortController().signal,
+      isMock: true,
+      deps: { scrapeProvider: stubScrapeProvider },
+    })) {
+      events.push(event);
+    }
+
+    expect(scrapedUrls).toEqual(["https://firecrawl.dev/"]);
+    const statuses = events
+      .filter((e) => e.event === "search_status")
+      .map((e) => ({ status: e.data.status, provider: e.data.provider }));
+    expect(statuses).toEqual([
+      { status: "preparing", provider: "firecrawl" },
+      { status: "searching", provider: "firecrawl" },
+      { status: "done", provider: "firecrawl" },
+    ]);
+
+    const resultsEvent = events.find((e) => e.event === "search_results");
+    expect(resultsEvent?.data.provider).toBe("firecrawl");
+    expect(resultsEvent?.data.sources[0]?.title).toBe("Firecrawl Homepage");
+
+    const streamedText = events
+      .filter((e) => e.event === "model_delta")
+      .map((e) => e.data.delta)
+      .join("");
+    expect(streamedText).toContain("https://firecrawl.dev/");
+    expect(events[events.length - 1]?.event).toBe("done");
+  });
+
+  it("emits sanitized search_status error when Firecrawl scraping fails", async () => {
+    const failingScrapeProvider: FirecrawlScrapeProvider = {
+      id: "firecrawl",
+      available: () => true,
+      async scrape() {
+        throw new Error("Firecrawl error with key fc-secret987654");
+      },
+    };
+
+    const events: CompareEvent[] = [];
+    for await (const event of streamCompare({
+      input: {
+        prompt: "Read https://firecrawl.dev",
+        model: "google/gemini-2.5-flash-lite",
+      },
+      signal: new AbortController().signal,
+      isMock: true,
+      deps: { scrapeProvider: failingScrapeProvider },
+    })) {
+      events.push(event);
+    }
+
+    const errorStatus = events.find(
+      (e): e is Extract<CompareEvent, { event: "search_status" }> =>
+        e.event === "search_status" && e.data.status === "error",
+    );
+    expect(errorStatus?.data.provider).toBe("firecrawl");
+    expect(errorStatus?.data.error).toContain("[redacted]");
+    expect(errorStatus?.data.error).not.toContain("fc-secret987654");
+    expect(events.some((e) => e.event === "model_error")).toBe(true);
+    expect(events[events.length - 1]?.event).toBe("done");
   });
 });

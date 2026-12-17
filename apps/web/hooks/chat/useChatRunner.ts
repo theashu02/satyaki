@@ -165,6 +165,9 @@ export function useChatRunner(shared: {
           modelId,
           payload: {
             prompt: fullPromptForLlm,
+            ...(prompt.trim() && prompt.trim() !== fullPromptForLlm.trim()
+              ? { userPrompt: prompt.trim() }
+              : {}),
             chatId: conversationId,
             requestId: requestId ?? createEntityId("req"),
             ...(activeArtifactId ? { activeArtifactId } : {}),
@@ -305,7 +308,7 @@ export function useChatRunner(shared: {
         if (!isAbortError(error, controller.signal) && mountedRef.current) {
           const message = getStreamErrorMessage(error);
           flushPendingDelta();
-          if (webSearch && !webSearchErrorMessage) {
+          if (!webSearchErrorMessage) {
             const currentSearchStatus =
               store.getState().chatStream.webSearch?.status;
             if (

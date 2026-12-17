@@ -165,6 +165,7 @@ export interface DocumentArtifactRefEvent {
 
 export interface CompareRequest {
   prompt: string;
+  userPrompt?: string;
   chatId?: string;
   requestId?: string;
   activeArtifactId?: string;

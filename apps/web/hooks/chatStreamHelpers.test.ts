@@ -498,6 +498,46 @@ describe("chatStreamHelpers", () => {
     );
     expect(markdownHtml).toContain('href="https://bun.sh/docs"');
     expect(markdownHtml).not.toContain("javascript:alert(1)");
+
+    const scrapeCardHtml = renderToStaticMarkup(
+      createElement(WebSearchCard, {
+        webSearch: {
+          status: "done",
+          provider: "firecrawl",
+          queries: ["https://firecrawl.dev/"],
+          truncated: false,
+          sources: [
+            {
+              url: "https://firecrawl.dev/",
+              title: "Firecrawl",
+              snippet: "Turn websites into LLM-ready data.",
+            },
+          ],
+        },
+      }),
+    );
+    expect(scrapeCardHtml).toContain("Scraped website");
+    expect(scrapeCardHtml).toContain("1 page");
+    expect(scrapeCardHtml).toContain("firecrawl.dev");
+
+    expect(
+      resolveLiveAssistantStatus({
+        isStreaming: true,
+        hasContent: false,
+        webSearch: {
+          status: "searching",
+          provider: "firecrawl",
+          queries: ["https://firecrawl.dev/"],
+          sources: [],
+          truncated: false,
+        },
+      }),
+    ).toEqual({
+      key: "scraping:firecrawl.dev",
+      phase: "searching",
+      label: "Scraping website...",
+      detail: "firecrawl.dev",
+    });
   });
 
   test("ModelPickerMenu switches between single model selection and Parallel search modes with no 3-model option", () => {

@@ -12,6 +12,7 @@ import {
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
 import {
+  formatWebSourceCountLabel,
   getWebSearchModeLabel,
   safeWebHref,
   sourceDisplayLabel,
@@ -26,12 +27,47 @@ interface WebSearchCardProps {
   className?: string;
 }
 
+function getCardHeaderTitle(
+  status: GeminiWebSearchState["status"],
+  isScrape: boolean,
+): string {
+  if (status === "preparing") {
+    return isScrape ? "Preparing website scrape..." : "Preparing web search...";
+  }
+  if (status === "searching") {
+    return isScrape ? "Scraping website..." : "Searching the web...";
+  }
+  if (status === "error") {
+    return isScrape ? "Website scrape failed" : "Web search failed";
+  }
+  if (status === "cancelled") {
+    return isScrape ? "Website scrape stopped" : "Web search stopped";
+  }
+  return isScrape ? "Scraped website" : "Searched the web";
+}
+
+function getCardStatusPill(params: {
+  isLoading: boolean;
+  isError: boolean;
+  isCancelled: boolean;
+  isEmpty: boolean;
+  isScrape: boolean;
+  sourceCount: number;
+}): string {
+  if (params.isLoading) return "Live";
+  if (params.isError) return "Error";
+  if (params.isCancelled) return "Stopped";
+  if (params.isEmpty) return "No results";
+  return formatWebSourceCountLabel(params.sourceCount, params.isScrape);
+}
+
 export const WebSearchCard = memo(function WebSearchCard({
   webSearch,
   className,
 }: WebSearchCardProps) {
   const [expanded, setExpanded] = useState(true);
 
+  const isScrape = webSearch.provider === "firecrawl";
   const isLoading =
     webSearch.status === "preparing" || webSearch.status === "searching";
   const isError = webSearch.status === "error";
@@ -42,26 +78,15 @@ export const WebSearchCard = memo(function WebSearchCard({
       webSearch.sources.length === 0 &&
       !webSearch.answer?.trim());
 
-  const headerTitle =
-    webSearch.status === "preparing"
-      ? "Preparing web search..."
-      : webSearch.status === "searching"
-        ? "Searching the web..."
-        : isError
-          ? "Web search failed"
-          : isCancelled
-            ? "Web search stopped"
-            : "Searched the web";
-
-  const statusPill = isLoading
-    ? "Live"
-    : isError
-      ? "Error"
-      : isCancelled
-        ? "Stopped"
-        : isEmpty
-          ? "No results"
-          : `${webSearch.sources.length} ${webSearch.sources.length === 1 ? "source" : "sources"}`;
+  const headerTitle = getCardHeaderTitle(webSearch.status, isScrape);
+  const statusPill = getCardStatusPill({
+    isLoading,
+    isError,
+    isCancelled,
+    isEmpty,
+    isScrape,
+    sourceCount: webSearch.sources.length,
+  });
 
   const modeLabel = webSearch.mode
     ? getWebSearchModeLabel(webSearch.mode)
@@ -78,8 +103,7 @@ export const WebSearchCard = memo(function WebSearchCard({
 
   return (
     <section
-      aria-label="Web search details"
-      data-web="search"
+      aria-label={isScrape ? "Scraped website details" : "Web search details"}
       data-web-status={webSearch.status}
       className={cn(
         "mb-4 overflow-hidden rounded-2xl border shadow-xs backdrop-blur-sm transition-colors",
@@ -209,11 +233,16 @@ export const WebSearchCard = memo(function WebSearchCard({
               role="alert"
               className="rounded-xl border border-gemini-brand-red/30 bg-gemini-brand-red/10 px-3 py-2 text-xs leading-relaxed text-gemini-text"
             >
-              {webSearch.error ?? "Web search request failed."}
+              {webSearch.error ??
+                (isScrape
+                  ? "Website scrape failed."
+                  : "Web search request failed.")}
             </div>
           ) : isCancelled ? (
             <p className="text-xs text-gemini-text-muted">
-              Search stopped before results completed.
+              {isScrape
+                ? "Website scrape stopped before results completed."
+                : "Search stopped before results completed."}
             </p>
           ) : isEmpty ? (
             <p className="text-xs text-gemini-text-muted">No results found.</p>
