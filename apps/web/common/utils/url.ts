@@ -107,9 +107,14 @@ export function cleanReadableText(text: string): string {
 
 export function formatWebSourceCountLabel(
   count: number,
-  isScrape: boolean,
+  kind: boolean | "web" | "scrape" | "research" = false,
 ): string {
-  const singular = isScrape ? "page" : "source";
+  const singular =
+    kind === "research"
+      ? "paper"
+      : kind === true || kind === "scrape"
+        ? "page"
+        : "source";
   return `${count} ${count === 1 ? singular : `${singular}s`}`;
 }
 

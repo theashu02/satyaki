@@ -22,6 +22,7 @@ import {
 } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
 import {
+  createPendingResearchPaperState,
   createPendingWebSearchState,
   getStreamErrorMessage,
 } from "./helpers";
@@ -37,6 +38,8 @@ export interface StreamIntoMessageParams {
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
+  researchPaper?: boolean;
+  researchQuery?: string;
   enabledConnectors?: readonly string[];
   attachmentIds?: readonly string[];
   requestId?: string;
@@ -68,6 +71,8 @@ export function useChatRunner(shared: {
         webSearch = false,
         searchQuery,
         searchMode = "fast",
+        researchPaper = false,
+        researchQuery,
         enabledConnectors,
         attachmentIds,
         requestId,
@@ -109,7 +114,11 @@ export function useChatRunner(shared: {
           modelId,
           conversationId,
           messageId: assistantMessageId,
-          webSearch: webSearch ? createPendingWebSearchState(searchMode) : null,
+          webSearch: researchPaper
+            ? createPendingResearchPaperState(researchQuery ?? prompt)
+            : webSearch
+              ? createPendingWebSearchState(searchMode)
+              : null,
         }),
       );
 
@@ -165,6 +174,12 @@ export function useChatRunner(shared: {
                   webSearch: true,
                   searchQuery: searchQuery ?? prompt,
                   searchMode,
+                }
+              : {}),
+            ...(researchPaper
+              ? {
+                  researchPaper: true,
+                  researchQuery: researchQuery ?? prompt,
                 }
               : {}),
             ...(enabledConnectors && enabledConnectors.length > 0

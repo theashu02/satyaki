@@ -8,6 +8,7 @@ import {
   Check,
   Code2,
   Compass,
+  GraduationCap,
   Image as ImageIcon,
   Plug,
   Plus,
@@ -46,6 +47,8 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
       return <ImageIcon className="size-4" />;
     case "web-search":
       return <Compass className="size-4" />;
+    case "research-paper":
+      return <GraduationCap className="size-4" />;
     case "canvas":
       return <Code2 className="size-4" />;
     case "guided-learning":

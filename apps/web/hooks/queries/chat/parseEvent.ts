@@ -3,6 +3,7 @@ import {
   isRecord,
   parseEventData,
   parseMcpProviderId,
+  parseResearchPapers,
   parseStringArray,
   parseUsage,
   parseWebSearchMode,
@@ -49,12 +50,15 @@ export function parseChatEvent(value: unknown): CompareEvent {
 
   if (value.event === "search_results" && typeof data.truncated === "boolean") {
     const mode = parseWebSearchMode(data.mode);
+    const papers = parseResearchPapers(data.papers);
     return {
       event: "search_results",
       data: {
         queries: parseStringArray(data.queries ?? [], "search_results.queries"),
         sources: parseWebSearchSources(data.sources),
+        ...(papers !== undefined ? { papers } : {}),
         truncated: data.truncated,
+        ...(typeof data.partial === "boolean" ? { partial: data.partial } : {}),
         ...(typeof data.answer === "string" ? { answer: data.answer } : {}),
         ...(typeof data.provider === "string"
           ? { provider: data.provider }

@@ -5,7 +5,8 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./agents/document-agent": "./src/agents/document-agent.ts"
+    "./agents/document-agent": "./src/agents/document-agent.ts",
+    "./research-paper": "./src/research-paper.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit"

@@ -4,6 +4,7 @@ import type {
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
+import { createCompletedWebSearchState } from "@/common/utils/webSearch";
 import type { GeminiWebSearchState } from "@/common/types";
 
 export type ModelStreamStatus = "idle" | "streaming" | "done" | "error";
@@ -106,24 +107,7 @@ const chatStreamSlice = createSlice({
       };
     },
     setWebSearchResults(state, action: PayloadAction<WebSearchResultData>) {
-      const hasResults =
-        action.payload.sources.length > 0 ||
-        Boolean(action.payload.answer?.trim());
-      state.webSearch = {
-        status: hasResults ? "done" : "empty",
-        queries: action.payload.queries,
-        sources: action.payload.sources,
-        truncated: action.payload.truncated,
-        ...(action.payload.answer !== undefined
-          ? { answer: action.payload.answer }
-          : {}),
-        ...(action.payload.provider !== undefined
-          ? { provider: action.payload.provider }
-          : {}),
-        ...(action.payload.mode !== undefined
-          ? { mode: action.payload.mode }
-          : {}),
-      };
+      state.webSearch = createCompletedWebSearchState(action.payload);
     },
     upsertMcpToolCall(state, action: PayloadAction<StreamToolCallEntry>) {
       const idx = state.mcpToolCalls.findIndex(

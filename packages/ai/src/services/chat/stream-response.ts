@@ -50,7 +50,7 @@ export async function* streamChatResponse(params: {
   };
 }): AsyncGenerator<TextStreamPart<ToolSet>> {
   const { model, prompt, system, signal, toolPolicy } = params;
-  const attempts = toolPolicy ? 2 : 1;
+  const attempts = 2;
   let canRetry = true;
   for (let attempt = 1; attempt <= attempts; attempt++) {
     signal.throwIfAborted();

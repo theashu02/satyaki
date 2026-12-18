@@ -1,4 +1,5 @@
 export * from "./agents/document-agent.js";
+export * from "./research-paper.js";
 
 import type { AgentArtifactType } from "./agents/document-agent.js";
 
@@ -20,21 +21,38 @@ export interface WebSearchSource {
   publishedAt?: string;
 }
 
+export interface ResearchPaperIds {
+  arxiv?: string[];
+  doi?: string[];
+  pmid?: string[];
+  pmcid?: string[];
+}
+
+export interface ResearchPaperItem {
+  paperId: string;
+  primaryId: string;
+  ids?: ResearchPaperIds;
+  title: string;
+  abstract?: string;
+  fullTextLicensed?: boolean;
+  authors: string[];
+  createdDate?: string;
+  updateDate?: string;
+  score?: number;
+  url: string;
+}
+
 export type WebSearchMode = "turbo" | "fast" | "basic" | "advanced";
 
 export type WebSearchStatus =
-  | "idle"
-  | "preparing"
-  | "searching"
-  | "done"
-  | "empty"
-  | "error"
-  | "cancelled";
+  "idle" | "preparing" | "searching" | "done" | "empty" | "error" | "cancelled";
 
 export interface WebSearchResultData {
   queries: string[];
   sources: WebSearchSource[];
+  papers?: ResearchPaperItem[];
   truncated: boolean;
+  partial?: boolean;
   answer?: string;
   provider?: string;
   mode?: WebSearchMode;
@@ -55,11 +73,7 @@ export type McpTransportKind = "http" | "stdio";
 export type McpAuthMode = "oauth" | "token" | "headers" | "stdio";
 
 export type McpConnectionStatus =
-  | "disconnected"
-  | "connecting"
-  | "requires_auth"
-  | "connected"
-  | "error";
+  "disconnected" | "connecting" | "requires_auth" | "connected" | "error";
 
 export interface McpToolInfo {
   name: string;
@@ -169,6 +183,8 @@ export interface CompareRequest {
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
+  researchPaper?: boolean;
+  researchQuery?: string;
   enabledConnectors?: string[];
 }
 
@@ -240,11 +256,7 @@ export interface ImageEditResponse {
 }
 
 export type ImageGenerationStage =
-  | "refining"
-  | "generating"
-  | "uploading"
-  | "complete"
-  | "error";
+  "refining" | "generating" | "uploading" | "complete" | "error";
 
 export type ImageStreamEvent =
   | { stage: "refining"; id: string }

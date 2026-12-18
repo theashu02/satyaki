@@ -8,6 +8,11 @@ import {
   OPENROUTER_FREE_MODEL_ID,
 } from "@/common/config/models";
 import { GEMINI_TOOLS } from "@/common/config/tools";
+import {
+  cleanResearchPaperQuery,
+  FIRECRAWL_RESEARCH_PROVIDER,
+  hasResearchPaperMention,
+} from "@/common/utils/researchPaper";
 import type {
   GeminiAttachment,
   GeminiComposerMode,
@@ -108,6 +113,20 @@ export function createPendingWebSearchState(
   };
 }
 
+export function createPendingResearchPaperState(
+  rawPrompt?: string,
+): GeminiWebSearchState {
+  const cleanQuery = rawPrompt ? cleanResearchPaperQuery(rawPrompt) : "";
+  return {
+    status: "preparing",
+    queries: cleanQuery ? [cleanQuery] : [],
+    sources: [],
+    papers: [],
+    truncated: false,
+    provider: FIRECRAWL_RESEARCH_PROVIDER,
+  };
+}
+
 export function resolveActiveConnectorIds(
   configuredConnectors: readonly McpConnectionPublic[],
   excludedConnectorIds: readonly string[],
@@ -143,6 +162,7 @@ export function buildPendingAssistantMessage(params: {
   toolId: GeminiToolId | null;
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
+  isResearchPaperTurn?: boolean;
   webSearchMode?: WebSearchMode;
   singleModelId: string;
   aspectRatio?: ImageAspectRatio;
@@ -166,10 +186,13 @@ export function buildPendingAssistantMessage(params: {
           sourceAttachmentName: params.sourceAttachmentName,
         })
       : undefined,
-    webSearch:
-      !params.isImageTurn && params.isWebSearchTurn
-        ? createPendingWebSearchState(params.webSearchMode)
-        : undefined,
+    webSearch: !params.isImageTurn
+      ? params.isResearchPaperTurn
+        ? createPendingResearchPaperState(params.prompt)
+        : params.isWebSearchTurn
+          ? createPendingWebSearchState(params.webSearchMode)
+          : undefined
+      : undefined,
   };
 }
 
@@ -190,12 +213,17 @@ export function buildPromptWithContext(params: {
 }): string {
   const instructions = params.customInstructions.trim();
   const normalizedTool = sanitizeToolId(params.toolUsed);
+  const isResearchMention =
+    normalizedTool === "research-paper" ||
+    hasResearchPaperMention(params.userContent);
   const includeToolHint =
     normalizedTool &&
     normalizedTool !== "create-images" &&
-    normalizedTool !== "web-search";
-  const content =
-    normalizedTool === "web-search"
+    normalizedTool !== "web-search" &&
+    normalizedTool !== "research-paper";
+  const content = isResearchMention
+    ? cleanResearchPaperQuery(params.userContent) || params.userContent
+    : normalizedTool === "web-search"
       ? cleanSearchQueryText(params.userContent) || params.userContent
       : params.userContent;
   return [

@@ -37,6 +37,7 @@ export async function streamLiveCandidate(params: {
   modelId: string;
   prompt: string;
   system?: string;
+  emptyResponseFallback?: string;
   disableReasoning?: boolean;
   maxOutputTokens?: number;
   enabledConnectors?: readonly string[];
@@ -48,6 +49,7 @@ export async function streamLiveCandidate(params: {
     modelId,
     prompt,
     system,
+    emptyResponseFallback,
     disableReasoning = false,
     maxOutputTokens = MAX_OUTPUT_TOKENS,
     enabledConnectors,
@@ -123,7 +125,7 @@ export async function streamLiveCandidate(params: {
       return;
     }
 
-    await output.finish();
+    await output.finish(emptyResponseFallback);
   } catch (error) {
     if (!signal.aborted) await output.fail(error);
   }

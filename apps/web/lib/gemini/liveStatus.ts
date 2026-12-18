@@ -4,12 +4,13 @@ import {
   formatWebSourceCountLabel,
   type GeminiWebSearchState,
 } from "@/common";
+import {
+  getWebSearchResultCount,
+  isResearchPaperSearchState,
+} from "./webSearchPresentation";
 
 export type LiveAssistantStatusPhase =
-  | "thinking"
-  | "searching"
-  | "reading"
-  | "tool";
+  "thinking" | "searching" | "reading" | "tool";
 
 export interface LiveAssistantStatus {
   key: string;
@@ -42,13 +43,21 @@ export function resolveLiveAssistantStatus(
   }
 
   if (webSearch) {
-    const isScrape = webSearch.provider === "firecrawl";
+    const isResearchPaper = isResearchPaperSearchState(webSearch);
+    const isScrape = !isResearchPaper && webSearch.provider === "firecrawl";
 
     if (webSearch.status === "error" || webSearch.status === "cancelled") {
       return null;
     }
 
     if (webSearch.status === "preparing") {
+      if (isResearchPaper) {
+        return {
+          key: "research-preparing",
+          phase: "searching",
+          label: "Searching research papers...",
+        };
+      }
       return {
         key: isScrape ? "scraping-preparing" : "thinking",
         phase: isScrape ? "searching" : "thinking",
@@ -69,31 +78,40 @@ export function resolveLiveAssistantStatus(
         };
       }
 
-      const activeQuery = webSearch.queries.find((q) => q.trim().length > 0)?.trim();
+      const activeQuery = webSearch.queries
+        .find((q) => q.trim().length > 0)
+        ?.trim();
       const extraCount =
         webSearch.queries.length > 1 ? webSearch.queries.length - 1 : 0;
       const detail = activeQuery
         ? extraCount > 0
           ? `for "${activeQuery}" (+${extraCount} more)`
           : `for "${activeQuery}"`
-        : "the web";
+        : isResearchPaper
+          ? "academic indexes"
+          : "the web";
 
       return {
-        key: `searching:${activeQuery ?? ""}`,
+        key: `${isResearchPaper ? "research" : "searching"}:${activeQuery ?? ""}`,
         phase: "searching",
-        label: "Searching...",
+        label: isResearchPaper
+          ? "Searching research papers..."
+          : "Searching...",
         detail,
       };
     }
 
     if (webSearch.status === "done") {
-      const count = webSearch.sources.length;
+      const count = getWebSearchResultCount(webSearch);
       if (count > 0) {
         const hostPreview = formatSourceHostsPreview(webSearch.sources);
         return {
           key: `reading:${count}`,
           phase: "reading",
-          label: `Reading ${formatWebSourceCountLabel(count, isScrape)}...`,
+          label: `Reading ${formatWebSourceCountLabel(
+            count,
+            isResearchPaper ? "research" : isScrape ? "scrape" : "web",
+          )}...`,
           detail: hostPreview,
         };
       }
@@ -115,9 +133,14 @@ export function resolveLiveAssistantStatus(
     }
   }
 
-  const activeToolCall = [...mcpToolCalls]
-    .reverse()
-    .find((call) => call.status === "calling");
+  let activeToolCall: McpToolCallEvent | undefined;
+  for (let index = mcpToolCalls.length - 1; index >= 0; index -= 1) {
+    const toolCall = mcpToolCalls[index];
+    if (toolCall?.status === "calling") {
+      activeToolCall = toolCall;
+      break;
+    }
+  }
 
   if (activeToolCall) {
     return {

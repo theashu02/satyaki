@@ -14,12 +14,20 @@ import {
 import dynamic from "next/dynamic";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
-import { CONNECTOR_MENTIONS, type GeminiMentionOption } from "@/common";
+import {
+  hasSendablePromptText,
+  type GeminiMentionOption,
+} from "@/common";
 import { useAutoResizeTextarea } from "@/hooks";
 import { useConnectorsListQuery } from "@/hooks/queries";
 import { enableConnectorId, setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
+import {
+  applyMentionInsertion,
+  didCompleteManualResearchPaperMention,
+  filterComposerMentions,
+} from "./composerMentionUtils";
 
 const MentionsPopover = dynamic(
   () => import("./mentionsPopover").then((mod) => mod.MentionsPopover),
@@ -91,12 +99,12 @@ export const ComposerTextInput = memo(function ComposerTextInput({
   const [showExpandToggle, setShowExpandToggle] = useState(false);
   const valueRef = useRef(value);
   const lastRevisionRef = useRef(draftRevision);
-  const lastHasTextRef = useRef(value.trim().length > 0);
+  const lastHasTextRef = useRef(hasSendablePromptText(value));
 
   const syncHasText = useCallback(
     (nextValue: string) => {
       valueRef.current = nextValue;
-      const nextHasText = nextValue.trim().length > 0;
+      const nextHasText = hasSendablePromptText(nextValue);
       if (nextHasText !== lastHasTextRef.current) {
         lastHasTextRef.current = nextHasText;
         onHasTextChange(nextHasText);
@@ -181,60 +189,41 @@ export const ComposerTextInput = memo(function ComposerTextInput({
 
   const { data: liveConnectors = [] } = useConnectorsListQuery();
 
-  const filteredMentions = useMemo(() => {
-    if (!value.includes("@")) return [];
-    const match = /(?:^|\s)@([a-zA-Z0-9 _-]{0,24})$/.exec(value);
-    const mentionQuery = match?.[1]?.toLowerCase() ?? null;
-    if (mentionQuery === null || mentionsDismissed) return [];
+  const filteredMentions = useMemo(
+    () =>
+      filterComposerMentions({
+        value,
+        mentionsDismissed,
+        hasActiveConnectors,
+        liveConnectors,
+      }),
+    [hasActiveConnectors, liveConnectors, mentionsDismissed, value],
+  );
 
-    const normalizedQuery = mentionQuery.replace(/\s+/g, "");
-
-    const mcpOptions: GeminiMentionOption[] = liveConnectors
-      .filter((conn) => conn.enabled && conn.status !== "disconnected")
-      .map((conn) => ({
-        id: `mcp-${conn.id}`,
-        label: conn.name,
-        token: `@${conn.name}`,
-        category: "Connector",
-        description: `Connected MCP server with ${conn.toolCount} tool${conn.toolCount === 1 ? "" : "s"}`,
-        connectorId: conn.id,
-        providerId: conn.providerId,
-      }));
-
-    const baseMentions = hasActiveConnectors
-      ? CONNECTOR_MENTIONS.filter((item) => item.toolId !== "web-search")
-      : CONNECTOR_MENTIONS;
-
-    return [...mcpOptions, ...baseMentions].filter((item) => {
-      const labelLower = item.label.toLowerCase();
-      const labelCompact = labelLower.replace(/\s+/g, "");
-      const categoryLower = item.category.toLowerCase();
-      return (
-        labelLower.includes(mentionQuery) ||
-        labelCompact.includes(normalizedQuery) ||
-        categoryLower.includes(mentionQuery)
-      );
-    });
-  }, [hasActiveConnectors, liveConnectors, mentionsDismissed, value]);
-
+  const hasSendableText = hasSendablePromptText(value);
   const canSend =
-    (isImageMode
-      ? value.trim().length > 0
-      : value.trim().length > 0 || hasAttachments) && !isStreaming;
+    (isImageMode ? hasSendableText : hasSendableText || hasAttachments) &&
+    !isStreaming;
 
   const handleTextChange = (nextValue: string) => {
+    const previousValue = valueRef.current;
     setMentionsDismissed(false);
     setActiveMentionIndex(0);
     setValue(nextValue);
     syncHasText(nextValue);
+
+    if (
+      !isImageMode &&
+      store.getState().composer.activeTool !== "research-paper" &&
+      didCompleteManualResearchPaperMention(previousValue, nextValue)
+    ) {
+      dispatch(setActiveTool("research-paper"));
+    }
   };
 
   const insertMention = useCallback(
     (mention: GeminiMentionOption) => {
-      const replaced = valueRef.current.replace(
-        /(?:^|\s)@[a-zA-Z0-9 _-]{0,24}$/,
-        (full) => `${full.startsWith(" ") ? " " : ""}${mention.token} `,
-      );
+      const replaced = applyMentionInsertion(valueRef.current, mention.token);
       setMentionsDismissed(true);
       setActiveMentionIndex(0);
       setValue(replaced);

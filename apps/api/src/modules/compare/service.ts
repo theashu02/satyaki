@@ -1,7 +1,9 @@
 import {
   DEFAULT_CHAT_MODEL,
+  FIRECRAWL_RESEARCH_PROVIDER_ID,
   FREE_ROUTER_MODEL_ID,
   type CompareEvent,
+  type WebSearchResultData,
 } from "@satyaki/ai";
 import type { McpToolAccess } from "@satyaki/mcp";
 import type { DocumentPdfServices } from "../document-pdf/index.js";
@@ -11,6 +13,7 @@ import { streamLiveCandidate } from "./candidate-live.js";
 import {
   MAX_OUTPUT_TOKENS,
   MAX_SUMMARY_OUTPUT_TOKENS,
+  RESEARCH_PAPER_SUMMARY_SYSTEM_PROMPT,
   WEB_SUMMARY_SYSTEM_PROMPT,
 } from "./constants.js";
 import { runSingleCandidate, type CandidateExecutor } from "./event-stream.js";
@@ -21,6 +24,21 @@ export interface StreamCompareDeps extends WebGroundingDeps {
   mcpManager?: McpToolAccess;
   documentServices?: DocumentPdfServices;
   sessionSecret?: string | null;
+}
+
+function buildResearchFallbackMarkdown(
+  searchResult?: WebSearchResultData,
+): string | undefined {
+  const papers = searchResult?.papers;
+  if (!papers || papers.length === 0) return undefined;
+  const topLines = papers.slice(0, 5).map((paper) => {
+    const year = paper.createdDate ? ` (${paper.createdDate})` : "";
+    const summary = paper.abstract
+      ? ` — ${paper.abstract.slice(0, 200).trim()}${paper.abstract.length > 200 ? "..." : ""}`
+      : "";
+    return `- **[${paper.title}](${paper.url})** \`${paper.primaryId}\`${year}${summary}`;
+  });
+  return `Here are the top matching research papers retrieved:\n\n${topLines.join("\n")}`;
 }
 
 export async function* streamCompare(params: {
@@ -62,19 +80,34 @@ export async function* streamCompare(params: {
       signal: turnSignal,
       searchProvider: deps?.searchProvider,
       scrapeProvider: deps?.scrapeProvider,
+      researchProvider: deps?.researchProvider,
       planQueries: deps?.planQueries,
     });
     if (!grounding.ok) {
       return;
     }
+    const isResearchGrounding =
+      grounding.searchResult?.provider === FIRECRAWL_RESEARCH_PROVIDER_ID;
+    const summarySystemPrompt = isResearchGrounding
+      ? RESEARCH_PAPER_SUMMARY_SYSTEM_PROMPT
+      : input.webSearch
+        ? WEB_SUMMARY_SYSTEM_PROMPT
+        : undefined;
+    const effectiveConnectors = isResearchGrounding
+      ? undefined
+      : input.enabledConnectors;
+    const researchFallback = isResearchGrounding
+      ? buildResearchFallbackMarkdown(grounding.searchResult)
+      : undefined;
     const executor: CandidateExecutor = isMock
       ? ({ prompt, signal: execSignal, emit }) =>
           streamMockCandidateOutput({
             modelId,
             prompt,
-            displayPrompt: input.searchQuery ?? input.prompt,
+            displayPrompt:
+              input.researchQuery ?? input.searchQuery ?? input.prompt,
             searchResult: grounding.searchResult,
-            enabledConnectors: input.enabledConnectors,
+            enabledConnectors: effectiveConnectors,
             mcpManager: deps?.mcpManager,
             signal: execSignal,
             emit,
@@ -83,13 +116,16 @@ export async function* streamCompare(params: {
           streamLiveCandidate({
             modelId,
             prompt,
-            ...(input.webSearch ? { system: WEB_SUMMARY_SYSTEM_PROMPT } : {}),
+            ...(summarySystemPrompt ? { system: summarySystemPrompt } : {}),
+            ...(researchFallback
+              ? { emptyResponseFallback: researchFallback }
+              : {}),
             disableReasoning:
               Boolean(input.webSearch) || modelId === FREE_ROUTER_MODEL_ID,
             maxOutputTokens: grounding.usedWebContext
               ? MAX_SUMMARY_OUTPUT_TOKENS
               : MAX_OUTPUT_TOKENS,
-            enabledConnectors: input.enabledConnectors,
+            enabledConnectors: effectiveConnectors,
             mcpManager: deps?.mcpManager,
             signal: execSignal,
             emit,

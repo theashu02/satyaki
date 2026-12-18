@@ -81,3 +81,44 @@ it.each([false, true])(
     expect(errors).toBe(started ? 1 : 0);
   },
 );
+
+it("retries a transient empty-response error before output even without toolPolicy", async () => {
+  let attempts = 0;
+  const model = new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: new ReadableStream({
+        start(controller) {
+          attempts++;
+          if (attempts === 1) {
+            controller.enqueue({
+              type: "error",
+              error: new Error("Provider returned an empty response"),
+            });
+          } else {
+            controller.enqueue({ type: "text-start", id: "t" });
+            controller.enqueue({
+              type: "text-delta",
+              id: "t",
+              delta: "Synthesized research summary",
+            });
+            controller.enqueue({ type: "text-end", id: "t" });
+          }
+          controller.close();
+        },
+      }),
+    }),
+  });
+
+  const chunks: string[] = [];
+  for await (const part of streamChatResponse({
+    model,
+    prompt: "llm inference engine optimization",
+    maxOutputTokens: 256,
+    signal: new AbortController().signal,
+  })) {
+    if (part.type === "text-delta") chunks.push(part.text);
+  }
+
+  expect(attempts).toBe(2);
+  expect(chunks).toEqual(["Synthesized research summary"]);
+});

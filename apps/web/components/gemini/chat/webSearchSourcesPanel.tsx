@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect } from "react";
-import { AlertCircle, Globe, PanelRight } from "lucide-react";
+import { AlertCircle, Globe, GraduationCap, PanelRight } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@repo/ui/sheet";
 import { cn } from "@repo/ui/utils";
@@ -70,6 +70,11 @@ export const WebSearchSourcesTriggerChip = memo(
         >
           {meta.isError ? (
             <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+          ) : meta.isResearchPaper ? (
+            <GraduationCap
+              className="size-3.5 shrink-0 text-gemini-accent"
+              aria-hidden="true"
+            />
           ) : webSearch.sources.length > 0 ? (
             <WebSearchSourceAvatarStack
               sources={webSearch.sources}

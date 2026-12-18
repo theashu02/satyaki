@@ -1,3 +1,4 @@
+import { RESEARCH_PAPER_TOKEN } from "@satyaki/types/research-paper";
 import type {
   GeminiMentionOption,
   GeminiToolId,
@@ -17,6 +18,12 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
     label: "Web Search",
     description: "Find real time news and info",
     placeholder: "What would you like to research?",
+  },
+  {
+    id: "research-paper",
+    label: "Research Paper",
+    description: "Search Research papers",
+    placeholder: "Search academic papers, topics, or authors...",
   },
   {
     id: "create-images",
@@ -66,6 +73,14 @@ export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
 ];
 
 export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
+  {
+    id: "research-paper",
+    label: "Research Paper",
+    token: RESEARCH_PAPER_TOKEN,
+    category: "Connector",
+    description: "Research papers across arXiv, DOI and PubMed",
+    toolId: "research-paper",
+  },
   {
     id: "google-drive",
     label: "Google Drive",

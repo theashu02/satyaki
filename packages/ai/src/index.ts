@@ -15,6 +15,8 @@ export type {
   ImageGenerationStage,
   ImageStreamEvent,
   ModelUsage,
+  ResearchPaperIds,
+  ResearchPaperItem,
   SseEvent,
   WebSearchMode,
   WebSearchResultData,

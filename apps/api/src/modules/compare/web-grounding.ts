@@ -1,17 +1,23 @@
 import {
+  executeFirecrawlResearchPaperSearch,
   executeFirecrawlScrape,
   executeWebSearch,
+  extractResearchPaperQuery,
   extractScrapeUrlsFromPrompt,
   formatFirecrawlPromptContext,
+  formatFirecrawlResearchPromptContext,
   formatWebSearchPromptContext,
+  hasResearchPaperMention,
   prepareSearchQueries,
   resolveConfiguredFirecrawlProvider,
+  resolveConfiguredFirecrawlResearchProvider,
   resolveConfiguredWebSearchProvider,
   resolveParallelSearchMode,
   resolveWebSearchMaxQueries,
   resolveWebSearchMaxResults,
   sanitizeProviderError,
   type CompareEvent,
+  type FirecrawlResearchPaperProvider,
   type FirecrawlScrapeProvider,
   type FirecrawlScrapeResult,
   type WebSearchProvider,
@@ -22,6 +28,7 @@ import type { CompareInput } from "./model.js";
 export interface WebGroundingDeps {
   searchProvider?: WebSearchProvider;
   scrapeProvider?: FirecrawlScrapeProvider;
+  researchProvider?: FirecrawlResearchPaperProvider;
   planQueries?: (params: {
     prompt: string;
     maxQueries: number;
@@ -139,6 +146,7 @@ export async function* streamWebGrounding(
     signal,
     searchProvider,
     scrapeProvider,
+    researchProvider,
     planQueries,
   } = params;
 
@@ -148,9 +156,81 @@ export async function* streamWebGrounding(
     usedWebContext: false,
   };
 
-  const scrapeUrls = extractScrapeUrlsFromPrompt(
-    input.userPrompt ?? input.prompt,
-  );
+  const rawUserPrompt = input.userPrompt ?? input.prompt;
+  const wantsResearchPapers =
+    Boolean(input.researchPaper) || hasResearchPaperMention(rawUserPrompt);
+
+  if (wantsResearchPapers) {
+    const activeResearchProvider =
+      researchProvider ?? resolveConfiguredFirecrawlResearchProvider();
+    const researchQuery = extractResearchPaperQuery(
+      input.researchQuery ?? rawUserPrompt,
+    );
+    const initialQueries = researchQuery ? [researchQuery] : [];
+
+    yield buildSearchStatusEvent({
+      status: "preparing",
+      queries: initialQueries,
+      provider: activeResearchProvider.id,
+    });
+
+    if (signal.aborted) {
+      return abortedOutcome;
+    }
+
+    yield buildSearchStatusEvent({
+      status: "searching",
+      queries: initialQueries,
+      provider: activeResearchProvider.id,
+    });
+
+    const researchStage = yield* runGroundingStage(
+      async () =>
+        executeFirecrawlResearchPaperSearch({
+          query: researchQuery,
+          provider: activeResearchProvider,
+          signal,
+        }),
+      {
+        signal,
+        fallback: "Research paper search failed.",
+        queries: initialQueries,
+        providerId: activeResearchProvider.id,
+        modelId,
+      },
+    );
+
+    if (!researchStage.ok || signal.aborted) {
+      return abortedOutcome;
+    }
+
+    const researchResult = researchStage.value;
+    const isEmpty = researchResult.papers.length === 0;
+    const cleanedUserQuestion = researchQuery || effectivePrompt;
+
+    yield {
+      event: "search_results",
+      data: researchResult.resultData,
+    };
+    yield buildSearchStatusEvent({
+      status: isEmpty ? "empty" : "done",
+      queries: researchResult.resultData.queries,
+      provider: researchResult.resultData.provider,
+    });
+
+    return {
+      ok: true,
+      prompt: [
+        formatFirecrawlResearchPromptContext(researchResult),
+        "User question:",
+        cleanedUserQuestion,
+      ].join("\n\n"),
+      searchResult: researchResult.resultData,
+      usedWebContext: true,
+    };
+  }
+
+  const scrapeUrls = extractScrapeUrlsFromPrompt(rawUserPrompt);
   const resolvedScrapeProvider =
     scrapeUrls.length > 0
       ? (scrapeProvider ?? resolveConfiguredFirecrawlProvider())

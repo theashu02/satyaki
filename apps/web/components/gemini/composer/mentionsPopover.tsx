@@ -14,6 +14,7 @@ import {
   AtSign,
   Code2,
   Globe,
+  GraduationCap,
   HardDrive,
   Mail,
   MapPin,
@@ -37,6 +38,13 @@ function renderMentionIcon(item: GeminiMentionOption): ReactNode {
     return (
       <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
         {renderProviderIcon(item.providerId, "size-4")}
+      </span>
+    );
+  }
+  if (item.toolId === "research-paper" || item.id === "research-paper") {
+    return (
+      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
+        <GraduationCap className="size-4" />
       </span>
     );
   }

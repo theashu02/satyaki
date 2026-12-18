@@ -1,6 +1,8 @@
 import type {
   McpProviderId,
   ModelUsage,
+  ResearchPaperIds,
+  ResearchPaperItem,
   WebSearchMode,
   WebSearchSource,
 } from "@satyaki/types";
@@ -74,6 +76,78 @@ export function parseWebSearchSources(value: unknown): WebSearchSource[] {
       ...(title !== undefined ? { title } : {}),
       ...(snippet !== undefined ? { snippet } : {}),
       ...(publishedAt !== undefined ? { publishedAt } : {}),
+    };
+  });
+}
+
+function parseOptionalStringList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const cleaned = value.filter(
+    (entry): entry is string => typeof entry === "string" && entry.trim().length > 0,
+  );
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+function parseResearchPaperIds(value: unknown): ResearchPaperIds | undefined {
+  if (!isRecord(value)) return undefined;
+  const arxiv = parseOptionalStringList(value.arxiv);
+  const doi = parseOptionalStringList(value.doi);
+  const pmid = parseOptionalStringList(value.pmid);
+  const pmcid = parseOptionalStringList(value.pmcid);
+  if (!arxiv && !doi && !pmid && !pmcid) return undefined;
+  return {
+    ...(arxiv ? { arxiv } : {}),
+    ...(doi ? { doi } : {}),
+    ...(pmid ? { pmid } : {}),
+    ...(pmcid ? { pmcid } : {}),
+  };
+}
+
+export function parseResearchPapers(
+  value: unknown,
+): ResearchPaperItem[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) {
+    throw new TypeError("search_results papers must be an array");
+  }
+
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.paperId !== "string" ||
+      typeof item.primaryId !== "string" ||
+      typeof item.title !== "string" ||
+      typeof item.url !== "string"
+    ) {
+      throw new TypeError("search_results paper item is malformed");
+    }
+
+    const ids = parseResearchPaperIds(item.ids);
+    const abstract = normalizeOptionalText(item.abstract, "abstract");
+    const createdDate = normalizePublishedAt(item.createdDate);
+    const updateDate = normalizePublishedAt(item.updateDate);
+    const authors = Array.isArray(item.authors)
+      ? item.authors.filter(
+          (author): author is string => typeof author === "string",
+        )
+      : [];
+
+    return {
+      paperId: item.paperId,
+      primaryId: item.primaryId,
+      ...(ids ? { ids } : {}),
+      title: item.title,
+      ...(abstract !== undefined ? { abstract } : {}),
+      ...(typeof item.fullTextLicensed === "boolean"
+        ? { fullTextLicensed: item.fullTextLicensed }
+        : {}),
+      authors,
+      ...(createdDate !== undefined ? { createdDate } : {}),
+      ...(updateDate !== undefined ? { updateDate } : {}),
+      ...(typeof item.score === "number" && Number.isFinite(item.score)
+        ? { score: item.score }
+        : {}),
+      url: item.url,
     };
   });
 }

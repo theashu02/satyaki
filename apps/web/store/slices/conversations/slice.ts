@@ -8,6 +8,7 @@ import type {
 import { DEFAULT_CONNECTED_APPS } from "@/common/config/apps";
 import { INITIAL_DEMO_CONVERSATIONS } from "@/common/config/demoConversations";
 import { DEFAULT_GEMS } from "@/common/config/gems";
+import { createCompletedWebSearchState } from "@/common/utils/webSearch";
 import type {
   GeminiCanvasArtifact,
   GeminiConversation,
@@ -243,17 +244,7 @@ const conversationsSlice = createSlice({
       const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       const { data } = action.payload;
-      const hasResults =
-        data.sources.length > 0 || Boolean(data.answer?.trim());
-      msg.webSearch = {
-        status: hasResults ? "done" : "empty",
-        queries: data.queries,
-        sources: data.sources,
-        truncated: data.truncated,
-        ...(data.answer !== undefined ? { answer: data.answer } : {}),
-        ...(data.provider !== undefined ? { provider: data.provider } : {}),
-        ...(data.mode !== undefined ? { mode: data.mode } : {}),
-      };
+      msg.webSearch = createCompletedWebSearchState(data);
     },
     stopAllStreamingMessages(state) {
       for (const msg of Object.values(state.messagesById)) {

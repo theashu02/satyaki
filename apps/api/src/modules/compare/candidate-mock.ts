@@ -1,7 +1,10 @@
 import type { EmitCompareEvent } from "./event-stream.js";
 import type { McpToolAccess } from "@satyaki/mcp";
 import { resolveConnectorTools } from "./connector-tools.js";
-import { type WebSearchResultData } from "@satyaki/ai";
+import {
+  FIRECRAWL_RESEARCH_PROVIDER_ID,
+  type WebSearchResultData,
+} from "@satyaki/ai";
 import { waitAbortable } from "../../common/async/wait-abortable.js";
 
 function buildMockChunks(params: {
@@ -25,10 +28,12 @@ function buildMockChunks(params: {
   if (searchResult.sources.length === 0) {
     return [
       `[${modelId}] `,
-      searchResult.provider === "firecrawl"
-        ? `No readable content could be scraped for "${preview}". `
-        : `No web search results were found for "${preview}". `,
-      "Try refining your request or checking the target URL.",
+      searchResult.provider === FIRECRAWL_RESEARCH_PROVIDER_ID
+        ? `No matching research papers were found for "${preview}". `
+        : searchResult.provider === "firecrawl"
+          ? `No readable content could be scraped for "${preview}". `
+          : `No web search results were found for "${preview}". `,
+      "Try refining your request or broadening your search terms.",
     ];
   }
 
@@ -42,9 +47,11 @@ function buildMockChunks(params: {
   return [
     `[${modelId}] `,
     citationLine,
-    searchResult.provider === "firecrawl"
-      ? `the scraped page content for "${preview}" provides live website details.`
-      : `verified sources for "${preview}" highlight up-to-date reference guidance.`,
+    searchResult.provider === FIRECRAWL_RESEARCH_PROVIDER_ID
+      ? `recent research papers on "${preview}" highlight key architectural optimizations and empirical benchmarks.`
+      : searchResult.provider === "firecrawl"
+        ? `the scraped page content for "${preview}" provides live website details.`
+        : `verified sources for "${preview}" highlight up-to-date reference guidance.`,
   ];
 }
 
