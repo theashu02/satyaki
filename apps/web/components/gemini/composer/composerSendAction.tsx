@@ -29,7 +29,6 @@ export const ComposerSendAction = memo(function ComposerSendAction({
   if (isStreaming) {
     return (
       <Button
-        type="button"
         variant="ghost"
         size="icon"
         onClick={onStop}
