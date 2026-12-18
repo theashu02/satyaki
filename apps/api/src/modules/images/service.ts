@@ -7,20 +7,9 @@ import {
 import { uploadGeneratedImage } from "./storage.js";
 
 export interface ImagesRouteDeps {
-  refinePrompt: (
-    rawPrompt: string,
-    options?: { abortSignal?: AbortSignal },
-  ) => Promise<string>;
-  generateImage: (
-    prompt: string,
-    steps?: number,
-    options?: { abortSignal?: AbortSignal },
-  ) => Promise<{ buffer: Buffer; contentType: "image/jpeg" }>;
-  uploadImage: (
-    buffer: Buffer,
-    key: string,
-    contentType?: string,
-  ) => Promise<string>;
+  refinePrompt: typeof refineImagePrompt;
+  generateImage: typeof generateImageWithCloudflare;
+  uploadImage: typeof uploadGeneratedImage;
 }
 
 const DEFAULT_IMAGES_ROUTE_DEPS: ImagesRouteDeps = {
@@ -43,14 +32,7 @@ export async function* streamImageEvents(params: {
 }): AsyncGenerator<ImageStreamEvent> {
   const { prompt, steps, requestSignal, deps } = params;
   const id = crypto.randomUUID();
-  const abortController = new AbortController();
-
-  const onRequestAbort = () => abortController.abort(requestSignal.reason);
-  if (requestSignal.aborted) {
-    abortController.abort(requestSignal.reason);
-  } else {
-    requestSignal.addEventListener("abort", onRequestAbort, { once: true });
-  }
+  if (requestSignal.aborted) return;
 
   try {
     const trimmedPrompt = prompt.trim();
@@ -61,22 +43,23 @@ export async function* streamImageEvents(params: {
 
     yield { stage: "refining", id };
     const refinedPrompt = await deps.refinePrompt(trimmedPrompt, {
-      abortSignal: abortController.signal,
+      abortSignal: requestSignal,
     });
-    if (abortController.signal.aborted) return;
+    if (requestSignal.aborted) return;
 
     yield { stage: "generating", id, refinedPrompt };
     const { buffer, contentType } = await deps.generateImage(
       refinedPrompt,
       steps,
-      { abortSignal: abortController.signal },
+      { abortSignal: requestSignal },
     );
-    if (abortController.signal.aborted) return;
+    if (requestSignal.aborted) return;
 
     yield { stage: "uploading", id };
+    if (requestSignal.aborted) return;
     const key = `generations/${id}.jpg`;
     const imageUrl = await deps.uploadImage(buffer, key, contentType);
-    if (abortController.signal.aborted) return;
+    if (requestSignal.aborted) return;
 
     yield {
       stage: "complete",
@@ -87,7 +70,7 @@ export async function* streamImageEvents(params: {
       refinedPrompt,
     };
   } catch (error) {
-    if (!abortController.signal.aborted) {
+    if (!requestSignal.aborted) {
       yield {
         stage: "error",
         id,
@@ -97,8 +80,5 @@ export async function* streamImageEvents(params: {
         ),
       };
     }
-  } finally {
-    abortController.abort();
-    requestSignal.removeEventListener("abort", onRequestAbort);
   }
 }

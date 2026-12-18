@@ -1,13 +1,11 @@
 import type { CompareEvent } from "@satyaki/ai";
-import {
-  createAsyncEventQueue,
-  drainEventQueue,
-} from "../../common/async/async-event-queue.js";
+
+export type EmitCompareEvent = (event: CompareEvent) => Promise<void>;
 
 export type CandidateExecutor = (params: {
   prompt: string;
   signal: AbortSignal;
-  emit: (event: CompareEvent) => void;
+  emit: EmitCompareEvent;
 }) => Promise<void>;
 
 export async function* runSingleCandidate(params: {
@@ -16,33 +14,44 @@ export async function* runSingleCandidate(params: {
   executor: CandidateExecutor;
 }): AsyncGenerator<CompareEvent> {
   const { prompt, signal, executor } = params;
-  const queue = createAsyncEventQueue<CompareEvent>();
-  let done = false;
+  if (signal.aborted) return;
+  const lifetime = new AbortController();
+  const producerSignal = AbortSignal.any([signal, lifetime.signal]);
+  const events = new TransformStream<CompareEvent, CompareEvent>();
+  const writer = events.writable.getWriter();
+  const reader = events.readable.getReader();
+  const cancel = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", cancel, { once: true });
 
-  const task = (async () => {
+  async function produce() {
     try {
       await executor({
         prompt,
-        signal,
-        emit: (event) => queue.push(event),
+        signal: producerSignal,
+        // Token producers await the write. Synchronous SDK status callbacks can also use it.
+        emit: (event) => writer.write(event).catch(() => {}),
       });
+      if (!producerSignal.aborted) await writer.close();
+    } catch (error) {
+      await writer.abort(error).catch(() => {});
     } finally {
-      done = true;
-      queue.wake();
+      writer.releaseLock();
     }
-  })();
-
+  }
+  void produce();
   try {
-    yield* drainEventQueue({
-      queue,
-      isDone: () => done,
-      signal,
-    });
-    if (!signal.aborted) {
-      yield { event: "done", data: {} };
+    while (!signal.aborted) {
+      const next = await reader.read();
+      if (next.done || signal.aborted) break;
+      yield next.value;
     }
+    if (!signal.aborted) yield { event: "done", data: {} };
   } finally {
-    await task;
+    lifetime.abort();
+    signal.removeEventListener("abort", cancel);
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
-

@@ -36,6 +36,11 @@ describe("Firecrawl website scraping service", () => {
     expect(isUnsafeScrapeHost("firecrawl.dev")).toBe(false);
   });
 
+  it("keeps balanced URL parentheses while trimming interleaved trailing punctuation", () => {
+    const url = "https://example.com/a_(b)";
+    expect(extractScrapeUrlsFromPrompt(url + ".)".repeat(1600))).toEqual([url]);
+  });
+
   it("scrapes with markdown + html formats, strips html fallback, and redacts API keys on error", async () => {
     const calls: Array<{ url: string; options?: FirecrawlScrapeCallOptions }> = [];
     const mockClient: FirecrawlClientLike = {
@@ -131,7 +136,8 @@ describe("Firecrawl website scraping service", () => {
 
     expect(result.pages).toHaveLength(2);
     expect(result.errors).toHaveLength(1);
-    expect(result.pages[0]!.markdown.length).toBeLessThanOrEqual(65);
+    expect(result.pages[0]!.markdown.length).toBeLessThanOrEqual(50);
+    expect(result.pages.reduce((size, page) => size + page.markdown.length, 0)).toBeLessThanOrEqual(75);
     expect(result.resultData.provider).toBe("firecrawl");
     expect(result.resultData.sources).toHaveLength(2);
 

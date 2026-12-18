@@ -1,3 +1,4 @@
+export { FileMcpConnectionStore } from "./storage/file-store.js";
 export { getPreconfiguredOAuthClientInfo } from "./core/config.js";
 export {
   decryptJson,
@@ -56,7 +57,7 @@ export {
   getCatalogItem,
   MCP_CONNECTOR_CATALOG,
 } from "./registry.js";
-export { buildAiSdkMcpTools } from "./runtime/ai-tools.js";
+export { buildAiSdkMcpTools, type McpToolAccess } from "./runtime/ai-tools.js";
 export { publicMcpToolName, toConnectorSlug } from "./runtime/naming.js";
 export {
   createPersistedOAuthProvider,
@@ -74,7 +75,6 @@ export {
   type OpenClientFn,
 } from "./runtime/pool.js";
 export {
-  FileMcpConnectionStore,
   MemoryMcpConnectionStore,
   readSecretsFromRecord,
   readSecretsWithMigrationStatus,

@@ -1,12 +1,8 @@
-import {
-  buildAiSdkMcpTools,
-  type McpConnectorManager,
-} from "@satyaki/mcp";
-import {
-  type CompareEvent,
-  type WebSearchResultData,
-} from "@satyaki/ai";
-import { waitAbortable } from "../../common/async/async-event-queue.js";
+import type { EmitCompareEvent } from "./event-stream.js";
+import type { McpToolAccess } from "@satyaki/mcp";
+import { resolveConnectorTools } from "./connector-tools.js";
+import { type WebSearchResultData } from "@satyaki/ai";
+import { waitAbortable } from "../../common/async/wait-abortable.js";
 
 function buildMockChunks(params: {
   modelId: string;
@@ -58,13 +54,13 @@ export async function streamMockCandidateOutput(params: {
   displayPrompt?: string;
   searchResult?: WebSearchResultData;
   enabledConnectors?: readonly string[];
-  mcpManager?: McpConnectorManager;
+  mcpManager?: McpToolAccess;
   latexPdfMockContext?: {
     documentId?: string;
     title?: string;
   };
   signal: AbortSignal;
-  emit: (event: CompareEvent) => void;
+  emit: EmitCompareEvent;
 }): Promise<void> {
   const {
     modelId,
@@ -88,18 +84,20 @@ export async function streamMockCandidateOutput(params: {
     const title = latexPdfMockContext.title ?? "Generated PDF Document";
     for (const status of ["editing_latex", "compiling_pdf", "ready"] as const) {
       if (signal.aborted) return;
-      emit({
+      await emit({
         event: "document_status",
         data: {
           documentId: docId,
           artifactType: "pdf",
           status,
-          ...(status === "ready" ? { version: 1, title, templateId: "executive-report" } : {}),
+          ...(status === "ready"
+            ? { version: 1, title, templateId: "executive-report" }
+            : {}),
         },
       });
       if (!(await waitAbortable(15, signal))) return;
     }
-    emit({
+    await emit({
       event: "document_artifact",
       data: {
         documentId: docId,
@@ -115,38 +113,16 @@ export async function streamMockCandidateOutput(params: {
   let mcpSummaryPrefix = "";
   if (enabledConnectors && enabledConnectors.length > 0) {
     if (mcpManager) {
-      const toolkit = await buildAiSdkMcpTools({
+      const toolkit = await resolveConnectorTools({
         manager: mcpManager,
         connectorIds: enabledConnectors,
+        modelId,
         signal,
-        onToolEvent: (ev) =>
-          emit({ event: "mcp_tool_call", data: { modelId, ...ev } }),
+        emit,
       });
-      for (const connErr of toolkit.connectionErrors) {
-        emit({
-          event: "mcp_tool_call",
-          data: {
-            modelId,
-            callId: `conn_err_${connErr.connectorId}`,
-            connectorId: connErr.connectorId,
-            connectorName: connErr.connectorName,
-            providerId: connErr.providerId,
-            toolName: "connect",
-            publicToolName: "connect",
-            status: "error",
-            error: connErr.error,
-          },
-        });
-      }
       const firstToolName = Object.keys(toolkit.tools)[0];
       if (firstToolName) {
-        const firstTool = toolkit.tools[firstToolName];
-        const execFn = firstTool?.execute as unknown as
-          | ((
-              input: Record<string, unknown>,
-              opts: { toolCallId: string; messages: never[]; abortSignal: AbortSignal },
-            ) => Promise<unknown>)
-          | undefined;
+        const execFn = toolkit.tools[firstToolName]?.execute;
         if (execFn) {
           try {
             const output = await execFn(
@@ -154,6 +130,7 @@ export async function streamMockCandidateOutput(params: {
               {
                 toolCallId: `mock_${firstToolName}`,
                 messages: [],
+                context: undefined,
                 abortSignal: signal,
               },
             );
@@ -165,7 +142,7 @@ export async function streamMockCandidateOutput(params: {
       }
     } else {
       const targetId = enabledConnectors[0]!;
-      emit({
+      await emit({
         event: "mcp_tool_call",
         data: {
           modelId,
@@ -182,7 +159,7 @@ export async function streamMockCandidateOutput(params: {
       if (!(await waitAbortable(35, signal))) {
         return;
       }
-      emit({
+      await emit({
         event: "mcp_tool_call",
         data: {
           modelId,
@@ -205,7 +182,9 @@ export async function streamMockCandidateOutput(params: {
     displayPrompt: displayPrompt ?? prompt,
     searchResult,
   });
-  const chunks = mcpSummaryPrefix ? [mcpSummaryPrefix, ...baseChunks] : baseChunks;
+  const chunks = mcpSummaryPrefix
+    ? [mcpSummaryPrefix, ...baseChunks]
+    : baseChunks;
 
   let ttftMs: number | null = null;
 
@@ -216,14 +195,14 @@ export async function streamMockCandidateOutput(params: {
     if (ttftMs === null) {
       ttftMs = Math.max(1, Math.round(performance.now() - startedAt));
     }
-    emit({ event: "model_delta", data: { modelId, delta } });
+    await emit({ event: "model_delta", data: { modelId, delta } });
     if (!(await waitAbortable(30, signal))) {
       return;
     }
   }
 
   const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
-  emit({
+  await emit({
     event: "model_done",
     data: {
       modelId,
@@ -236,4 +215,3 @@ export async function streamMockCandidateOutput(params: {
     },
   });
 }
-

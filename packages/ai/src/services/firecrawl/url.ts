@@ -5,7 +5,10 @@ const PROMPT_URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
 
 function isBlockedIpv4(ip: string): boolean {
   const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+  if (
+    parts.length !== 4 ||
+    parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)
+  ) {
     return true;
   }
   const a = parts[0]!;
@@ -47,28 +50,30 @@ export function isUnsafeScrapeHost(hostname: string): boolean {
 }
 
 function trimTrailingUrlPunctuation(raw: string): string {
-  let candidate = raw.replace(/[.,;:!?'"\]]+$/g, "");
-  while (candidate.endsWith(")")) {
-    const opens = (candidate.match(/\(/g) ?? []).length;
-    const closes = (candidate.match(/\)/g) ?? []).length;
-    if (closes <= opens) break;
-    candidate = candidate.slice(0, -1).replace(/[.,;:!?'"\]]+$/g, "");
+  let excessClosers = 0;
+  for (const char of raw) {
+    if (char === ")") excessClosers++;
+    if (char === "(") excessClosers--;
   }
-  return candidate;
+  let end = raw.length;
+  while (end > 0) {
+    const char = raw[end - 1]!;
+    if (char === ")" && excessClosers > 0) excessClosers--;
+    else if (!/[.,;:!?'"\]]/.test(char)) break;
+    end--;
+  }
+  return raw.slice(0, end);
 }
 
 export function extractScrapeUrlsFromPrompt(
   prompt: string,
   maxUrls: number = FIRECRAWL_MAX_URLS,
 ): string[] {
-  const matches = prompt.match(PROMPT_URL_RE);
-  if (!matches || matches.length === 0) return [];
-
   const limit = Math.max(1, maxUrls);
   const seen = new Set<string>();
   const urls: string[] = [];
 
-  for (const rawMatch of matches) {
+  for (const [rawMatch] of prompt.matchAll(PROMPT_URL_RE)) {
     const candidate = trimTrailingUrlPunctuation(rawMatch);
     if (!candidate) continue;
 

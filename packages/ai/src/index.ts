@@ -1,3 +1,4 @@
+export { streamChatResponse } from "./services/chat/stream-response.js";
 export {
   isStepCount,
   stepCountIs,
@@ -5,6 +6,7 @@ export {
   tool,
   type LanguageModel,
   type ToolSet,
+  type TextStreamPart,
 } from "ai";
 export type {
   CompareEvent,
@@ -23,7 +25,7 @@ export {
   generateImageWithCloudflare,
   refineImagePrompt,
   sanitizeProviderError,
-} from "./image.js";
-export * from "./firecrawl.js";
-export * from "./registry.js";
-export * from "./web-search.js";
+} from "./services/image/index.js";
+export * from "./services/firecrawl/index.js";
+export * from "./services/openrouter/index.js";
+export * from "./services/web-search/index.js";

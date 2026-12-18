@@ -1,3 +1,4 @@
+import { FileMcpConnectionStore } from "../storage/file-store.js";
 import type { McpConnectionPublic } from "@satyaki/types";
 import { isAuthFailureError } from "../core/errors.js";
 import type {
@@ -17,7 +18,7 @@ import {
   buildPatchedConnectorRecord,
 } from "./connector-records.js";
 import { discoverConnectorTools, invokeClientTool } from "./client-tools.js";
-import { FileMcpConnectionStore, stripSecretsForPublic } from "./store.js";
+import { stripSecretsForPublic } from "./store.js";
 import { McpConnectionPool } from "./connection-pool.js";
 import {
   createConnectorClientOpener,
@@ -216,15 +217,17 @@ export class McpConnectorManager {
     const record = await this.store.get(id);
     if (!record) throw new Error(`MCP connector '${id}' not found.`);
 
-    const conn = await this.ensureConnected(id, signal);
-    const discovered = await discoverConnectorTools({
-      client: conn.client,
-      slug: record.slug,
-      timeoutMs: this.callTimeoutMs,
+    const discovered = await this.connections.useConnection(
+      id,
       signal,
-    });
-
-    this.connections.touchConnection(conn);
+      (client) =>
+        discoverConnectorTools({
+          client,
+          slug: record.slug,
+          timeoutMs: this.callTimeoutMs,
+          signal,
+        }),
+    );
     return this.markRecordStatus(id, "connected", {
       tools: discovered,
       toolCount: discovered.length,
@@ -239,16 +242,18 @@ export class McpConnectorManager {
     args: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<{ content: unknown; isError: boolean }> {
+    let dispatched = false;
     const executeAttempt = () =>
-      this.connections.useConnection(connectorId, signal, (client) =>
-        invokeClientTool({
+      this.connections.useConnection(connectorId, signal, (client) => {
+        dispatched = true;
+        return invokeClientTool({
           client,
           toolName,
           args,
           timeoutMs: this.callTimeoutMs,
           signal,
-        }),
-      );
+        });
+      });
 
     try {
       return await executeAttempt();
@@ -262,7 +267,8 @@ export class McpConnectorManager {
 
       if (transientClose) {
         await this.connections.closeActiveConnection(connectorId);
-        return executeAttempt();
+        // A lost response can follow a successful remote write.
+        if (!dispatched) return executeAttempt();
       }
       throw error;
     }

@@ -1,45 +1,26 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
-import {
-  createLatexCompilerClientFromEnv,
-  type DocumentAgentServices,
-} from "@satyaki/ai-agents";
-import {
-  createDocumentRepositoryFromEnv,
-  createDocumentStorageFromEnv,
-} from "@satyaki/db/documents";
-import { McpConnectorManager } from "@satyaki/mcp";
+import { createApiServices, type ApiServices } from "./services.js";
 import {
   createChatRoutes,
   createCompareRoutes,
 } from "./modules/compare/index.js";
 import { createConnectorsRoutes } from "./modules/connectors/index.js";
 import { createDocumentPdfRoutes } from "./modules/document-pdf/index.js";
-import {
-  createEventsRoutes,
-  createSseHub,
-  type SseHub,
-} from "./modules/events/index.js";
+import { createEventsRoutes } from "./modules/events/index.js";
 import { healthRoutes } from "./modules/health/index.js";
 import { createImagesRoutes, imagesRoutes } from "./modules/images/index.js";
 import { getCorsOrigins } from "./config/env.js";
 
-export function createApp(options?: {
-  eventHub?: SseHub;
-  mcpManager?: McpConnectorManager;
-  documentServices?: DocumentAgentServices;
-  sessionSecret?: string | null;
-  compareRoutesPlugin?: ReturnType<typeof createCompareRoutes>;
-  chatRoutesPlugin?: ReturnType<typeof createChatRoutes>;
-  imagesRoutesPlugin?: ReturnType<typeof createImagesRoutes>;
-}) {
-  const hub = options?.eventHub ?? createSseHub();
-  const mcpManager = options?.mcpManager ?? new McpConnectorManager();
-  const documentServices: DocumentAgentServices = options?.documentServices ?? {
-    repository: createDocumentRepositoryFromEnv(),
-    storage: createDocumentStorageFromEnv(),
-    compiler: createLatexCompilerClientFromEnv(),
-  };
+export function createApp(
+  options?: Partial<ApiServices> & {
+    sessionSecret?: string | null;
+    compareRoutesPlugin?: ReturnType<typeof createCompareRoutes>;
+    chatRoutesPlugin?: ReturnType<typeof createChatRoutes>;
+    imagesRoutesPlugin?: ReturnType<typeof createImagesRoutes>;
+  },
+) {
+  const { eventHub, mcpManager, documentServices } = createApiServices(options);
 
   const streamDeps = {
     mcpManager,
@@ -68,7 +49,7 @@ export function createApp(options?: {
       }),
     )
     .use(healthRoutes)
-    .use(createEventsRoutes(hub))
+    .use(createEventsRoutes(eventHub))
     .use(createConnectorsRoutes(mcpManager))
     .use(
       createDocumentPdfRoutes({

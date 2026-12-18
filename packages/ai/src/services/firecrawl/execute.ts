@@ -63,11 +63,14 @@ function capPageMarkdown(
       bounded.push({ ...page, markdown: "" });
       continue;
     }
-    const budget = Math.min(maxCharsPerPage, remaining);
+    const budget = Math.max(0, Math.min(maxCharsPerPage, remaining));
+    const marker = "\n...[truncated]";
     const trimmed = page.markdown.trim();
     const text =
       trimmed.length > budget
-        ? trimmed.slice(0, budget).trimEnd() + "\n...[truncated]"
+        ? budget > marker.length
+          ? trimmed.slice(0, budget - marker.length).trimEnd() + marker
+          : trimmed.slice(0, budget)
         : trimmed;
     remaining -= text.length;
     bounded.push({ ...page, markdown: text });
@@ -85,11 +88,15 @@ export async function executeFirecrawlScrape(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<FirecrawlScrapeResult> {
-  const maxUrls = Math.max(1, params.maxUrls ?? FIRECRAWL_MAX_URLS);
-  const targetUrls = [...new Set(params.urls.map((u) => u.trim()).filter(Boolean))].slice(
-    0,
-    maxUrls,
-  );
+  const maxUrls =
+    Math.trunc(Math.max(1, params.maxUrls ?? FIRECRAWL_MAX_URLS)) || 0;
+  const uniqueUrls = new Set<string>();
+  for (const raw of params.urls) {
+    if (uniqueUrls.size >= maxUrls) break;
+    const url = raw.trim();
+    if (url) uniqueUrls.add(url);
+  }
+  const targetUrls = [...uniqueUrls];
   if (targetUrls.length === 0) {
     throw new WebSearchError(
       "At least one valid website URL is required.",
@@ -113,31 +120,31 @@ export async function executeFirecrawlScrape(params: {
       throw createAbortedScrapeError(signal.reason);
     }
 
-    const settled = await Promise.allSettled(
-      targetUrls.map((url) => params.provider.scrape(url, signal)),
-    );
-
-    if (signal.aborted) {
-      throw createAbortedScrapeError(signal.reason);
-    }
-
     const rawPages: FirecrawlScrapedPage[] = [];
     const errors: FirecrawlScrapeErrorEntry[] = [];
-
-    settled.forEach((entry, idx) => {
-      const targetUrl = targetUrls[idx]!;
-      if (entry.status === "fulfilled") {
-        rawPages.push(entry.value);
-      } else {
-        errors.push({
-          url: targetUrl,
-          error: sanitizeProviderError(
-            entry.reason,
-            `Failed to scrape ${targetUrl}.`,
-          ),
-        });
-      }
-    });
+    for (
+      let start = 0;
+      start < targetUrls.length;
+      start += FIRECRAWL_MAX_URLS
+    ) {
+      const batch = targetUrls.slice(start, start + FIRECRAWL_MAX_URLS);
+      const results = await Promise.allSettled(
+        batch.map(async (url) => params.provider.scrape(url, signal)),
+      );
+      if (signal.aborted) throw createAbortedScrapeError(signal.reason);
+      results.forEach((entry, index) => {
+        const url = batch[index]!;
+        if (entry.status === "fulfilled") rawPages.push(entry.value);
+        else
+          errors.push({
+            url,
+            error: sanitizeProviderError(
+              entry.reason,
+              "Failed to scrape " + url + ".",
+            ),
+          });
+      });
+    }
 
     if (rawPages.length === 0) {
       throw new WebSearchError(

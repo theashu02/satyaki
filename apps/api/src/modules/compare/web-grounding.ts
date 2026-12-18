@@ -19,6 +19,16 @@ import {
 } from "@satyaki/ai";
 import type { CompareInput } from "./model.js";
 
+export interface WebGroundingDeps {
+  searchProvider?: WebSearchProvider;
+  scrapeProvider?: FirecrawlScrapeProvider;
+  planQueries?: (params: {
+    prompt: string;
+    maxQueries: number;
+    signal: AbortSignal;
+  }) => Promise<string[]>;
+}
+
 export interface WebGroundingOutcome {
   readonly ok: boolean;
   readonly prompt: string;
@@ -114,19 +124,14 @@ function mergeScrapedAndSearchResults(
   };
 }
 
-export async function* streamWebGrounding(params: {
-  input: CompareInput;
-  effectivePrompt: string;
-  modelId: string;
-  signal: AbortSignal;
-  searchProvider?: WebSearchProvider;
-  scrapeProvider?: FirecrawlScrapeProvider;
-  planQueries?: (params: {
-    prompt: string;
-    maxQueries: number;
+export async function* streamWebGrounding(
+  params: {
+    input: CompareInput;
+    effectivePrompt: string;
+    modelId: string;
     signal: AbortSignal;
-  }) => Promise<string[]>;
-}): AsyncGenerator<CompareEvent, WebGroundingOutcome> {
+  } & WebGroundingDeps,
+): AsyncGenerator<CompareEvent, WebGroundingOutcome> {
   const {
     input,
     effectivePrompt,
@@ -190,7 +195,11 @@ export async function* streamWebGrounding(params: {
       async () => {
         if (planQueries) {
           return {
-            queries: await planQueries({ prompt: rawQuery, maxQueries, signal }),
+            queries: await planQueries({
+              prompt: rawQuery,
+              maxQueries,
+              signal,
+            }),
             objective: undefined,
           };
         }
@@ -271,7 +280,9 @@ export async function* streamWebGrounding(params: {
         resultData: settled,
         isEmpty: settled.sources.length === 0 && !settled.answer?.trim(),
         contextBlocks: [
-          ...(scrapedResult ? [formatFirecrawlPromptContext(scrapedResult)] : []),
+          ...(scrapedResult
+            ? [formatFirecrawlPromptContext(scrapedResult)]
+            : []),
           formatWebSearchPromptContext(settled),
         ],
       };

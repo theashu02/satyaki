@@ -1,11 +1,13 @@
+import {
+  isPositiveInteger,
+  resolvePositiveEnvInt,
+} from "../../common/config/integer.js";
 import Parallel, {
   APIError,
   APIUserAbortError,
   type ClientOptions,
 } from "parallel-web";
-import type {
-  SearchResult,
-} from "parallel-web/resources/top-level";
+import type { SearchResult } from "parallel-web/resources/top-level";
 import { sanitizeProviderError } from "../../common/errors/sanitize-provider-error.js";
 import {
   PARALLEL_API_MAX_RESULTS,
@@ -14,7 +16,6 @@ import {
   WEB_SEARCH_MAX_RESULTS,
   WEB_SEARCH_TIMEOUT_MS,
   resolveParallelSearchMode,
-  resolvePositiveEnvInt,
   resolveWebSearchMaxResults,
 } from "./config.js";
 import { WebSearchError } from "./errors.js";
@@ -45,23 +46,6 @@ function throwIfAborted(signal?: AbortSignal): void {
       cause: signal.reason,
     });
   }
-}
-
-function isPositiveInteger(value: number | undefined): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0;
-}
-
-function scrubSearchError(
-  error: unknown,
-  fallback: string,
-  secret?: string,
-): string {
-  let sanitized = sanitizeProviderError(error, fallback);
-  const trimmedSecret = secret?.trim();
-  if (trimmedSecret) {
-    sanitized = sanitized.split(trimmedSecret).join("[redacted]");
-  }
-  return sanitized;
 }
 
 export class ParallelWebSearchProvider implements WebSearchProvider {
@@ -182,7 +166,7 @@ export class ParallelWebSearchProvider implements WebSearchProvider {
             ")"
           : "Parallel web search request failed.";
       throw new WebSearchError(
-        scrubSearchError(error, fallback, apiKey),
+        sanitizeProviderError(error, fallback, apiKey),
         "WEB_PROVIDER_ERROR",
         { cause: error },
       );
@@ -193,6 +177,7 @@ export class ParallelWebSearchProvider implements WebSearchProvider {
     for (const item of response.results ?? []) {
       const url = typeof item.url === "string" ? item.url.trim() : "";
       if (!url || seen.has(url)) continue;
+      if (sources.length >= maxResults) return { sources, truncated: true };
       seen.add(url);
 
       const compactSnippet = item.excerpts
@@ -206,7 +191,9 @@ export class ParallelWebSearchProvider implements WebSearchProvider {
 
       sources.push({
         url,
-        ...(item.title && item.title.trim() ? { title: item.title.trim() } : {}),
+        ...(item.title && item.title.trim()
+          ? { title: item.title.trim() }
+          : {}),
         ...(snippet ? { snippet } : {}),
         ...(item.publish_date && item.publish_date.trim()
           ? { publishedAt: item.publish_date.trim() }

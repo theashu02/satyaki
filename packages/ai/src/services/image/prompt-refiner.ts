@@ -2,10 +2,7 @@ import { generateText } from "ai";
 import { createLinkedTimeoutSignal } from "../../common/async/linked-timeout.js";
 import { sanitizeProviderError } from "../../common/errors/sanitize-provider-error.js";
 import type { AbortOptions } from "../../common/types/abort-options.js";
-import {
-  getImageRefinerModelId,
-  getOpenRouter,
-} from "../openrouter/index.js";
+import { getImageRefinerModelId, getModel } from "../openrouter/index.js";
 import { IMAGE_REFINER_SYSTEM_PROMPT } from "./prompts.js";
 
 const REFINER_TIMEOUT_MS = 15_000;
@@ -20,10 +17,6 @@ function normalizeRefinedPrompt(text: string): string {
     .trim();
 }
 
-/**
- * Expands a raw user prompt into a descriptive FLUX text-to-image prompt via OpenRouter.
- * Falls back to rawPrompt if the LLM request fails or returns empty text.
- */
 export async function refineImagePrompt(
   rawPrompt: string,
   options?: AbortOptions,
@@ -40,8 +33,8 @@ export async function refineImagePrompt(
   );
 
   try {
-    const model = getOpenRouter().chat(getImageRefinerModelId(), {
-      reasoning: { enabled: false, exclude: true, effort: "minimal" },
+    const model = getModel(getImageRefinerModelId(), {
+      disableReasoning: true,
     });
     const { text } = await generateText({
       model,
