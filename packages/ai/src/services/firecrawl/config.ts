@@ -1,4 +1,4 @@
-import { resolvePositiveEnvInt } from "../web-search/config.js";
+import { resolvePositiveEnvInt } from "../../common/config/integer.js";
 
 export const FIRECRAWL_DEFAULT_BASE_URL = "https://api.firecrawl.dev";
 export const FIRECRAWL_MAX_URLS = 3;
@@ -27,7 +27,8 @@ function resolveNonNegativeEnvInt(
 export function resolveFirecrawlConfig(
   env: NodeJS.ProcessEnv = process.env,
 ): FirecrawlConfig {
-  const rawBaseUrl = env.FIRECRAWL_BASE_URL?.trim() || FIRECRAWL_DEFAULT_BASE_URL;
+  const rawBaseUrl =
+    env.FIRECRAWL_BASE_URL?.trim() || FIRECRAWL_DEFAULT_BASE_URL;
   return {
     apiKey: env.FIRECRAWL_API_KEY?.trim() ?? "",
     baseUrl: URL.canParse(rawBaseUrl) ? rawBaseUrl : FIRECRAWL_DEFAULT_BASE_URL,

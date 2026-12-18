@@ -1,5 +1,5 @@
 import { mapSettledWithConcurrency } from "../core/concurrency.js";
-import { jsonSchema, tool, type ToolSet } from "ai";
+import { jsonSchema, tool } from "ai";
 import type {
   McpConnectionPublic,
   McpToolCallEvent,
@@ -23,11 +23,20 @@ interface ToolCandidateDescriptor {
   description: string;
 }
 
+export type McpToolAccess = Pick<
+  McpConnectorManager,
+  | "getConnector"
+  | "ensureConnected"
+  | "refreshConnector"
+  | "callTool"
+  | "registry"
+>;
+
 /**
  * Resolves active enabled MCP connectors concurrently and builds an AI SDK v7 ToolSet.
  */
 export async function buildAiSdkMcpTools(params: {
-  manager: McpConnectorManager;
+  manager: McpToolAccess;
   connectorIds: readonly string[];
   prompt?: string;
   maxTools?: number;
@@ -44,54 +53,47 @@ export async function buildAiSdkMcpTools(params: {
     return { tools: {}, connectors: [], connectionErrors: [] };
   }
 
-  const allRecords = await manager.listConnectors();
-  const byId = new Map(allRecords.map((item) => [item.id, item]));
-  const targets = uniqueIds
-    .map((id) => byId.get(id))
-    .filter((item): item is McpConnectionPublic =>
-      Boolean(item && item.enabled),
-    );
-
-  if (targets.length === 0) {
-    return { tools: {}, connectors: [], connectionErrors: [] };
-  }
-
   const settled = await mapSettledWithConcurrency(
-    targets,
+    uniqueIds,
     params.maxConcurrentConnections ?? 4,
-    async (connector) => {
+    async (id) => {
       signal?.throwIfAborted();
-      if (connector.status === "connected" && connector.tools.length > 0) {
-        await manager.ensureConnected(connector.id, signal);
-        return connector;
+      const connector = await manager.getConnector(id);
+      if (!connector?.enabled) return;
+      try {
+        if (connector.status === "connected" && connector.tools.length > 0) {
+          await manager.ensureConnected(id, signal);
+          return { connector };
+        }
+        return { connector: await manager.refreshConnector(id, signal) };
+      } catch (error) {
+        return {
+          connectionError: {
+            connectorId: id,
+            connectorName: connector.name,
+            providerId: connector.providerId,
+            error: scrubMcpSecret(
+              error instanceof Error
+                ? error.message
+                : "Failed to connect MCP server.",
+            ),
+          },
+        };
       }
-      return manager.refreshConnector(connector.id, signal);
     },
   );
 
-  const usedNames = new Set<string>();
+  signal?.throwIfAborted();
   const connectors: McpConnectionPublic[] = [];
   const connectionErrors: ResolvedMcpToolkit["connectionErrors"] = [];
-
-  for (let i = 0; i < targets.length; i++) {
-    const target = targets[i]!;
-    const outcome = settled[i]!;
-    if (outcome.status === "rejected") {
-      connectionErrors.push({
-        connectorId: target.id,
-        connectorName: target.name,
-        providerId: target.providerId,
-        error: scrubMcpSecret(
-          outcome.reason instanceof Error
-            ? outcome.reason.message
-            : "Failed to connect MCP server.",
-        ),
-      });
-      continue;
-    }
-    connectors.push(outcome.value);
+  for (const outcome of settled) {
+    if (outcome.status === "rejected") throw outcome.reason;
+    if (outcome.value?.connector) connectors.push(outcome.value.connector);
+    if (outcome.value?.connectionError)
+      connectionErrors.push(outcome.value.connectionError);
   }
 
+  const usedNames = new Set<string>();
   const rawNameCounts = new Map<string, number>();
   for (const synced of connectors) {
     for (const mcpTool of synced.tools) {
@@ -100,7 +102,8 @@ export async function buildAiSdkMcpTools(params: {
     }
   }
 
-  const candidates: Record<string, ToolCandidateDescriptor> = {};
+  const candidates: Record<string, ToolCandidateDescriptor> =
+    Object.create(null);
   for (const synced of connectors) {
     for (const mcpTool of synced.tools) {
       const safeName = resolveAiSdkToolName({
@@ -123,7 +126,7 @@ export async function buildAiSdkMcpTools(params: {
     prompt,
     maxTools,
   );
-  const tools: ToolSet = {};
+  const tools: ResolvedMcpToolkit["tools"] = Object.create(null);
 
   for (const { synced, mcpTool, safeName, description } of Object.values(
     selectedCandidates,

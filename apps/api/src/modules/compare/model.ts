@@ -7,17 +7,11 @@ const WebSearchModeSchema = t.Union([
   t.Literal("advanced"),
 ]);
 
-const ChatAgentModeSchema = t.Union([t.Literal("auto"), t.Literal("pdf")]);
-
 export const CompareBodySchema = t.Object({
   prompt: t.String({ minLength: 1 }),
   userPrompt: t.Optional(t.String({ minLength: 1 })),
   chatId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
   requestId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
-  activeArtifactId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
-  selectedVersion: t.Optional(t.Integer({ minimum: 1, maximum: 100_000 })),
-  pdfMode: t.Optional(t.Boolean()),
-  agentMode: t.Optional(ChatAgentModeSchema),
   attachmentIds: t.Optional(
     t.Array(t.String({ minLength: 1, maxLength: 128 }), { maxItems: 8 }),
   ),
@@ -25,6 +19,8 @@ export const CompareBodySchema = t.Object({
   webSearch: t.Optional(t.Boolean()),
   searchQuery: t.Optional(t.String()),
   searchMode: t.Optional(WebSearchModeSchema),
+  researchPaper: t.Optional(t.Boolean()),
+  researchQuery: t.Optional(t.String()),
   enabledConnectors: t.Optional(
     t.Array(t.String({ minLength: 1 }), { maxItems: 16 }),
   ),

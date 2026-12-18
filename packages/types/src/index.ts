@@ -1,9 +1,7 @@
 export * from "./agents/document-agent.js";
+export * from "./research-paper.js";
 
-import type {
-  AgentArtifactType,
-  DocumentToolStatusEvent,
-} from "./agents/document-agent.js";
+import type { AgentArtifactType } from "./agents/document-agent.js";
 
 export interface SseEvent<TName extends string = string, TData = unknown> {
   event: TName;
@@ -23,21 +21,38 @@ export interface WebSearchSource {
   publishedAt?: string;
 }
 
+export interface ResearchPaperIds {
+  arxiv?: string[];
+  doi?: string[];
+  pmid?: string[];
+  pmcid?: string[];
+}
+
+export interface ResearchPaperItem {
+  paperId: string;
+  primaryId: string;
+  ids?: ResearchPaperIds;
+  title: string;
+  abstract?: string;
+  fullTextLicensed?: boolean;
+  authors: string[];
+  createdDate?: string;
+  updateDate?: string;
+  score?: number;
+  url: string;
+}
+
 export type WebSearchMode = "turbo" | "fast" | "basic" | "advanced";
 
 export type WebSearchStatus =
-  | "idle"
-  | "preparing"
-  | "searching"
-  | "done"
-  | "empty"
-  | "error"
-  | "cancelled";
+  "idle" | "preparing" | "searching" | "done" | "empty" | "error" | "cancelled";
 
 export interface WebSearchResultData {
   queries: string[];
   sources: WebSearchSource[];
+  papers?: ResearchPaperItem[];
   truncated: boolean;
+  partial?: boolean;
   answer?: string;
   provider?: string;
   mode?: WebSearchMode;
@@ -58,11 +73,7 @@ export type McpTransportKind = "http" | "stdio";
 export type McpAuthMode = "oauth" | "token" | "headers" | "stdio";
 
 export type McpConnectionStatus =
-  | "disconnected"
-  | "connecting"
-  | "requires_auth"
-  | "connected"
-  | "error";
+  "disconnected" | "connecting" | "requires_auth" | "connected" | "error";
 
 export interface McpToolInfo {
   name: string;
@@ -152,8 +163,6 @@ export interface McpToolCallEvent {
   durationMs?: number;
 }
 
-export type ChatAgentMode = "auto" | "pdf";
-
 export interface DocumentArtifactRefEvent {
   documentId: string;
   version: number;
@@ -169,15 +178,13 @@ export interface CompareRequest {
   userPrompt?: string;
   chatId?: string;
   requestId?: string;
-  activeArtifactId?: string;
-  selectedVersion?: number;
-  pdfMode?: boolean;
-  agentMode?: ChatAgentMode;
   attachmentIds?: string[];
   model?: string;
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
+  researchPaper?: boolean;
+  researchQuery?: string;
   enabledConnectors?: string[];
 }
 
@@ -199,8 +206,6 @@ export type CompareEvent =
         modelId: string;
       } & McpToolCallEvent
     >
-  | SseEvent<"document_status", DocumentToolStatusEvent>
-  | SseEvent<"document_artifact", DocumentArtifactRefEvent>
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",
@@ -251,11 +256,7 @@ export interface ImageEditResponse {
 }
 
 export type ImageGenerationStage =
-  | "refining"
-  | "generating"
-  | "uploading"
-  | "complete"
-  | "error";
+  "refining" | "generating" | "uploading" | "complete" | "error";
 
 export type ImageStreamEvent =
   | { stage: "refining"; id: string }

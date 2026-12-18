@@ -48,5 +48,3 @@ export function createCompareRoutes(deps?: StreamCompareDeps) {
 export function createChatRoutes(deps?: StreamCompareDeps) {
   return createChatStreamPlugin("/chat", deps);
 }
-
-export const compareRoutes = createCompareRoutes();

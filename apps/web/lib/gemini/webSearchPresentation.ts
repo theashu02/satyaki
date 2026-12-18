@@ -1,5 +1,6 @@
 import type { WebSearchSource } from "@satyaki/types";
 import {
+  FIRECRAWL_RESEARCH_PROVIDER,
   formatWebSourceCountLabel,
   getWebSearchModeLabel,
   parseSourceUrlMeta,
@@ -11,13 +12,32 @@ export function isDisplayableWebSearchState(
 ): webSearch is GeminiWebSearchState {
   if (!webSearch) return false;
   return (
-    webSearch.sources.length > 0 ||
+    getWebSearchResultCount(webSearch) > 0 ||
     (webSearch.status !== "preparing" && webSearch.status !== "searching")
   );
 }
 
+export function isResearchPaperSearchState(
+  webSearch: GeminiWebSearchState,
+): boolean {
+  return (
+    webSearch.provider === FIRECRAWL_RESEARCH_PROVIDER ||
+    (webSearch.papers?.length ?? 0) > 0
+  );
+}
+
+export function getWebSearchResultCount(
+  webSearch: GeminiWebSearchState,
+): number {
+  if (isResearchPaperSearchState(webSearch)) {
+    return webSearch.papers?.length || webSearch.sources.length;
+  }
+  return webSearch.sources.length;
+}
+
 export interface WebSearchCardMetadata {
   readonly isScrape: boolean;
+  readonly isResearchPaper: boolean;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly isCancelled: boolean;
@@ -34,21 +54,28 @@ export interface WebSearchCardMetadata {
 
 function getAccessibleStatusTitle(
   status: GeminiWebSearchState["status"],
-  isScrape: boolean,
+  kind: "web" | "scrape" | "research",
 ): string {
   if (status === "preparing") {
-    return isScrape ? "Preparing website scrape..." : "Preparing web search...";
+    if (kind === "research") return "Preparing research paper search...";
+    return kind === "scrape"
+      ? "Preparing website scrape..."
+      : "Preparing web search...";
   }
   if (status === "searching") {
-    return isScrape ? "Scraping website..." : "Searching the web...";
+    if (kind === "research") return "Searching research papers...";
+    return kind === "scrape" ? "Scraping website..." : "Searching the web...";
   }
   if (status === "error") {
-    return isScrape ? "Website scrape failed" : "Web search failed";
+    if (kind === "research") return "Research paper search failed";
+    return kind === "scrape" ? "Website scrape failed" : "Web search failed";
   }
   if (status === "cancelled") {
-    return isScrape ? "Website scrape stopped" : "Web search stopped";
+    if (kind === "research") return "Research paper search stopped";
+    return kind === "scrape" ? "Website scrape stopped" : "Web search stopped";
   }
-  return isScrape ? "Scraped website" : "Searched the web";
+  if (kind === "research") return "Searched research papers";
+  return kind === "scrape" ? "Scraped website" : "Searched the web";
 }
 
 function getStatusBadgeLabel(params: {
@@ -56,20 +83,27 @@ function getStatusBadgeLabel(params: {
   isError: boolean;
   isCancelled: boolean;
   isEmpty: boolean;
-  isScrape: boolean;
+  kind: "web" | "scrape" | "research";
   sourceCount: number;
 }): string {
   if (params.isLoading) return "Live";
   if (params.isError) return "Error";
   if (params.isCancelled) return "Stopped";
   if (params.isEmpty) return "No results";
-  return formatWebSourceCountLabel(params.sourceCount, params.isScrape);
+  return formatWebSourceCountLabel(params.sourceCount, params.kind);
 }
 
 export function resolveWebSearchCardMetadata(
   webSearch: GeminiWebSearchState,
 ): WebSearchCardMetadata {
-  const isScrape = webSearch.provider === "firecrawl";
+  const isResearchPaper = isResearchPaperSearchState(webSearch);
+  const isScrape = !isResearchPaper && webSearch.provider === "firecrawl";
+  const kind: "web" | "scrape" | "research" = isResearchPaper
+    ? "research"
+    : isScrape
+      ? "scrape"
+      : "web";
+  const resultCount = getWebSearchResultCount(webSearch);
   const isLoading =
     webSearch.status === "preparing" || webSearch.status === "searching";
   const isError = webSearch.status === "error";
@@ -77,41 +111,50 @@ export function resolveWebSearchCardMetadata(
   const isEmpty =
     webSearch.status === "empty" ||
     (webSearch.status === "done" &&
-      webSearch.sources.length === 0 &&
+      resultCount === 0 &&
       !webSearch.answer?.trim());
 
-  const accessibleTitle = getAccessibleStatusTitle(webSearch.status, isScrape);
+  const accessibleTitle = getAccessibleStatusTitle(webSearch.status, kind);
 
   return {
     isScrape,
+    isResearchPaper,
     isLoading,
     isError,
     isCancelled,
     isEmpty,
-    heading: "RealTime Sources",
+    heading: isResearchPaper ? "Research Papers" : "RealTime Sources",
     accessibleTitle,
     statusBadge: getStatusBadgeLabel({
       isLoading,
       isError,
       isCancelled,
       isEmpty,
-      isScrape,
-      sourceCount: webSearch.sources.length,
+      kind,
+      sourceCount: resultCount,
     }),
-    errorTitle: isScrape ? "Website scrape failed" : "Web search failed",
-    errorFallback: isScrape
-      ? "Website scrape failed."
-      : "Web search request failed.",
-    cancelledMessage: isScrape
-      ? "Website scrape stopped before results completed."
-      : "Search stopped before results completed.",
+    errorTitle: isResearchPaper
+      ? "Research paper search failed"
+      : isScrape
+        ? "Website scrape failed"
+        : "Web search failed",
+    errorFallback: isResearchPaper
+      ? "Research paper search failed."
+      : isScrape
+        ? "Website scrape failed."
+        : "Web search request failed.",
+    cancelledMessage: isResearchPaper
+      ? "Research paper search stopped before results completed."
+      : isScrape
+        ? "Website scrape stopped before results completed."
+        : "Search stopped before results completed.",
     modeLabel: webSearch.mode
       ? getWebSearchModeLabel(webSearch.mode)
       : undefined,
     hasBodyContent:
       isLoading ||
       webSearch.queries.length > 0 ||
-      webSearch.sources.length > 0 ||
+      resultCount > 0 ||
       Boolean(webSearch.answer?.trim()) ||
       isEmpty ||
       isError ||
@@ -153,9 +196,12 @@ export function getWebSearchTriggerLabel(
   const meta = resolveWebSearchCardMetadata(webSearch);
   if (meta.isError) return meta.errorTitle;
   if (meta.isCancelled) return meta.accessibleTitle;
-  if (meta.isEmpty) return "No sources";
-  if (webSearch.sources.length > 0) {
-    return `${meta.heading} · ${webSearch.sources.length}`;
+  if (meta.isEmpty) {
+    return meta.isResearchPaper ? "No papers found" : "No sources";
+  }
+  const count = getWebSearchResultCount(webSearch);
+  if (count > 0) {
+    return `${meta.heading} · ${count}`;
   }
   return meta.heading;
 }

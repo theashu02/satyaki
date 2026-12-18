@@ -69,7 +69,7 @@ export function formatMcpToolOutput(
     serialized = unwrapped;
   } else {
     try {
-      serialized = JSON.stringify(unwrapped);
+      serialized = JSON.stringify(unwrapped) ?? String(unwrapped);
     } catch {
       serialized = String(unwrapped);
     }

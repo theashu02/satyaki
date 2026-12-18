@@ -35,6 +35,8 @@
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
+  --color-button-primary-foreground: var(--button-primary-foreground);
+  --color-button-primary: var(--button-primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
   --color-popover-foreground: var(--popover-foreground);
@@ -100,6 +102,8 @@
   --popover-foreground: #1f1f1f;
   --primary: #0b57d0;
   --primary-foreground: #ffffff;
+  --button-primary: #1f1f1f;
+  --button-primary-foreground: #ffffff;
   --secondary: #e9eef6;
   --secondary-foreground: #3c4043;
   --muted: #f2f2f2;
@@ -182,6 +186,8 @@
   --popover-foreground: #e8eaed;
   --primary: #a8c7fa;
   --primary-foreground: #001d35;
+  --button-primary: #f4f4f4;
+  --button-primary-foreground: #1f1f1f;
   --secondary: #282a2c;
   --secondary-foreground: #e8eaed;
   --muted: #282a2c;
@@ -222,7 +228,7 @@
   --gemini-outline: #8e918f;
   --gemini-composer: #1e1f20;
   --gemini-composer-border: rgba(227, 227, 227, 0.16);
-  --gemini-accent: #a8c7fa;
+  --gemini-accent: #f4f4f4;
   --gemini-accent-hover: #d3e3fd;
   --gemini-accent-fg: #001d35;
   --gemini-success: #81c995;

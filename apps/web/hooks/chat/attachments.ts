@@ -28,11 +28,3 @@ export function classifyDocumentUploadFile(
   }
   return null;
 }
-
-export function isPdfAttachment(file: GeminiAttachment): boolean {
-  return (
-    file.mimeType === "application/pdf" ||
-    file.documentAttachmentKind === "pdf" ||
-    file.name.toLowerCase().endsWith(".pdf")
-  );
-}

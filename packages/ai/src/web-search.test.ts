@@ -11,7 +11,7 @@ import {
   resolveConfiguredWebSearchProvider,
   resolveParallelSearchMode,
   type ParallelSearchClient,
-} from "./web-search.js";
+} from "@satyaki/ai/web-search";
 
 describe("Parallel web-search service", () => {
   it("cleans @Web Search prefix and derives concise keyword queries without duplicating single identical objective", () => {

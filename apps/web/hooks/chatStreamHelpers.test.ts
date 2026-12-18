@@ -6,15 +6,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   CLOUDFLARE_FLUX_MODEL_ID,
   CONNECTOR_MENTIONS,
+  FIRECRAWL_RESEARCH_PROVIDER,
   GEMINI_TOOLS,
   OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
+  cleanResearchPaperQuery,
+  hasResearchPaperMention,
+  hasSendablePromptText,
+  stripResearchPaperMentions,
   serializeConversationsForStorage,
 } from "../common";
-import {
-  getDocumentPdfFileUrl,
-  PDF_VIEWER_DOCUMENT_OPTIONS,
-} from "../lib/api";
+import { getDocumentPdfFileUrl, PDF_VIEWER_DOCUMENT_OPTIONS } from "../lib/api";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
 import {
   appendConversationTurn,
@@ -67,6 +69,11 @@ import {
   ModelPickerMenu,
   computeMentionsPopoverLayout,
 } from "../components/gemini/composer";
+import {
+  applyMentionInsertion,
+  didCompleteManualResearchPaperMention,
+  filterComposerMentions,
+} from "../components/gemini/composer/composerMentionUtils";
 import { parseChatEvent } from "./queries";
 import {
   buildImageGenerationPrompt,
@@ -76,6 +83,7 @@ import {
   createPendingWebSearchState,
   resolveActiveConnectorIds,
   resolveTurnModelId,
+  sanitizeToolId,
 } from ".";
 
 function renderWithProviders(
@@ -627,7 +635,9 @@ describe("chatStreamHelpers", () => {
     expect(customModelHtml).toContain("GPT-4o Mini");
 
     store.dispatch(setActiveTool("web-search"));
-    expect(store.getState().composer.chatModelId).toBe(OPENROUTER_FREE_MODEL_ID);
+    expect(store.getState().composer.chatModelId).toBe(
+      OPENROUTER_FREE_MODEL_ID,
+    );
 
     const fastSearchHtml = renderWithProviders(
       store,
@@ -820,7 +830,10 @@ describe("chatStreamHelpers", () => {
     expect(wsComposer.enabledConnectorIds).toEqual(["mcp_gh"]);
 
     wsComposer = composerReducer(wsComposer, setActiveTool("web-search"));
-    wsComposer = composerReducer(wsComposer, toggleEnabledConnectorId("mcp_db"));
+    wsComposer = composerReducer(
+      wsComposer,
+      toggleEnabledConnectorId("mcp_db"),
+    );
     expect(wsComposer.activeTool).toBeNull();
 
     const welcomeLayout = computeMentionsPopoverLayout({
@@ -980,17 +993,18 @@ describe("chatStreamHelpers", () => {
     expect(html).toContain("latest badminton news");
   });
 
-  test("CONNECTOR_MENTIONS suggests @PDF to read, create, and verify PDFs", () => {
-    const pdfMention = CONNECTOR_MENTIONS.find((m) => m.toolId === "pdf");
-    expect(pdfMention).toBeDefined();
-    expect(pdfMention?.label).toBe("PDF");
-    expect(pdfMention?.token).toBe("@PDF");
-    expect(pdfMention?.category).toBe("Connector");
-    expect(pdfMention?.description).toBe("Read, create, and verify PDFs");
-
-    const pdfTool = GEMINI_TOOLS.find((t) => t.id === "pdf");
-    expect(pdfTool?.label).toBe("PDF");
-    expect(pdfTool?.description).toBe("Read, create, and verify PDFs");
+  test("PDF agent tool and @PDF mention are unavailable while PDF viewer URL helpers remain intact", () => {
+    expect(CONNECTOR_MENTIONS.some((m) => m.token === "@PDF")).toBe(false);
+    expect(GEMINI_TOOLS.some((t) => t.id === ("pdf" as string))).toBe(false);
+    expect(sanitizeToolId("pdf")).toBeNull();
+    expect(
+      buildPromptWithContext({
+        userContent: "Summarize my notes",
+        activeGem: null,
+        customInstructions: "",
+        toolUsed: "pdf" as never,
+      }),
+    ).toBe("Summarize my notes");
 
     expect(Object.isFrozen(PDF_VIEWER_DOCUMENT_OPTIONS)).toBe(true);
     expect(PDF_VIEWER_DOCUMENT_OPTIONS.withCredentials).toBe(true);
@@ -1114,11 +1128,15 @@ describe("chatStreamHelpers", () => {
     expect(focusedChipHtml).toContain("lg:hidden");
 
     // Selecting an older turn on desktop switches the right panel without popping mobile Sheet.
-    store.dispatch(openSourcesForMessage({ messageId: "a_1", openSheet: false }));
+    store.dispatch(
+      openSourcesForMessage({ messageId: "a_1", openSheet: false }),
+    );
     expect(selectActiveSourcesMessageId(store.getState())).toBe("a_1");
     expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(false);
 
-    store.dispatch(openSourcesForMessage({ messageId: "a_1", openSheet: true }));
+    store.dispatch(
+      openSourcesForMessage({ messageId: "a_1", openSheet: true }),
+    );
     expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(true);
 
     // Opening Canvas closes mobile sources sheet and hides desktop aside cleanly.
@@ -1140,13 +1158,173 @@ describe("chatStreamHelpers", () => {
     expect(hiddenAsideHtml).not.toContain('aria-label="Sources panel"');
 
     // Opening PDF or switching conversations cleans up Sources UI state.
-    store.dispatch(openSourcesForMessage({ messageId: "a_1", openSheet: true }));
-    store.dispatch(openPdfDocument({ documentId: "doc_9", chatId: "conv_sources" }));
+    store.dispatch(
+      openSourcesForMessage({ messageId: "a_1", openSheet: true }),
+    );
+    store.dispatch(
+      openPdfDocument({ documentId: "doc_9", chatId: "conv_sources" }),
+    );
     expect(store.getState().workspaceUi.isMobileSourcesSheetOpen).toBe(false);
 
     store.dispatch(setActiveConversationId("conv_other"));
     expect(store.getState().workspaceUi.activeSourcesMessageId).toBeNull();
     store.dispatch(resetForNewChat());
     expect(store.getState().workspaceUi.isSourcesPanelCollapsed).toBe(false);
+  });
+
+  test("@Research Paper connector mention, SSE event parsing, live status, and ResearchPaperList UI work end-to-end", () => {
+    const researchMention = CONNECTOR_MENTIONS.find(
+      (item) => item.id === "research-paper",
+    );
+    expect(researchMention).toBeDefined();
+    expect(researchMention?.token).toBe("@Research Paper");
+    expect(researchMention?.category).toBe("Connector");
+    expect(researchMention?.toolId).toBe("research-paper");
+
+    const filtered = filterComposerMentions({
+      value: "@res",
+      mentionsDismissed: false,
+      hasActiveConnectors: true,
+      liveConnectors: [],
+    });
+    expect(filtered.some((m) => m.id === "research-paper")).toBe(true);
+    expect(applyMentionInsertion("Compare @res", "@Research Paper")).toBe(
+      "Compare @Research Paper ",
+    );
+    expect(
+      didCompleteManualResearchPaperMention(
+        "@Research Paper",
+        "@Research Paper ",
+      ),
+    ).toBe(true);
+    expect(hasSendablePromptText("@Research Paper ")).toBe(false);
+    expect(
+      hasSendablePromptText(
+        "@Research Paper llm inference engine optimization",
+      ),
+    ).toBe(true);
+    expect(
+      hasResearchPaperMention(
+        "@Research Paper llm inference engine optimization",
+      ),
+    ).toBe(true);
+    expect(
+      cleanResearchPaperQuery(
+        "@Research Paper llm inference engine optimization",
+      ),
+    ).toBe("llm inference engine optimization");
+    expect(
+      stripResearchPaperMentions(
+        "Compare @Research Paper, then explain the result",
+      ),
+    ).toBe("Compare, then explain the result");
+
+    const parsed = parseChatEvent({
+      event: "search_results",
+      data: JSON.stringify({
+        queries: ["llm inference engine optimization"],
+        provider: FIRECRAWL_RESEARCH_PROVIDER,
+        truncated: false,
+        partial: true,
+        sources: [
+          {
+            url: "https://arxiv.org/abs/2505.01658",
+            title:
+              "A Survey on Inference Engines for Large Language Models: Perspectives on Optimization and Efficiency",
+            publishedAt: "2025-05-03",
+          },
+        ],
+        papers: [
+          {
+            paperId: "199451131439767123",
+            primaryId: "arxiv:2505.01658",
+            ids: { arxiv: ["2505.01658"] },
+            title:
+              "A Survey on Inference Engines for Large Language Models: Perspectives on Optimization and Efficiency",
+            abstract:
+              "Large language models (LLMs) are widely applied in chatbots, code generators, and search engines.",
+            fullTextLicensed: true,
+            authors: [
+              "Sihyeong Park",
+              "Sungryeol Jeon",
+              "Chaelyn Lee",
+              "Seokhun Jeon",
+            ],
+            createdDate: "2025-05-03",
+            updateDate: "2025-11-27",
+            score: 0.9915,
+            url: "https://arxiv.org/abs/2505.01658",
+          },
+          {
+            paperId: "8766921709131227451",
+            primaryId: "pmid:41237023",
+            ids: {
+              doi: ["10.1109/TNNLS.2025.3628671"],
+              pmid: ["41237023"],
+            },
+            title:
+              "Survey on Efficient Large Language Models: Principles, Algorithms, Applications, and Open Issues.",
+            abstract: "Core concepts underlying inference optimization.",
+            fullTextLicensed: false,
+            authors: ["Jian Cheng"],
+            createdDate: "2026-05-01",
+            score: 0.9829,
+            url: "https://pubmed.ncbi.nlm.nih.gov/41237023/",
+          },
+        ],
+      }),
+    });
+    expect(parsed.event).toBe("search_results");
+    if (parsed.event === "search_results") {
+      expect(parsed.data.papers).toHaveLength(2);
+      expect(parsed.data.partial).toBe(true);
+    }
+
+    expect(
+      resolveLiveAssistantStatus({
+        isStreaming: true,
+        hasContent: false,
+        webSearch: {
+          status: "searching",
+          provider: FIRECRAWL_RESEARCH_PROVIDER,
+          queries: ["llm inference engine optimization"],
+          sources: [],
+          papers: [],
+          truncated: false,
+        },
+      }),
+    ).toEqual({
+      key: "research:llm inference engine optimization",
+      phase: "searching",
+      label: "Searching research papers...",
+      detail: 'for "llm inference engine optimization"',
+    });
+
+    const store = makeStore();
+    if (parsed.event === "search_results") {
+      store.dispatch(setWebSearchResults(parsed.data));
+    }
+    const researchWebSearch = store.getState().chatStream.webSearch!;
+    expect(researchWebSearch.papers).toHaveLength(2);
+
+    const cardHtml = renderToStaticMarkup(
+      createElement(WebSearchCard, {
+        webSearch: researchWebSearch,
+      }),
+    );
+    expect(cardHtml).toContain("Research Papers");
+    expect(cardHtml).toContain(
+      "The provider could not complete the search; these results may be incomplete.",
+    );
+    expect(cardHtml).toContain("2 papers");
+    expect(cardHtml).toContain("arXiv:2505.01658");
+    expect(cardHtml).toContain("99%");
+    expect(cardHtml).toContain("Sihyeong Park, Sungryeol Jeon, Chaelyn Lee +1");
+    expect(cardHtml).toContain('href="https://arxiv.org/abs/2505.01658"');
+    expect(cardHtml).toContain('href="https://arxiv.org/pdf/2505.01658"');
+    expect(cardHtml).toContain("PMID:41237023");
+    expect(cardHtml).toContain(
+      'href="https://doi.org/10.1109/TNNLS.2025.3628671"',
+    );
   });
 });

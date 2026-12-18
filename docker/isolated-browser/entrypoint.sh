@@ -8,11 +8,13 @@ START_URL="${BROWSER_START_URL:-https://www.google.com}"
 FORWARD_PORTS="${FORWARD_HOST_PORTS:-3000,4000,9000}"
 
 PIDS=()
+CHROME_PID=""
 STOP_REQUESTED=0
 
 cleanup() {
   STOP_REQUESTED=1
-  for pid in "${PIDS[@]:-}"; do
+  trap - TERM INT EXIT
+  for pid in "${PIDS[@]:-}" ${CHROME_PID:+"$CHROME_PID"}; do
     if kill -0 "$pid" 2>/dev/null; then
       kill "$pid" 2>/dev/null || true
     fi
@@ -74,9 +76,9 @@ while [ "$STOP_REQUESTED" -eq 0 ]; do
     --window-size="${SCREEN_WIDTH},${SCREEN_HEIGHT}" \
     "$START_URL" &
   CHROME_PID=$!
-  PIDS+=("$CHROME_PID")
 
   wait "$CHROME_PID" || true
+  CHROME_PID=""
   [ "$STOP_REQUESTED" -eq 0 ] || break
   sleep 1
 done

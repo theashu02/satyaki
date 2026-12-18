@@ -1,3 +1,4 @@
+import { RESEARCH_PAPER_TOKEN } from "@satyaki/types/research-paper";
 import type {
   GeminiMentionOption,
   GeminiToolId,
@@ -19,10 +20,10 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
     placeholder: "What would you like to research?",
   },
   {
-    id: "pdf",
-    label: "PDF",
-    description: "Read, create, and verify PDFs",
-    placeholder: "Describe the PDF to create, read, or edit...",
+    id: "research-paper",
+    label: "Research Paper",
+    description: "Search Research papers",
+    placeholder: "Search academic papers, topics, or authors...",
   },
   {
     id: "create-images",
@@ -73,12 +74,12 @@ export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
 
 export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
   {
-    id: "pdf-connector",
-    label: "PDF",
-    token: "@PDF",
+    id: "research-paper",
+    label: "Research Paper",
+    token: RESEARCH_PAPER_TOKEN,
     category: "Connector",
-    description: "Read, create, and verify PDFs",
-    toolId: "pdf",
+    description: "Research papers across arXiv, DOI and PubMed",
+    toolId: "research-paper",
   },
   {
     id: "google-drive",

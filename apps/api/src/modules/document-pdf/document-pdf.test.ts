@@ -2,36 +2,19 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { CompilerClient, DocumentAgentServices } from "@satyaki/ai-agents";
 import {
   createArtifactDocument,
   LocalDocumentStorageAdapter,
   saveNewRevision,
   SqliteDocumentRepository,
 } from "@satyaki/db/documents";
-import type { CompareEvent, PdfCompileResult } from "@satyaki/types";
-import { MockLanguageModelV4 } from "@satyaki/ai/test";
 import { createApp } from "../../app.js";
 import { createSignedSessionToken } from "../../common/auth/pdf-session.js";
-import { createChatRoutes, streamCompare } from "../compare/index.js";
+import type { DocumentPdfServices } from "./index.js";
 
 const TEST_SECRET = "test-doc-pdf-session-secret-min-32-chars!!";
 
-const MOCK_USAGE = {
-  inputTokens: {
-    total: 12,
-    noCache: 12,
-    cacheRead: 0,
-    cacheWrite: 0,
-  },
-  outputTokens: {
-    total: 12,
-    text: 12,
-    reasoning: 0,
-  },
-};
-
-describe("Document PDF API routes & chat integration", () => {
+describe("Document PDF API routes", () => {
   let tempDir = "";
 
   beforeAll(async () => {
@@ -44,40 +27,13 @@ describe("Document PDF API routes & chat integration", () => {
     }
   });
 
-  it("serves document details, inline PDF streaming, raw .tex source, manual compilation, and file uploads with strict user isolation", async () => {
+  it("serves document details, inline PDF streaming, raw .tex source, and file uploads with strict user isolation", async () => {
     const repository = new SqliteDocumentRepository(":memory:");
     const storage = new LocalDocumentStorageAdapter(path.join(tempDir, "routes"));
 
-    let lastCompiledTex = "";
-    const compiler: CompilerClient = {
-      async compile(req): Promise<PdfCompileResult> {
-        lastCompiledTex = req.tex;
-        if (req.tex.includes("\\badcommand")) {
-          return {
-            ok: false,
-            errors: [
-              {
-                line: 3,
-                message: "Undefined control sequence.",
-                context: "> 3: \\badcommand",
-              },
-            ],
-            rawLogTail: "! Undefined control sequence.",
-          };
-        }
-        return {
-          ok: true,
-          pdfBase64: Buffer.from("%PDF-1.4\n%compiled-v2\n%%EOF").toString("base64"),
-          warnings: ["Overfull \\hbox (1pt too wide)"],
-          pageCount: 1,
-        };
-      },
-    };
-
-    const documentServices: DocumentAgentServices = {
+    const documentServices: DocumentPdfServices = {
       repository,
       storage,
-      compiler,
     };
 
     const app = createApp({
@@ -184,78 +140,7 @@ describe("Document PDF API routes & chat integration", () => {
       "\\documentclass{article}\\begin{document}V1\\end{document}",
     );
 
-    // 5. POST /api/artifacts/pdf/:documentId/compile-manual (error -> 422, success -> 200 v2)
-    const badManualRes = await app.handle(
-      new Request(
-        `http://localhost/api/artifacts/pdf/${doc.id}/compile-manual`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenAlice}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            sourceCode: "\\documentclass{article}\n\\begin{document}\n\\badcommand\n\\end{document}",
-          }),
-        },
-      ),
-    );
-    expect(badManualRes.status).toBe(422);
-    const badManualJson = (await badManualRes.json()) as {
-      ok: boolean;
-      errors: Array<{ line: number | null }>;
-    };
-    expect(badManualJson.ok).toBe(false);
-    expect(badManualJson.errors[0]?.line).toBe(3);
-
-    const goodManualRes = await app.handle(
-      new Request(
-        `http://localhost/api/artifacts/pdf/${doc.id}/compile-manual`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenAlice}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            sourceCode: "\\documentclass{article}\\begin{document}Manual V2\\end{document}",
-            promptSummary: "Manual header tweak",
-            expectedVersion: 1,
-          }),
-        },
-      ),
-    );
-    expect(goodManualRes.status).toBe(200);
-    const goodManualJson = (await goodManualRes.json()) as {
-      ok: boolean;
-      version: number;
-      warnings: string[];
-    };
-    expect(goodManualJson.ok).toBe(true);
-    expect(goodManualJson.version).toBe(2);
-    expect(goodManualJson.warnings).toEqual(["Overfull \\hbox (1pt too wide)"]);
-    expect(lastCompiledTex).toContain("Manual V2");
-
-    // Verify stale expectedVersion fails with 409
-    const staleManualRes = await app.handle(
-      new Request(
-        `http://localhost/api/artifacts/pdf/${doc.id}/compile-manual`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${tokenAlice}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            sourceCode: "\\documentclass{article}\\begin{document}V3\\end{document}",
-            expectedVersion: 1,
-          }),
-        },
-      ),
-    );
-    expect(staleManualRes.status).toBe(409);
-
-    // 6. POST /api/artifacts/pdf/upload (PDF, CSV, JSON, and unsupported rejection)
+    // 5. POST /api/artifacts/pdf/upload (PDF, CSV, JSON, and unsupported rejection)
     const csvForm = new FormData();
     csvForm.append("chatId", "chat_1");
     csvForm.append(
@@ -295,7 +180,7 @@ describe("Document PDF API routes & chat integration", () => {
     );
     expect(badUploadRes.status).toBe(400);
 
-    // Ensure saving a new revision manually keeps revisions ordered
+    // Ensure saving a new revision keeps revisions ordered
     await saveNewRevision(repository, {
       documentId: doc.id,
       userId: "user_alice",
@@ -307,222 +192,43 @@ describe("Document PDF API routes & chat integration", () => {
     await repository.close();
   });
 
-  it("streams PDF agent lifecycle events and final artifact reference over /api/chat", async () => {
-    const tempStore = await mkdtemp(path.join(os.tmpdir(), "satyaki-chat-pdf-"));
+  it("streams standard chat without PDF agent events when chatting with uploaded attachments", async () => {
+    const tempStore = await mkdtemp(path.join(os.tmpdir(), "satyaki-chat-upload-"));
     tempDir = tempDir || tempStore;
 
     const repository = new SqliteDocumentRepository(":memory:");
     const storage = new LocalDocumentStorageAdapter(tempStore);
-    const compiler: CompilerClient = {
-      async compile(req): Promise<PdfCompileResult> {
-        if (req.tex.includes("\\badtok")) {
-          return {
-            ok: false,
-            errors: [
-              {
-                line: 40,
-                message: "Undefined control sequence.",
-                context: "> 40: \\badtok",
-              },
-            ],
-            rawLogTail: "! Undefined control sequence.",
-          };
-        }
-        return {
-          ok: true,
-          pdfBase64: Buffer.from("%PDF-1.4\n%chat-compiled\n%%EOF").toString(
-            "base64",
-          ),
-          warnings: [],
-          pageCount: 1,
-        };
-      },
-    };
-
-    const documentServices: DocumentAgentServices = {
+    const documentServices: DocumentPdfServices = {
       repository,
       storage,
-      compiler,
     };
-
-    // Store a CSV attachment for user_alice
-    const appForUpload = createApp({
+    const app = createApp({
       documentServices,
       sessionSecret: TEST_SECRET,
     });
     const tokenAlice = createSignedSessionToken("user_alice", TEST_SECRET);
+
     const csvForm = new FormData();
-    csvForm.append("chatId", "chat_stream_1");
+    csvForm.append("chatId", "chat_upload_1");
     csvForm.append(
       "file",
-      new Blob(["Region,ARR\nUS,4.2M\nEU,2.2M\n"], { type: "text/csv" }),
+      new Blob(["Region,ARR\nUS,4.2M\n"], { type: "text/csv" }),
       "arr.csv",
     );
-    const uploadRes = await appForUpload.handle(
+    const uploadRes = await app.handle(
       new Request("http://localhost/api/artifacts/pdf/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenAlice}` },
         body: csvForm,
       }),
     );
+    expect(uploadRes.status).toBe(201);
     const uploadData = (await uploadRes.json()) as { attachmentId: string };
 
-    // Build mock model executing create_from_template -> compile_pdf (fails) -> patch_tex -> compile_pdf (succeeds)
-    let step = 0;
-    const mockModel = new MockLanguageModelV4({
-      doStream: async () => {
-        step += 1;
-        let parts: Array<Record<string, unknown>>;
-        let finishUnified: "tool-calls" | "stop" = "tool-calls";
-
-        if (step === 1) {
-          parts = [
-            {
-              type: "tool-call",
-              toolCallId: "c1",
-              toolName: "create_from_template",
-              input: JSON.stringify({
-                templateId: "executive-report",
-                title: "ARR Breakdown Report",
-                bodyTex: "\\section{ARR}\n\\badtok",
-              }),
-            },
-          ];
-        } else if (step === 2) {
-          parts = [
-            {
-              type: "tool-call",
-              toolCallId: "c2",
-              toolName: "compile_pdf",
-              input: JSON.stringify({ promptSummary: "Draft ARR report" }),
-            },
-          ];
-        } else if (step === 3) {
-          parts = [
-            {
-              type: "tool-call",
-              toolCallId: "c3",
-              toolName: "patch_tex",
-              input: JSON.stringify({
-                find: "\\badtok",
-                replace: "US ARR: \\$4.2M; EU ARR: \\$2.2M.",
-              }),
-            },
-          ];
-        } else if (step === 4) {
-          parts = [
-            {
-              type: "tool-call",
-              toolCallId: "c4",
-              toolName: "compile_pdf",
-              input: JSON.stringify({ promptSummary: "Compiled ARR report" }),
-            },
-          ];
-        } else {
-          finishUnified = "stop";
-          parts = [
-            { type: "text-start", id: "t1" },
-            {
-              type: "text-delta",
-              id: "t1",
-              delta: "Created your ARR Breakdown Report PDF (v1).",
-            },
-            { type: "text-end", id: "t1" },
-          ];
-        }
-
-        const stream = new ReadableStream({
-          start(controller) {
-            for (const part of parts) {
-              controller.enqueue(part);
-            }
-            controller.enqueue({
-              type: "finish",
-              finishReason: { unified: finishUnified, raw: finishUnified },
-              usage: MOCK_USAGE,
-            });
-            controller.close();
-          },
-        });
-
-        return { stream: stream as never };
-      },
-    });
-
-    // 1. Test streamCompare directly with MockLanguageModelV4
-    const events: CompareEvent[] = [];
-    for await (const ev of streamCompare({
-      input: {
-        prompt: "Build an ARR PDF from my attached CSV",
-        chatId: "chat_stream_1",
-        agentMode: "pdf",
-        attachmentIds: [uploadData.attachmentId],
-      },
-      ownerId: "user_alice",
-      signal: new AbortController().signal,
-      isMock: false,
-      deps: {
-        documentServices,
-        pdfAgentModelOverride: mockModel,
-      },
-    })) {
-      events.push(ev);
-    }
-
-    const docStatuses = events
-      .filter(
-        (e): e is Extract<CompareEvent, { event: "document_status" }> =>
-          e.event === "document_status",
-      )
-      .map((e) => e.data.status);
-
-    expect(docStatuses).toContain("editing_latex");
-    expect(docStatuses).toContain("compiling_pdf");
-    expect(docStatuses).toContain("fixing_latex");
-    expect(docStatuses).toContain("ready");
-
-    const artifactEvent = events.find(
-      (e): e is Extract<CompareEvent, { event: "document_artifact" }> =>
-        e.event === "document_artifact",
-    );
-    expect(artifactEvent).toBeDefined();
-    expect(artifactEvent?.data.version).toBe(1);
-    expect(artifactEvent?.data.title).toBe("ARR Breakdown Report");
-
-    const textDeltas = events
-      .filter(
-        (e): e is Extract<CompareEvent, { event: "model_delta" }> =>
-          e.event === "model_delta",
-      )
-      .map((e) => e.data.delta)
-      .join("");
-    expect(textDeltas).toContain("ARR Breakdown Report PDF");
-    expect(events[events.length - 1]?.event).toBe("done");
-
-    // Verify compiled PDF can be streamed from GET /api/artifacts/pdf/:documentId/versions/1/file
-    const docId = artifactEvent!.data.documentId;
-    const pdfRes = await appForUpload.handle(
-      new Request(
-        `http://localhost/api/artifacts/pdf/${docId}/versions/1/file`,
-        { headers: { Authorization: `Bearer ${tokenAlice}` } },
-      ),
-    );
-    expect(pdfRes.status).toBe(200);
-    expect(await pdfRes.text()).toContain("%chat-compiled");
-
-    // 2. Test /api/chat route SSE formatting with MOCK_STREAM=true & agentMode="pdf"
     const prevMock = process.env.MOCK_STREAM;
     process.env.MOCK_STREAM = "true";
     try {
-      const chatApp = createApp({
-        documentServices,
-        sessionSecret: TEST_SECRET,
-        chatRoutesPlugin: createChatRoutes({
-          documentServices,
-          sessionSecret: TEST_SECRET,
-        }),
-      });
-      const sseRes = await chatApp.handle(
+      const sseRes = await app.handle(
         new Request("http://localhost/api/chat", {
           method: "POST",
           headers: {
@@ -530,16 +236,16 @@ describe("Document PDF API routes & chat integration", () => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            prompt: "Draft a PDF summary",
-            chatId: "chat_mock_pdf",
-            agentMode: "pdf",
+            prompt: "Summarize this CSV as a PDF report",
+            chatId: "chat_upload_1",
+            attachmentIds: [uploadData.attachmentId],
           }),
         }),
       );
       expect(sseRes.status).toBe(200);
       const sseBody = await sseRes.text();
-      expect(sseBody).toContain("event: document_status");
-      expect(sseBody).toContain("event: document_artifact");
+      expect(sseBody).not.toContain("event: document_status");
+      expect(sseBody).not.toContain("event: document_artifact");
       expect(sseBody).toContain("event: model_delta");
       expect(sseBody).toContain("event: done");
     } finally {

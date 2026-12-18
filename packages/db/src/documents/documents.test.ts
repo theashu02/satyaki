@@ -6,9 +6,6 @@ import type {
   AgentArtifactType,
   ArtifactDocument,
   ArtifactRevision,
-  DocumentAgentToolStatus,
-  PdfCompileError,
-  PdfCompileResult,
   PdfDocumentStatus,
   PdfVersionSummary,
 } from "@satyaki/types";
@@ -40,26 +37,9 @@ describe("Document Artifact Repository & Contracts", () => {
     }
   });
 
-  it("exports strictly typed document-agent contracts and Drizzle schema tables", () => {
+  it("exports strictly typed document-artifact contracts and Drizzle schema tables", () => {
     const artifactType: AgentArtifactType = "pdf";
     const status: PdfDocumentStatus = "ready";
-    const toolStatus: DocumentAgentToolStatus = "compiling_pdf";
-    const compileError: PdfCompileError = {
-      line: 42,
-      message: "Undefined control sequence",
-      context: "\\foo{bar}",
-    };
-    const okResult: PdfCompileResult = {
-      ok: true,
-      pdfBase64: "JVBERi0xLjQ=",
-      warnings: ["Overfull \\hbox"],
-      pageCount: 2,
-    };
-    const errResult: PdfCompileResult = {
-      ok: false,
-      errors: [compileError],
-      rawLogTail: "! Undefined control sequence.",
-    };
     const summary: PdfVersionSummary = {
       version: 1,
       promptSummary: "Initial draft",
@@ -69,9 +49,6 @@ describe("Document Artifact Repository & Contracts", () => {
     };
 
     expect(artifactType).toBe("pdf");
-    expect(toolStatus).toBe("compiling_pdf");
-    expect(okResult.ok).toBe(true);
-    expect(errResult.ok).toBe(false);
     expect(summary.version).toBe(1);
     expect(schema.artifactDocuments).toBeDefined();
     expect(schema.artifactRevisions).toBeDefined();

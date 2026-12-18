@@ -1,11 +1,13 @@
 import {
   getPreconfiguredOAuthClientInfo,
-  MCP_CONNECTOR_CATALOG,
   scrubMcpSecret,
   type McpConnectorManager,
 } from "@satyaki/mcp";
 import { Elysia, t } from "elysia";
-import { buildOAuthCallbackRedirectUri, renderOAuthPopupHtml } from "./oauth-callback.js";
+import {
+  buildOAuthCallbackRedirectUri,
+  renderOAuthPopupHtml,
+} from "./oauth-callback.js";
 import {
   ConnectorIdParamsSchema,
   CreateConnectorBodySchema,
@@ -19,11 +21,13 @@ export function createConnectorsRoutes(mcpManager: McpConnectorManager) {
     prefix: "/connectors",
   })
     .get("/catalog", ({ request }) => ({
-      catalog: MCP_CONNECTOR_CATALOG,
+      catalog: mcpManager.registry.catalog,
       oauthCallbackUrl: buildOAuthCallbackRedirectUri(request),
-      preconfiguredOAuthProviders: MCP_CONNECTOR_CATALOG.filter((item) =>
-        Boolean(getPreconfiguredOAuthClientInfo(item.providerId)),
-      ).map((item) => item.providerId),
+      preconfiguredOAuthProviders: mcpManager.registry.catalog
+        .filter((item) =>
+          Boolean(getPreconfiguredOAuthClientInfo(item.providerId)),
+        )
+        .map((item) => item.providerId),
     }))
     .get("/", async () => ({
       connectors: await mcpManager.listConnectors(),
@@ -50,7 +54,8 @@ export function createConnectorsRoutes(mcpManager: McpConnectorManager) {
             return { connector: refreshed };
           } catch {
             // Keep persisted connector record with captured error status so user can edit/retry.
-            const latest = (await mcpManager.getConnector(created.id)) ?? created;
+            const latest =
+              (await mcpManager.getConnector(created.id)) ?? created;
             set.status = 201;
             return { connector: latest };
           }

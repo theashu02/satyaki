@@ -1,3 +1,4 @@
+import { streamDocumentBytes } from "./services/documents/file-stream.js";
 import { Elysia } from "elysia";
 import { resolvePdfPrincipal } from "../../common/auth/pdf-session.js";
 import {
@@ -6,7 +7,6 @@ import {
   sanitizeFilenameForHeader,
 } from "./utils/http.js";
 import {
-  CompileManualBodySchema,
   DocumentDetailsQuerySchema,
   DocumentFileQuerySchema,
   DocumentIdParamsSchema,
@@ -20,8 +20,8 @@ import {
   sanitizeTexFilenameForHeader,
 } from "./services/documents/index.js";
 import { DocumentPdfApiError } from "./errors/document-pdf-api-error.js";
+import { createDataAttachmentReader } from "./services/attachments/validate-data.js";
 import { storeUploadedPdfAttachment } from "./services/attachments/index.js";
-import { compileManualTex } from "./services/manual-compilation/index.js";
 
 function jsonError(status: number, errorCode: string, error: string): Response {
   return new Response(JSON.stringify({ errorCode, error }), {
@@ -39,6 +39,7 @@ function handleApiError(error: unknown, fallbackMessage: string): Response {
 
 export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
   const { services, sessionSecret } = deps;
+  const readData = createDataAttachmentReader();
 
   return new Elysia({
     name: "module:document-pdf",
@@ -85,6 +86,8 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
           ownerId: principal.ownerId,
           ...(rawChatId ? { chatId: rawChatId } : {}),
           file: fileEntry,
+          signal: request.signal,
+          readData,
         });
         set.status = 201;
         return {
@@ -195,48 +198,40 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
           };
 
           const rangeHeader = request.headers.get("range");
-          if (rangeHeader) {
-            const parsedRange = parseByteRange(rangeHeader, stat.size);
-            if (parsedRange === "invalid") {
-              return new Response(null, {
-                status: 416,
-                headers: {
-                  ...baseHeaders,
-                  "Content-Range": `bytes */${stat.size}`,
-                },
-              });
-            }
-            if (parsedRange) {
-              const chunk = await services.storage.getByteRange(
-                revision.pdfStoragePath,
-                parsedRange.start,
-                parsedRange.end,
-              );
-              const copy = new Uint8Array(chunk.bytes.byteLength);
-              copy.set(chunk.bytes);
-              return new Response(copy, {
-                status: 206,
-                headers: {
-                  ...baseHeaders,
-                  "Content-Length": String(copy.byteLength),
-                  "Content-Range": `bytes ${parsedRange.start}-${parsedRange.end}/${chunk.totalSize}`,
-                },
-              });
-            }
+          const range = rangeHeader
+            ? parseByteRange(rangeHeader, stat.size)
+            : null;
+          if (range === "invalid") {
+            return new Response(null, {
+              status: 416,
+              headers: {
+                ...baseHeaders,
+                "Content-Range": `bytes */${stat.size}`,
+              },
+            });
           }
 
-          const bytes = await services.storage.getBytes(
-            revision.pdfStoragePath,
-          );
-          const copy = new Uint8Array(bytes.byteLength);
-          copy.set(bytes);
-          return new Response(copy, {
-            status: 200,
-            headers: {
-              ...baseHeaders,
-              "Content-Length": String(copy.byteLength),
+          const start = range?.start ?? 0;
+          const end = range?.end ?? stat.size - 1;
+          return new Response(
+            streamDocumentBytes(
+              services.storage,
+              revision.pdfStoragePath,
+              start,
+              end,
+              request.signal,
+            ),
+            {
+              status: range ? 206 : 200,
+              headers: {
+                ...baseHeaders,
+                "Content-Length": String(end - start + 1),
+                ...(range
+                  ? { "Content-Range": `bytes ${start}-${end}/${stat.size}` }
+                  : {}),
+              },
             },
-          });
+          );
         } catch (error) {
           return handleApiError(error, "Failed to stream compiled PDF.");
         }
@@ -281,35 +276,6 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
       {
         params: DocumentVersionParamsSchema,
         query: DocumentFileQuerySchema,
-      },
-    )
-    .post(
-      "/:documentId/compile-manual",
-      async ({ params, body, request, set }) => {
-        const principal = resolvePdfPrincipal(request, { sessionSecret });
-        if (!principal) {
-          set.status = 401;
-          return { errorCode: "FORBIDDEN", error: "Authentication required." };
-        }
-
-        try {
-          const outcome = await compileManualTex(services, {
-            ownerId: principal.ownerId,
-            documentId: params.documentId,
-            sourceCode: body.sourceCode,
-            promptSummary: body.promptSummary,
-            expectedVersion: body.expectedVersion,
-            signal: request.signal,
-          });
-          set.status = outcome.status;
-          return outcome.body;
-        } catch (error) {
-          return handleApiError(error, "Manual LaTeX compilation failed.");
-        }
-      },
-      {
-        params: DocumentIdParamsSchema,
-        body: CompileManualBodySchema,
       },
     );
 }

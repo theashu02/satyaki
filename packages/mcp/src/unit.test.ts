@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -8,6 +8,9 @@ import {
   decryptJson,
   encryptJson,
   FileMcpConnectionStore,
+  MemoryMcpConnectionStore,
+  McpConnectorManager,
+  buildAiSdkMcpTools,
   findMatchingMcpToolName,
   MCP_CONNECTOR_CATALOG,
   OAuthPendingStateRegistry,
@@ -267,4 +270,52 @@ describe("@satyaki/mcp store & OAuth state registry", () => {
     expect(registry.size).toBe(0);
     registry.dispose();
   });
+});
+
+it("loads only requested connector IDs once when preparing model tools", async () => {
+  const lookedUp: string[] = [];
+  class LookupStore extends MemoryMcpConnectionStore {
+    override async get(id: string) {
+      lookedUp.push(id);
+      return super.get(id);
+    }
+    override async list(): Promise<McpConnectionRecord[]> {
+      throw new Error("Unexpected full-store scan");
+    }
+  }
+  const manager = new McpConnectorManager({ store: new LookupStore() });
+  try {
+    const connector = await manager.createConnector({
+      providerId: "custom", url: "https://example.com/mcp", enabled: false,
+    });
+    const toolkit = await buildAiSdkMcpTools({
+      manager, connectorIds: [connector.id, "missing", " " + connector.id + " "],
+    });
+    expect(lookedUp).toEqual([connector.id, "missing"]);
+    expect(toolkit.connectors).toEqual([]);
+    expect(toolkit.connectionErrors).toEqual([]);
+  } finally {
+    await manager.disposeAll();
+  }
+});
+
+it("recovers after a failed file-store commit without publishing the rejected change", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "mcp-rollback-"));
+  const file = join(dir, "connectors.json");
+  const store = new FileMcpConnectionStore(file);
+  const manager = new McpConnectorManager({ store });
+  try {
+    const input = { providerId: "custom", url: "https://example.com/mcp" } as const;
+    await store.list();
+    await mkdir(file);
+    await expect(manager.createConnector(input)).rejects.toThrow();
+    await rm(file, { recursive: true });
+    expect(await store.list()).toEqual([]);
+    const saved = await manager.createConnector(input);
+    await store.flush();
+    expect((await store.get(saved.id))?.id).toBe(saved.id);
+  } finally {
+    await manager.disposeAll();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

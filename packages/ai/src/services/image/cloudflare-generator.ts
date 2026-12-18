@@ -14,7 +14,6 @@ interface CloudflareImageResponse {
   }>;
 }
 
-/* Calls Cloudflare Workers AI FLUX.1 schnell and decodes the generated Base64 JPEG. */
 export async function generateImageWithCloudflare(
   prompt: string,
   steps = 4,
@@ -64,24 +63,26 @@ export async function generateImageWithCloudflare(
     });
 
     if (response.status === 429) {
+      await response.body?.cancel();
       throw new Error(
         "Daily free Cloudflare Workers AI quota reached. Resets at 00:00 UTC.",
       );
     }
 
-    const rawBody = await response.text();
-    let parsed: CloudflareImageResponse | null = null;
-    if (rawBody) {
-      try {
-        parsed = JSON.parse(rawBody) as CloudflareImageResponse;
-      } catch {
-        parsed = null;
-      }
-    }
+    const parsed: CloudflareImageResponse | null = await response
+      .json()
+      .catch((error) => {
+        signal.throwIfAborted();
+        if (!(error instanceof SyntaxError)) throw error;
+        return null;
+      });
 
     if (!response.ok || !parsed?.success) {
       const apiError =
-        parsed?.errors?.map((e) => e.message).filter(Boolean).join("; ") ||
+        parsed?.errors
+          ?.map((e) => e.message)
+          .filter(Boolean)
+          .join("; ") ||
         "Cloudflare Workers AI request failed with status " +
           response.status +
           ".";
@@ -90,9 +91,7 @@ export async function generateImageWithCloudflare(
 
     const rawImage = parsed.result?.image?.trim();
     if (!rawImage) {
-      throw new Error(
-        "Cloudflare Workers AI returned an empty image payload.",
-      );
+      throw new Error("Cloudflare Workers AI returned an empty image payload.");
     }
 
     const base64Data = rawImage.replace(

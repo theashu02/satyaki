@@ -13,8 +13,8 @@ import { createPortal } from "react-dom";
 import {
   AtSign,
   Code2,
-  FileText,
   Globe,
+  GraduationCap,
   HardDrive,
   Mail,
   MapPin,
@@ -41,17 +41,17 @@ function renderMentionIcon(item: GeminiMentionOption): ReactNode {
       </span>
     );
   }
+  if (item.toolId === "research-paper" || item.id === "research-paper") {
+    return (
+      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
+        <GraduationCap className="size-4" />
+      </span>
+    );
+  }
   if (item.toolId === "web-search") {
     return (
       <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-blue">
         <Globe className="size-4" />
-      </span>
-    );
-  }
-  if (item.toolId === "pdf") {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-red">
-        <FileText className="size-4" />
       </span>
     );
   }

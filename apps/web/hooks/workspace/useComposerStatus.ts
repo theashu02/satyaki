@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import type { McpConnectionPublic } from "@satyaki/types";
-import { isPdfAttachment } from "../chat/attachments";
 import { resolveActiveConnectorIds } from "../chat/helpers";
 import { useConnectorsListQuery } from "@/hooks/queries";
 import { selectIsImageMode } from "@/store";
@@ -16,7 +15,6 @@ export function useComposerStatus(overrides?: {
   connectorsActive?: boolean;
 }) {
   const activeTool = useAppSelector((state) => state.composer.activeTool);
-  const attachments = useAppSelector((state) => state.composer.attachments);
   const enabledConnectorIds = useAppSelector(
     (state) => state.composer.enabledConnectorIds,
   );
@@ -61,17 +59,12 @@ export function useComposerStatus(overrides?: {
     !isImageMode &&
     !hasActiveConnectors &&
     (overrides?.webSearchMode ?? activeTool === "web-search");
-  const hasPdfAttachment = useMemo(
-    () => attachments.some(isPdfAttachment),
-    [attachments],
-  );
 
   return {
     activeTool,
     configuredConnectors,
     activeConnectors,
     hasActiveConnectors,
-    hasPdfAttachment,
     isImageMode,
     isWebSearchMode,
   };

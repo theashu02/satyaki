@@ -15,7 +15,8 @@ export function sanitizeFilenameForHeader(
 export function parseByteRange(
   rangeHeader: string,
   totalSize: number,
-): { start: number; end: number } | "invalid" | null {
+): { start: number; end: number } | "invalid" {
+  if (totalSize <= 0) return "invalid";
   const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
   if (!match) return "invalid";
   const [, rawStart, rawEnd] = match;

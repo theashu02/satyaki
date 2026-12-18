@@ -21,7 +21,6 @@
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
     "@satyaki/ai": "workspace:*",
-    "@satyaki/ai-agents": "workspace:*",
     "@satyaki/db": "workspace:*",
     "@satyaki/mcp": "workspace:*",
     "@satyaki/types": "*",

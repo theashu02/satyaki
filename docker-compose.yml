@@ -48,7 +48,6 @@ services:
       - "127.0.0.1:${ISOLATED_BROWSER_CDP_PORT:-9223}:9222"
       - "127.0.0.1:${ISOLATED_BROWSER_VNC_PORT:-6080}:6080"
     environment:
-      DISPLAY: ":99"
       SCREEN_WIDTH: "1440"
       SCREEN_HEIGHT: "900"
       BROWSER_START_URL: "${BROWSER_START_URL:-https://www.google.com}"
@@ -67,77 +66,6 @@ services:
       timeout: 3s
       retries: 10
 
-  latex-compiler:
-    build:
-      context: ./docker/latex-compiler
-    container_name: local-latex-compiler
-    profiles:
-      - pdf
-    restart: unless-stopped
-    expose:
-      - "4100"
-    environment:
-      PORT: "4100"
-      LATEX_JOBS_DIR: /tmp/jobs
-      LATEX_COMPILER_URL: http://latex-compiler:4100
-    networks:
-      - pdf_internal
-    mem_limit: 1g
-    cpus: 1.0
-    read_only: true
-    tmpfs:
-      - /tmp/jobs:rw,noexec,nosuid,nodev,size=256m,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    healthcheck:
-      test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:4100/health'); if (!r.ok) process.exit(1);"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  mongodb:
-    image: mongo:8.0
-    container_name: local-mongodb
-    profiles:
-      - pdf
-    restart: unless-stopped
-    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
-    ports:
-      - "127.0.0.1:${MONGODB_HOST_PORT:-27018}:27017"
-    networks:
-      - pdf_internal
-    volumes:
-      - mongodb_data:/data/db
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  mongodb-init:
-    image: mongo:8.0
-    profiles:
-      - pdf
-    depends_on:
-      mongodb:
-        condition: service_healthy
-    networks:
-      - pdf_internal
-    command:
-      - "mongosh"
-      - "--host"
-      - "mongodb:27017"
-      - "--eval"
-      - "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongodb:27017' }] }) }"
-    restart: "no"
-
-networks:
-  pdf_internal:
-    internal: true
-
 volumes:
   minio_data:
   isolated_browser_profile:
-  mongodb_data:

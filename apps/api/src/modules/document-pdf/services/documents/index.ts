@@ -8,7 +8,7 @@ import type {
   ArtifactRevision,
   PdfVersionSummary,
 } from "@satyaki/types";
-import type { DocumentAgentServices } from "@satyaki/ai-agents";
+import type { DocumentPdfServices } from "../../model.js";
 import { SAFE_ID_RE } from "../../utils/http.js";
 import { DocumentPdfApiError } from "../../errors/document-pdf-api-error.js";
 
@@ -49,7 +49,7 @@ function assertValidDocumentId(documentId: string): string {
 }
 
 export async function getAuthorizedDocument(
-  services: DocumentAgentServices,
+  services: DocumentPdfServices,
   ownerId: string,
   documentId: string,
   chatId?: string,
@@ -65,7 +65,7 @@ export async function getAuthorizedDocument(
 }
 
 export async function getDocumentWithRevisions(
-  services: DocumentAgentServices,
+  services: DocumentPdfServices,
   ownerId: string,
   documentId: string,
   options?: { chatId?: string; beforeVersion?: number; limit?: number },
@@ -104,7 +104,7 @@ export async function getDocumentWithRevisions(
 }
 
 export async function getAuthorizedRevision(
-  services: DocumentAgentServices,
+  services: DocumentPdfServices,
   ownerId: string,
   documentId: string,
   version: number,

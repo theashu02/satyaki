@@ -1,4 +1,4 @@
-import { t, type Static } from "elysia";
+import { t } from "elysia";
 
 const McpProviderIdSchema = t.Union([
   t.Literal("database"),
@@ -20,43 +20,30 @@ const McpAuthModeSchema = t.Union([
   t.Literal("stdio"),
 ]);
 
-export const CreateConnectorBodySchema = t.Object({
-  providerId: McpProviderIdSchema,
-  presetId: t.Optional(t.String({ minLength: 1 })),
+const connectorFields = {
   name: t.Optional(t.String({ minLength: 1, maxLength: 120 })),
-  transport: t.Optional(McpTransportKindSchema),
-  authMode: t.Optional(McpAuthModeSchema),
+  enabled: t.Optional(t.Boolean()),
   url: t.Optional(t.String()),
   command: t.Optional(t.String()),
   args: t.Optional(t.Array(t.String())),
+  authMode: t.Optional(McpAuthModeSchema),
   bearerToken: t.Optional(t.String()),
   oauthClientId: t.Optional(t.String()),
   oauthClientSecret: t.Optional(t.String()),
   oauthScopes: t.Optional(t.String()),
   headers: t.Optional(t.Record(t.String(), t.String())),
   env: t.Optional(t.Record(t.String(), t.String())),
-  enabled: t.Optional(t.Boolean()),
+};
+
+export const CreateConnectorBodySchema = t.Object({
+  ...connectorFields,
+  providerId: McpProviderIdSchema,
+  presetId: t.Optional(t.String({ minLength: 1 })),
+  transport: t.Optional(McpTransportKindSchema),
   testOnCreate: t.Optional(t.Boolean()),
 });
 
-export type CreateConnectorBody = Static<typeof CreateConnectorBodySchema>;
-
-export const UpdateConnectorBodySchema = t.Object({
-  name: t.Optional(t.String({ minLength: 1, maxLength: 120 })),
-  enabled: t.Optional(t.Boolean()),
-  url: t.Optional(t.String()),
-  command: t.Optional(t.String()),
-  args: t.Optional(t.Array(t.String())),
-  authMode: t.Optional(McpAuthModeSchema),
-  bearerToken: t.Optional(t.String()),
-  oauthClientId: t.Optional(t.String()),
-  oauthClientSecret: t.Optional(t.String()),
-  oauthScopes: t.Optional(t.String()),
-  headers: t.Optional(t.Record(t.String(), t.String())),
-  env: t.Optional(t.Record(t.String(), t.String())),
-});
-
-export type UpdateConnectorBody = Static<typeof UpdateConnectorBodySchema>;
+export const UpdateConnectorBodySchema = t.Object(connectorFields);
 
 export const ConnectorIdParamsSchema = t.Object({
   id: t.String({ minLength: 1 }),

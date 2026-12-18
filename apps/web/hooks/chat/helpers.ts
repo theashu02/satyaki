@@ -7,10 +7,15 @@ import {
   CLOUDFLARE_FLUX_MODEL_ID,
   OPENROUTER_FREE_MODEL_ID,
 } from "@/common/config/models";
+import { GEMINI_TOOLS } from "@/common/config/tools";
+import {
+  cleanResearchPaperQuery,
+  FIRECRAWL_RESEARCH_PROVIDER,
+  hasResearchPaperMention,
+} from "@/common/utils/researchPaper";
 import type {
   GeminiAttachment,
   GeminiComposerMode,
-  GeminiConversation,
   GeminiGem,
   GeminiGeneratedImage,
   GeminiMessage,
@@ -108,6 +113,20 @@ export function createPendingWebSearchState(
   };
 }
 
+export function createPendingResearchPaperState(
+  rawPrompt?: string,
+): GeminiWebSearchState {
+  const cleanQuery = rawPrompt ? cleanResearchPaperQuery(rawPrompt) : "";
+  return {
+    status: "preparing",
+    queries: cleanQuery ? [cleanQuery] : [],
+    sources: [],
+    papers: [],
+    truncated: false,
+    provider: FIRECRAWL_RESEARCH_PROVIDER,
+  };
+}
+
 export function resolveActiveConnectorIds(
   configuredConnectors: readonly McpConnectionPublic[],
   excludedConnectorIds: readonly string[],
@@ -143,6 +162,7 @@ export function buildPendingAssistantMessage(params: {
   toolId: GeminiToolId | null;
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
+  isResearchPaperTurn?: boolean;
   webSearchMode?: WebSearchMode;
   singleModelId: string;
   aspectRatio?: ImageAspectRatio;
@@ -166,11 +186,23 @@ export function buildPendingAssistantMessage(params: {
           sourceAttachmentName: params.sourceAttachmentName,
         })
       : undefined,
-    webSearch:
-      !params.isImageTurn && params.isWebSearchTurn
-        ? createPendingWebSearchState(params.webSearchMode)
-        : undefined,
+    webSearch: !params.isImageTurn
+      ? params.isResearchPaperTurn
+        ? createPendingResearchPaperState(params.prompt)
+        : params.isWebSearchTurn
+          ? createPendingWebSearchState(params.webSearchMode)
+          : undefined
+      : undefined,
   };
+}
+
+export function sanitizeToolId(
+  toolId: GeminiToolId | string | null | undefined,
+): GeminiToolId | null {
+  if (!toolId) return null;
+  return GEMINI_TOOLS.some((tool) => tool.id === toolId)
+    ? (toolId as GeminiToolId)
+    : null;
 }
 
 export function buildPromptWithContext(params: {
@@ -180,12 +212,18 @@ export function buildPromptWithContext(params: {
   toolUsed: GeminiToolId | null;
 }): string {
   const instructions = params.customInstructions.trim();
+  const normalizedTool = sanitizeToolId(params.toolUsed);
+  const isResearchMention =
+    normalizedTool === "research-paper" ||
+    hasResearchPaperMention(params.userContent);
   const includeToolHint =
-    params.toolUsed &&
-    params.toolUsed !== "create-images" &&
-    params.toolUsed !== "web-search";
-  const content =
-    params.toolUsed === "web-search"
+    normalizedTool &&
+    normalizedTool !== "create-images" &&
+    normalizedTool !== "web-search" &&
+    normalizedTool !== "research-paper";
+  const content = isResearchMention
+    ? cleanResearchPaperQuery(params.userContent) || params.userContent
+    : normalizedTool === "web-search"
       ? cleanSearchQueryText(params.userContent) || params.userContent
       : params.userContent;
   return [
@@ -193,24 +231,9 @@ export function buildPromptWithContext(params: {
       ? `[Persona: ${params.activeGem.name}] ${params.activeGem.instruction}`
       : "",
     instructions ? `[User instructions]: ${instructions}` : "",
-    includeToolHint ? `[Preferred tool focus: ${params.toolUsed}]` : "",
+    includeToolHint ? `[Preferred tool focus: ${normalizedTool}]` : "",
     content,
   ]
     .filter(Boolean)
     .join("\n\n");
-}
-
-export function resolveConversationDefaultDocumentId(
-  conversation?: Pick<GeminiConversation, "messages"> | null,
-): string | undefined {
-  if (!conversation) return undefined;
-  for (let i = conversation.messages.length - 1; i >= 0; i--) {
-    const msg = conversation.messages[i];
-    if (!msg?.documentArtifacts?.length) continue;
-    const latest = msg.documentArtifacts[msg.documentArtifacts.length - 1];
-    if (latest?.documentId) {
-      return latest.documentId;
-    }
-  }
-  return undefined;
 }

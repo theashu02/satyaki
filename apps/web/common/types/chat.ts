@@ -1,7 +1,7 @@
 import type {
   DocumentArtifactRefEvent,
-  DocumentToolStatusEvent,
   McpToolCallEvent,
+  ResearchPaperItem,
   WebSearchMode,
   WebSearchSource,
   WebSearchStatus,
@@ -17,22 +17,21 @@ export type GeminiComposerMode = "chat" | "task";
 export type GeminiToolId =
   | "create-images"
   | "web-search"
-  | "pdf"
+  | "research-paper"
   | "canvas"
   | "guided-learning"
   | "create-videos";
 
 export type LibrarySectionMode =
-  | "library"
-  | "scheduled"
-  | "students"
-  | "notebooks";
+  "library" | "scheduled" | "students" | "notebooks";
 
 export interface GeminiWebSearchState {
   status: WebSearchStatus;
   queries: string[];
   sources: WebSearchSource[];
+  papers?: ResearchPaperItem[];
   truncated: boolean;
+  partial?: boolean;
   answer?: string;
   provider?: string;
   mode?: WebSearchMode;
@@ -54,7 +53,6 @@ export interface GeminiMessage {
   generatedImage?: GeminiGeneratedImage;
   webSearch?: GeminiWebSearchState;
   mcpToolCalls?: McpToolCallEvent[];
-  documentStatus?: DocumentToolStatusEvent | null;
   documentArtifacts?: DocumentArtifactRefEvent[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;

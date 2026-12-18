@@ -1,32 +1,28 @@
 "use client";
 
 import { useCallback, type MutableRefObject } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import type { ChatAgentMode, WebSearchMode } from "@satyaki/types";
+import type { WebSearchMode } from "@satyaki/types";
 import { createEntityId } from "@/common";
-import { isAbortError, queryKeys, useChatStreamMutation } from "@/hooks/queries";
+import { isAbortError, useChatStreamMutation } from "@/hooks/queries";
 import {
   appendAssistantDelta,
   finalizeAssistantMessage,
   finishStream,
   registerStoreAbortHandler,
-  setActivePdfVersion,
-  setAssistantDocumentStatus,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
-  setDocumentStatus,
   setModelDone,
   setModelError,
   setModelFirstToken,
   setWebSearchResults,
   setWebSearchStatus,
   startStream,
-  upsertAssistantDocumentArtifact,
   upsertAssistantMcpToolCall,
   upsertMcpToolCall,
 } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
 import {
+  createPendingResearchPaperState,
   createPendingWebSearchState,
   getStreamErrorMessage,
 } from "./helpers";
@@ -42,11 +38,9 @@ export interface StreamIntoMessageParams {
   webSearch?: boolean;
   searchQuery?: string;
   searchMode?: WebSearchMode;
+  researchPaper?: boolean;
+  researchQuery?: string;
   enabledConnectors?: readonly string[];
-  activeArtifactId?: string;
-  selectedVersion?: number;
-  pdfMode?: boolean;
-  agentMode?: ChatAgentMode;
   attachmentIds?: readonly string[];
   requestId?: string;
 }
@@ -58,7 +52,6 @@ export function useChatRunner(shared: {
   const { controllerRef, mountedRef } = shared;
   const dispatch = useAppDispatch();
   const store = useAppStore();
-  const queryClient = useQueryClient();
 
   const {
     mutateAsync: runChatMutation,
@@ -78,11 +71,9 @@ export function useChatRunner(shared: {
         webSearch = false,
         searchQuery,
         searchMode = "fast",
+        researchPaper = false,
+        researchQuery,
         enabledConnectors,
-        activeArtifactId,
-        selectedVersion,
-        pdfMode = false,
-        agentMode = "auto",
         attachmentIds,
         requestId,
       } = params;
@@ -123,7 +114,11 @@ export function useChatRunner(shared: {
           modelId,
           conversationId,
           messageId: assistantMessageId,
-          webSearch: webSearch ? createPendingWebSearchState(searchMode) : null,
+          webSearch: researchPaper
+            ? createPendingResearchPaperState(researchQuery ?? prompt)
+            : webSearch
+              ? createPendingWebSearchState(searchMode)
+              : null,
         }),
       );
 
@@ -170,10 +165,6 @@ export function useChatRunner(shared: {
               : {}),
             chatId: conversationId,
             requestId: requestId ?? createEntityId("req"),
-            ...(activeArtifactId ? { activeArtifactId } : {}),
-            ...(selectedVersion !== undefined ? { selectedVersion } : {}),
-            ...(pdfMode ? { pdfMode: true } : {}),
-            agentMode,
             ...(attachmentIds && attachmentIds.length > 0
               ? { attachmentIds: [...attachmentIds] }
               : {}),
@@ -185,6 +176,12 @@ export function useChatRunner(shared: {
                   searchMode,
                 }
               : {}),
+            ...(researchPaper
+              ? {
+                  researchPaper: true,
+                  researchQuery: researchQuery ?? prompt,
+                }
+              : {}),
             ...(enabledConnectors && enabledConnectors.length > 0
               ? { enabledConnectors: [...enabledConnectors] }
               : {}),
@@ -194,37 +191,6 @@ export function useChatRunner(shared: {
             if (controller.signal.aborted || !mountedRef.current) return;
 
             switch (event.event) {
-              case "document_status": {
-                dispatch(setDocumentStatus(event.data));
-                dispatch(
-                  setAssistantDocumentStatus({
-                    conversationId,
-                    messageId: assistantMessageId,
-                    event: event.data,
-                  }),
-                );
-                break;
-              }
-              case "document_artifact": {
-                dispatch(
-                  upsertAssistantDocumentArtifact({
-                    conversationId,
-                    messageId: assistantMessageId,
-                    artifact: event.data,
-                  }),
-                );
-                void queryClient.invalidateQueries({
-                  queryKey: queryKeys.documents.detail(event.data.documentId),
-                });
-                const ws = store.getState().pdfWorkspace;
-                if (
-                  ws.isPanelOpen &&
-                  ws.activeDocumentId === event.data.documentId
-                ) {
-                  dispatch(setActivePdfVersion(event.data.version));
-                }
-                break;
-              }
               case "mcp_tool_call": {
                 dispatch(upsertMcpToolCall(event.data));
                 dispatch(
@@ -370,7 +336,7 @@ export function useChatRunner(shared: {
         }
       }
     },
-    [controllerRef, dispatch, mountedRef, queryClient, runChatMutation, store],
+    [controllerRef, dispatch, mountedRef, runChatMutation, store],
   );
 
   return {

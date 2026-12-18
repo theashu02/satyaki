@@ -7,7 +7,6 @@ import { Badge } from "@repo/ui/badge";
 import { Skeleton } from "@repo/ui/skeleton";
 import type {
   DocumentArtifactRefEvent,
-  DocumentToolStatusEvent,
   McpToolCallEvent,
 } from "@satyaki/types";
 import { getChatModelLabel, type GeminiWebSearchState } from "@/common";
@@ -21,7 +20,6 @@ import {
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { GeminiSparkleIcon } from "../geminiIcons";
-import { DocumentStatusIndicator } from "../pdf/documentStatusIndicator";
 import { AssistantCanvasCard } from "./assistantCanvasCard";
 import { AssistantMessageActions } from "./assistantMessageActions";
 import { AssistantThinkingSection } from "./assistantThinkingSection";
@@ -78,7 +76,6 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
   messageId,
   isStreaming,
   isImageMessage,
-  hasActiveDocStatus,
   webSearch,
   mcpToolCalls,
   onOpenCodeInCanvas,
@@ -86,7 +83,6 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
   messageId: string;
   isStreaming: boolean;
   isImageMessage: boolean;
-  hasActiveDocStatus: boolean;
   webSearch?: GeminiWebSearchState | null;
   mcpToolCalls?: readonly McpToolCallEvent[];
   onOpenCodeInCanvas: (code: string, language: string) => void;
@@ -102,10 +98,6 @@ const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
         onOpenCodeInCanvas={onOpenCodeInCanvas}
       />
     );
-  }
-
-  if (hasActiveDocStatus) {
-    return null;
   }
 
   const liveStatus = resolveLiveAssistantStatus({
@@ -176,7 +168,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
       generatedImage: msg.generatedImage,
       webSearch: msg.webSearch,
       mcpToolCalls: msg.mcpToolCalls,
-      documentStatus: msg.documentStatus,
       documentArtifacts: msg.documentArtifacts,
       canvasArtifact: msg.canvasArtifact,
       feedback: msg.feedback,
@@ -191,11 +182,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const liveMcpToolCalls = useAppSelector((state) =>
     state.chatStream.activeMessageId === messageId
       ? state.chatStream.mcpToolCalls
-      : null,
-  );
-  const liveDocumentStatus = useAppSelector((state) =>
-    state.chatStream.activeMessageId === messageId
-      ? state.chatStream.documentStatus
       : null,
   );
   const activeCanvasId = useAppSelector((state) =>
@@ -241,13 +227,6 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
       : meta.mcpToolCalls ?? [];
   const documentArtifacts: readonly DocumentArtifactRefEvent[] =
     meta.documentArtifacts ?? [];
-  const activeDocStatus: DocumentToolStatusEvent | null =
-    liveDocumentStatus ?? meta.documentStatus ?? null;
-  const showDocStatusBanner = Boolean(
-    activeDocStatus &&
-      ((meta.isStreaming && activeDocStatus.status !== "ready") ||
-        activeDocStatus.status === "failed"),
-  );
   const showFooterActions =
     !meta.isStreaming &&
     (meta.hasContent ||
@@ -315,15 +294,10 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           <McpToolCard calls={mcpToolCalls} />
         ) : null}
 
-        {showDocStatusBanner && activeDocStatus ? (
-          <DocumentStatusIndicator event={activeDocStatus} />
-        ) : null}
-
         <AssistantMessageTextBody
           messageId={meta.id}
           isStreaming={meta.isStreaming}
           isImageMessage={isImageMessage}
-          hasActiveDocStatus={showDocStatusBanner}
           webSearch={webSearch}
           mcpToolCalls={mcpToolCalls}
           onOpenCodeInCanvas={handleOpenCodeInCanvas}

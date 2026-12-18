@@ -5,11 +5,11 @@
   "private": true,
   "exports": {
     ".": "./src/index.ts",
-    "./firecrawl": "./src/firecrawl.ts",
-    "./image": "./src/image.ts",
-    "./registry": "./src/registry.ts",
+    "./firecrawl": "./src/services/firecrawl/index.ts",
+    "./image": "./src/services/image/index.ts",
+    "./registry": "./src/services/openrouter/index.ts",
     "./test": "./src/test.ts",
-    "./web-search": "./src/web-search.ts"
+    "./web-search": "./src/services/web-search/index.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit"

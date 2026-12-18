@@ -7,34 +7,21 @@ import { DocumentPdfToolbar } from "@repo/ui/document-pdf-toolbar";
 import { TooltipProvider } from "@repo/ui/tooltip";
 import { DocumentArtifactMessageCard } from "../components/gemini/pdf/documentArtifactMessageCard";
 import { DocumentAttachmentChip } from "../components/gemini/pdf/documentAttachmentChip";
-import { DocumentStatusIndicator } from "../components/gemini/pdf/documentStatusIndicator";
 import {
-  chatStreamReducer,
   closePdfDocument,
-  conversationsReducer,
-  finalizeAssistantMessage,
-  finishStream,
   makeStore,
   openCanvasArtifact,
   openPdfDocument,
   pdfWorkspaceReducer,
-  prependConversation,
   resetForNewChat,
   setActiveConversationId,
   setActivePdfVersion,
-  setAssistantDocumentStatus,
-  setDocumentStatus,
   setPdfViewMode,
   setPdfWorkspaceZoom,
-  startStream,
-  upsertAssistantDocumentArtifact,
   workspaceUiReducer,
 } from "../store";
 import { getDocumentPdfFileUrl } from "../lib/api";
-import {
-  classifyDocumentUploadFile,
-  resolveConversationDefaultDocumentId,
-} from ".";
+import { classifyDocumentUploadFile } from ".";
 import { parseChatEvent } from "./queries";
 
 function renderWithProviders(
@@ -134,149 +121,32 @@ describe("PDF Workspace state, parsing & UI components", () => {
     expect(uiAfterDocOpen.isCanvasOpen).toBe(false);
   });
 
-  test("parseChatEvent parses document_status and document_artifact events accurately", () => {
-    const statusEvent = parseChatEvent({
-      event: "document_status",
-      data: JSON.stringify({
-        documentId: "doc_1",
-        artifactType: "pdf",
-        status: "compiling_pdf",
-        version: 2,
-        title: "Q3 Report",
-      }),
-    });
-    expect(statusEvent).toEqual({
-      event: "document_status",
-      data: {
-        documentId: "doc_1",
-        artifactType: "pdf",
-        status: "compiling_pdf",
-        version: 2,
-        title: "Q3 Report",
-      },
-    });
-
-    const artifactEvent = parseChatEvent({
-      event: "document_artifact",
-      data: {
-        documentId: "doc_1",
-        version: 2,
-        title: "Q3 Report",
-        templateId: "executive-report",
-        type: "pdf",
-        pdfStoragePath: "documents/doc_1/v2.pdf",
-        warnings: ["Overfull \\hbox"],
-      },
-    });
-    expect(artifactEvent).toEqual({
-      event: "document_artifact",
-      data: {
-        documentId: "doc_1",
-        version: 2,
-        title: "Q3 Report",
-        templateId: "executive-report",
-        type: "pdf",
-        pdfStoragePath: "documents/doc_1/v2.pdf",
-        warnings: ["Overfull \\hbox"],
-      },
-    });
-  });
-
-  test("chatStreamSlice, conversationsSlice, and helpers track document revisions cleanly", () => {
-    let streamState = chatStreamReducer(
-      undefined,
-      startStream({ prompt: "Make PDF", modelId: "m1" }),
-    );
-    streamState = chatStreamReducer(
-      streamState,
-      setDocumentStatus({
-        documentId: "doc_1",
-        artifactType: "pdf",
-        status: "fixing_latex",
-      }),
-    );
-    expect(streamState.documentStatus?.status).toBe("fixing_latex");
-
-    streamState = chatStreamReducer(streamState, finishStream());
-    expect(streamState.documentStatus).toBeNull();
-
-    let convState = conversationsReducer(
-      undefined,
-      prependConversation({
-        id: "conv_doc",
-        title: "PDF Chat",
-        updatedAt: 1000,
-        pinned: false,
-        isTemporary: false,
-        gemId: null,
-        messages: [
-          {
-            id: "msg_a1",
-            role: "assistant",
-            content: "",
-            createdAt: 1001,
-            isStreaming: true,
-          },
-        ],
-      }),
-    );
-
-    convState = conversationsReducer(
-      convState,
-      setAssistantDocumentStatus({
-        conversationId: "conv_doc",
-        messageId: "msg_a1",
-        event: {
+  test("parseChatEvent rejects legacy PDF agent events document_status and document_artifact", () => {
+    expect(() =>
+      parseChatEvent({
+        event: "document_status",
+        data: JSON.stringify({
           documentId: "doc_1",
           artifactType: "pdf",
-          status: "editing_latex",
-        },
+          status: "compiling_pdf",
+        }),
       }),
-    );
-    convState = conversationsReducer(
-      convState,
-      upsertAssistantDocumentArtifact({
-        conversationId: "conv_doc",
-        messageId: "msg_a1",
-        artifact: {
-          documentId: "doc_1",
-          version: 1,
-          title: "Board Deck",
-          type: "pdf",
-        },
-      }),
-    );
-    convState = conversationsReducer(
-      convState,
-      upsertAssistantDocumentArtifact({
-        conversationId: "conv_doc",
-        messageId: "msg_a1",
-        artifact: {
+    ).toThrow();
+
+    expect(() =>
+      parseChatEvent({
+        event: "document_artifact",
+        data: {
           documentId: "doc_1",
           version: 2,
-          title: "Board Deck v2",
+          title: "Q3 Report",
           type: "pdf",
         },
       }),
-    );
-    expect(convState.messagesById.msg_a1?.documentArtifacts).toHaveLength(1);
-    expect(convState.messagesById.msg_a1?.documentArtifacts?.[0]?.version).toBe(2);
+    ).toThrow();
+  });
 
-    convState = conversationsReducer(
-      convState,
-      finalizeAssistantMessage({
-        conversationId: "conv_doc",
-        messageId: "msg_a1",
-      }),
-    );
-    expect(convState.messagesById.msg_a1?.documentStatus).toBeNull();
-
-    expect(
-      resolveConversationDefaultDocumentId({
-        messages: [convState.messagesById.msg_a1!],
-      }),
-    ).toBe("doc_1");
-
+  test("upload file classification and document file URLs work independently of the PDF agent", () => {
     expect(
       classifyDocumentUploadFile({ name: "metrics.csv", type: "text/csv" }),
     ).toBe("csv");
@@ -301,25 +171,8 @@ describe("PDF Workspace state, parsing & UI components", () => {
     ).toContain("/api/artifacts/pdf/doc_1/versions/2/file?download=1&chatId=conv_doc");
   });
 
-  test("renders subtle status indicator, clickable document card, toolbar, and upload chip", () => {
+  test("renders clickable legacy document card, toolbar, and upload chip", () => {
     const store = makeStore();
-
-    const statusHtml = renderWithProviders(
-      store,
-      createElement(DocumentStatusIndicator, {
-        event: {
-          documentId: "doc_1",
-          artifactType: "pdf",
-          status: "compiling_pdf",
-          version: 2,
-          title: "Annual Brief",
-        },
-      }),
-    );
-    expect(statusHtml).toContain('data-document-status="compiling_pdf"');
-    expect(statusHtml).toContain("Compiling PDF");
-    expect(statusHtml).toContain("v2");
-    expect(statusHtml).toContain("rounded-md");
 
     const cardHtml = renderWithProviders(
       store,

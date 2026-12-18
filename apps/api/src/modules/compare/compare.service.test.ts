@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type {
+  FirecrawlResearchPaperProvider,
   FirecrawlScrapeProvider,
   WebSearchProvider,
 } from "@satyaki/ai";
@@ -395,6 +396,85 @@ describe("streamCompare service", () => {
     expect(errorStatus?.data.error).toContain("[redacted]");
     expect(errorStatus?.data.error).not.toContain("fc-secret987654");
     expect(events.some((e) => e.event === "model_error")).toBe(true);
+    expect(events[events.length - 1]?.event).toBe("done");
+  });
+
+  it("streams standard chat without invoking any PDF agent for PDF-related prompts", async () => {
+    const events: CompareEvent[] = [];
+    for await (const event of streamCompare({
+      input: {
+        prompt: "Create an executive report PDF in LaTeX",
+        model: "google/gemini-2.5-flash-lite",
+      },
+      signal: new AbortController().signal,
+      isMock: true,
+    })) {
+      events.push(event);
+    }
+
+    expect(events.some((e) => e.event === "model_delta")).toBe(true);
+    expect(events.some((e) => e.event === "model_done")).toBe(true);
+    expect(events[events.length - 1]?.event).toBe("done");
+  });
+
+  it("streams research paper search results when @Research Paper is mentioned or researchPaper=true", async () => {
+    const stubResearchProvider: FirecrawlResearchPaperProvider = {
+      id: "firecrawl-research",
+      available: () => true,
+      async searchPapers({ query }) {
+        return {
+          requestId: "req_papers_1",
+          latencyMs: 120,
+          papers: [
+            {
+              paperId: "7187811520741057551",
+              primaryId: "arxiv:2501.01005",
+              ids: { arxiv: ["2501.01005"] },
+              title: `FlashInfer (${query})`,
+              abstract:
+                "Customizable and efficient attention engine for LLM serving.",
+              fullTextLicensed: true,
+              authors: ["Zihao Ye", "Lequn Chen"],
+              createdDate: "2025-01-02",
+              score: 0.982,
+              url: "https://arxiv.org/abs/2501.01005",
+            },
+          ],
+        };
+      },
+    };
+
+    const events: CompareEvent[] = [];
+    for await (const event of streamCompare({
+      input: {
+        prompt: "@Research Paper llm inference engine optimization",
+        model: "google/gemini-2.5-flash-lite",
+      },
+      signal: new AbortController().signal,
+      isMock: true,
+      deps: { researchProvider: stubResearchProvider },
+    })) {
+      events.push(event);
+    }
+
+    const statuses = events
+      .filter((e) => e.event === "search_status")
+      .map((e) => e.data.status);
+    expect(statuses).toEqual(["preparing", "searching", "done"]);
+
+    const resultsEvent = events.find((e) => e.event === "search_results");
+    expect(resultsEvent?.data.provider).toBe("firecrawl-research");
+    expect(resultsEvent?.data.queries).toEqual([
+      "llm inference engine optimization",
+    ]);
+    expect(resultsEvent?.data.papers).toHaveLength(1);
+    expect(resultsEvent?.data.papers?.[0]?.primaryId).toBe("arxiv:2501.01005");
+
+    const text = events
+      .filter((e) => e.event === "model_delta")
+      .map((e) => e.data.delta)
+      .join("");
+    expect(text).toContain("https://arxiv.org/abs/2501.01005");
     expect(events[events.length - 1]?.event).toBe("done");
   });
 });

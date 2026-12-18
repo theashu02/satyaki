@@ -2,13 +2,13 @@
 
 ## Inventory
 
-The API currently registers **18 HTTP endpoints** in `apps/api`. The server mounts them under `/api`; the web client uses `NEXT_PUBLIC_API_URL` as its base URL, defaulting to `http://localhost:4000`.
+The API currently registers **17 HTTP endpoints** in `apps/api`. The server mounts them under `/api`; the web client uses `NEXT_PUBLIC_API_URL` as its base URL, defaulting to `http://localhost:4000`.
 
 | # | Method | Path | Purpose |||||||
 |---:|---|---|---|
 | 1 | GET | `/api/health` | Return API health status. |
 | 2 | GET | `/api/events` | Open a server-sent event stream. |
-| 3 | POST | `/api/compare/` | Stream a model response with optional web search, MCP tools, and PDF tools. |
+| 3 | POST | `/api/compare/` | Stream a model response with optional web search, MCP tools, and uploaded attachments. |
 | 4 | POST | `/api/chat/` | Stream a chat response using the same handler as `/compare/`. |
 | 5 | GET | `/api/connectors/catalog` | Return supported MCP providers and OAuth callback information. |
 | 6 | GET | `/api/connectors/` | List configured MCP connectors. |
@@ -19,15 +19,14 @@ The API currently registers **18 HTTP endpoints** in `apps/api`. The server moun
 | 11 | GET | `/api/connectors/oauth/callback` | Complete the OAuth redirect and return a popup page. |
 | 12 | DELETE | `/api/connectors/:id` | Delete an MCP connector. |
 | 13 | POST | `/api/images/generate` | Stream image generation progress and result. |
-| 14 | POST | `/api/artifacts/upload` | Upload a PDF and enqueue inspection. |
-| 15 | GET | `/api/pdf-jobs/:jobId` | Read a PDF job's status. |
-| 16 | GET | `/api/artifacts` | List PDF artifacts for a chat. |
-| 17 | GET | `/api/artifacts/:id` | Read PDF artifact metadata and a page of versions. |
-| 18 | GET | `/api/artifacts/:id/versions/:version/file` | Read or download a PDF version, with byte-range support. |
+| 14 | POST | `/api/artifacts/pdf/upload` | Upload a PDF, CSV, or JSON attachment to artifact storage. |
+| 15 | GET | `/api/artifacts/pdf/:documentId` | Read PDF artifact metadata and revision summaries. |
+| 16 | GET | `/api/artifacts/pdf/:documentId/versions/:version/file` | Read or download a compiled PDF version, with byte-range support. |
+| 17 | GET | `/api/artifacts/pdf/:documentId/versions/:version/source` | Read raw LaTeX source for a document revision. |
 
-The route inventory comes from `apps/api/src/app.ts` and the feature route modules. The count is application-defined method/path registrations; CORS middleware `OPTIONS` handling is not counted as a feature endpoint. The PDF worker has no HTTP server route registration in the inspected source. Test-only servers are not counted. `/ready` is not registered in the current API code.
+The route inventory comes from `apps/api/src/app.ts` and the feature route modules. The count is application-defined method/path registrations; CORS middleware `OPTIONS` handling is not counted as a feature endpoint. Test-only servers are not counted. `/ready` is not registered in the current API code.
 
-PDF creation and editing are invoked through the `/api/chat/` or `/api/compare/` stream when PDF context/tool conditions are met; the HTTP routes separately provide upload, job status, metadata, listing, and file access. The shared types package also declares image-edit request/response contracts, but no image-edit HTTP route is registered in the API.
+The `/api/artifacts/pdf/*` routes handle ordinary file uploads, metadata, inline preview streaming, downloads, and raw `.tex` source retrieval. Automated PDF agent tools (`create_from_template`, `patch_tex`, `extract_uploaded_pdf`, etc.), manual LaTeX compilation, and PDF agent SSE events have been removed. The shared types package also declares image-edit request/response contracts, but no image-edit HTTP route is registered in the API.
 
 ### Server and CORS
 
@@ -46,7 +45,7 @@ PDF routes call `resolvePdfPrincipal`:
 - In non-production, the resolver can use a `satyaki_dev_sid` cookie or a default development identity (`PDF_DEV_USER_ID`, falling back to `dev-local`). This fallback is disabled in production and can be disabled elsewhere with `PDF_DEV_SESSION_ENABLED=false`.
 - Protected PDF routes return `401` when no principal can be resolved. No login/session-issuance endpoint was found in the API; how production credentials are created is **Needs verification**.
 
-The `/chat/` and `/compare/` handlers attempt to resolve the same principal, but do not reject an unresolved principal. PDF tools need an owner and chat ID; ordinary model streaming can proceed without them.
+The `/chat/` and `/compare/` handlers attempt to resolve the same principal in order to authorize `attachmentIds`; ordinary model streaming proceeds without requiring a principal.
 
 ### Validation and error responses
 
@@ -59,11 +58,10 @@ Both streaming endpoints use `CompareBodySchema`:
 | Field | Type | Required | Constraints / behavior |
 |---|---|---:|---|
 | `prompt` | string | Yes | At least 1 character. |
-| `chatId` | string | No | 1–128 characters. Used to scope PDF tools. |
+| `userPrompt` | string | No | At least 1 character. Original user prompt used for URL extraction when system/context notes wrap `prompt`. |
+| `chatId` | string | No | 1–128 characters. |
 | `requestId` | string | No | 1–128 characters. If omitted, `Idempotency-Key` can supply it; otherwise the service generates one. |
-| `activeArtifactId` | string | No | 1–128 characters. |
-| `selectedVersion` | integer | No | 1–100000. |
-| `pdfMode` | boolean | No | Requests PDF tool availability when context is available. |
+| `attachmentIds` | string[] | No | Up to 8 attachment IDs (`1–128` characters each) uploaded via `/api/artifacts/pdf/upload`. |
 | `model` | string | No | At least 1 character. |
 | `webSearch` | boolean | No | Enables search when true. |
 | `searchQuery` | string | No | Search input; falls back to `prompt`. |
@@ -77,7 +75,6 @@ The response is a `text/event-stream`. Events use the `CompareEvent` union from 
 - `search_status`: `{ status, queries, provider?, mode?, error? }`
 - `search_results`: `{ queries, sources, truncated, answer?, provider?, mode? }`
 - `mcp_tool_call`: `{ modelId, callId, connectorId, connectorName, providerId, toolName, publicToolName, status, args?, resultPreview?, error?, durationMs? }`
-- `pdf_stage`: `{ jobId, operation, stage, artifactId?, version?, title?, mode?, pageCount?, unchanged?, errorCode?, errorMessage? }`; operation/state/mode/error code use the PDF contract enums.
 - `model_delta`: `{ modelId, delta }`
 - `model_done`: `{ modelId, ttftMs, totalMs, usage: { inputTokens, outputTokens } }`
 - `model_error`: `{ modelId, error }`
@@ -140,9 +137,9 @@ The `run.started` example is also used by the API route test; the route accepts 
 
 ### 3. `POST /api/compare/`
 
-**Purpose and application use:** Streams a response through the same handler as `/api/chat/`. It supports the shared chat request body, optional web search, MCP tools, and PDF tools. Current web application calls found use `/api/chat/`; this route is exercised directly by API tests and other current production callers are **Needs verification**.
+**Purpose and application use:** Streams a response through the same handler as `/api/chat/`. It supports the shared chat request body, optional web search, MCP tools, and uploaded attachments. Current web application calls found use `/api/chat/`; this route is exercised directly by API tests and other current production callers are **Needs verification**.
 
-**Authentication:** Not required. If a valid PDF principal is available, its owner ID can scope PDF operations.
+**Authentication:** Not required. If a valid PDF principal is available, its owner ID authorizes `attachmentIds`.
 
 **Request:** No path or query parameters. JSON body is the shared **Chat and compare request body** above. Optional `Authorization`, cookies, and `Idempotency-Key` behave as described there.
 
@@ -175,9 +172,9 @@ Timing, token counts, model ID, and generated text vary at runtime; the values a
 
 ### 4. `POST /api/chat/`
 
-**Purpose and application use:** Main chat stream. `apps/web/hooks/queries/chat.ts` calls it through `postChatStream`. It invokes the same stream service and accepts the same optional search, connector, and PDF fields as `/api/compare/`.
+**Purpose and application use:** Main chat stream. `apps/web/lib/api/chat/index.ts` calls it through `postChatStream`. It invokes the same stream service and accepts the same optional search, connector, and attachment fields as `/api/compare/`.
 
-**Authentication:** Not required. A resolved principal is used when PDF operations need owner scoping.
+**Authentication:** Not required. A resolved principal is used when `attachmentIds` need owner authorization.
 
 **Request:** No path or query parameters. JSON body is the shared **Chat and compare request body** above. `Idempotency-Key` is used as `requestId` only if the body omits `requestId`.
 
@@ -207,7 +204,7 @@ data: {}
 
 ```
 
-The stream can emit further `search_status`, `mcp_tool_call`, `pdf_stage`, `model_delta`, `model_done`, or `model_error` events as applicable.
+The stream can emit further `search_status`, `mcp_tool_call`, `model_delta`, `model_done`, or `model_error` events as applicable.
 
 ### 5. `GET /api/connectors/catalog`
 
@@ -462,178 +459,59 @@ data: {"stage":"complete","id":"<uuid>","imageUrl":"https://<storage-host>/gener
 
 ```
 
-### 14. `POST /api/artifacts/upload`
+### 14. `POST /api/artifacts/pdf/upload`
 
-**Purpose and application use:** Uploads an existing PDF to quarantine storage and enqueues an `upload_inspect` job. The web PDF mutation calls this endpoint using multipart form data.
+**Purpose and application use:** Uploads a PDF, CSV, or JSON attachment into artifact storage. Called by `uploadDocumentAttachment` in `apps/web/lib/api/documents/upload.ts`.
 
-**Authentication:** Required through the PDF principal mechanism above.
+**Authentication:** Required through `resolvePdfPrincipal`.
 
 **Request:** `multipart/form-data`; no path/query parameters. Fields:
 
 | Field | Type | Required | Constraints / behavior |
 |---|---|---:|---|
-| `chatId` | text | Yes | Trimmed; 1–128 characters matching `[A-Za-z0-9._-]`. |
-| `file` | file | Yes | Non-empty; maximum 20 MiB; bytes must begin with a PDF magic header. MIME type is not independently checked by this handler. |
-| `title` | text | No | Trimmed; falls back to filename without `.pdf`, then `Uploaded PDF`; truncated to 200 characters. |
-| `requestId` | text | No | Used if `Idempotency-Key` is absent; otherwise a server-generated ID is used. |
-
-Optional header: `Idempotency-Key` (preferred over form `requestId`). Authentication may use `Authorization: Bearer ...` or the session cookies described above.
+| `file` | file | Yes | Non-empty; `.pdf` up to 20 MiB (validated for `%PDF-` header), `.csv` / `.json` up to 5 MiB (validated in a worker thread). |
+| `chatId` | text | No | Trimmed; up to 128 characters matching `[A-Za-z0-9._-]`. |
 
 **Response and status codes:**
 
-- `202` `{ jobId, artifactId, status, deduplicated }` where `status` is a `PdfJobState` (`queued | reading | rendering | verifying | ready | failed`).
+- `201` `{ ok: true, attachmentId, filename, mimeType, kind, byteLength, storageKey }`.
 - `401` `{ errorCode: "FORBIDDEN", error: "Authentication required." }`.
-- `400` with `MALFORMED_PDF` for malformed multipart, missing/non-file field, empty file, or missing PDF signature; `FORBIDDEN` for invalid `chatId`.
-- `413` `{ errorCode: "FILE_TOO_LARGE", error: string }` when over 20 MiB.
-- `409` `{ errorCode: <PdfErrorCode>, error: string }` for `PdfRepositoryConflictError`.
-- `500` `{ errorCode: "INTERNAL_ERROR", error: "Failed to enqueue PDF upload inspection." }` for enqueue errors other than a conflict.
+- `400` with `MALFORMED_REQUEST`, `INVALID_CHAT_ID`, `MISSING_FILE`, `EMPTY_FILE`, `UNSUPPORTED_FILE_TYPE`, `MALFORMED_PDF`, `INVALID_CSV`, or `INVALID_JSON`.
+- `413` `{ errorCode: "FILE_TOO_LARGE", error: string }`.
 
-Storage write failures occur before the enqueue `try/catch`; their response is **Needs verification**.
+### 15. `GET /api/artifacts/pdf/:documentId`
 
-**Example:**
+**Purpose and application use:** Reads artifact metadata and a page of revision summaries (`document`, `revisions`, `versions`). Used by `getDocumentPdfMetadata` for preview and version selection of persisted documents.
 
-```http
-POST /api/artifacts/upload
-Authorization: Bearer <signed-session-token>
-Idempotency-Key: upload-req-42
-Content-Type: multipart/form-data; boundary=<generated-boundary>
-```
+**Authentication:** Required through `resolvePdfPrincipal`. Lookups are scoped to the resolved owner ID.
 
-```text
-chatId=chat_123
-title=Quarterly report
-file=<quarterly-report.pdf bytes>
-```
+**Request:** Path parameter `documentId` (1–128 characters matching `[A-Za-z0-9._-]`). Optional query parameters: `chatId`, `beforeVersion`, `limit`.
 
-```json
-{ "jobId": "pdfjob_<id>", "artifactId": "pdf_<id>", "status": "queued", "deduplicated": false }
-```
+**Response and status codes:** `200` `{ document, revisions, versions }` with `Cache-Control: private, no-store`; `401` `FORBIDDEN`; `400` `INVALID_DOCUMENT_ID`; `404` `NOT_FOUND`.
 
-### 15. `GET /api/pdf-jobs/:jobId`
+### 16. `GET /api/artifacts/pdf/:documentId/versions/:version/file`
 
-**Purpose and application use:** Reads PDF job progress. Used by the web PDF job-status query.
+**Purpose and application use:** Streams a compiled PDF version for inline preview or attachment download (`?download=1` or `true`), supporting single byte-range requests. Used by `getDocumentPdfFileUrl`.
 
-**Authentication:** Required through the PDF principal mechanism. The job lookup is scoped to the resolved owner ID.
+**Authentication:** Required through `resolvePdfPrincipal`.
 
-**Request:** Required path parameter `jobId` (1–128 safe characters matching `[A-Za-z0-9._-]`). No query parameters or body. Optional authentication header/cookie as described above.
+**Response and status codes:** `200` or `206` `application/pdf` bytes; `416` for invalid range; `401` `FORBIDDEN`; `400` `INVALID_DOCUMENT_ID` or `INVALID_VERSION`; `404` `NOT_FOUND`.
 
-**Response and status codes:** `200` `PdfJobPublicStatus` JSON with `jobId`, `operation`, `state`, nullable `artifactId`, `version`, `title`, `mode`, `pageCount`, nullable `errorCode` and `errorMessage`, `updatedAt`, and optional `unchanged`, `isSigned`, `hasUnsupportedForms`, `flaggedScanPages`. Response has `Cache-Control: private, no-store`.
+### 17. `GET /api/artifacts/pdf/:documentId/versions/:version/source`
 
-- `401` `{ errorCode: "FORBIDDEN", error: "Authentication required." }`
-- `400` `{ errorCode: "NOT_FOUND", error: "Invalid job ID." }`
-- `404` `{ errorCode: "NOT_FOUND", error: "PDF job not found." }`
+**Purpose and application use:** Returns raw `.tex` source (`text/plain; charset=utf-8`) for read-only inspection via `getDocumentPdfSource`.
 
-**Example:**
+**Authentication:** Required through `resolvePdfPrincipal`.
 
-```http
-GET /api/pdf-jobs/pdfjob_123
-Authorization: Bearer <signed-session-token>
-```
-
-```json
-{ "jobId": "pdfjob_123", "operation": "upload_inspect", "state": "ready", "artifactId": "pdf_123", "version": 1, "title": "Quarterly report", "mode": "uploaded", "pageCount": 4, "errorCode": null, "errorMessage": null, "updatedAt": "<ISO-8601>" }
-```
-
-### 16. `GET /api/artifacts`
-
-**Purpose and application use:** Lists up to 50 PDF artifacts belonging to one chat. Used by the web chat PDF-artifact query.
-
-**Authentication:** Required through the PDF principal mechanism. Results are scoped to the resolved owner ID.
-
-**Request:** Required query parameter `chatId` (non-empty string matching `[A-Za-z0-9._-]{1,128}`). No body. Optional authentication header/cookie as described above.
-
-**Response and status codes:** `200` `{ artifacts: PdfArtifactListItem[] }`; each item has `id`, `chatId`, `title`, `mode` (`generated | uploaded`), `latestVersion`, `isSigned`, `hasUnsupportedForms`, `createdAt`, and `updatedAt`. The handler requests a fixed maximum of 50. Response has `Cache-Control: private, no-store`.
-
-- `401` `{ errorCode: "FORBIDDEN", error: "Authentication required." }`
-- `400` `{ errorCode: "FORBIDDEN", error: "Valid chatId is required." }`
-
-**Example:**
-
-```http
-GET /api/artifacts?chatId=chat_123
-Authorization: Bearer <signed-session-token>
-```
-
-```json
-{ "artifacts": [{ "id": "pdf_123", "chatId": "chat_123", "title": "Quarterly report", "mode": "uploaded", "latestVersion": 1, "isSigned": false, "hasUnsupportedForms": false, "createdAt": "<ISO-8601>", "updatedAt": "<ISO-8601>" }] }
-```
-
-### 17. `GET /api/artifacts/:id`
-
-**Purpose and application use:** Reads artifact metadata and a page of version summaries. Used by the web PDF metadata query and preview/history UI.
-
-**Authentication:** Required through the PDF principal mechanism. Artifact and version lookups are scoped to the resolved owner ID.
-
-**Request:** Required path parameter `id` (non-empty string; this route does not apply the upload/job safe-ID regex). Optional query parameters:
-
-| Field | Type | Behavior |
-|---|---|---|
-| `chatId` | string | Optional cross-check; mismatch returns 404. |
-| `beforeVersion` | string | Converted to number; only an integer is forwarded. Other values are ignored. |
-| `limit` | string | Converted to number; only an integer is forwarded, otherwise defaults to 20. Repository clamps the effective value to 1–50. |
-
-No body. Optional authentication header/cookie as described above.
-
-**Response and status codes:** `200` `PdfArtifactMetadataResponse`: `artifact` metadata, `versions` array (`version`, nullable `parentVersion`, `pageCount`, `byteLength`, `sha256`, `changeSummary`, `jobId`, `createdAt`), and `nextCursor: number | null`. Versions are returned newest first by the repository. Response has `Cache-Control: private, no-store`.
-
-- `401` `{ errorCode: "FORBIDDEN", error: "Authentication required." }`
-- `404` `{ errorCode: "NOT_FOUND", error: "PDF artifact not found." }` for missing artifact or chat mismatch.
-
-**Example:**
-
-```http
-GET /api/artifacts/pdf_123?chatId=chat_123&limit=10
-Authorization: Bearer <signed-session-token>
-```
-
-```json
-{ "artifact": { "id": "pdf_123", "chatId": "chat_123", "title": "Quarterly report", "mode": "uploaded", "latestVersion": 2, "isSigned": false, "hasUnsupportedForms": false, "createdAt": "<ISO-8601>", "updatedAt": "<ISO-8601>" }, "versions": [{ "version": 2, "parentVersion": 1, "pageCount": 4, "byteLength": 12345, "sha256": "<sha256>", "changeSummary": "Updated figures", "jobId": "pdfjob_456", "createdAt": "<ISO-8601>" }], "nextCursor": null }
-```
-
-### 18. `GET /api/artifacts/:id/versions/:version/file`
-
-**Purpose and application use:** Returns a PDF version for inline viewing or download. Used by the PDF message card and preview panel through `getPdfVersionFileUrl`.
-
-**Authentication:** Required through the PDF principal mechanism. Artifact and version are looked up for the resolved owner ID.
-
-**Request:** Required path parameters: `id` (non-empty string) and `version` (non-empty string parsed as an integer >= 1). Optional query parameters: `chatId` (string; cross-checks the artifact) and `download` (string; only `1` or `true` selects attachment disposition). Optional `Range` header supports one byte range in `bytes=start-end`, `bytes=start-`, or `bytes=-suffixLength` form. No body. Optional authentication header/cookie as described above.
-
-**Response and status codes:**
-
-- `200` full PDF bytes with `Content-Type: application/pdf`, `Content-Length`, `Content-Disposition`, `Accept-Ranges: bytes`, `ETag`, `Cache-Control: private, no-store`, and `X-Content-Type-Options: nosniff`.
-- `206` requested byte range, with `Content-Range` and `Content-Length`.
-- `416` invalid/unsupported range, with `Content-Range: bytes */<size>`.
-- `401` JSON `{ errorCode: "FORBIDDEN", error: "Authentication required." }`.
-- `400` JSON `{ errorCode: "NOT_FOUND", error: "Invalid revision version." }` for a non-positive or non-integer version.
-- `404` JSON `{ errorCode: "NOT_FOUND", error: string }` for missing artifact, chat mismatch, missing revision, or missing binary.
-
-**Example (partial response):**
-
-```http
-GET /api/artifacts/pdf_123/versions/2/file?download=1&chatId=chat_123
-Authorization: Bearer <signed-session-token>
-Range: bytes=0-99
-```
-
-```http
-HTTP/1.1 206 Partial Content
-Content-Type: application/pdf
-Content-Disposition: attachment; filename="Quarterly-report-v2.pdf"
-Accept-Ranges: bytes
-Content-Range: bytes 0-99/12345
-Content-Length: 100
-ETag: "<sha256>"
-
-<100 PDF bytes>
-```
+**Response and status codes:** `200` `text/plain; charset=utf-8`; `401` `FORBIDDEN`; `400` `INVALID_DOCUMENT_ID` or `INVALID_VERSION`; `404` `NOT_FOUND`.
 
 ## Source map
 
 - Route composition and `/api` prefix: `apps/api/src/app.ts`
-- Compare/chat: `apps/api/src/modules/compare/{routes,model,service}.ts`
+- Compare/chat: `apps/api/src/modules/compare/{routes,model,service,attachments}.ts`
 - Connectors: `apps/api/src/modules/connectors/{routes,model,oauth-callback}.ts`
 - Events: `apps/api/src/modules/events/{routes,sse-hub}.ts`
 - Health: `apps/api/src/modules/health/routes.ts`
 - Images: `apps/api/src/modules/images/{routes,model,service}.ts`
-- PDF endpoints and authentication: `apps/api/src/modules/pdf/routes/*.ts`, `apps/api/src/common/auth/pdf-session.ts`
+- Document PDF routes and authentication: `apps/api/src/modules/document-pdf/routes.ts`, `apps/api/src/common/auth/pdf-session.ts`
 - Frontend call sites: `apps/web/lib/api.ts`, `apps/web/hooks/queries/*.ts`, and PDF viewer components.

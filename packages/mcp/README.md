@@ -34,8 +34,11 @@ packages/mcp/src/
     github/                  # GitHub Remote PAT/OAuth presets + API URI-template output compactor
     figma/                   # Figma OAuth, Desktop local HTTP, and Bearer token presets
     custom/                  # Custom Streamable HTTP/SSE and allowlisted stdio presets
+  storage/
+    file-store.ts            # Serializes file-store requests and manages the worker lifetime
+    file-store-worker.ts     # Owns the indexed records and atomically replaces the JSON snapshot
   runtime/
-    store.ts                 # FileMcpConnectionStore (Bun.file reads + atomic 0o600 writes) & Memory store
+    store.ts                 # Memory store and public/encrypted record conversion
     naming.ts                # Bounded collision-safe tool slugs (`mcp__<slug>__<tool>`)
     stdio.ts                 # Scrubbed stdio environment builder, `${VAR}` arg expansion, stderr ring buffer
     transport.ts             # Unified Stdio / Streamable HTTP / SSE connection lifecycle
@@ -44,7 +47,7 @@ packages/mcp/src/
     oauth.ts                 # Shared OAuth runtime, PKCE begin/finish flows
     connector-records.ts          # Connector create/patch record builders
     client-tools.ts            # Bounded paginated tool discovery & tool call execution
-    pool.ts                  # Public connector manager: records, OAuth, discovery, tool retries
+    pool.ts                  # Public connector manager: records, OAuth, discovery, tool execution
     connection-pool.ts       # Active connections, shared handshakes, LRU/idle eviction, invalidation
     connector-client.ts      # Credential migration, OAuth setup, transport opening, secret scrubbing
     tool-ranking.ts          # Prompt-relevance tool cap (<= 16 tools) & prefix disambiguation

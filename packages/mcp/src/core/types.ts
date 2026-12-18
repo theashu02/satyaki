@@ -4,7 +4,10 @@ import type {
   OAuthClientInformationMixed,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type {
+  FetchLike,
+  Transport,
+} from "@modelcontextprotocol/sdk/shared/transport.js";
 import type {
   McpAuthMode,
   McpConnectionPublic,
@@ -13,7 +16,7 @@ import type {
   McpProviderId,
   McpTransportKind,
 } from "@satyaki/types";
-import type { ToolSet } from "ai";
+import type { Tool } from "ai";
 
 export interface McpEncryptedPayload {
   v: 1;
@@ -92,7 +95,7 @@ export interface PendingOAuthState {
 }
 
 export interface ResolvedMcpToolkit {
-  tools: ToolSet;
+  tools: Record<string, Tool<Record<string, unknown>, unknown>>;
   connectors: McpConnectionPublic[];
   connectionErrors: Array<{
     connectorId: string;

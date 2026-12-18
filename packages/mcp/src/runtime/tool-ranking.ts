@@ -18,9 +18,6 @@ function tokenizeForToolRanking(text: string): string[] {
     .filter((tok) => tok.length >= 3);
 }
 
-/**
- * Keeps tool sets bounded (<= 16 tools) when a connector exposes many tools.
- */
 export function selectRelevantMcpTools<T extends { description?: string }>(
   tools: Record<string, T>,
   prompt?: string,
@@ -63,7 +60,7 @@ export function selectRelevantMcpTools<T extends { description?: string }>(
   });
 
   scored.sort((a, b) => b.score - a.score || a.index - b.index);
-  const selected: Record<string, T> = {};
+  const selected: Record<string, T> = Object.create(null);
   for (const item of scored.slice(0, maxTools)) {
     selected[item.name] = item.def;
   }
@@ -77,8 +74,13 @@ export function resolveAiSdkToolName(params: {
   isRawNameColliding: boolean;
   usedNames: Set<string>;
 }): string {
-  const { rawToolName, providerId, connectorSlug, isRawNameColliding, usedNames } =
-    params;
+  const {
+    rawToolName,
+    providerId,
+    connectorSlug,
+    isRawNameColliding,
+    usedNames,
+  } = params;
 
   const trimmed = rawToolName.trim();
   if (
@@ -90,7 +92,10 @@ export function resolveAiSdkToolName(params: {
     return trimmed;
   }
 
-  const shortPrefixed = `${providerId}__${trimmed}`.replace(/[^A-Za-z0-9_-]/g, "_");
+  const shortPrefixed = `${providerId}__${trimmed}`.replace(
+    /[^A-Za-z0-9_-]/g,
+    "_",
+  );
   if (
     shortPrefixed.length <= 64 &&
     VALID_TOOL_NAME_RE.test(shortPrefixed) &&
@@ -113,7 +118,7 @@ export function findMatchingMcpToolName(
 
   const normalized = requestedName.trim();
   const suffix = normalized.includes("__")
-    ? normalized.split("__").pop() ?? normalized
+    ? (normalized.split("__").pop() ?? normalized)
     : normalized;
 
   const matches = availableToolNames.filter((candidate) => {

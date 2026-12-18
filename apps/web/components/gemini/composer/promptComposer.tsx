@@ -18,7 +18,11 @@ import {
   getWebSearchModeLabel,
 } from "@/common/config/models";
 import { APP_ROUTES } from "@/common/config/routes";
-import { GEMINI_TOOLS } from "@/common";
+import {
+  GEMINI_TOOLS,
+  hasSendablePromptText,
+  stripResearchPaperMentions,
+} from "@/common";
 import {
   useComposerStatus,
   useSpeechDictation,
@@ -94,8 +98,8 @@ export function PromptComposer({
   );
 
   const [isDragging, setIsDragging] = useState(false);
-  const [hasDraft, setHasDraft] = useState(
-    () => store.getState().composer.draft.trim().length > 0,
+  const [hasDraft, setHasDraft] = useState(() =>
+    hasSendablePromptText(store.getState().composer.draft),
   );
   const [isTextMultiline, setIsTextMultiline] = useState(false);
   const [isTallExpanded, setIsTallExpanded] = useState(false);
@@ -189,12 +193,12 @@ export function PromptComposer({
   const submitDraft = useCallback(
     (rawDraft: string) => {
       if (isStreaming) return;
-      const trimmed = rawDraft.trim();
       if (hasUploadingAttachment) {
         showNotice("Waiting for file upload to finish...");
         return;
       }
-      if (isImageMode ? !trimmed : !trimmed && !hasAttachments) return;
+      const sendable = hasSendablePromptText(rawDraft);
+      if (isImageMode ? !sendable : !sendable && !hasAttachments) return;
 
       inputHandleRef.current?.clear();
       setIsTextMultiline(false);
@@ -248,8 +252,15 @@ export function PromptComposer({
   }, [dispatch]);
 
   const handleClearTool = useCallback(() => {
+    if (store.getState().composer.activeTool === "research-paper") {
+      const current = inputHandleRef.current?.getValue() ?? "";
+      const stripped = stripResearchPaperMentions(current);
+      if (stripped !== current) {
+        inputHandleRef.current?.setValue(stripped);
+      }
+    }
     dispatch(setActiveTool(null));
-  }, [dispatch]);
+  }, [dispatch, store]);
 
   const handleDisableConnector = useCallback(
     (connectorId: string) => {
@@ -281,12 +292,12 @@ export function PromptComposer({
       ? "Describe your image"
       : isWebSearchEnabled
         ? `Search live web (${getWebSearchModeLabel(webSearchMode)})`
-        : activeToolMeta?.placeholder ??
+        : (activeToolMeta?.placeholder ??
           (activeGem
             ? `Ask ${activeGem.name}...`
             : composerMode === "task"
               ? "Describe a task or workflow..."
-              : `Ask ${getChatModelLabel(chatModelId)}`);
+              : `Ask ${getChatModelLabel(chatModelId)}`));
 
   return (
     <div

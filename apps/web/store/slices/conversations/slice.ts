@@ -1,7 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
-  DocumentArtifactRefEvent,
-  DocumentToolStatusEvent,
   ImageStreamEvent,
   McpToolCallEvent,
   WebSearchMode,
@@ -10,6 +8,7 @@ import type {
 import { DEFAULT_CONNECTED_APPS } from "@/common/config/apps";
 import { INITIAL_DEMO_CONVERSATIONS } from "@/common/config/demoConversations";
 import { DEFAULT_GEMS } from "@/common/config/gems";
+import { createCompletedWebSearchState } from "@/common/utils/webSearch";
 import type {
   GeminiCanvasArtifact,
   GeminiConversation,
@@ -172,13 +171,6 @@ const conversationsSlice = createSlice({
           }
         }
       }
-      if (
-        msg.documentStatus &&
-        msg.documentStatus.status !== "ready" &&
-        msg.documentStatus.status !== "failed"
-      ) {
-        msg.documentStatus = null;
-      }
       msg.isStreaming = false;
       conv.updatedAt = Date.now();
     },
@@ -202,39 +194,6 @@ const conversationsSlice = createSlice({
         list.push(action.payload.event);
       }
       msg.mcpToolCalls = list;
-    },
-    setAssistantDocumentStatus(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        event: DocumentToolStatusEvent;
-      }>,
-    ) {
-      const msg = state.messagesById[action.payload.messageId];
-      if (!msg) return;
-      msg.documentStatus = action.payload.event;
-    },
-    upsertAssistantDocumentArtifact(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        artifact: DocumentArtifactRefEvent;
-      }>,
-    ) {
-      const msg = state.messagesById[action.payload.messageId];
-      if (!msg) return;
-      const list = msg.documentArtifacts ?? [];
-      const existingIndex = list.findIndex(
-        (item) => item.documentId === action.payload.artifact.documentId,
-      );
-      if (existingIndex >= 0) {
-        list[existingIndex] = action.payload.artifact;
-      } else {
-        list.push(action.payload.artifact);
-      }
-      msg.documentArtifacts = list;
     },
     setAssistantWebSearchStatus(
       state,
@@ -285,17 +244,7 @@ const conversationsSlice = createSlice({
       const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       const { data } = action.payload;
-      const hasResults =
-        data.sources.length > 0 || Boolean(data.answer?.trim());
-      msg.webSearch = {
-        status: hasResults ? "done" : "empty",
-        queries: data.queries,
-        sources: data.sources,
-        truncated: data.truncated,
-        ...(data.answer !== undefined ? { answer: data.answer } : {}),
-        ...(data.provider !== undefined ? { provider: data.provider } : {}),
-        ...(data.mode !== undefined ? { mode: data.mode } : {}),
-      };
+      msg.webSearch = createCompletedWebSearchState(data);
     },
     stopAllStreamingMessages(state) {
       for (const msg of Object.values(state.messagesById)) {
@@ -330,13 +279,6 @@ const conversationsSlice = createSlice({
               ? { ...call, status: "error", error: "Cancelled." }
               : call,
           );
-        }
-        if (
-          msg.documentStatus &&
-          msg.documentStatus.status !== "ready" &&
-          msg.documentStatus.status !== "failed"
-        ) {
-          msg.documentStatus = null;
         }
       }
     },
@@ -491,7 +433,6 @@ const conversationsSlice = createSlice({
       msg.generatedImage = action.payload.generatedImage;
       msg.webSearch = action.payload.webSearch;
       msg.mcpToolCalls = undefined;
-      msg.documentStatus = null;
       msg.documentArtifacts = undefined;
       msg.singleModelId = action.payload.singleModelId;
     },
@@ -611,7 +552,6 @@ export const {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
-  setAssistantDocumentStatus,
   setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
@@ -621,6 +561,5 @@ export const {
   toggleConnectedApp,
   toggleMessageFeedback,
   togglePinConversation,
-  upsertAssistantDocumentArtifact,
   upsertAssistantMcpToolCall,
 } = conversationsSlice.actions;

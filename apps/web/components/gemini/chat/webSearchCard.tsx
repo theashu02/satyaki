@@ -1,7 +1,14 @@
 "use client";
 
 import { memo, useState } from "react";
-import { AlertCircle, ChevronRight, Sparkles, X } from "lucide-react";
+import {
+  AlertCircle,
+  ChevronRight,
+  GraduationCap,
+  Sparkles,
+  TriangleExclamationPoint,
+  X,
+} from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/alert";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
@@ -19,9 +26,11 @@ import {
   type GeminiWebSearchState,
 } from "@/common";
 import {
+  getWebSearchResultCount,
   resolveWebSearchCardMetadata,
   type WebSearchCardMetadata,
 } from "@/lib/gemini/webSearchPresentation";
+import { ResearchPaperList } from "./researchPaperCard";
 import {
   WebSearchSourceAvatarStack,
   WebSearchSourceItem,
@@ -69,11 +78,12 @@ function WebSearchPillHeader({
   showChevron: boolean;
 }) {
   const showStateBadge = meta.isLoading || meta.isError || meta.isCancelled;
-  const countText = meta.isScrape
-    ? meta.statusBadge
-    : webSearch.sources.length > 0
-      ? String(webSearch.sources.length)
-      : undefined;
+  const countText =
+    meta.isScrape || meta.isResearchPaper
+      ? meta.statusBadge
+      : webSearch.sources.length > 0
+        ? String(webSearch.sources.length)
+        : undefined;
 
   return (
     <>
@@ -87,6 +97,11 @@ function WebSearchPillHeader({
           <AlertCircle
             aria-hidden="true"
             className="size-3.5 shrink-0 text-gemini-brand-red"
+          />
+        ) : meta.isResearchPaper ? (
+          <GraduationCap
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-gemini-accent"
           />
         ) : null}
 
@@ -151,6 +166,9 @@ function WebSearchBodyContent({
   webSearch: GeminiWebSearchState;
   isSheet: boolean;
 }) {
+  const hasPapers = Boolean(webSearch.papers && webSearch.papers.length > 0);
+  const hasAnyResults = hasPapers || webSearch.sources.length > 0;
+
   return (
     <CardContent
       className={cn(
@@ -161,15 +179,11 @@ function WebSearchBodyContent({
       <div
         className={cn(
           "gemini-scrollbar overflow-y-auto overflow-x-hidden pr-1",
-          isSheet
-            ? "min-h-0 flex-1"
-            : "max-h-[min(64dvh,30rem)]",
+          isSheet ? "min-h-0 flex-1" : "max-h-[min(64dvh,30rem)]",
         )}
       >
         <div className="space-y-2.5">
-          {meta.isLoading && webSearch.sources.length === 0 ? (
-            <WebSearchSkeletonRows />
-          ) : null}
+          {meta.isLoading && !hasAnyResults ? <WebSearchSkeletonRows /> : null}
 
           {meta.isError ? (
             <div className="px-2.5">
@@ -191,8 +205,17 @@ function WebSearchBodyContent({
               {meta.cancelledMessage}
             </p>
           ) : meta.isEmpty ? (
-            <p className="px-2.5 py-1 text-xs text-gemini-text-muted">
-              No results found.
+            <p className="flex items-center gap-2 px-2.5 py-2 text-md text-gemini-text-muted">
+              <TriangleExclamationPoint
+                aria-hidden="true"
+                className="size-4 shrink-0 text-gemini-accent"
+                strokeWidth={2}
+              />
+              <span>
+                {meta.isResearchPaper
+                  ? "No matching research papers found."
+                  : "No results found."}
+              </span>
             </p>
           ) : null}
 
@@ -206,7 +229,9 @@ function WebSearchBodyContent({
             </div>
           ) : null}
 
-          {webSearch.sources.length > 0 ? (
+          {hasPapers && webSearch.papers ? (
+            <ResearchPaperList papers={webSearch.papers} />
+          ) : webSearch.sources.length > 0 ? (
             <ol className="flex flex-col gap-0.5">
               {webSearch.sources.map((source, index) => (
                 <WebSearchSourceItem
@@ -220,8 +245,15 @@ function WebSearchBodyContent({
 
           {webSearch.truncated ? (
             <p className="px-2.5 pt-1 text-[11px] text-gemini-text-subtle">
-              Source list truncated to the top {webSearch.sources.length}{" "}
-              results.
+              {meta.isResearchPaper
+                ? `Paper list truncated to the top ${getWebSearchResultCount(webSearch)} results.`
+                : `Source list truncated to the top ${webSearch.sources.length} results.`}
+            </p>
+          ) : null}
+          {webSearch.partial ? (
+            <p className="px-2.5 pt-1 text-[11px] text-gemini-text-subtle">
+              The provider could not complete the search; these results may be
+              incomplete.
             </p>
           ) : null}
         </div>
@@ -241,15 +273,14 @@ export const WebSearchCard = memo(function WebSearchCard({
 }: WebSearchCardProps) {
   const [uncontrolledExpanded, setUncontrolledExpanded] =
     useState(defaultExpanded);
-  const [prevSourceCount, setPrevSourceCount] = useState(
-    webSearch.sources.length,
-  );
-  if (webSearch.sources.length !== prevSourceCount) {
+  const currentResultCount = getWebSearchResultCount(webSearch);
+  const [prevSourceCount, setPrevSourceCount] = useState(currentResultCount);
+  if (currentResultCount !== prevSourceCount) {
     const hadNoSources = prevSourceCount === 0;
-    setPrevSourceCount(webSearch.sources.length);
+    setPrevSourceCount(currentResultCount);
     if (
       hadNoSources &&
-      webSearch.sources.length > 0 &&
+      currentResultCount > 0 &&
       controlledExpanded === undefined
     ) {
       setUncontrolledExpanded(true);
@@ -322,7 +353,8 @@ export const WebSearchCard = memo(function WebSearchCard({
                 variant="ghost"
                 className={cn(
                   "group/header flex h-auto w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-gemini-border bg-gemini-composer px-4 py-2.5 text-left font-normal shadow-xs transition-none hover:bg-gemini-surface-hover/55 active:translate-y-0!",
-                  meta.isError && "border-gemini-brand-red/35 bg-gemini-brand-red/8",
+                  meta.isError &&
+                    "border-gemini-brand-red/35 bg-gemini-brand-red/8",
                 )}
               />
             }
@@ -338,7 +370,8 @@ export const WebSearchCard = memo(function WebSearchCard({
           <div
             className={cn(
               "flex items-center justify-between gap-3 rounded-xl border border-gemini-border bg-gemini-composer px-4 py-2.5 shadow-xs",
-              meta.isError && "border-gemini-brand-red/35 bg-gemini-brand-red/8",
+              meta.isError &&
+                "border-gemini-brand-red/35 bg-gemini-brand-red/8",
             )}
           >
             <WebSearchPillHeader
@@ -355,7 +388,8 @@ export const WebSearchCard = memo(function WebSearchCard({
             <Card
               className={cn(
                 "gap-0 rounded-2xl border border-gemini-border bg-gemini-composer py-0 text-gemini-text shadow-xs ring-0",
-                meta.isError && "border-gemini-brand-red/35 bg-gemini-brand-red/8",
+                meta.isError &&
+                  "border-gemini-brand-red/35 bg-gemini-brand-red/8",
               )}
             >
               <WebSearchBodyContent

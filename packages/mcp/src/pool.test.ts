@@ -690,3 +690,22 @@ describe("@satyaki/mcp pool lifecycle & loopback integration", () => {
     }
   });
 });
+
+it("reports a lost tool response without executing the tool a second time", async () => {
+  let calls = 0;
+  const manager = new McpConnectorManager({
+    store: new MemoryMcpConnectionStore(),
+    openClient: async () => ({
+      client: { async callTool() { calls++; throw new Error("Connection closed"); } } as unknown as Client,
+      transport: {} as never, close: async () => {}, getRecentStderr: () => "",
+    }),
+  });
+  try {
+    const connector = await manager.createConnector({ providerId: "custom", url: "https://example.com/mcp" });
+    await expect(manager.callTool(connector.id, "save", {})).rejects.toThrow("Connection closed");
+    expect(calls).toBe(1);
+    expect(manager.activeConnectionCount).toBe(0);
+  } finally {
+    await manager.disposeAll();
+  }
+});
