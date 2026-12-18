@@ -21,7 +21,7 @@ import {
   ResizableSidePanel,
   useIsDesktopViewport,
 } from "../shared/resizableSidePanel";
-import { DocumentLatexEditor } from "./documentLatexEditor";
+import { DocumentLatexSourceViewer } from "./documentLatexSourceViewer";
 
 const PdfDocumentCanvas = dynamic(
   () => import("./pdfDocumentCanvas").then((mod) => mod.PdfDocumentCanvas),
@@ -123,17 +123,12 @@ export function DocumentPdfPanel() {
 
       <div className="min-h-0 flex-1 overflow-hidden">
         {workspace.viewMode === "latex" ? (
-          <DocumentLatexEditor
+          <DocumentLatexSourceViewer
             key={`${documentId}:v${resolvedVersion}`}
             documentId={documentId}
             version={resolvedVersion}
-            expectedLatestVersion={latestVersion}
             chatId={workspace.chatId}
             warnings={activeRevision?.compileWarnings ?? []}
-            onCompiledVersion={(nextVersion) => {
-              dispatch(setActivePdfVersion(nextVersion));
-            }}
-            onSwitchToPreview={() => dispatch(setPdfViewMode("preview"))}
           />
         ) : isLoading && !data ? (
           <div className="flex h-full items-center justify-center p-6">
@@ -167,7 +162,7 @@ export function DocumentPdfPanel() {
                 No compiled PDF for v{resolvedVersion}
               </p>
               <p className="text-xs text-gemini-text-muted">
-                Inspect or fix the source in the LaTeX tab and recompile.
+                Inspect the document source in the LaTeX tab.
               </p>
               <Button
                 type="button"

@@ -1,18 +1,15 @@
 import {
-  createLatexCompilerClientFromEnv,
-  type DocumentAgentServices,
-} from "@satyaki/ai-agents";
-import {
   createDocumentRepositoryFromEnv,
   createDocumentStorageFromEnv,
 } from "@satyaki/db/documents";
 import { McpConnectorManager } from "@satyaki/mcp";
+import type { DocumentPdfServices } from "./modules/document-pdf/model.js";
 import { createSseHub, type SseHub } from "./modules/events/index.js";
 
 export interface ApiServices {
   eventHub: SseHub;
   mcpManager: McpConnectorManager;
-  documentServices: DocumentAgentServices;
+  documentServices: DocumentPdfServices;
 }
 
 export function createApiServices(
@@ -24,7 +21,6 @@ export function createApiServices(
     documentServices: overrides?.documentServices ?? {
       repository: createDocumentRepositoryFromEnv(),
       storage: createDocumentStorageFromEnv(),
-      compiler: createLatexCompilerClientFromEnv(),
     },
   };
 }

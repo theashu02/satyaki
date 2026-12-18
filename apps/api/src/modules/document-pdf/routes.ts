@@ -7,7 +7,6 @@ import {
   sanitizeFilenameForHeader,
 } from "./utils/http.js";
 import {
-  CompileManualBodySchema,
   DocumentDetailsQuerySchema,
   DocumentFileQuerySchema,
   DocumentIdParamsSchema,
@@ -23,7 +22,6 @@ import {
 import { DocumentPdfApiError } from "./errors/document-pdf-api-error.js";
 import { createDataAttachmentReader } from "./services/attachments/validate-data.js";
 import { storeUploadedPdfAttachment } from "./services/attachments/index.js";
-import { compileManualTex } from "./services/manual-compilation/index.js";
 
 function jsonError(status: number, errorCode: string, error: string): Response {
   return new Response(JSON.stringify({ errorCode, error }), {
@@ -278,35 +276,6 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
       {
         params: DocumentVersionParamsSchema,
         query: DocumentFileQuerySchema,
-      },
-    )
-    .post(
-      "/:documentId/compile-manual",
-      async ({ params, body, request, set }) => {
-        const principal = resolvePdfPrincipal(request, { sessionSecret });
-        if (!principal) {
-          set.status = 401;
-          return { errorCode: "FORBIDDEN", error: "Authentication required." };
-        }
-
-        try {
-          const outcome = await compileManualTex(services, {
-            ownerId: principal.ownerId,
-            documentId: params.documentId,
-            sourceCode: body.sourceCode,
-            promptSummary: body.promptSummary,
-            expectedVersion: body.expectedVersion,
-            signal: request.signal,
-          });
-          set.status = outcome.status;
-          return outcome.body;
-        } catch (error) {
-          return handleApiError(error, "Manual LaTeX compilation failed.");
-        }
-      },
-      {
-        params: DocumentIdParamsSchema,
-        body: CompileManualBodySchema,
       },
     );
 }

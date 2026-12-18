@@ -397,4 +397,22 @@ describe("streamCompare service", () => {
     expect(events.some((e) => e.event === "model_error")).toBe(true);
     expect(events[events.length - 1]?.event).toBe("done");
   });
+
+  it("streams standard chat without invoking any PDF agent for PDF-related prompts", async () => {
+    const events: CompareEvent[] = [];
+    for await (const event of streamCompare({
+      input: {
+        prompt: "Create an executive report PDF in LaTeX",
+        model: "google/gemini-2.5-flash-lite",
+      },
+      signal: new AbortController().signal,
+      isMock: true,
+    })) {
+      events.push(event);
+    }
+
+    expect(events.some((e) => e.event === "model_delta")).toBe(true);
+    expect(events.some((e) => e.event === "model_done")).toBe(true);
+    expect(events[events.length - 1]?.event).toBe("done");
+  });
 });

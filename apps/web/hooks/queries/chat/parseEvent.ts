@@ -1,8 +1,4 @@
-import type {
-  AgentArtifactType,
-  CompareEvent,
-  DocumentAgentToolStatus,
-} from "@satyaki/types";
+import type { CompareEvent } from "@satyaki/types";
 import {
   isRecord,
   parseEventData,
@@ -98,77 +94,6 @@ export function parseChatEvent(value: unknown): CompareEvent {
         ...(typeof data.error === "string" ? { error: data.error } : {}),
         ...(typeof data.durationMs === "number"
           ? { durationMs: data.durationMs }
-          : {}),
-      },
-    };
-  }
-
-  if (
-    value.event === "document_status" &&
-    typeof data.documentId === "string" &&
-    typeof data.status === "string" &&
-    (data.status === "reading_source" ||
-      data.status === "editing_latex" ||
-      data.status === "compiling_pdf" ||
-      data.status === "fixing_latex" ||
-      data.status === "ready" ||
-      data.status === "failed")
-  ) {
-    const artifactType: AgentArtifactType =
-      data.artifactType === "presentation" ||
-      data.artifactType === "document" ||
-      data.artifactType === "spreadsheet"
-        ? data.artifactType
-        : "pdf";
-    return {
-      event: "document_status",
-      data: {
-        documentId: data.documentId,
-        artifactType,
-        status: data.status as DocumentAgentToolStatus,
-        ...(typeof data.version === "number" ? { version: data.version } : {}),
-        ...(typeof data.title === "string" ? { title: data.title } : {}),
-        ...(typeof data.templateId === "string"
-          ? { templateId: data.templateId }
-          : {}),
-        ...(typeof data.message === "string" ? { message: data.message } : {}),
-        ...(typeof data.error === "string" ? { error: data.error } : {}),
-      },
-    };
-  }
-
-  if (
-    value.event === "document_artifact" &&
-    typeof data.documentId === "string" &&
-    typeof data.version === "number" &&
-    typeof data.title === "string"
-  ) {
-    const artifactType: AgentArtifactType =
-      data.type === "presentation" ||
-      data.type === "document" ||
-      data.type === "spreadsheet"
-        ? data.type
-        : "pdf";
-    return {
-      event: "document_artifact",
-      data: {
-        documentId: data.documentId,
-        version: data.version,
-        title: data.title,
-        type: artifactType,
-        ...(typeof data.templateId === "string"
-          ? { templateId: data.templateId }
-          : {}),
-        ...(typeof data.pdfStoragePath === "string" ||
-        data.pdfStoragePath === null
-          ? { pdfStoragePath: data.pdfStoragePath }
-          : {}),
-        ...(Array.isArray(data.warnings)
-          ? {
-              warnings: data.warnings.filter(
-                (w): w is string => typeof w === "string",
-              ),
-            }
           : {}),
       },
     };

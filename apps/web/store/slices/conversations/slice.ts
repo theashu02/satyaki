@@ -1,7 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
-  DocumentArtifactRefEvent,
-  DocumentToolStatusEvent,
   ImageStreamEvent,
   McpToolCallEvent,
   WebSearchMode,
@@ -172,13 +170,6 @@ const conversationsSlice = createSlice({
           }
         }
       }
-      if (
-        msg.documentStatus &&
-        msg.documentStatus.status !== "ready" &&
-        msg.documentStatus.status !== "failed"
-      ) {
-        msg.documentStatus = null;
-      }
       msg.isStreaming = false;
       conv.updatedAt = Date.now();
     },
@@ -202,39 +193,6 @@ const conversationsSlice = createSlice({
         list.push(action.payload.event);
       }
       msg.mcpToolCalls = list;
-    },
-    setAssistantDocumentStatus(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        event: DocumentToolStatusEvent;
-      }>,
-    ) {
-      const msg = state.messagesById[action.payload.messageId];
-      if (!msg) return;
-      msg.documentStatus = action.payload.event;
-    },
-    upsertAssistantDocumentArtifact(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        artifact: DocumentArtifactRefEvent;
-      }>,
-    ) {
-      const msg = state.messagesById[action.payload.messageId];
-      if (!msg) return;
-      const list = msg.documentArtifacts ?? [];
-      const existingIndex = list.findIndex(
-        (item) => item.documentId === action.payload.artifact.documentId,
-      );
-      if (existingIndex >= 0) {
-        list[existingIndex] = action.payload.artifact;
-      } else {
-        list.push(action.payload.artifact);
-      }
-      msg.documentArtifacts = list;
     },
     setAssistantWebSearchStatus(
       state,
@@ -330,13 +288,6 @@ const conversationsSlice = createSlice({
               ? { ...call, status: "error", error: "Cancelled." }
               : call,
           );
-        }
-        if (
-          msg.documentStatus &&
-          msg.documentStatus.status !== "ready" &&
-          msg.documentStatus.status !== "failed"
-        ) {
-          msg.documentStatus = null;
         }
       }
     },
@@ -491,7 +442,6 @@ const conversationsSlice = createSlice({
       msg.generatedImage = action.payload.generatedImage;
       msg.webSearch = action.payload.webSearch;
       msg.mcpToolCalls = undefined;
-      msg.documentStatus = null;
       msg.documentArtifacts = undefined;
       msg.singleModelId = action.payload.singleModelId;
     },
@@ -611,7 +561,6 @@ export const {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
-  setAssistantDocumentStatus,
   setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
@@ -621,6 +570,5 @@ export const {
   toggleConnectedApp,
   toggleMessageFeedback,
   togglePinConversation,
-  upsertAssistantDocumentArtifact,
   upsertAssistantMcpToolCall,
 } = conversationsSlice.actions;

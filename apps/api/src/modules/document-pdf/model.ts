@@ -1,8 +1,16 @@
-import type { DocumentAgentServices } from "@satyaki/ai-agents";
-import { t, type Static } from "elysia";
+import type {
+  DocumentRepository,
+  DocumentStorageAdapter,
+} from "@satyaki/db/documents";
+import { t } from "elysia";
+
+export interface DocumentPdfServices {
+  repository: DocumentRepository;
+  storage: DocumentStorageAdapter;
+}
 
 export interface DocumentPdfRoutesDeps {
-  services: DocumentAgentServices;
+  services: DocumentPdfServices;
   sessionSecret?: string | null;
 }
 
@@ -39,11 +47,3 @@ export const DocumentFileQuerySchema = t.Object({
   download: t.Optional(t.String()),
   chatId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
 });
-
-export const CompileManualBodySchema = t.Object({
-  sourceCode: t.String({ minLength: 1 }),
-  promptSummary: t.Optional(t.String({ maxLength: 300 })),
-  expectedVersion: t.Optional(t.Integer({ minimum: 0, maximum: 100_000 })),
-});
-
-export type CompileManualInput = Static<typeof CompileManualBodySchema>;

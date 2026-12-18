@@ -20,7 +20,6 @@ Applies to `apps/api`, `apps/worker` and the backend packages. It does not cover
 | `packages/db` | Schema, migrations, database client, shared queries |
 | `packages/cache` | Cache client and key helpers |
 | `packages/ai` | Model provider clients |
-| `packages/ai-agents` | Agent workflows |
 | `packages/mcp` | MCP code |
 | `packages/types` | Types and contracts shared across apps |
 | `packages/typescript-config`, `packages/eslint-config` | Shared tooling config |

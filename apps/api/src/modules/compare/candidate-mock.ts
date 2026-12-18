@@ -55,10 +55,6 @@ export async function streamMockCandidateOutput(params: {
   searchResult?: WebSearchResultData;
   enabledConnectors?: readonly string[];
   mcpManager?: McpToolAccess;
-  latexPdfMockContext?: {
-    documentId?: string;
-    title?: string;
-  };
   signal: AbortSignal;
   emit: EmitCompareEvent;
 }): Promise<void> {
@@ -69,7 +65,6 @@ export async function streamMockCandidateOutput(params: {
     searchResult,
     enabledConnectors,
     mcpManager,
-    latexPdfMockContext,
     signal,
     emit,
   } = params;
@@ -77,37 +72,6 @@ export async function streamMockCandidateOutput(params: {
 
   if (!(await waitAbortable(40, signal))) {
     return;
-  }
-
-  if (latexPdfMockContext) {
-    const docId = latexPdfMockContext.documentId ?? "doc_mock_pdf_01";
-    const title = latexPdfMockContext.title ?? "Generated PDF Document";
-    for (const status of ["editing_latex", "compiling_pdf", "ready"] as const) {
-      if (signal.aborted) return;
-      await emit({
-        event: "document_status",
-        data: {
-          documentId: docId,
-          artifactType: "pdf",
-          status,
-          ...(status === "ready"
-            ? { version: 1, title, templateId: "executive-report" }
-            : {}),
-        },
-      });
-      if (!(await waitAbortable(15, signal))) return;
-    }
-    await emit({
-      event: "document_artifact",
-      data: {
-        documentId: docId,
-        version: 1,
-        title,
-        templateId: "executive-report",
-        type: "pdf",
-        warnings: [],
-      },
-    });
   }
 
   let mcpSummaryPrefix = "";

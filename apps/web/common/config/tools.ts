@@ -19,12 +19,6 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
     placeholder: "What would you like to research?",
   },
   {
-    id: "pdf",
-    label: "PDF",
-    description: "Read, create, and verify PDFs",
-    placeholder: "Describe the PDF to create, read, or edit...",
-  },
-  {
     id: "create-images",
     label: "Create images",
     description: "Powered by Imagen",
@@ -72,14 +66,6 @@ export const ZERO_STATE_SUGGESTIONS: readonly ZeroStateSuggestion[] = [
 ];
 
 export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
-  {
-    id: "pdf-connector",
-    label: "PDF",
-    token: "@PDF",
-    category: "Connector",
-    description: "Read, create, and verify PDFs",
-    toolId: "pdf",
-  },
   {
     id: "google-drive",
     label: "Google Drive",

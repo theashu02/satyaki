@@ -3,9 +3,6 @@ import { getModel, streamChatResponse, type ToolSet } from "@satyaki/ai";
 import { findMatchingMcpToolName, type McpToolAccess } from "@satyaki/mcp";
 import { resolveConnectorTools } from "./connector-tools.js";
 import { ModelOutput } from "./model-output.js";
-import { buildPdfAgentHandoffTool } from "./document-agent-candidate/handoff.js";
-import { runLatexPdfAgentStream } from "./document-agent-candidate/stream.js";
-import type { LatexPdfCandidateContext } from "./document-agent-candidate/types.js";
 import {
   MAX_MCP_TOOL_STEPS,
   MAX_OUTPUT_TOKENS,
@@ -44,8 +41,6 @@ export async function streamLiveCandidate(params: {
   maxOutputTokens?: number;
   enabledConnectors?: readonly string[];
   mcpManager?: McpToolAccess;
-  latexPdfContext?: LatexPdfCandidateContext;
-  handoffLatexPdfContext?: LatexPdfCandidateContext;
   signal: AbortSignal;
   emit: EmitCompareEvent;
 }): Promise<void> {
@@ -57,23 +52,9 @@ export async function streamLiveCandidate(params: {
     maxOutputTokens = MAX_OUTPUT_TOKENS,
     enabledConnectors,
     mcpManager,
-    latexPdfContext,
-    handoffLatexPdfContext,
     signal,
     emit,
   } = params;
-
-  if (latexPdfContext) {
-    await runLatexPdfAgentStream({
-      modelId,
-      prompt,
-      latexPdfContext,
-      disableReasoning,
-      signal,
-      emit,
-    });
-    return;
-  }
 
   const output = new ModelOutput(modelId, emit);
 
@@ -82,18 +63,6 @@ export async function streamLiveCandidate(params: {
     const systemNotes = system ? [system] : [];
 
     let mcpToolNames: string[] = [];
-
-    if (handoffLatexPdfContext) {
-      tools = {
-        handoff_pdf_agent: buildPdfAgentHandoffTool({
-          modelId,
-          context: handoffLatexPdfContext,
-          disableReasoning,
-          signal,
-          emit,
-        }),
-      };
-    }
 
     if (enabledConnectors?.length && mcpManager) {
       const toolkit = await resolveConnectorTools({

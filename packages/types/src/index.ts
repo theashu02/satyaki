@@ -1,9 +1,6 @@
 export * from "./agents/document-agent.js";
 
-import type {
-  AgentArtifactType,
-  DocumentToolStatusEvent,
-} from "./agents/document-agent.js";
+import type { AgentArtifactType } from "./agents/document-agent.js";
 
 export interface SseEvent<TName extends string = string, TData = unknown> {
   event: TName;
@@ -152,8 +149,6 @@ export interface McpToolCallEvent {
   durationMs?: number;
 }
 
-export type ChatAgentMode = "auto" | "pdf";
-
 export interface DocumentArtifactRefEvent {
   documentId: string;
   version: number;
@@ -169,10 +164,6 @@ export interface CompareRequest {
   userPrompt?: string;
   chatId?: string;
   requestId?: string;
-  activeArtifactId?: string;
-  selectedVersion?: number;
-  pdfMode?: boolean;
-  agentMode?: ChatAgentMode;
   attachmentIds?: string[];
   model?: string;
   webSearch?: boolean;
@@ -199,8 +190,6 @@ export type CompareEvent =
         modelId: string;
       } & McpToolCallEvent
     >
-  | SseEvent<"document_status", DocumentToolStatusEvent>
-  | SseEvent<"document_artifact", DocumentArtifactRefEvent>
   | SseEvent<"model_delta", { modelId: string; delta: string }>
   | SseEvent<
       "model_done",

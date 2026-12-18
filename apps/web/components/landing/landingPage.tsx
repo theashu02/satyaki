@@ -107,9 +107,9 @@ export function LandingPage() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-gemini-text-muted sm:text-lg">
-            Satyaki combines fast single-model chat, MCP connectors, PDF
-            workflows, live Parallel web search, an interactive HTML &amp; code
-            Canvas, and dedicated image generation at{" "}
+            Satyaki combines fast single-model chat, MCP connectors, live
+            Parallel web search, an interactive HTML &amp; code Canvas, and
+            dedicated image generation at{" "}
             <code className="rounded-md border border-gemini-border bg-gemini-surface px-1.5 py-0.5 font-mono text-xs text-gemini-text sm:text-sm">
               /app
             </code>

@@ -1,6 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
-  DocumentToolStatusEvent,
   McpToolCallEvent,
   WebSearchMode,
   WebSearchResultData,
@@ -31,7 +30,6 @@ export interface ChatStreamState {
   error?: string;
   webSearch: GeminiWebSearchState | null;
   mcpToolCalls: StreamToolCallEntry[];
-  documentStatus: DocumentToolStatusEvent | null;
 }
 
 const initialState: ChatStreamState = {
@@ -47,7 +45,6 @@ const initialState: ChatStreamState = {
   error: undefined,
   webSearch: null,
   mcpToolCalls: [],
-  documentStatus: null,
 };
 
 const chatStreamSlice = createSlice({
@@ -76,7 +73,6 @@ const chatStreamSlice = createSlice({
       state.error = undefined;
       state.webSearch = action.payload.webSearch ?? null;
       state.mcpToolCalls = [];
-      state.documentStatus = null;
     },
     setWebSearchStatus(
       state,
@@ -141,12 +137,6 @@ const chatStreamSlice = createSlice({
         state.mcpToolCalls.push(action.payload);
       }
     },
-    setDocumentStatus(
-      state,
-      action: PayloadAction<DocumentToolStatusEvent | null>,
-    ) {
-      state.documentStatus = action.payload;
-    },
     setModelFirstToken(state, action: PayloadAction<{ ttftMs: number }>) {
       if (state.ttftMs === null) {
         state.ttftMs = Math.round(action.payload.ttftMs);
@@ -191,13 +181,6 @@ const chatStreamSlice = createSlice({
       if (state.status === "streaming") {
         state.status = "done";
       }
-      if (
-        state.documentStatus &&
-        state.documentStatus.status !== "ready" &&
-        state.documentStatus.status !== "failed"
-      ) {
-        state.documentStatus = null;
-      }
     },
     resetStream() {
       return initialState;
@@ -208,7 +191,6 @@ const chatStreamSlice = createSlice({
 export const {
   finishStream,
   resetStream,
-  setDocumentStatus,
   setModelDone,
   setModelError,
   setModelFirstToken,

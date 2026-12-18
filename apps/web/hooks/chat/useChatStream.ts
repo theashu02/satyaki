@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
-  ChatAgentMode,
   McpConnectionPublic,
   WebSearchMode,
 } from "@satyaki/types";
@@ -47,8 +46,8 @@ import {
   createPendingWebSearchState,
   isImageMessageOrThread,
   resolveActiveConnectorIds,
-  resolveConversationDefaultDocumentId,
   resolveTurnModelId,
+  sanitizeToolId,
 } from "./helpers";
 import { useChatRunner } from "./useChatRunner";
 import { useImageRunner } from "./useImageRunner";
@@ -146,35 +145,9 @@ export function useChatStream() {
         toolUsed: input.toolUsed,
       });
 
-      const latestState = store.getState();
-      const latestPdfWorkspace = latestState.pdfWorkspace;
-      const activeConversation = selectActiveConversation(latestState);
-
       const attachmentIds = (input.attachments ?? [])
         .map((att) => att.documentAttachmentId)
         .filter((id): id is string => Boolean(id));
-
-      const latexWorkspaceDocId =
-        latestPdfWorkspace.chatId === input.conversationId
-          ? (latestPdfWorkspace.activeDocumentId ?? undefined)
-          : undefined;
-      const historyLatexDocId =
-        resolveConversationDefaultDocumentId(activeConversation);
-      const activeLatexDocId = latexWorkspaceDocId ?? historyLatexDocId;
-
-      const activeArtifactId = activeLatexDocId;
-      const selectedVersion =
-        activeLatexDocId &&
-        latexWorkspaceDocId === activeArtifactId &&
-        latestPdfWorkspace.activeVersion !== null
-          ? latestPdfWorkspace.activeVersion
-          : undefined;
-
-      const isPdfTurn =
-        input.toolUsed === "pdf" ||
-        Boolean(activeArtifactId) ||
-        attachmentIds.length > 0;
-      const agentMode: ChatAgentMode = isPdfTurn ? "pdf" : "auto";
 
       await streamIntoMessage({
         prompt: input.prompt,
@@ -188,15 +161,11 @@ export function useChatStream() {
           : undefined,
         searchMode: input.isWebSearchTurn ? input.webSearchMode : undefined,
         enabledConnectors: input.enabledConnectors,
-        activeArtifactId,
-        selectedVersion,
-        pdfMode: isPdfTurn,
-        agentMode,
         attachmentIds,
         requestId: createEntityId("req"),
       });
     },
-    [store, streamImageIntoMessage, streamIntoMessage],
+    [streamImageIntoMessage, streamIntoMessage],
   );
 
   const sendPrompt = useCallback(
@@ -368,7 +337,7 @@ export function useChatStream() {
         } = state.composer;
         const enabledConnectorIds = getActiveConnectorIds();
         const activeGem = selectActiveGem(state);
-        const effectiveTool = originalMsg.toolId ?? activeTool;
+        const effectiveTool = sanitizeToolId(originalMsg.toolId) ?? activeTool;
         const isImageTurn = effectiveTool === "create-images";
         const isWebSearchTurn = !isImageTurn && effectiveTool === "web-search";
         const modelId = resolveTurnModelId({
@@ -470,7 +439,9 @@ export function useChatStream() {
           ? "create-images"
           : isWebSearchTurn
             ? "web-search"
-            : (targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null);
+            : sanitizeToolId(
+                targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null,
+              );
         const resolvedSearchMode =
           targetAssistantMsg?.webSearch?.mode ?? state.composer.webSearchMode;
         const enabledConnectorIds = getActiveConnectorIds();

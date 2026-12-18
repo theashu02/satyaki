@@ -1,9 +1,0 @@
-services:
-  latex-compiler:
-    ports:
-      - "127.0.0.1:${LATEX_COMPILER_HOST_PORT:-4100}:4100"
-    environment:
-      LATEX_COMPILER_URL: "http://localhost:${LATEX_COMPILER_HOST_PORT:-4100}"
-    networks:
-      - pdf_internal
-      - default

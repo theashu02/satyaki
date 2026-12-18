@@ -1,10 +1,10 @@
 import type { createDataAttachmentReader } from "./validate-data.js";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
-import type { DocumentAgentServices } from "@satyaki/ai-agents";
 import { hasPdfMagicHeader, PDF_LIMITS } from "@satyaki/types";
 import { DocumentPdfApiError } from "../../errors/document-pdf-api-error.js";
 import type {
+  DocumentPdfServices,
   UploadedAttachmentKind,
   UploadedAttachmentMeta,
 } from "../../model.js";
@@ -31,7 +31,7 @@ function classifyUploadedAttachment(
 }
 
 export async function storeUploadedPdfAttachment(
-  services: DocumentAgentServices,
+  services: DocumentPdfServices,
   params: {
     ownerId: string;
     chatId?: string;
@@ -109,7 +109,7 @@ export async function storeUploadedPdfAttachment(
 }
 
 export async function getAuthorizedAttachmentMeta(
-  services: DocumentAgentServices,
+  services: DocumentPdfServices,
   ownerId: string,
   attachmentRef: string,
 ): Promise<UploadedAttachmentMeta> {

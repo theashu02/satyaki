@@ -2,15 +2,10 @@ import {
   DEFAULT_CHAT_MODEL,
   FREE_ROUTER_MODEL_ID,
   type CompareEvent,
-  type LanguageModel,
 } from "@satyaki/ai";
-import type { DocumentAgentServices } from "@satyaki/ai-agents";
 import type { McpToolAccess } from "@satyaki/mcp";
-import {
-  buildAttachmentsPromptNote,
-  createPdfContext,
-  shouldRunPdfAgent,
-} from "./document-agent-candidate/context.js";
+import type { DocumentPdfServices } from "../document-pdf/index.js";
+import { buildAttachmentsPromptNote } from "./attachments.js";
 import { streamMockCandidateOutput } from "./candidate-mock.js";
 import { streamLiveCandidate } from "./candidate-live.js";
 import {
@@ -24,8 +19,7 @@ import { streamWebGrounding, type WebGroundingDeps } from "./web-grounding.js";
 
 export interface StreamCompareDeps extends WebGroundingDeps {
   mcpManager?: McpToolAccess;
-  documentServices?: DocumentAgentServices;
-  pdfAgentModelOverride?: LanguageModel;
+  documentServices?: DocumentPdfServices;
   sessionSecret?: string | null;
 }
 
@@ -40,12 +34,6 @@ export async function* streamCompare(params: {
 
   if (signal.aborted) return;
   const services = deps?.documentServices;
-  const forceLatexPdfAgent = await shouldRunPdfAgent(input, ownerId, services);
-  if (signal.aborted) return;
-  const pdfContext =
-    services && ownerId && (forceLatexPdfAgent || input.agentMode === "auto")
-      ? createPdfContext(input, ownerId, services, deps?.pdfAgentModelOverride)
-      : undefined;
 
   const modelId =
     input.model?.trim() ||
@@ -88,9 +76,6 @@ export async function* streamCompare(params: {
             searchResult: grounding.searchResult,
             enabledConnectors: input.enabledConnectors,
             mcpManager: deps?.mcpManager,
-            latexPdfMockContext: forceLatexPdfAgent
-              ? { documentId: input.activeArtifactId }
-              : undefined,
             signal: execSignal,
             emit,
           })
@@ -106,8 +91,6 @@ export async function* streamCompare(params: {
               : MAX_OUTPUT_TOKENS,
             enabledConnectors: input.enabledConnectors,
             mcpManager: deps?.mcpManager,
-            latexPdfContext: forceLatexPdfAgent ? pdfContext : undefined,
-            handoffLatexPdfContext: forceLatexPdfAgent ? undefined : pdfContext,
             signal: execSignal,
             emit,
           });

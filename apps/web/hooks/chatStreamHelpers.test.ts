@@ -76,6 +76,7 @@ import {
   createPendingWebSearchState,
   resolveActiveConnectorIds,
   resolveTurnModelId,
+  sanitizeToolId,
 } from ".";
 
 function renderWithProviders(
@@ -980,17 +981,18 @@ describe("chatStreamHelpers", () => {
     expect(html).toContain("latest badminton news");
   });
 
-  test("CONNECTOR_MENTIONS suggests @PDF to read, create, and verify PDFs", () => {
-    const pdfMention = CONNECTOR_MENTIONS.find((m) => m.toolId === "pdf");
-    expect(pdfMention).toBeDefined();
-    expect(pdfMention?.label).toBe("PDF");
-    expect(pdfMention?.token).toBe("@PDF");
-    expect(pdfMention?.category).toBe("Connector");
-    expect(pdfMention?.description).toBe("Read, create, and verify PDFs");
-
-    const pdfTool = GEMINI_TOOLS.find((t) => t.id === "pdf");
-    expect(pdfTool?.label).toBe("PDF");
-    expect(pdfTool?.description).toBe("Read, create, and verify PDFs");
+  test("PDF agent tool and @PDF mention are unavailable while PDF viewer URL helpers remain intact", () => {
+    expect(CONNECTOR_MENTIONS.some((m) => m.token === "@PDF")).toBe(false);
+    expect(GEMINI_TOOLS.some((t) => t.id === ("pdf" as string))).toBe(false);
+    expect(sanitizeToolId("pdf")).toBeNull();
+    expect(
+      buildPromptWithContext({
+        userContent: "Summarize my notes",
+        activeGem: null,
+        customInstructions: "",
+        toolUsed: "pdf" as never,
+      }),
+    ).toBe("Summarize my notes");
 
     expect(Object.isFrozen(PDF_VIEWER_DOCUMENT_OPTIONS)).toBe(true);
     expect(PDF_VIEWER_DOCUMENT_OPTIONS.withCredentials).toBe(true);

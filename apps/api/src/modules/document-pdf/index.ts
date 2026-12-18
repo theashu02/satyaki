@@ -1,7 +1,7 @@
 export { createDocumentPdfRoutes } from "./routes.js";
 export type {
-  CompileManualInput,
   DocumentPdfRoutesDeps,
+  DocumentPdfServices,
   UploadedAttachmentKind,
   UploadedAttachmentMeta,
 } from "./model.js";
@@ -13,7 +13,6 @@ export {
   parsePositiveVersion,
   sanitizeTexFilenameForHeader,
 } from "./services/documents/index.js";
-export { compileManualTex } from "./services/manual-compilation/index.js";
 export {
   getAuthorizedAttachmentMeta,
   storeUploadedPdfAttachment,

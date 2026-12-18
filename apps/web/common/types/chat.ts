@@ -1,6 +1,5 @@
 import type {
   DocumentArtifactRefEvent,
-  DocumentToolStatusEvent,
   McpToolCallEvent,
   WebSearchMode,
   WebSearchSource,
@@ -17,7 +16,6 @@ export type GeminiComposerMode = "chat" | "task";
 export type GeminiToolId =
   | "create-images"
   | "web-search"
-  | "pdf"
   | "canvas"
   | "guided-learning"
   | "create-videos";
@@ -54,7 +52,6 @@ export interface GeminiMessage {
   generatedImage?: GeminiGeneratedImage;
   webSearch?: GeminiWebSearchState;
   mcpToolCalls?: McpToolCallEvent[];
-  documentStatus?: DocumentToolStatusEvent | null;
   documentArtifacts?: DocumentArtifactRefEvent[];
   feedback?: "up" | "down" | null;
   isStreaming?: boolean;

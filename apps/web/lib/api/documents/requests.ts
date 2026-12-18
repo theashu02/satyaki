@@ -1,10 +1,5 @@
-import type { PdfCompileError } from "@satyaki/types";
 import { API_URL, api, unwrapApiError } from "../client";
-import {
-  DocumentCompileFailedError,
-  type DocumentPdfMetadataResponse,
-  type ManualCompileSuccessResponse,
-} from "./types";
+import type { DocumentPdfMetadataResponse } from "./types";
 
 export async function getDocumentPdfMetadata(
   documentId: string,
@@ -59,90 +54,6 @@ export async function getDocumentPdfSource(
   return typeof response.data === "string"
     ? response.data
     : String(response.data ?? "");
-}
-
-export async function compileManualDocumentTex(params: {
-  documentId: string;
-  sourceCode: string;
-  promptSummary?: string;
-  expectedVersion?: number;
-  signal?: AbortSignal;
-}): Promise<ManualCompileSuccessResponse> {
-  try {
-    const response = await api.api.artifacts
-      .pdf({ documentId: params.documentId })
-      ["compile-manual"].post(
-        {
-          sourceCode: params.sourceCode,
-          ...(params.promptSummary
-            ? { promptSummary: params.promptSummary }
-            : {}),
-          ...(params.expectedVersion !== undefined
-            ? { expectedVersion: params.expectedVersion }
-            : {}),
-        },
-        { fetch: { signal: params.signal } },
-      );
-
-    if (response.error || !response.data) {
-      throw unwrapApiError(response.error, "Failed to compile LaTeX source");
-    }
-
-    const payload = response.data as
-      | ManualCompileSuccessResponse
-      | { ok: false; errors?: PdfCompileError[]; rawLogTail?: string };
-
-    if (!payload.ok) {
-      throw new DocumentCompileFailedError(
-        payload.errors?.[0]?.message ?? "LaTeX compilation failed.",
-        {
-          status: 422,
-          errors: payload.errors,
-          rawLogTail: payload.rawLogTail,
-        },
-      );
-    }
-
-    return payload;
-  } catch (error) {
-    if (error instanceof DocumentCompileFailedError) {
-      throw error;
-    }
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "value" in error &&
-      typeof (error as { value?: unknown }).value === "object" &&
-      (error as { value?: unknown }).value !== null
-    ) {
-      const val = (
-        error as {
-          status?: number;
-          value: {
-            ok?: boolean;
-            error?: string;
-            errors?: PdfCompileError[];
-            rawLogTail?: string;
-          };
-        }
-      ).value;
-      const status = (error as { status?: number }).status ?? 422;
-      if (Array.isArray(val.errors)) {
-        throw new DocumentCompileFailedError(
-          val.errors[0]?.message ?? val.error ?? "LaTeX compilation failed.",
-          {
-            status,
-            errors: val.errors,
-            rawLogTail: val.rawLogTail,
-          },
-        );
-      }
-      if (val.error) {
-        throw new Error(val.error);
-      }
-    }
-    throw unwrapApiError(error, "Failed to compile LaTeX source");
-  }
 }
 
 export function getDocumentPdfFileUrl(

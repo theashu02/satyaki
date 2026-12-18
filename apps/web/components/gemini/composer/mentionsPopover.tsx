@@ -13,7 +13,6 @@ import { createPortal } from "react-dom";
 import {
   AtSign,
   Code2,
-  FileText,
   Globe,
   HardDrive,
   Mail,
@@ -45,13 +44,6 @@ function renderMentionIcon(item: GeminiMentionOption): ReactNode {
     return (
       <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-blue">
         <Globe className="size-4" />
-      </span>
-    );
-  }
-  if (item.toolId === "pdf") {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-red">
-        <FileText className="size-4" />
       </span>
     );
   }

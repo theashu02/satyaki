@@ -21,7 +21,7 @@ export const LANDING_FEATURES: readonly LandingFeatureItem[] = [
     badge: "Flexible",
     title: "Selectable Models & Connectors",
     description:
-      "Switch cleanly between top reasoning and coding models, trigger MCP connectors with @mentions, and work directly with PDFs.",
+      "Switch cleanly between top reasoning and coding models and trigger MCP connectors with @mentions.",
     icon: "models",
   },
   {
