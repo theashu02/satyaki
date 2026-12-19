@@ -21,6 +21,7 @@ import { APP_ROUTES } from "@/common/config/routes";
 import {
   GEMINI_TOOLS,
   hasSendablePromptText,
+  stripDeveloperMentions,
   stripResearchPaperMentions,
 } from "@/common";
 import {
@@ -252,9 +253,16 @@ export function PromptComposer({
   }, [dispatch]);
 
   const handleClearTool = useCallback(() => {
-    if (store.getState().composer.activeTool === "research-paper") {
+    const active = store.getState().composer.activeTool;
+    const stripMention =
+      active === "research-paper"
+        ? stripResearchPaperMentions
+        : active === "developer-search"
+          ? stripDeveloperMentions
+          : null;
+    if (stripMention) {
       const current = inputHandleRef.current?.getValue() ?? "";
-      const stripped = stripResearchPaperMentions(current);
+      const stripped = stripMention(current);
       if (stripped !== current) {
         inputHandleRef.current?.setValue(stripped);
       }

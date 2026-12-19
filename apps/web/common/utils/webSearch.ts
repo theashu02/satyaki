@@ -7,6 +7,7 @@ export function createCompletedWebSearchState(
   const hasResults =
     result.sources.length > 0 ||
     (result.papers?.length ?? 0) > 0 ||
+    (result.developerResults?.length ?? 0) > 0 ||
     Boolean(result.answer?.trim());
 
   return {
@@ -14,6 +15,9 @@ export function createCompletedWebSearchState(
     queries: result.queries,
     sources: result.sources,
     ...(result.papers !== undefined ? { papers: result.papers } : {}),
+    ...(result.developerResults !== undefined
+      ? { developerResults: result.developerResults }
+      : {}),
     truncated: result.truncated,
     ...(result.partial !== undefined ? { partial: result.partial } : {}),
     ...(result.answer !== undefined ? { answer: result.answer } : {}),

@@ -26,4 +26,5 @@ export type {
   FirecrawlScrapeResult,
 } from "./types.js";
 export { extractScrapeUrlsFromPrompt, isUnsafeScrapeHost } from "./url.js";
+export * from "./developer/index.js";
 export * from "./research-paper/index.js";

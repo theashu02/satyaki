@@ -1,11 +1,133 @@
 import type { WebSearchSource } from "@satyaki/types";
 import {
+  FIRECRAWL_DEVELOPER_PROVIDER,
   FIRECRAWL_RESEARCH_PROVIDER,
   formatWebSourceCountLabel,
   getWebSearchModeLabel,
   parseSourceUrlMeta,
   type GeminiWebSearchState,
 } from "@/common";
+
+export type SearchPresentationKind = "web" | "scrape" | "research" | "developer";
+
+interface SearchPresentationCopy {
+  readonly heading: string;
+  readonly countKind: "web" | "scrape" | "research";
+  readonly preparingTitle: string;
+  readonly searchingTitle: string;
+  readonly doneTitle: string;
+  readonly errorTitle: string;
+  readonly errorFallback: string;
+  readonly cancelledTitle: string;
+  readonly cancelledMessage: string;
+  readonly emptyLabel: string;
+  readonly emptyTriggerLabel: string;
+  readonly truncatedMessage: (count: number) => string;
+}
+
+const SEARCH_COPY_BY_KIND: Readonly<
+  Record<SearchPresentationKind, SearchPresentationCopy>
+> = {
+  web: {
+    heading: "RealTime Sources",
+    countKind: "web",
+    preparingTitle: "Preparing web search...",
+    searchingTitle: "Searching the web...",
+    doneTitle: "Searched the web",
+    errorTitle: "Web search failed",
+    errorFallback: "Web search request failed.",
+    cancelledTitle: "Web search stopped",
+    cancelledMessage: "Search stopped before results completed.",
+    emptyLabel: "No results found.",
+    emptyTriggerLabel: "No sources",
+    truncatedMessage: (count) =>
+      `Source list truncated to the top ${count} results.`,
+  },
+  scrape: {
+    heading: "RealTime Sources",
+    countKind: "scrape",
+    preparingTitle: "Preparing website scrape...",
+    searchingTitle: "Scraping website...",
+    doneTitle: "Scraped website",
+    errorTitle: "Website scrape failed",
+    errorFallback: "Website scrape failed.",
+    cancelledTitle: "Website scrape stopped",
+    cancelledMessage: "Website scrape stopped before results completed.",
+    emptyLabel: "No results found.",
+    emptyTriggerLabel: "No sources",
+    truncatedMessage: (count) =>
+      `Source list truncated to the top ${count} results.`,
+  },
+  research: {
+    heading: "Research Papers",
+    countKind: "research",
+    preparingTitle: "Preparing research paper search...",
+    searchingTitle: "Searching research papers...",
+    doneTitle: "Searched research papers",
+    errorTitle: "Research paper search failed",
+    errorFallback: "Research paper search failed.",
+    cancelledTitle: "Research paper search stopped",
+    cancelledMessage: "Research paper search stopped before results completed.",
+    emptyLabel: "No matching research papers found.",
+    emptyTriggerLabel: "No papers found",
+    truncatedMessage: (count) =>
+      `Paper list truncated to the top ${count} results.`,
+  },
+  developer: {
+    heading: "Developer Sources",
+    countKind: "web",
+    preparingTitle: "Preparing developer search...",
+    searchingTitle: "Searching developer documentation...",
+    doneTitle: "Searched developer documentation",
+    errorTitle: "Developer search failed",
+    errorFallback: "Developer search failed.",
+    cancelledTitle: "Developer search stopped",
+    cancelledMessage: "Developer search stopped before results completed.",
+    emptyLabel: "No matching developer documentation found.",
+    emptyTriggerLabel: "No docs found",
+    truncatedMessage: () => "Some developer results or excerpts were truncated.",
+  },
+};
+
+export function isResearchPaperSearchState(
+  webSearch: GeminiWebSearchState,
+): boolean {
+  return (
+    webSearch.provider === FIRECRAWL_RESEARCH_PROVIDER ||
+    (webSearch.papers?.length ?? 0) > 0
+  );
+}
+
+export function isDeveloperSearchState(
+  webSearch: GeminiWebSearchState,
+): boolean {
+  return (
+    webSearch.provider === FIRECRAWL_DEVELOPER_PROVIDER ||
+    (webSearch.developerResults?.length ?? 0) > 0
+  );
+}
+
+export function resolveSearchPresentationKind(
+  webSearch: GeminiWebSearchState,
+): SearchPresentationKind {
+  if (isResearchPaperSearchState(webSearch)) return "research";
+  if (isDeveloperSearchState(webSearch)) return "developer";
+  if (webSearch.provider === "firecrawl") return "scrape";
+  return "web";
+}
+
+export function getWebSearchResultCount(
+  webSearch: GeminiWebSearchState,
+): number {
+  const kind = resolveSearchPresentationKind(webSearch);
+  if (kind === "research") {
+    return webSearch.papers?.length || webSearch.sources.length;
+  }
+  if (kind === "developer") {
+    return webSearch.developerResults?.length || webSearch.sources.length;
+  }
+  return webSearch.sources.length;
+}
 
 export function isDisplayableWebSearchState(
   webSearch?: GeminiWebSearchState | null,
@@ -17,27 +139,11 @@ export function isDisplayableWebSearchState(
   );
 }
 
-export function isResearchPaperSearchState(
-  webSearch: GeminiWebSearchState,
-): boolean {
-  return (
-    webSearch.provider === FIRECRAWL_RESEARCH_PROVIDER ||
-    (webSearch.papers?.length ?? 0) > 0
-  );
-}
-
-export function getWebSearchResultCount(
-  webSearch: GeminiWebSearchState,
-): number {
-  if (isResearchPaperSearchState(webSearch)) {
-    return webSearch.papers?.length || webSearch.sources.length;
-  }
-  return webSearch.sources.length;
-}
-
 export interface WebSearchCardMetadata {
+  readonly kind: SearchPresentationKind;
   readonly isScrape: boolean;
   readonly isResearchPaper: boolean;
+  readonly isDeveloper: boolean;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly isCancelled: boolean;
@@ -48,61 +154,36 @@ export interface WebSearchCardMetadata {
   readonly errorTitle: string;
   readonly errorFallback: string;
   readonly cancelledMessage: string;
+  readonly emptyLabel: string;
+  readonly emptyTriggerLabel: string;
+  readonly truncatedMessage: string;
   readonly modeLabel?: string;
   readonly hasBodyContent: boolean;
 }
 
 function getAccessibleStatusTitle(
   status: GeminiWebSearchState["status"],
-  kind: "web" | "scrape" | "research",
+  copy: SearchPresentationCopy,
 ): string {
-  if (status === "preparing") {
-    if (kind === "research") return "Preparing research paper search...";
-    return kind === "scrape"
-      ? "Preparing website scrape..."
-      : "Preparing web search...";
+  switch (status) {
+    case "preparing":
+      return copy.preparingTitle;
+    case "searching":
+      return copy.searchingTitle;
+    case "error":
+      return copy.errorTitle;
+    case "cancelled":
+      return copy.cancelledTitle;
+    default:
+      return copy.doneTitle;
   }
-  if (status === "searching") {
-    if (kind === "research") return "Searching research papers...";
-    return kind === "scrape" ? "Scraping website..." : "Searching the web...";
-  }
-  if (status === "error") {
-    if (kind === "research") return "Research paper search failed";
-    return kind === "scrape" ? "Website scrape failed" : "Web search failed";
-  }
-  if (status === "cancelled") {
-    if (kind === "research") return "Research paper search stopped";
-    return kind === "scrape" ? "Website scrape stopped" : "Web search stopped";
-  }
-  if (kind === "research") return "Searched research papers";
-  return kind === "scrape" ? "Scraped website" : "Searched the web";
-}
-
-function getStatusBadgeLabel(params: {
-  isLoading: boolean;
-  isError: boolean;
-  isCancelled: boolean;
-  isEmpty: boolean;
-  kind: "web" | "scrape" | "research";
-  sourceCount: number;
-}): string {
-  if (params.isLoading) return "Live";
-  if (params.isError) return "Error";
-  if (params.isCancelled) return "Stopped";
-  if (params.isEmpty) return "No results";
-  return formatWebSourceCountLabel(params.sourceCount, params.kind);
 }
 
 export function resolveWebSearchCardMetadata(
   webSearch: GeminiWebSearchState,
 ): WebSearchCardMetadata {
-  const isResearchPaper = isResearchPaperSearchState(webSearch);
-  const isScrape = !isResearchPaper && webSearch.provider === "firecrawl";
-  const kind: "web" | "scrape" | "research" = isResearchPaper
-    ? "research"
-    : isScrape
-      ? "scrape"
-      : "web";
+  const kind = resolveSearchPresentationKind(webSearch);
+  const copy = SEARCH_COPY_BY_KIND[kind];
   const resultCount = getWebSearchResultCount(webSearch);
   const isLoading =
     webSearch.status === "preparing" || webSearch.status === "searching";
@@ -114,40 +195,34 @@ export function resolveWebSearchCardMetadata(
       resultCount === 0 &&
       !webSearch.answer?.trim());
 
-  const accessibleTitle = getAccessibleStatusTitle(webSearch.status, kind);
+  const statusBadge = isLoading
+    ? "Live"
+    : isError
+      ? "Error"
+      : isCancelled
+        ? "Stopped"
+        : isEmpty
+          ? "No results"
+          : formatWebSourceCountLabel(resultCount, copy.countKind);
 
   return {
-    isScrape,
-    isResearchPaper,
+    kind,
+    isScrape: kind === "scrape",
+    isResearchPaper: kind === "research",
+    isDeveloper: kind === "developer",
     isLoading,
     isError,
     isCancelled,
     isEmpty,
-    heading: isResearchPaper ? "Research Papers" : "RealTime Sources",
-    accessibleTitle,
-    statusBadge: getStatusBadgeLabel({
-      isLoading,
-      isError,
-      isCancelled,
-      isEmpty,
-      kind,
-      sourceCount: resultCount,
-    }),
-    errorTitle: isResearchPaper
-      ? "Research paper search failed"
-      : isScrape
-        ? "Website scrape failed"
-        : "Web search failed",
-    errorFallback: isResearchPaper
-      ? "Research paper search failed."
-      : isScrape
-        ? "Website scrape failed."
-        : "Web search request failed.",
-    cancelledMessage: isResearchPaper
-      ? "Research paper search stopped before results completed."
-      : isScrape
-        ? "Website scrape stopped before results completed."
-        : "Search stopped before results completed.",
+    heading: copy.heading,
+    accessibleTitle: getAccessibleStatusTitle(webSearch.status, copy),
+    statusBadge,
+    errorTitle: copy.errorTitle,
+    errorFallback: copy.errorFallback,
+    cancelledMessage: copy.cancelledMessage,
+    emptyLabel: copy.emptyLabel,
+    emptyTriggerLabel: copy.emptyTriggerLabel,
+    truncatedMessage: copy.truncatedMessage(resultCount),
     modeLabel: webSearch.mode
       ? getWebSearchModeLabel(webSearch.mode)
       : undefined,
@@ -196,9 +271,7 @@ export function getWebSearchTriggerLabel(
   const meta = resolveWebSearchCardMetadata(webSearch);
   if (meta.isError) return meta.errorTitle;
   if (meta.isCancelled) return meta.accessibleTitle;
-  if (meta.isEmpty) {
-    return meta.isResearchPaper ? "No papers found" : "No sources";
-  }
+  if (meta.isEmpty) return meta.emptyTriggerLabel;
   const count = getWebSearchResultCount(webSearch);
   if (count > 0) {
     return `${meta.heading} · ${count}`;

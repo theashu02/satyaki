@@ -8,12 +8,11 @@ import type {
   WebSearchMode,
 } from "@satyaki/types";
 import {
+  cleanDeveloperQuery,
   cleanResearchPaperQuery,
   createEntityId,
   deriveConversationTitle,
-  FIRECRAWL_RESEARCH_PROVIDER,
   getConversationPath,
-  hasResearchPaperMention,
   type GeminiAttachment,
   type GeminiConversation,
   type GeminiGem,
@@ -46,12 +45,13 @@ import {
   buildPromptWithContext,
   cleanSearchQueryText,
   createPendingImageState,
-  createPendingResearchPaperState,
-  createPendingWebSearchState,
+  createPendingSearchStateForTurn,
   isImageMessageOrThread,
   resolveActiveConnectorIds,
+  resolveTurnMode,
   resolveTurnModelId,
   sanitizeToolId,
+  type ResolvedTurnMode,
 } from "./helpers";
 import { useChatRunner } from "./useChatRunner";
 import { useImageRunner } from "./useImageRunner";
@@ -60,9 +60,7 @@ interface TurnDispatchInput {
   prompt: string;
   conversationId: string;
   assistantMessageId: string;
-  isImageTurn: boolean;
-  isWebSearchTurn: boolean;
-  isResearchPaperTurn: boolean;
+  mode: ResolvedTurnMode;
   modelId: string;
   imageSteps: number;
   webSearchMode: WebSearchMode;
@@ -70,8 +68,18 @@ interface TurnDispatchInput {
   previousImage?: GeminiGeneratedImage | null;
   activeGem: GeminiGem | null | undefined;
   customInstructions: string;
-  toolUsed: GeminiToolId | null;
   enabledConnectors?: readonly string[];
+}
+
+function hasValidPromptForTurn(
+  promptText: string,
+  mode: ResolvedTurnMode,
+  attachmentCount: number,
+): boolean {
+  if (mode.isImageTurn) return promptText.length > 0;
+  if (mode.isResearchPaperTurn) return cleanResearchPaperQuery(promptText).length > 0;
+  if (mode.isDeveloperSearchTurn) return cleanDeveloperQuery(promptText).length > 0;
+  return promptText.length > 0 || attachmentCount > 0;
 }
 
 export function useChatStream() {
@@ -127,7 +135,7 @@ export function useChatStream() {
 
   const dispatchTurnStream = useCallback(
     async (input: TurnDispatchInput) => {
-      if (input.isImageTurn) {
+      if (input.mode.isImageTurn) {
         const apiPrompt = buildImageGenerationPrompt({
           prompt: input.prompt,
           attachments: input.attachments,
@@ -147,7 +155,7 @@ export function useChatStream() {
         userContent: input.prompt,
         activeGem: input.activeGem,
         customInstructions: input.customInstructions,
-        toolUsed: input.toolUsed,
+        toolUsed: input.mode.toolUsed,
       });
 
       const attachmentIds = (input.attachments ?? [])
@@ -160,16 +168,22 @@ export function useChatStream() {
         assistantMessageId: input.assistantMessageId,
         fullPromptForLlm,
         modelId: input.modelId,
-        webSearch: input.isWebSearchTurn,
-        searchQuery: input.isWebSearchTurn
+        webSearch: input.mode.isWebSearchTurn,
+        searchQuery: input.mode.isWebSearchTurn
           ? cleanSearchQueryText(input.prompt) || input.prompt
           : undefined,
-        searchMode: input.isWebSearchTurn ? input.webSearchMode : undefined,
-        researchPaper: input.isResearchPaperTurn,
-        researchQuery: input.isResearchPaperTurn
+        searchMode: input.mode.isWebSearchTurn ? input.webSearchMode : undefined,
+        researchPaper: input.mode.isResearchPaperTurn,
+        researchQuery: input.mode.isResearchPaperTurn
           ? cleanResearchPaperQuery(input.prompt) || input.prompt
           : undefined,
-        enabledConnectors: input.enabledConnectors,
+        developerSearch: input.mode.isDeveloperSearchTurn,
+        developerQuery: input.mode.isDeveloperSearchTurn
+          ? cleanDeveloperQuery(input.prompt) || input.prompt
+          : undefined,
+        enabledConnectors: input.mode.isIndexTurn
+          ? undefined
+          : input.enabledConnectors,
         attachmentIds,
         requestId: createEntityId("req"),
       });
@@ -204,40 +218,31 @@ export function useChatStream() {
       const promptText = (overridePrompt ?? draft).trim();
       const baseToolUsed =
         overrideTool !== undefined ? overrideTool : activeTool;
-      const isImageTurn = baseToolUsed === "create-images";
-      const hasPaperMention =
-        !isImageTurn && hasResearchPaperMention(promptText);
-      const toolUsed: GeminiToolId | null = hasPaperMention
-        ? "research-paper"
-        : baseToolUsed;
-      const isResearchPaperTurn =
-        !isImageTurn && (toolUsed === "research-paper" || hasPaperMention);
-      const isWebSearchTurn =
-        !isImageTurn &&
-        !isResearchPaperTurn &&
-        enabledConnectorIds.length === 0 &&
-        toolUsed === "web-search";
+      const mode = resolveTurnMode({
+        prompt: promptText,
+        baseTool: baseToolUsed,
+        hasActiveConnectors: enabledConnectorIds.length > 0,
+      });
 
-      if (isImageTurn) {
-        if (!promptText) return;
-      } else if (isResearchPaperTurn) {
-        if (!cleanResearchPaperQuery(promptText)) return;
-      } else if (!promptText && attachments.length === 0) {
+      if (!hasValidPromptForTurn(promptText, mode, attachments.length)) {
         return;
       }
 
       submittingRef.current = true;
       try {
         const modelId = resolveTurnModelId({
-          isImageTurn,
-          isWebSearchTurn,
+          isImageTurn: mode.isImageTurn,
+          isWebSearchTurn: mode.isWebSearchTurn,
+          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
           chatModelId,
         });
         const userContent =
           promptText || `Attached ${attachments.length} file(s)`;
         const firstImageAttachment = attachments.find(isImageAttachment);
         const isFollowUpEdit =
-          isImageTurn && !firstImageAttachment && Boolean(editTargetImage);
+          mode.isImageTurn &&
+          !firstImageAttachment &&
+          Boolean(editTargetImage);
         const now = Date.now();
         const userMessage: GeminiMessage = {
           id: createEntityId("msg"),
@@ -246,7 +251,7 @@ export function useChatStream() {
           createdAt: now,
           modelId: selectedModel,
           composerMode,
-          toolId: toolUsed,
+          toolId: mode.toolUsed,
           attachments: attachments.length > 0 ? [...attachments] : undefined,
         };
 
@@ -256,15 +261,16 @@ export function useChatStream() {
           createdAt: now + 1,
           selectedModel,
           composerMode,
-          toolId: toolUsed,
-          isImageTurn,
-          isWebSearchTurn,
-          isResearchPaperTurn,
-          webSearchMode: isWebSearchTurn ? webSearchMode : undefined,
+          toolId: mode.toolUsed,
+          isImageTurn: mode.isImageTurn,
+          isWebSearchTurn: mode.isWebSearchTurn,
+          isResearchPaperTurn: mode.isResearchPaperTurn,
+          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
+          webSearchMode: mode.isWebSearchTurn ? webSearchMode : undefined,
           singleModelId: modelId,
-          aspectRatio: isImageTurn ? imageAspectRatio : undefined,
+          aspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
           parentImageId: isFollowUpEdit ? editTargetImage?.id : undefined,
-          sourceAttachmentName: isImageTurn
+          sourceAttachmentName: mode.isImageTurn
             ? firstImageAttachment?.name
             : undefined,
         });
@@ -312,9 +318,7 @@ export function useChatStream() {
           prompt: userContent,
           conversationId: targetConversationId,
           assistantMessageId: assistantMessage.id,
-          isImageTurn,
-          isWebSearchTurn,
-          isResearchPaperTurn,
+          mode,
           modelId,
           imageSteps,
           webSearchMode,
@@ -322,7 +326,6 @@ export function useChatStream() {
           previousImage: isFollowUpEdit ? editTargetImage : null,
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
-          toolUsed,
           enabledConnectors: enabledConnectorIds,
         });
       } finally {
@@ -361,29 +364,31 @@ export function useChatStream() {
         const activeGem = selectActiveGem(state);
         const baseEffectiveTool =
           sanitizeToolId(originalMsg.toolId) ?? activeTool;
-        const isImageTurn = baseEffectiveTool === "create-images";
-        const hasPaperMention =
-          !isImageTurn && hasResearchPaperMention(newContent);
-        const effectiveTool: GeminiToolId | null = hasPaperMention
-          ? "research-paper"
-          : baseEffectiveTool;
-        const isResearchPaperTurn =
-          !isImageTurn &&
-          (effectiveTool === "research-paper" || hasPaperMention);
-        const isWebSearchTurn =
-          !isImageTurn &&
-          !isResearchPaperTurn &&
-          effectiveTool === "web-search";
+        const mode = resolveTurnMode({
+          prompt: newContent,
+          baseTool: baseEffectiveTool,
+          hasActiveConnectors: enabledConnectorIds.length > 0,
+        });
+        if (
+          !hasValidPromptForTurn(
+            newContent.trim(),
+            mode,
+            originalMsg.attachments?.length ?? 0,
+          )
+        ) {
+          return;
+        }
         const modelId = resolveTurnModelId({
-          isImageTurn,
-          isWebSearchTurn,
+          isImageTurn: mode.isImageTurn,
+          isWebSearchTurn: mode.isWebSearchTurn,
+          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
           chatModelId,
         });
         const now = Date.now();
         const updatedUserMsg: GeminiMessage = {
           ...originalMsg,
           content: newContent,
-          toolId: effectiveTool,
+          toolId: mode.toolUsed,
           createdAt: now,
         };
         const assistantMsg = buildPendingAssistantMessage({
@@ -392,13 +397,14 @@ export function useChatStream() {
           createdAt: now + 1,
           selectedModel,
           composerMode,
-          toolId: effectiveTool,
-          isImageTurn,
-          isWebSearchTurn,
-          isResearchPaperTurn,
-          webSearchMode: isWebSearchTurn ? webSearchMode : undefined,
+          toolId: mode.toolUsed,
+          isImageTurn: mode.isImageTurn,
+          isWebSearchTurn: mode.isWebSearchTurn,
+          isResearchPaperTurn: mode.isResearchPaperTurn,
+          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
+          webSearchMode: mode.isWebSearchTurn ? webSearchMode : undefined,
           singleModelId: modelId,
-          aspectRatio: isImageTurn ? imageAspectRatio : undefined,
+          aspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
         });
 
         dispatch(
@@ -419,16 +425,13 @@ export function useChatStream() {
           prompt: newContent,
           conversationId: activeConversation.id,
           assistantMessageId: assistantMsg.id,
-          isImageTurn,
-          isWebSearchTurn,
-          isResearchPaperTurn,
+          mode,
           modelId,
           imageSteps,
           webSearchMode,
           attachments: originalMsg.attachments,
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
-          toolUsed: effectiveTool,
           enabledConnectors: enabledConnectorIds,
         });
       } finally {
@@ -452,51 +455,42 @@ export function useChatStream() {
       if (idx <= 0) return;
 
       const targetAssistantMsg = activeConversation.messages[idx];
-      const userPromptMsg = [...activeConversation.messages.slice(0, idx)]
-        .reverse()
-        .find((m) => m.role === "user");
+      let userPromptMsg: GeminiMessage | undefined;
+      for (let i = idx - 1; i >= 0; i -= 1) {
+        const candidate = activeConversation.messages[i];
+        if (candidate?.role === "user") {
+          userPromptMsg = candidate;
+          break;
+        }
+      }
       if (!userPromptMsg) return;
 
       submittingRef.current = true;
       try {
         const { chatModelId } = state.composer;
         const activeGem = selectActiveGem(state);
-        const isImageTurn =
+        const isImage =
           isImageMessageOrThread(targetAssistantMsg) ||
           isImageMessageOrThread(userPromptMsg);
-        const isResearchPaperTurn =
-          !isImageTurn &&
-          (targetAssistantMsg?.toolId === "research-paper" ||
-            userPromptMsg.toolId === "research-paper" ||
-            targetAssistantMsg?.webSearch?.provider ===
-              FIRECRAWL_RESEARCH_PROVIDER ||
-            hasResearchPaperMention(userPromptMsg.content));
-        const isWebSearchTurn =
-          !isImageTurn &&
-          !isResearchPaperTurn &&
-          (targetAssistantMsg?.toolId === "web-search" ||
-            userPromptMsg.toolId === "web-search" ||
-            Boolean(
-              targetAssistantMsg?.webSearch &&
-                targetAssistantMsg.webSearch.provider !== "firecrawl" &&
-                targetAssistantMsg.webSearch.provider !==
-                  FIRECRAWL_RESEARCH_PROVIDER,
-            ));
-        const effectiveTool: GeminiToolId | null = isImageTurn
+        const baseTool = isImage
           ? "create-images"
-          : isResearchPaperTurn
-            ? "research-paper"
-            : isWebSearchTurn
-              ? "web-search"
-              : sanitizeToolId(
-                  targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null,
-                );
+          : sanitizeToolId(
+              targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null,
+            );
+        const mode = resolveTurnMode({
+          prompt: userPromptMsg.content,
+          baseTool,
+          existingProvider: targetAssistantMsg?.webSearch?.provider,
+          fallbackToolId:
+            targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null,
+        });
         const resolvedSearchMode =
           targetAssistantMsg?.webSearch?.mode ?? state.composer.webSearchMode;
         const enabledConnectorIds = getActiveConnectorIds();
         const modelId = resolveTurnModelId({
-          isImageTurn,
-          isWebSearchTurn,
+          isImageTurn: mode.isImageTurn,
+          isWebSearchTurn: mode.isWebSearchTurn,
+          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
           chatModelId,
         });
 
@@ -516,7 +510,7 @@ export function useChatStream() {
             conversationId: activeConversation.id,
             messageId: assistantMessageId,
             singleModelId: modelId,
-            generatedImage: isImageTurn
+            generatedImage: mode.isImageTurn
               ? createPendingImageState(
                   assistantMessageId,
                   userPromptMsg.content,
@@ -528,11 +522,13 @@ export function useChatStream() {
                   },
                 )
               : undefined,
-            webSearch: isResearchPaperTurn
-              ? createPendingResearchPaperState(userPromptMsg.content)
-              : isWebSearchTurn
-                ? createPendingWebSearchState(resolvedSearchMode)
-                : undefined,
+            webSearch: createPendingSearchStateForTurn({
+              isResearchPaperTurn: mode.isResearchPaperTurn,
+              isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
+              isWebSearchTurn: mode.isWebSearchTurn,
+              prompt: userPromptMsg.content,
+              webSearchMode: resolvedSearchMode,
+            }),
           }),
         );
 
@@ -540,9 +536,7 @@ export function useChatStream() {
           prompt: userPromptMsg.content,
           conversationId: activeConversation.id,
           assistantMessageId,
-          isImageTurn,
-          isWebSearchTurn,
-          isResearchPaperTurn,
+          mode,
           modelId,
           imageSteps: state.composer.imageSteps,
           webSearchMode: resolvedSearchMode,
@@ -550,7 +544,6 @@ export function useChatStream() {
           previousImage: previousCompletedImage,
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
-          toolUsed: effectiveTool,
           enabledConnectors: enabledConnectorIds,
         });
       } finally {

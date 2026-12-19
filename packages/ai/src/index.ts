@@ -11,6 +11,9 @@ export {
 export type {
   CompareEvent,
   CompareRequest,
+  DeveloperPassageItem,
+  DeveloperResultKind,
+  DeveloperSearchItem,
   GenerateImageRequest,
   ImageGenerationStage,
   ImageStreamEvent,

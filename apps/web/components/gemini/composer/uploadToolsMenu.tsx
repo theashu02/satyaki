@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Plug,
   Plus,
+  Terminal,
   Upload,
   Video,
 } from "lucide-react";
@@ -49,6 +50,8 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
       return <Compass className="size-4" />;
     case "research-paper":
       return <GraduationCap className="size-4" />;
+    case "developer-search":
+      return <Terminal className="size-4" />;
     case "canvas":
       return <Code2 className="size-4" />;
     case "guided-learning":

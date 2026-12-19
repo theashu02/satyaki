@@ -25,7 +25,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import {
   applyMentionInsertion,
-  didCompleteManualResearchPaperMention,
+  detectManualMentionTool,
   filterComposerMentions,
 } from "./composerMentionUtils";
 
@@ -212,12 +212,14 @@ export const ComposerTextInput = memo(function ComposerTextInput({
     setValue(nextValue);
     syncHasText(nextValue);
 
-    if (
-      !isImageMode &&
-      store.getState().composer.activeTool !== "research-paper" &&
-      didCompleteManualResearchPaperMention(previousValue, nextValue)
-    ) {
-      dispatch(setActiveTool("research-paper"));
+    if (!isImageMode) {
+      const completedTool = detectManualMentionTool(previousValue, nextValue);
+      if (
+        completedTool &&
+        store.getState().composer.activeTool !== completedTool
+      ) {
+        dispatch(setActiveTool(completedTool));
+      }
     }
   };
 

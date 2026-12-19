@@ -9,6 +9,11 @@ import {
 } from "@/common/config/models";
 import { GEMINI_TOOLS } from "@/common/config/tools";
 import {
+  cleanDeveloperQuery,
+  FIRECRAWL_DEVELOPER_PROVIDER,
+  hasDeveloperMention,
+} from "@/common/utils/developerSearch";
+import {
   cleanResearchPaperQuery,
   FIRECRAWL_RESEARCH_PROVIDER,
   hasResearchPaperMention,
@@ -25,6 +30,23 @@ import type {
 } from "@/common/types";
 import { isImageAttachment } from "./attachments";
 
+const VALID_TOOL_IDS = new Set<string>(GEMINI_TOOLS.map((tool) => tool.id));
+const NON_HINT_TOOL_IDS = new Set<GeminiToolId>([
+  "create-images",
+  "web-search",
+  "research-paper",
+  "developer-search",
+]);
+
+export interface ResolvedTurnMode {
+  readonly toolUsed: GeminiToolId | null;
+  readonly isImageTurn: boolean;
+  readonly isResearchPaperTurn: boolean;
+  readonly isDeveloperSearchTurn: boolean;
+  readonly isWebSearchTurn: boolean;
+  readonly isIndexTurn: boolean;
+}
+
 export function getStreamErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The chat request failed";
 }
@@ -35,6 +57,67 @@ export function isImageMessageOrThread(
   return (
     message?.toolId === "create-images" || Boolean(message?.generatedImage)
   );
+}
+
+/** Single source of truth for classifying chat, image, web, research, and developer turns. */
+export function resolveTurnMode(params: {
+  prompt: string;
+  baseTool: GeminiToolId | null;
+  hasActiveConnectors?: boolean;
+  existingProvider?: string | null;
+  fallbackToolId?: GeminiToolId | string | null;
+}): ResolvedTurnMode {
+  const {
+    prompt,
+    baseTool,
+    hasActiveConnectors = false,
+    existingProvider,
+    fallbackToolId,
+  } = params;
+
+  const isImageTurn = baseTool === "create-images";
+  const isResearchPaperTurn =
+    !isImageTurn &&
+    (hasResearchPaperMention(prompt) ||
+      baseTool === "research-paper" ||
+      existingProvider === FIRECRAWL_RESEARCH_PROVIDER);
+  const isDeveloperSearchTurn =
+    !isImageTurn &&
+    !isResearchPaperTurn &&
+    (hasDeveloperMention(prompt) ||
+      baseTool === "developer-search" ||
+      existingProvider === FIRECRAWL_DEVELOPER_PROVIDER);
+  const isWebSearchTurn =
+    !isImageTurn &&
+    !isResearchPaperTurn &&
+    !isDeveloperSearchTurn &&
+    !hasActiveConnectors &&
+    (baseTool === "web-search" ||
+      Boolean(
+        existingProvider &&
+          existingProvider !== "firecrawl" &&
+          existingProvider !== FIRECRAWL_RESEARCH_PROVIDER &&
+          existingProvider !== FIRECRAWL_DEVELOPER_PROVIDER,
+      ));
+
+  const toolUsed: GeminiToolId | null = isImageTurn
+    ? "create-images"
+    : isResearchPaperTurn
+      ? "research-paper"
+      : isDeveloperSearchTurn
+        ? "developer-search"
+        : isWebSearchTurn
+          ? "web-search"
+          : sanitizeToolId(fallbackToolId ?? baseTool);
+
+  return {
+    toolUsed,
+    isImageTurn,
+    isResearchPaperTurn,
+    isDeveloperSearchTurn,
+    isWebSearchTurn,
+    isIndexTurn: isResearchPaperTurn || isDeveloperSearchTurn,
+  };
 }
 
 export function createPendingImageState(
@@ -85,17 +168,23 @@ export function buildImageGenerationPrompt(params: {
   return cleanPrompt;
 }
 
-/** Resolves the single model ID for chat, live web search, or image generation turns. */
+/** Resolves the single model ID for chat, live web/developer search, or image generation turns. */
 export function resolveTurnModelId(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
+  isDeveloperSearchTurn?: boolean;
   chatModelId: string;
 }): string {
-  const { isImageTurn, isWebSearchTurn = false, chatModelId } = params;
+  const {
+    isImageTurn,
+    isWebSearchTurn = false,
+    isDeveloperSearchTurn = false,
+    chatModelId,
+  } = params;
   if (isImageTurn) {
     return CLOUDFLARE_FLUX_MODEL_ID;
   }
-  if (isWebSearchTurn) {
+  if (isWebSearchTurn || isDeveloperSearchTurn) {
     return OPENROUTER_FREE_MODEL_ID;
   }
   return chatModelId;
@@ -125,6 +214,39 @@ export function createPendingResearchPaperState(
     truncated: false,
     provider: FIRECRAWL_RESEARCH_PROVIDER,
   };
+}
+
+export function createPendingDeveloperSearchState(
+  rawPrompt?: string,
+): GeminiWebSearchState {
+  const cleanQuery = rawPrompt ? cleanDeveloperQuery(rawPrompt) : "";
+  return {
+    status: "preparing",
+    queries: cleanQuery ? [cleanQuery] : [],
+    sources: [],
+    developerResults: [],
+    truncated: false,
+    provider: FIRECRAWL_DEVELOPER_PROVIDER,
+  };
+}
+
+export function createPendingSearchStateForTurn(params: {
+  isResearchPaperTurn?: boolean;
+  isDeveloperSearchTurn?: boolean;
+  isWebSearchTurn?: boolean;
+  prompt?: string;
+  webSearchMode?: WebSearchMode;
+}): GeminiWebSearchState | undefined {
+  if (params.isResearchPaperTurn) {
+    return createPendingResearchPaperState(params.prompt);
+  }
+  if (params.isDeveloperSearchTurn) {
+    return createPendingDeveloperSearchState(params.prompt);
+  }
+  if (params.isWebSearchTurn) {
+    return createPendingWebSearchState(params.webSearchMode);
+  }
+  return undefined;
 }
 
 export function resolveActiveConnectorIds(
@@ -163,6 +285,7 @@ export function buildPendingAssistantMessage(params: {
   isImageTurn: boolean;
   isWebSearchTurn?: boolean;
   isResearchPaperTurn?: boolean;
+  isDeveloperSearchTurn?: boolean;
   webSearchMode?: WebSearchMode;
   singleModelId: string;
   aspectRatio?: ImageAspectRatio;
@@ -187,11 +310,13 @@ export function buildPendingAssistantMessage(params: {
         })
       : undefined,
     webSearch: !params.isImageTurn
-      ? params.isResearchPaperTurn
-        ? createPendingResearchPaperState(params.prompt)
-        : params.isWebSearchTurn
-          ? createPendingWebSearchState(params.webSearchMode)
-          : undefined
+      ? createPendingSearchStateForTurn({
+          isResearchPaperTurn: params.isResearchPaperTurn,
+          isDeveloperSearchTurn: params.isDeveloperSearchTurn,
+          isWebSearchTurn: params.isWebSearchTurn,
+          prompt: params.prompt,
+          webSearchMode: params.webSearchMode,
+        })
       : undefined,
   };
 }
@@ -200,9 +325,7 @@ export function sanitizeToolId(
   toolId: GeminiToolId | string | null | undefined,
 ): GeminiToolId | null {
   if (!toolId) return null;
-  return GEMINI_TOOLS.some((tool) => tool.id === toolId)
-    ? (toolId as GeminiToolId)
-    : null;
+  return VALID_TOOL_IDS.has(toolId) ? (toolId as GeminiToolId) : null;
 }
 
 export function buildPromptWithContext(params: {
@@ -216,16 +339,18 @@ export function buildPromptWithContext(params: {
   const isResearchMention =
     normalizedTool === "research-paper" ||
     hasResearchPaperMention(params.userContent);
+  const isDeveloperMention =
+    normalizedTool === "developer-search" ||
+    hasDeveloperMention(params.userContent);
   const includeToolHint =
-    normalizedTool &&
-    normalizedTool !== "create-images" &&
-    normalizedTool !== "web-search" &&
-    normalizedTool !== "research-paper";
+    normalizedTool !== null && !NON_HINT_TOOL_IDS.has(normalizedTool);
   const content = isResearchMention
     ? cleanResearchPaperQuery(params.userContent) || params.userContent
-    : normalizedTool === "web-search"
-      ? cleanSearchQueryText(params.userContent) || params.userContent
-      : params.userContent;
+    : isDeveloperMention
+      ? cleanDeveloperQuery(params.userContent) || params.userContent
+      : normalizedTool === "web-search"
+        ? cleanSearchQueryText(params.userContent) || params.userContent
+        : params.userContent;
   return [
     params.activeGem
       ? `[Persona: ${params.activeGem.name}] ${params.activeGem.instruction}`
