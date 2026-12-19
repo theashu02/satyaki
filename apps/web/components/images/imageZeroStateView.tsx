@@ -185,7 +185,7 @@ export function ImageZeroStateView({
         <TabsList
           variant="line"
           aria-label="Image prompt categories"
-          className="no-scrollbar flex h-auto w-full shrink-0 items-center justify-start gap-2 overflow-x-auto rounded-none bg-transparent px-4 pb-1 pt-3.5 sm:justify-center sm:pb-1.5 sm:pt-4.5"
+          className="flex w-full shrink-0 flex-wrap items-center justify-center gap-x-1 gap-y-1 rounded-none bg-transparent px-4 pb-1 pt-3.5 group-data-horizontal/tabs:h-auto sm:gap-x-2 sm:pb-1.5 sm:pt-4.5"
         >
           {IMAGE_TEMPLATE_CATEGORIES.map((tab) => (
             <TabsTrigger
