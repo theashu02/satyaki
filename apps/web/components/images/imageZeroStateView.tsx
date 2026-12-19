@@ -5,37 +5,48 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
-  type DragEvent,
   type KeyboardEvent,
-  type PointerEvent,
 } from "react";
-import { ChevronLeft, ChevronRight, ImagePlus, Sparkles } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  History,
+  ImagePlus,
+  Menu,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import {
   useCarouselMomentum,
   type CarouselScrollProgress,
 } from "@/hooks";
-import { CardMotifArt } from "./cardMotifArt";
-import type { CursorUniformState } from "./shaders";
-import { MediaGenEndCardShader } from "./mediaGenEndCardShader";
+import { ImageActionCard } from "./imageActionCard";
+import { ImageTemplateCard } from "./imageTemplateCard";
 import {
   DEFAULT_IMAGE_MESH_PALETTE,
-  getTemplatesForCategory,
   IMAGE_TEMPLATE_CATEGORIES,
   type ImageInspirationCard,
   type ImageMeshPalette,
   type ImageTemplateCategory,
+  type ImageTemplateCategoryTab,
 } from "./imageTemplates";
 
 interface ImageZeroStateViewProps {
+  categories?: readonly ImageTemplateCategoryTab[];
+  defaultPalette?: ImageMeshPalette;
+  activeCategory: ImageTemplateCategory | null;
+  visibleCards: readonly ImageInspirationCard[];
+  initialCardId?: string | null;
   selectedTemplateId: string | null;
   hasUploadedAttachment: boolean;
+  onCategoryChange: (category: ImageTemplateCategory | null) => void;
   onAttachFiles: (files: FileList | File[]) => void;
   onSelectTemplate: (card: ImageInspirationCard) => void;
   onClearTemplateSelection?: () => void;
+  onOpenMobileSidebar: () => void;
+  onOpenHistory: () => void;
   onScrollBlend?: (
     leftPalette: ImageMeshPalette,
     rightPalette: ImageMeshPalette,
@@ -44,50 +55,55 @@ interface ImageZeroStateViewProps {
 }
 
 export function ImageZeroStateView({
+  categories = IMAGE_TEMPLATE_CATEGORIES,
+  defaultPalette = DEFAULT_IMAGE_MESH_PALETTE,
+  activeCategory,
+  visibleCards,
+  initialCardId = null,
   selectedTemplateId,
   hasUploadedAttachment,
+  onCategoryChange,
   onAttachFiles,
   onSelectTemplate,
   onClearTemplateSelection,
+  onOpenMobileSidebar,
+  onOpenHistory,
   onScrollBlend,
 }: ImageZeroStateViewProps) {
-  const [activeCategory, setActiveCategory] =
-    useState<ImageTemplateCategory>("featured");
-  const [isCardDragging, setIsCardDragging] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const startCardIconRef = useRef<HTMLSpanElement>(null);
-  const shaderPointerRef = useRef<CursorUniformState>({
-    uvX: 0.5,
-    uvY: 0.4,
-    velX: 0,
-    velY: 0,
-    presence: 0,
-  });
-
-  const visibleCards = useMemo(
-    () => getTemplatesForCategory(activeCategory),
-    [activeCategory],
+  const initialAlignedRef = useRef(false);
+  const prevCategoryRef = useRef<ImageTemplateCategory | null | undefined>(
+    undefined,
   );
+
+  // [Start card (0), ...visibleCards (1..N), End "Create your own style" card (N+1)]
+  const totalItems = visibleCards.length + 2;
+  const endCardIndex = totalItems - 1;
+
   const palettes = useMemo<ImageMeshPalette[]>(
     () => [
-      DEFAULT_IMAGE_MESH_PALETTE,
+      defaultPalette,
       ...visibleCards.map((card) => card.meshPalette),
+      defaultPalette,
     ],
-    [visibleCards],
+    [defaultPalette, visibleCards],
   );
 
   const palettesRef = useRef(palettes);
+  const defaultPaletteRef = useRef(defaultPalette);
   const onScrollBlendRef = useRef(onScrollBlend);
 
   useEffect(() => {
     palettesRef.current = palettes;
+    defaultPaletteRef.current = defaultPalette;
     onScrollBlendRef.current = onScrollBlend;
-  }, [palettes, onScrollBlend]);
+  }, [defaultPalette, palettes, onScrollBlend]);
 
   const handleScrollProgress = useCallback(
     ({ leftIndex, rightIndex, weight }: CarouselScrollProgress) => {
       const list = palettesRef.current;
-      const leftPalette = list[leftIndex] ?? DEFAULT_IMAGE_MESH_PALETTE;
+      const fallbackPalette = defaultPaletteRef.current;
+      const leftPalette = list[leftIndex] ?? fallbackPalette;
       const rightPalette = list[rightIndex] ?? leftPalette;
       onScrollBlendRef.current?.(leftPalette, rightPalette, weight);
     },
@@ -102,18 +118,58 @@ export function ImageZeroStateView({
     canScrollPrev,
     canScrollNext,
   } = useCarouselMomentum({
-    itemCount: 1 + visibleCards.length,
+    itemCount: totalItems,
     onScrollProgress: handleScrollProgress,
   });
 
   useEffect(() => {
-    scrollToIndex(0, "instant");
-    onScrollBlendRef.current?.(
-      DEFAULT_IMAGE_MESH_PALETTE,
-      DEFAULT_IMAGE_MESH_PALETTE,
-      0,
-    );
-  }, [activeCategory, scrollToIndex]);
+    const isInitialMount = !initialAlignedRef.current;
+    const categoryChanged = prevCategoryRef.current !== activeCategory;
+    if (!isInitialMount && !categoryChanged) return;
+
+    initialAlignedRef.current = true;
+    prevCategoryRef.current = activeCategory;
+
+    let targetIndex = 0;
+    if (isInitialMount && initialCardId) {
+      const deepLinkIdx = visibleCards.findIndex(
+        (card) => card.id === initialCardId,
+      );
+      if (deepLinkIdx !== -1) {
+        targetIndex = deepLinkIdx + 1;
+      }
+    } else if (activeCategory === null && visibleCards.length > 2) {
+      // Match Gemini landing: center mid-deck so both left and right wings show rich artwork.
+      targetIndex = Math.floor(visibleCards.length / 2) + 1;
+    } else if (visibleCards.length > 0) {
+      // Match Gemini filtered view: center first card so start-card peeks on the left.
+      targetIndex = 1;
+    }
+
+    scrollToIndex(targetIndex, "instant");
+    const targetPalette = palettes[targetIndex] ?? defaultPalette;
+    onScrollBlendRef.current?.(targetPalette, targetPalette, 0);
+
+    const targetCard =
+      targetIndex >= 1 && targetIndex <= visibleCards.length
+        ? visibleCards[targetIndex - 1]
+        : null;
+    if (targetCard && (isInitialMount || categoryChanged)) {
+      if (isInitialMount && initialCardId) {
+        onSelectTemplate(targetCard);
+      } else if (activeCategory !== null) {
+        onSelectTemplate(targetCard);
+      }
+    }
+  }, [
+    activeCategory,
+    defaultPalette,
+    initialCardId,
+    onSelectTemplate,
+    palettes,
+    scrollToIndex,
+    visibleCards,
+  ]);
 
   const handleTrackKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft") {
@@ -125,39 +181,30 @@ export function ImageZeroStateView({
     }
   };
 
-  const handleCardPointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const nextX = Math.min(
-      1,
-      Math.max(0, (event.clientX - rect.left) / rect.width),
-    );
-    const nextY = Math.min(
-      1,
-      Math.max(0, (event.clientY - rect.top) / rect.height),
-    );
-    const cur = shaderPointerRef.current;
-    cur.velX = Math.max(-1, Math.min(1, (nextX - cur.uvX) * 18));
-    cur.velY = Math.max(-1, Math.min(1, (nextY - cur.uvY) * 18));
-    cur.uvX = nextX;
-    cur.uvY = nextY;
-    cur.presence = 1;
-  };
+  const handleSelectCard = useCallback(
+    (card: ImageInspirationCard, cardIndex: number) => {
+      scrollToIndex(cardIndex, "smooth");
+      onSelectTemplate(card);
+    },
+    [onSelectTemplate, scrollToIndex],
+  );
 
-  const handleCardPointerLeave = () => {
-    shaderPointerRef.current.presence = 0;
-  };
-
-  const handleCardDrop = (event: DragEvent<HTMLButtonElement>) => {
-    event.preventDefault();
-    setIsCardDragging(false);
-    if (event.dataTransfer.files?.length) {
-      onAttachFiles(event.dataTransfer.files);
-    }
-  };
+  const handleActionCardClick = useCallback(
+    (cardIndex: number) => {
+      if (centeredIndex !== cardIndex) {
+        scrollToIndex(cardIndex, "smooth");
+        onClearTemplateSelection?.();
+        return;
+      }
+      photoInputRef.current?.click();
+    },
+    [centeredIndex, onClearTemplateSelection, scrollToIndex],
+  );
 
   return (
     <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+      <h1 className="sr-only">Create images</h1>
+
       <input
         ref={photoInputRef}
         type="file"
@@ -172,191 +219,129 @@ export function ImageZeroStateView({
         }}
       />
 
-      {/* Category Filter Tabs matching Gemini /image top strip */}
-      <Tabs
-        value={activeCategory}
-        onValueChange={(value) => {
-          if (typeof value === "string") {
-            setActiveCategory(value as ImageTemplateCategory);
-          }
-        }}
-        className="w-full shrink-0 gap-0"
-      >
-        <TabsList
-          variant="line"
-          aria-label="Image prompt categories"
-          className="flex w-full shrink-0 flex-wrap items-center justify-center gap-x-1 gap-y-1 rounded-none bg-transparent px-4 pb-1 pt-3.5 group-data-horizontal/tabs:h-auto sm:gap-x-2 sm:pb-1.5 sm:pt-4.5"
+      {/* Minimal Gemini top strip: floating mobile drawer button, toggleable filter tabs, subtle Creations history button */}
+      <div className="relative flex w-full shrink-0 items-center justify-center px-12 pb-1 pt-3.5 sm:px-14 sm:pb-1.5 sm:pt-4 md:pl-14">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onOpenMobileSidebar}
+          className="absolute left-2.5 top-3 size-9 rounded-full text-gemini-text/80 hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10 md:hidden"
         >
-          {IMAGE_TEMPLATE_CATEGORIES.map((tab) => (
-            <TabsTrigger
-              key={tab.id}
-              value={tab.id}
-              className="relative h-auto flex-none shrink-0 rounded-full border-0 bg-transparent px-3 py-1.5 text-[14.5px] font-normal text-gemini-text-muted/60 transition-colors duration-150 after:hidden hover:text-gemini-text data-active:bg-transparent data-active:font-medium data-active:text-gemini-text data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent motion-reduce:transition-none sm:text-[15px]"
-            >
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+          <Menu className="size-5" />
+        </Button>
 
-      {/* Center Carousel Stage with Gemini center-focus scale, wing blur & edge mask */}
+        <div
+          role="group"
+          className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto px-2 sm:gap-2 sm:px-0 max-sm:mask-[linear-gradient(90deg,transparent_0,#000_12px,#000_calc(100%-24px),transparent_100%)]"
+        >
+          {categories.map((tab) => {
+            const isActive = activeCategory === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => onCategoryChange(isActive ? null : tab.id)}
+                className={cn(
+                  "h-9 shrink-0 rounded-full px-2.5 text-[13.5px] font-[370] whitespace-nowrap transition-colors duration-200 motion-reduce:transition-none sm:px-3 sm:text-[15px]",
+                  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gemini-accent",
+                  isActive
+                    ? "text-gemini-text"
+                    : "text-gemini-text/55 hover:text-gemini-text/90",
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={onOpenHistory}
+                className="absolute right-2.5 top-3 size-9 rounded-full text-gemini-text/70 hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10 sm:right-4"
+              >
+                <History className="size-4.5" />
+              </Button>
+            }
+          />
+          <TooltipContent side="bottom">Recent creations</TooltipContent>
+        </Tooltip>
+      </div>
+
+      {/* Center Carousel Stage — crisp flanking cards, symmetrical edge mask, mid-deck focus */}
       <div className="image-carousel-stage group/carousel relative flex min-h-0 flex-1 items-center">
         <div
           ref={trackRef}
+          role="radiogroup"
           onKeyDown={handleTrackKeyDown}
-          aria-label="Image inspiration cards"
           className="image-carousel-track no-scrollbar"
         >
           <div ref={contentRef} className="image-carousel-content">
-            {/* Card 0: Gemini frosted start card with orbital halftone shader */}
-            <button
-              type="button"
-              onClick={() => {
-                if (centeredIndex !== 0) {
-                  scrollToIndex(0, "smooth");
-                  onClearTemplateSelection?.();
-                  return;
-                }
-                photoInputRef.current?.click();
-              }}
-              onPointerMove={handleCardPointerMove}
-              onPointerLeave={handleCardPointerLeave}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setIsCardDragging(true);
-              }}
-              onDragLeave={() => setIsCardDragging(false)}
-              onDrop={handleCardDrop}
-              aria-label="Start with an idea or upload a photo"
-              style={{ "--card-index": 0 } as React.CSSProperties}
-              className={cn(
-                "image-carousel-card media-gen-start-card group flex flex-col items-center justify-center overflow-hidden p-6 text-center text-gemini-text",
-                "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gemini-accent",
-                (isCardDragging || hasUploadedAttachment) &&
-                  "ring-2 ring-gemini-accent/80",
-              )}
-            >
-              <MediaGenEndCardShader
-                active={
-                  (centeredIndex === 0 && selectedTemplateId === null) ||
-                  isCardDragging ||
-                  hasUploadedAttachment
-                }
-                focusTargetRef={startCardIconRef}
-                pointerRef={shaderPointerRef}
-              />
-              <div className="image-carousel-card-blur relative z-10 flex flex-col items-center">
-                <span
-                  ref={startCardIconRef}
-                  className="mb-3.5 flex size-11.5 items-center justify-center rounded-full bg-black/8 p-2 text-gemini-text transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none dark:bg-white/12"
-                >
-                  <ImagePlus className="size-5" />
-                </span>
-                <h1 className="text-[19px] font-[470] leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[20px] sm:leading-6">
-                  Start with an
-                  <br />
-                  idea or photo
-                </h1>
-                <p className="mt-2 max-w-50 text-[13px] font-normal leading-4.25 text-gemini-text-muted">
-                  {hasUploadedAttachment
-                    ? "Photo attached — add another or describe your edit below"
-                    : "Describe what you'd like to see or drop in a photo"}
-                </p>
-              </div>
-            </button>
+            <ImageActionCard
+              cardIndex={0}
+              isCentered={centeredIndex === 0}
+              shaderActive={centeredIndex === 0 && selectedTemplateId === null}
+              icon={<ImagePlus className="size-5.5" />}
+              title="Start with an idea or photo"
+              subtitle={
+                hasUploadedAttachment
+                  ? "Photo attached — describe your edit below"
+                  : "Create with FLUX.1 schnell"
+              }
+              ariaLabel="Start with an idea or upload a photo"
+              highlightRing={hasUploadedAttachment}
+              onClick={() => handleActionCardClick(0)}
+              onAttachFiles={onAttachFiles}
+            />
 
-            {/* Portrait Visual Template Cards — sharp & scaled when centered, small & blurred on wings */}
             {visibleCards.map((card, idx) => {
               const cardIndex = idx + 1;
-              const isSelected = selectedTemplateId === card.id;
               return (
-                <button
-                  key={card.id}
-                  type="button"
-                  onClick={() => {
-                    scrollToIndex(cardIndex, "smooth");
-                    onSelectTemplate(card);
-                  }}
-                  style={{ "--card-index": cardIndex } as React.CSSProperties}
-                  className={cn(
-                    "image-carousel-card group overflow-hidden text-left text-white shadow-xl",
-                    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gemini-accent",
-                    isSelected && "ring-2 ring-gemini-accent",
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "image-carousel-card-blur absolute inset-0 flex flex-col justify-between overflow-hidden rounded-[inherit] bg-linear-to-br p-5",
-                      card.backdropClass,
-                    )}
-                  >
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0"
-                      style={{ backgroundImage: card.accentGradient }}
-                    />
-                    <CardMotifArt card={card} />
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-linear-to-t from-black/80 via-black/35 to-transparent"
-                    />
-
-                    {/* Top creator badge */}
-                    <div className="relative z-10 flex items-center gap-2">
-                      <span
-                        className={cn(
-                          "flex size-5.5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold",
-                          card.badgeBg,
-                        )}
-                      >
-                        {card.creator.slice(0, 1)}
-                      </span>
-                      <span className="truncate text-[13px] font-medium text-white/90 drop-shadow-xs">
-                        {card.creator}
-                      </span>
-                    </div>
-
-                    {/* Bottom title + subtle action cue */}
-                    <div className="relative z-10 space-y-1">
-                      <p className="text-[15px] font-medium leading-snug text-white drop-shadow-xs">
-                        {card.title}
-                      </p>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-white/75 opacity-0 transition-opacity duration-150 group-hover:opacity-100 motion-reduce:transition-none">
-                        <Sparkles className="size-3" />
-                        <span>
-                          {hasUploadedAttachment
-                            ? "Restyle photo"
-                            : "Try prompt"}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </button>
+                <ImageTemplateCard
+                  key={`${activeCategory ?? "all"}-${card.id}`}
+                  card={card}
+                  cardIndex={cardIndex}
+                  isSelected={selectedTemplateId === card.id}
+                  isCentered={centeredIndex === cardIndex}
+                  priority={Math.abs(cardIndex - centeredIndex) <= 1}
+                  onSelect={handleSelectCard}
+                />
               );
             })}
+
+            <ImageActionCard
+              cardIndex={endCardIndex}
+              isCentered={centeredIndex === endCardIndex}
+              shaderActive={centeredIndex === endCardIndex}
+              icon={<Sparkles className="size-5.5" />}
+              title="Create your own style"
+              subtitle="Describe your style or drop in a reference photo"
+              ariaLabel="Create your own style or upload a reference photo"
+              onClick={() => handleActionCardClick(endCardIndex)}
+              onAttachFiles={onAttachFiles}
+            />
           </div>
         </div>
 
-        {/* Desktop Carousel Navigation Arrows (step one card to center) */}
+        {/* Desktop Carousel Navigation Arrows */}
         {canScrollPrev ? (
           <Button
-            type="button"
             variant="ghost"
             size="icon"
             onClick={() => scrollToIndex(centeredIndex - 1)}
-            aria-label="Previous image idea"
-            className="absolute left-3 z-20 hidden size-9 rounded-full bg-gemini-surface-elevated/85 text-gemini-text opacity-0 shadow-md backdrop-blur-md transition-opacity duration-150 hover:bg-gemini-surface-hover focus-visible:opacity-100 group-hover/carousel:opacity-100 motion-reduce:transition-none lg:inline-flex"
+            className="absolute left-3 z-20 hidden size-9 rounded-full bg-gemini-surface-elevated/85 text-gemini-text opacity-0 shadow-md backdrop-blur-md transition-opacity duration-150 hover:bg-gemini-surface-hover focus-visible:opacity-100 group-hover/carousel:opacity-100 motion-reduce:transition-none md:left-15 lg:inline-flex"
           >
             <ChevronLeft className="size-4.5" />
           </Button>
         ) : null}
         {canScrollNext ? (
           <Button
-            type="button"
             variant="ghost"
             size="icon"
             onClick={() => scrollToIndex(centeredIndex + 1)}
-            aria-label="Next image idea"
             className="absolute right-3 z-20 hidden size-9 rounded-full bg-gemini-surface-elevated/85 text-gemini-text opacity-0 shadow-md backdrop-blur-md transition-opacity duration-150 hover:bg-gemini-surface-hover focus-visible:opacity-100 group-hover/carousel:opacity-100 motion-reduce:transition-none lg:inline-flex"
           >
             <ChevronRight className="size-4.5" />

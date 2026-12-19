@@ -1,7 +1,7 @@
 import type { ImageAspectRatio } from "@satyaki/types";
 
 export const OVERLAY_CONTROL_CLASS =
-  "rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65 hover:text-white focus-visible:ring-white/80";
+  "rounded-full bg-[var(--gemini-overlay-btn)] text-white backdrop-blur-md hover:bg-[var(--gemini-overlay-btn-hover)] hover:text-white focus-visible:ring-white/80";
 
 export const IMAGE_ASPECT_RATIOS: ReadonlyArray<{
   id: ImageAspectRatio;
@@ -31,6 +31,7 @@ export function shouldBypassNextImageOptimization(url: string): boolean {
     url.startsWith("blob:") ||
     url.startsWith("data:") ||
     url.startsWith("http://localhost") ||
-    url.startsWith("http://127.0.0.1")
+    url.startsWith("http://127.0.0.1") ||
+    /\/api\/images\/[^/]+\/file(?:\?|$)/.test(url)
   );
 }

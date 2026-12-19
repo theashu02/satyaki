@@ -125,6 +125,8 @@ export function createPendingImageState(
   originalPrompt: string,
   options?: {
     aspectRatio?: ImageAspectRatio;
+    steps?: number;
+    seed?: number;
     parentImageId?: string;
     sourceAttachmentName?: string;
   },
@@ -138,6 +140,8 @@ export function createPendingImageState(
     key: null,
     error: null,
     aspectRatio: options?.aspectRatio,
+    steps: options?.steps,
+    seed: options?.seed,
     parentImageId: options?.parentImageId,
     sourceAttachmentName: options?.sourceAttachmentName,
   };
@@ -289,6 +293,7 @@ export function buildPendingAssistantMessage(params: {
   webSearchMode?: WebSearchMode;
   singleModelId: string;
   aspectRatio?: ImageAspectRatio;
+  imageSteps?: number;
   parentImageId?: string;
   sourceAttachmentName?: string;
 }): GeminiMessage {
@@ -305,6 +310,7 @@ export function buildPendingAssistantMessage(params: {
     generatedImage: params.isImageTurn
       ? createPendingImageState(params.id, params.prompt, {
           aspectRatio: params.aspectRatio,
+          steps: params.imageSteps,
           parentImageId: params.parentImageId,
           sourceAttachmentName: params.sourceAttachmentName,
         })

@@ -35,7 +35,7 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
   {
     id: "create-images",
     label: "Create images",
-    description: "Powered by Imagen",
+    description: "Powered by FLUX.1 schnell",
     placeholder: "Describe your image",
   },
   {

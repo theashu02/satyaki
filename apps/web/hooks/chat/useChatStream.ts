@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import type {
+  ImageAspectRatio,
   McpConnectionPublic,
   WebSearchMode,
 } from "@satyaki/types";
@@ -63,6 +64,9 @@ interface TurnDispatchInput {
   mode: ResolvedTurnMode;
   modelId: string;
   imageSteps: number;
+  imageAspectRatio?: ImageAspectRatio;
+  imageSeed?: number;
+  sourceImageName?: string;
   webSearchMode: WebSearchMode;
   attachments?: readonly GeminiAttachment[];
   previousImage?: GeminiGeneratedImage | null;
@@ -145,6 +149,9 @@ export function useChatStream() {
           prompt: input.prompt,
           apiPrompt,
           steps: input.imageSteps,
+          aspectRatio: input.imageAspectRatio,
+          seed: input.imageSeed,
+          sourceImageName: input.sourceImageName,
           conversationId: input.conversationId,
           assistantMessageId: input.assistantMessageId,
         });
@@ -269,6 +276,7 @@ export function useChatStream() {
           webSearchMode: mode.isWebSearchTurn ? webSearchMode : undefined,
           singleModelId: modelId,
           aspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
+          imageSteps: mode.isImageTurn ? imageSteps : undefined,
           parentImageId: isFollowUpEdit ? editTargetImage?.id : undefined,
           sourceAttachmentName: mode.isImageTurn
             ? firstImageAttachment?.name
@@ -321,6 +329,10 @@ export function useChatStream() {
           mode,
           modelId,
           imageSteps,
+          imageAspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
+          sourceImageName: mode.isImageTurn
+            ? firstImageAttachment?.name
+            : undefined,
           webSearchMode,
           attachments,
           previousImage: isFollowUpEdit ? editTargetImage : null,
@@ -391,6 +403,29 @@ export function useChatStream() {
           toolId: mode.toolUsed,
           createdAt: now,
         };
+        const prevAssistantAfterUser =
+          activeConversation.messages[msgIndex + 1]?.role === "assistant"
+            ? activeConversation.messages[msgIndex + 1]
+            : undefined;
+        const firstOriginalImageAttachment =
+          originalMsg.attachments?.find(isImageAttachment);
+        const preservedParentImageId =
+          prevAssistantAfterUser?.generatedImage?.parentImageId;
+        const previousCompletedForEdit = preservedParentImageId
+          ? (activeConversation.messages
+              .slice(0, msgIndex)
+              .find((m) => m.generatedImage?.id === preservedParentImageId)
+              ?.generatedImage ?? null)
+          : null;
+        const preservedSourceName =
+          prevAssistantAfterUser?.generatedImage?.sourceAttachmentName ??
+          firstOriginalImageAttachment?.name;
+        const preservedEditAspectRatio =
+          prevAssistantAfterUser?.generatedImage?.aspectRatio ??
+          imageAspectRatio;
+        const preservedEditSteps =
+          prevAssistantAfterUser?.generatedImage?.steps ?? imageSteps;
+
         const assistantMsg = buildPendingAssistantMessage({
           id: createEntityId("msg"),
           prompt: newContent,
@@ -404,7 +439,12 @@ export function useChatStream() {
           isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
           webSearchMode: mode.isWebSearchTurn ? webSearchMode : undefined,
           singleModelId: modelId,
-          aspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
+          aspectRatio: mode.isImageTurn ? preservedEditAspectRatio : undefined,
+          imageSteps: mode.isImageTurn ? preservedEditSteps : undefined,
+          parentImageId: mode.isImageTurn ? preservedParentImageId : undefined,
+          sourceAttachmentName: mode.isImageTurn
+            ? preservedSourceName
+            : undefined,
         });
 
         dispatch(
@@ -427,9 +467,14 @@ export function useChatStream() {
           assistantMessageId: assistantMsg.id,
           mode,
           modelId,
-          imageSteps,
+          imageSteps: preservedEditSteps,
+          imageAspectRatio: mode.isImageTurn
+            ? preservedEditAspectRatio
+            : undefined,
+          sourceImageName: mode.isImageTurn ? preservedSourceName : undefined,
           webSearchMode,
           attachments: originalMsg.attachments,
+          previousImage: previousCompletedForEdit,
           activeGem,
           customInstructions: state.conversations.settings.customInstructions,
           enabledConnectors: enabledConnectorIds,
@@ -497,6 +542,11 @@ export function useChatStream() {
         const preservedAspectRatio =
           targetAssistantMsg?.generatedImage?.aspectRatio ??
           state.composer.imageAspectRatio;
+        const preservedSteps =
+          targetAssistantMsg?.generatedImage?.steps ??
+          state.composer.imageSteps;
+        const preservedSourceName =
+          targetAssistantMsg?.generatedImage?.sourceAttachmentName;
         const parentImageId = targetAssistantMsg?.generatedImage?.parentImageId;
         const previousCompletedImage = parentImageId
           ? (activeConversation.messages
@@ -516,9 +566,9 @@ export function useChatStream() {
                   userPromptMsg.content,
                   {
                     aspectRatio: preservedAspectRatio,
+                    steps: preservedSteps,
                     parentImageId,
-                    sourceAttachmentName:
-                      targetAssistantMsg?.generatedImage?.sourceAttachmentName,
+                    sourceAttachmentName: preservedSourceName,
                   },
                 )
               : undefined,
@@ -538,7 +588,9 @@ export function useChatStream() {
           assistantMessageId,
           mode,
           modelId,
-          imageSteps: state.composer.imageSteps,
+          imageSteps: preservedSteps,
+          imageAspectRatio: mode.isImageTurn ? preservedAspectRatio : undefined,
+          sourceImageName: mode.isImageTurn ? preservedSourceName : undefined,
           webSearchMode: resolvedSearchMode,
           attachments: userPromptMsg.attachments,
           previousImage: previousCompletedImage,

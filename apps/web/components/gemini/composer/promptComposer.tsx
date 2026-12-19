@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type ClipboardEvent,
@@ -50,6 +51,8 @@ import {
   ComposerTextInput,
   type ComposerTextInputHandle,
 } from "./composerTextInput";
+import type { ImageInspirationCard } from "@/components/images/imageTemplates";
+import { ImageTemplateChipPrompt } from "./imageTemplateChipPrompt";
 import { ModelPickerMenu } from "./modelPickerMenu";
 import { renderGeminiToolIcon, UploadToolsMenu } from "./uploadToolsMenu";
 import { useComposerFileUpload } from "./useComposerFileUpload";
@@ -65,6 +68,10 @@ interface PromptComposerProps {
   autoFocus?: boolean;
   focusTrigger?: number;
   imageMode?: boolean;
+  selectedTemplate?: ImageInspirationCard | null;
+  templateOptions?: readonly ImageInspirationCard[];
+  onSelectTemplate?: (card: ImageInspirationCard) => void;
+  onClearTemplate?: () => void;
 }
 
 export function PromptComposer({
@@ -72,6 +79,10 @@ export function PromptComposer({
   autoFocus = false,
   focusTrigger = 0,
   imageMode,
+  selectedTemplate = null,
+  templateOptions = [],
+  onSelectTemplate,
+  onClearTemplate,
 }: PromptComposerProps) {
   const dispatch = useAppDispatch();
   const store = useAppStore();
@@ -104,6 +115,12 @@ export function PromptComposer({
   );
   const [isTextMultiline, setIsTextMultiline] = useState(false);
   const [isTallExpanded, setIsTallExpanded] = useState(false);
+  const [isTemplateChipMode, setIsTemplateChipMode] = useState(false);
+
+  const selectedTemplateId = selectedTemplate?.id ?? null;
+  useEffect(() => {
+    setIsTemplateChipMode(Boolean(selectedTemplateId));
+  }, [selectedTemplateId]);
 
   const { message: notice, show: showNotice } = useTransientMessage(2600);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -133,6 +150,11 @@ export function PromptComposer({
       ? (GEMINI_TOOLS.find((tool) => tool.id === "create-images") ?? null)
       : null;
 
+  const showTemplateChips =
+    isImageMode &&
+    isTemplateChipMode &&
+    Boolean(selectedTemplate) &&
+    Boolean(onSelectTemplate);
   const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
   const showTopToolChip =
     Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
@@ -140,8 +162,11 @@ export function PromptComposer({
   const hasUploadingAttachment = attachments.some(
     (att) => att.documentUploadStage === "uploading",
   );
+  const visibleAttachments = showTemplateChips
+    ? attachments.filter((att) => !att.mimeType.startsWith("image/") || !att.previewUrl)
+    : attachments;
   const hasChips =
-    hasAttachments ||
+    visibleAttachments.length > 0 ||
     showTopToolChip ||
     Boolean(activeGem) ||
     showEditTargetChip ||
@@ -204,9 +229,11 @@ export function PromptComposer({
       inputHandleRef.current?.clear();
       setIsTextMultiline(false);
       setIsTallExpanded(false);
+      setIsTemplateChipMode(false);
       if (store.getState().composer.draft) {
         dispatch(setDraft(""));
       }
+      onClearTemplate?.();
       void sendPrompt(rawDraft);
     },
     [
@@ -215,6 +242,7 @@ export function PromptComposer({
       hasUploadingAttachment,
       isImageMode,
       isStreaming,
+      onClearTemplate,
       sendPrompt,
       showNotice,
       store,
@@ -222,8 +250,16 @@ export function PromptComposer({
   );
 
   const handleSendButton = useCallback(() => {
-    submitDraft(inputHandleRef.current?.getValue() ?? "");
-  }, [submitDraft]);
+    const activePrompt = showTemplateChips
+      ? store.getState().composer.draft
+      : (inputHandleRef.current?.getValue() ?? "");
+    submitDraft(activePrompt);
+  }, [showTemplateChips, store, submitDraft]);
+
+  const handleSwitchToFreeform = useCallback(() => {
+    setIsTemplateChipMode(false);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, []);
 
   const handleStop = useCallback(() => {
     stop();
@@ -317,13 +353,13 @@ export function PromptComposer({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       className={cn(
-        "relative w-full rounded-[32px] border bg-gemini-composer transition-[border-color,box-shadow,padding] duration-150 motion-reduce:transition-none",
+        "relative w-full rounded-[32px] border transition-[border-color,box-shadow,padding] duration-150 motion-reduce:transition-none",
         isMultilineLayout
-          ? "px-3.5 pb-2.5 pt-3.5 sm:px-4 sm:pb-3 sm:pt-3"
+          ? "px-4 pb-2.5 pt-3.5 sm:px-4.5 sm:pb-3 sm:pt-3.5"
           : "px-3 py-2.5 sm:px-3 sm:py-3",
         isImageMode
-          ? "border-gemini-border/35 bg-gemini-composer/85 shadow-[0_6px_24px_rgba(0,0,0,0.28)] backdrop-blur-xl"
-          : "border-gemini-composer-border/75 shadow-gemini-composer dark:border-transparent",
+          ? "border-black/8 bg-white/75 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.1)] backdrop-blur-[26px] dark:border-transparent dark:bg-white/10 dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.16)]"
+          : "border-gemini-composer-border/75 bg-gemini-composer shadow-gemini-composer dark:border-transparent",
         isDragging && "border-gemini-accent ring-2 ring-gemini-accent/25",
       )}
     >
@@ -359,7 +395,7 @@ export function PromptComposer({
             showEditTargetChip={showEditTargetChip}
             activeEditTargetImage={activeEditTargetImage}
             activeConversationId={activeConversationId}
-            attachments={attachments}
+            attachments={visibleAttachments}
             onClearGem={handleClearGem}
             onClearTool={handleClearTool}
             onDisableConnector={handleDisableConnector}
@@ -379,34 +415,45 @@ export function PromptComposer({
           />
 
           {isImageMode && activeToolMeta ? (
-            <div className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gemini-surface-active/80 px-3 text-[13px] font-medium text-gemini-surface-active-fg">
-              {renderGeminiToolIcon(activeToolMeta.id)}
-              <span>Images</span>
-              <button
-                type="button"
-                onClick={() => {
-                  dispatch(setActiveTool(null));
-                  if (segment === "image") {
-                    router.push(APP_ROUTES.chat);
+            <>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      onClick={() => {
+                        dispatch(setActiveTool(null));
+                        if (segment === "image") {
+                          router.push(APP_ROUTES.chat);
+                        }
+                      }}
+                      className="group/chip inline-flex h-9 items-center gap-1.5 rounded-full bg-black/8 px-3 text-[14px] font-medium text-gemini-text transition-colors duration-150 hover:bg-black/14 dark:bg-white/12 dark:text-[#e6e6e6] dark:hover:bg-white/18"
+                    >
+                      {renderGeminiToolIcon(activeToolMeta.id)}
+                      <span>Images</span>
+                      <span className="inline-flex size-4 items-center justify-center rounded-full bg-gemini-text text-gemini-bg transition-all duration-150 sm:hidden sm:bg-transparent sm:text-current sm:group-hover/chip:inline-flex">
+                        <X className="size-3" />
+                      </span>
+                    </button>
                   }
-                }}
-                aria-label="Exit Create images mode"
-                className="-mr-1 rounded-full p-0.5 opacity-80 transition-opacity hover:bg-foreground/10 hover:opacity-100 motion-reduce:transition-none"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
+                />
+                <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
+                  Create images · FLUX.1 schnell (click to exit)
+                </TooltipContent>
+              </Tooltip>
+
+              <ImageComposerControls
+                menuPlacement={menuPlacement}
+                isStreaming={isStreaming}
+              />
+            </>
           ) : isWebSearchEnabled ? (
             <Tooltip>
               <TooltipTrigger
                 render={
                   <Button
-                    type="button"
                     variant="ghost"
                     size="xs"
                     disabled={isStreaming}
-                    aria-pressed
-                    aria-label="Disable web search"
                     onClick={handleToggleWebSearch}
                     className="h-8 gap-1.5 rounded-full border border-gemini-accent/40 bg-gemini-surface-active px-2.5 text-xs font-medium text-gemini-surface-active-fg shadow-xs hover:bg-gemini-surface-active disabled:opacity-50"
                   >
@@ -423,25 +470,38 @@ export function PromptComposer({
           ) : null}
         </div>
 
-        <ComposerTextInput
-          inputHandleRef={inputHandleRef}
-          textareaRef={textareaRef}
-          composerAnchorRef={composerRef}
-          menuPlacement={menuPlacement}
-          autoFocus={autoFocus}
-          focusTrigger={focusTrigger}
-          placeholderText={placeholderText}
-          isImageMode={isImageMode}
-          hasActiveConnectors={hasActiveConnectors}
-          hasAttachments={hasAttachments}
-          isStreaming={isStreaming}
-          isTallExpanded={isTallExpanded}
-          onToggleTallExpanded={handleToggleTallExpanded}
-          onHasTextChange={setHasDraft}
-          onLineStateChange={handleLineStateChange}
-          onSend={submitDraft}
-          onPaste={handlePaste}
-        />
+        {showTemplateChips && selectedTemplate && onSelectTemplate ? (
+          <ImageTemplateChipPrompt
+            selectedTemplate={selectedTemplate}
+            templateOptions={templateOptions}
+            attachments={attachments}
+            menuPlacement={menuPlacement}
+            onTriggerUpload={handleTriggerUpload}
+            onRemoveAttachment={handleRemoveAttachment}
+            onSelectTemplate={onSelectTemplate}
+            onSwitchToFreeform={handleSwitchToFreeform}
+          />
+        ) : (
+          <ComposerTextInput
+            inputHandleRef={inputHandleRef}
+            textareaRef={textareaRef}
+            composerAnchorRef={composerRef}
+            menuPlacement={menuPlacement}
+            autoFocus={autoFocus}
+            focusTrigger={focusTrigger}
+            placeholderText={placeholderText}
+            isImageMode={isImageMode}
+            hasActiveConnectors={hasActiveConnectors}
+            hasAttachments={hasAttachments}
+            isStreaming={isStreaming}
+            isTallExpanded={isTallExpanded}
+            onToggleTallExpanded={handleToggleTallExpanded}
+            onHasTextChange={setHasDraft}
+            onLineStateChange={handleLineStateChange}
+            onSend={submitDraft}
+            onPaste={handlePaste}
+          />
+        )}
 
         <div className="satyaki-composer-trailing flex shrink-0 items-center gap-1">
           <div className="hidden sm:block">
@@ -471,7 +531,7 @@ export function PromptComposer({
           </TooltipIconButton>
 
           <ComposerSendAction
-            hasDraft={hasDraft}
+            hasDraft={hasDraft || showTemplateChips}
             isImageMode={isImageMode}
             hasAttachments={hasAttachments}
             hasUploadingAttachment={hasUploadingAttachment}
@@ -481,13 +541,6 @@ export function PromptComposer({
           />
         </div>
       </div>
-
-      {isImageMode ? (
-        <ImageComposerControls
-          menuPlacement={menuPlacement}
-          isStreaming={isStreaming}
-        />
-      ) : null}
 
       {notice ? (
         <div className="mx-2 mt-1.5 rounded-xl bg-gemini-surface px-3 py-1.5 text-xs text-gemini-text-muted">

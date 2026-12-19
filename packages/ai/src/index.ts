@@ -14,8 +14,11 @@ export type {
   DeveloperPassageItem,
   DeveloperResultKind,
   DeveloperSearchItem,
+  GeneratedImageRecord,
   GenerateImageRequest,
+  ImageAspectRatio,
   ImageGenerationStage,
+  ImageListResponse,
   ImageStreamEvent,
   ModelUsage,
   ResearchPaperIds,
@@ -27,9 +30,13 @@ export type {
   WebSearchStatus,
 } from "@satyaki/types";
 export {
+  detectImageContentType,
   generateImageWithCloudflare,
   refineImagePrompt,
   sanitizeProviderError,
+  type CloudflareGenerateImageOptions,
+  type DetectedImageFormat,
+  type RefineImagePromptOptions,
 } from "./services/image/index.js";
 export * from "./services/firecrawl/index.js";
 export * from "./services/openrouter/index.js";

@@ -1,7 +1,7 @@
 "use client";
 
 import { memo } from "react";
-import { Check, ChevronDown, Globe, Sparkles, Zap } from "lucide-react";
+import { Check, ChevronDown, Globe, Zap } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import {
   DropdownMenu,
@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import {
   CHAT_MODEL_OPTIONS,
@@ -99,27 +98,7 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
   const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   if (isImageMode) {
-    return (
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              disabled
-              aria-label="Image model FLUX.1 schnell"
-              className="h-9 max-w-44 gap-1.5 rounded-full px-3 text-xs font-medium text-gemini-text-muted opacity-80 sm:max-w-52"
-            >
-              <Sparkles className="size-3.5 shrink-0 text-gemini-accent" />
-              <span className="truncate">FLUX.1 schnell</span>
-            </Button>
-          }
-        />
-        <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
-          Create images uses FLUX.1 schnell
-        </TooltipContent>
-      </Tooltip>
-    );
+    return null;
   }
 
   if (isWebSearchMode) {

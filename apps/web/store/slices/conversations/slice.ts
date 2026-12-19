@@ -343,6 +343,11 @@ const conversationsSlice = createSlice({
             stage: "complete",
             imageUrl: event.imageUrl,
             key: event.key,
+            aspectRatio: event.aspectRatio ?? base.aspectRatio,
+            steps: event.steps ?? base.steps,
+            seed: event.seed ?? base.seed,
+            contentType: event.contentType ?? base.contentType,
+            createdAt: event.createdAt ?? updatedAt,
             error: null,
           };
           msg.isStreaming = false;

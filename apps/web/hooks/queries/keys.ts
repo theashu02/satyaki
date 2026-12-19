@@ -11,6 +11,10 @@ export const queryKeys = {
   },
   images: {
     all: ["images"] as const,
+    templates: (category?: string | null) =>
+      ["images", "templates", category ?? "all"] as const,
+    list: (limit?: number, offset?: number) =>
+      ["images", "list", limit ?? 40, offset ?? 0] as const,
     lastRun: () => ["images", "last-run"] as const,
     blob: (url: string) => ["images", "blob", url] as const,
   },

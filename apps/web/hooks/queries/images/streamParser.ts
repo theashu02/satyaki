@@ -1,5 +1,11 @@
-import type { GenerateImageRequest, ImageStreamEvent } from "@satyaki/types";
+import type {
+  GenerateImageRequest,
+  ImageAspectRatio,
+  ImageStreamEvent,
+} from "@satyaki/types";
 import { isRecord } from "../chat";
+
+const VALID_ASPECT_RATIOS = new Set<string>(["1:1", "16:9", "9:16", "4:3", "3:4"]);
 
 export interface ImageGenerationRunSummary {
   conversationId: string;
@@ -69,6 +75,22 @@ export function parseImageStreamChunk(rawChunk: unknown): ImageStreamEvent {
           key: candidate.key,
           originalPrompt: candidate.originalPrompt,
           refinedPrompt: candidate.refinedPrompt,
+          ...(typeof candidate.aspectRatio === "string" &&
+          VALID_ASPECT_RATIOS.has(candidate.aspectRatio)
+            ? { aspectRatio: candidate.aspectRatio as ImageAspectRatio }
+            : {}),
+          ...(typeof candidate.steps === "number"
+            ? { steps: candidate.steps }
+            : {}),
+          ...(typeof candidate.seed === "number"
+            ? { seed: candidate.seed }
+            : {}),
+          ...(typeof candidate.contentType === "string"
+            ? { contentType: candidate.contentType }
+            : {}),
+          ...(typeof candidate.createdAt === "number"
+            ? { createdAt: candidate.createdAt }
+            : {}),
         };
       }
       break;

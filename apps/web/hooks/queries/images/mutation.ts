@@ -98,6 +98,11 @@ export function useImageGenerateMutation() {
     },
     onSuccess: (summary) => {
       queryClient.setQueryData(queryKeys.images.lastRun(), summary);
+      if (summary.imageUrl) {
+        void queryClient.invalidateQueries({
+          queryKey: [...queryKeys.images.all, "list"],
+        });
+      }
     },
     onError: (error, variables) => {
       queryClient.setQueryData<ImageGenerationRunSummary>(

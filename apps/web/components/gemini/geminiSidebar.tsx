@@ -182,7 +182,11 @@ const SidebarContent = memo(function SidebarContent({
   );
 });
 
-export function GeminiSidebar() {
+export function GeminiSidebar({
+  overlayWhenCollapsed = false,
+}: {
+  overlayWhenCollapsed?: boolean;
+}) {
   const dispatch = useAppDispatch();
   const isDesktopExpanded = useAppSelector(
     (state) => state.workspaceUi.isDesktopSidebarExpanded,
@@ -197,7 +201,11 @@ export function GeminiSidebar() {
         aria-label="Side navigation"
         className={cn(
           "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none motion-reduce:duration-0 md:block",
-          isDesktopExpanded ? "w-72" : "w-12",
+          isDesktopExpanded
+            ? "w-72"
+            : overlayWhenCollapsed
+              ? "w-13 md:fixed md:inset-y-0 md:left-0 md:z-30"
+              : "w-12",
         )}
       >
         <SidebarContent expanded={isDesktopExpanded} isMobile={false} />

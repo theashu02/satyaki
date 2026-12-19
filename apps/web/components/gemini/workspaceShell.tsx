@@ -44,11 +44,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
     (state) => state.workspaceUi.settingsTab !== null,
   );
 
-  const showHeader = segment !== "image";
+  const isImageRoute = segment === "image";
+  const showHeader = !isImageRoute;
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-gemini-bg text-gemini-text">
-      <GeminiSidebar />
+      <GeminiSidebar overlayWhenCollapsed={isImageRoute} />
 
       <div className="flex min-w-0 flex-1 overflow-hidden">
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">

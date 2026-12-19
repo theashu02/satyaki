@@ -9,6 +9,10 @@ export interface GeminiGeneratedImage {
   key: string | null;
   error: string | null;
   aspectRatio?: ImageAspectRatio;
+  steps?: number;
+  seed?: number;
+  contentType?: string;
+  createdAt?: number;
   parentImageId?: string;
   sourceAttachmentName?: string;
 }

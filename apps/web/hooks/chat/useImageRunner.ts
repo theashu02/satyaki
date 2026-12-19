@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, type MutableRefObject } from "react";
+import type { ImageAspectRatio } from "@satyaki/types";
 import { isAbortError, useImageGenerateMutation } from "@/hooks/queries";
 import {
   applyAssistantImageEvent,
@@ -17,6 +18,9 @@ export interface StreamImageIntoMessageParams {
   prompt: string;
   apiPrompt?: string;
   steps?: number;
+  aspectRatio?: ImageAspectRatio;
+  seed?: number;
+  sourceImageName?: string;
   conversationId: string;
   assistantMessageId: string;
 }
@@ -42,6 +46,9 @@ export function useImageRunner(shared: {
         prompt,
         apiPrompt,
         steps = 4,
+        aspectRatio,
+        seed,
+        sourceImageName,
         conversationId,
         assistantMessageId,
       } = params;
@@ -61,7 +68,13 @@ export function useImageRunner(shared: {
         const summary = await runImageMutation({
           conversationId,
           assistantMessageId,
-          payload: { prompt: apiPrompt ?? prompt, steps },
+          payload: {
+            prompt: apiPrompt ?? prompt,
+            steps,
+            ...(aspectRatio ? { aspectRatio } : {}),
+            ...(typeof seed === "number" ? { seed } : {}),
+            ...(sourceImageName ? { sourceImageName } : {}),
+          },
           signal: controller.signal,
           onEvent: (event) => {
             if (!controller.signal.aborted && mountedRef.current) {

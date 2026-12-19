@@ -27,6 +27,7 @@ import {
   startNewChatThunk,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { useChatStreamActions } from "../chat/chatStreamContext";
 
 const VIEW_METADATA = {
@@ -218,6 +219,9 @@ export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
                         src={item.imageUrl}
                         alt={item.visualTitle ?? "Generated image"}
                         fill
+                        unoptimized={shouldBypassNextImageOptimization(
+                          item.imageUrl,
+                        )}
                         sizes="(max-width: 768px) 100vw, 33vw"
                         className="object-cover"
                       />
