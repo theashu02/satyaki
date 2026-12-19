@@ -1,19 +1,41 @@
 import type { McpConnectionPublic } from "@satyaki/types";
-import { CONNECTOR_MENTIONS, type GeminiMentionOption } from "@/common";
+import {
+  CONNECTOR_MENTIONS,
+  type GeminiMentionOption,
+  type GeminiToolId,
+} from "@/common";
 
 const TRAILING_MENTION_QUERY_RE = /(?:^|\s)@([a-zA-Z0-9 _-]{0,24})$/;
-const MANUAL_RESEARCH_COMPLETION_RE = /(?:^|\s)@Research\s+Papers?\s$/i;
 
-function matchesMention(
-  item: GeminiMentionOption,
+const MANUAL_MENTION_TOOLS: ReadonlyArray<{
+  readonly pattern: RegExp;
+  readonly toolId: GeminiToolId;
+}> = [
+  { pattern: /(?:^|\s)@Research[\s-]*Papers?\s$/i, toolId: "research-paper" },
+  { pattern: /(?:^|\s)@Developer\s$/i, toolId: "developer-search" },
+];
+
+const PRECOMPILED_BASE_MENTIONS = CONNECTOR_MENTIONS.map((item) => {
+  const labelLower = item.label.toLowerCase();
+  return {
+    item,
+    labelLower,
+    labelCompact: labelLower.replace(/\s+/g, ""),
+    categoryLower: item.category.toLowerCase(),
+  };
+});
+
+function matchesMentionStrings(
+  labelLower: string,
+  labelCompact: string,
+  categoryLower: string,
   query: string,
   compactQuery: string,
 ): boolean {
-  const label = item.label.toLowerCase();
   return (
-    label.includes(query) ||
-    label.replace(/\s+/g, "").includes(compactQuery) ||
-    item.category.toLowerCase().includes(query)
+    labelLower.includes(query) ||
+    labelCompact.includes(compactQuery) ||
+    categoryLower.includes(query)
   );
 }
 
@@ -39,25 +61,45 @@ export function filterComposerMentions(params: {
   const normalizedQuery = mentionQuery.replace(/\s+/g, "");
 
   const matched: GeminiMentionOption[] = [];
-  for (const conn of liveConnectors) {
+  for (let i = 0; i < liveConnectors.length; i += 1) {
+    const conn = liveConnectors[i]!;
     if (!conn.enabled || conn.status === "disconnected") continue;
-    const option: GeminiMentionOption = {
-      id: `mcp-${conn.id}`,
-      label: conn.name,
-      token: `@${conn.name}`,
-      category: "Connector",
-      description: `Connected MCP server with ${conn.toolCount} tool${conn.toolCount === 1 ? "" : "s"}`,
-      connectorId: conn.id,
-      providerId: conn.providerId,
-    };
-    if (matchesMention(option, mentionQuery, normalizedQuery)) {
-      matched.push(option);
+    const labelLower = conn.name.toLowerCase();
+    if (
+      matchesMentionStrings(
+        labelLower,
+        labelLower.replace(/\s+/g, ""),
+        "connector",
+        mentionQuery,
+        normalizedQuery,
+      )
+    ) {
+      matched.push({
+        id: `mcp-${conn.id}`,
+        label: conn.name,
+        token: `@${conn.name}`,
+        category: "Connector",
+        description: `Connected MCP server with ${conn.toolCount} tool${conn.toolCount === 1 ? "" : "s"}`,
+        connectorId: conn.id,
+        providerId: conn.providerId,
+      });
     }
   }
 
-  for (const item of CONNECTOR_MENTIONS) {
-    if (hasActiveConnectors && item.toolId === "web-search") continue;
-    if (matchesMention(item, mentionQuery, normalizedQuery)) matched.push(item);
+  for (let i = 0; i < PRECOMPILED_BASE_MENTIONS.length; i += 1) {
+    const entry = PRECOMPILED_BASE_MENTIONS[i]!;
+    if (hasActiveConnectors && entry.item.toolId === "web-search") continue;
+    if (
+      matchesMentionStrings(
+        entry.labelLower,
+        entry.labelCompact,
+        entry.categoryLower,
+        mentionQuery,
+        normalizedQuery,
+      )
+    ) {
+      matched.push(entry.item);
+    }
   }
 
   return matched;
@@ -73,15 +115,18 @@ export function applyMentionInsertion(
   );
 }
 
-export function didCompleteManualResearchPaperMention(
+export function detectManualMentionTool(
   previousValue: string,
   nextValue: string,
-): boolean {
+): GeminiToolId | null {
   if (nextValue.length <= previousValue.length || !nextValue.includes("@")) {
-    return false;
+    return null;
   }
-  return (
-    MANUAL_RESEARCH_COMPLETION_RE.test(nextValue) &&
-    !MANUAL_RESEARCH_COMPLETION_RE.test(previousValue)
-  );
+  for (let i = 0; i < MANUAL_MENTION_TOOLS.length; i += 1) {
+    const entry = MANUAL_MENTION_TOOLS[i]!;
+    if (entry.pattern.test(nextValue) && !entry.pattern.test(previousValue)) {
+      return entry.toolId;
+    }
+  }
+  return null;
 }

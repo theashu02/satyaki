@@ -12,15 +12,6 @@ export {
   stripResearchPaperMentions,
 };
 
-export function hasSendablePromptText(rawPrompt: string): boolean {
-  const trimmed = rawPrompt.trim();
-  if (!trimmed) return false;
-  if (hasResearchPaperMention(trimmed)) {
-    return extractResearchPaperQuery(trimmed).length > 0;
-  }
-  return true;
-}
-
 export function formatResearchPaperIdBadge(primaryId: string): string {
   const trimmed = primaryId.trim();
   const lower = trimmed.toLowerCase();

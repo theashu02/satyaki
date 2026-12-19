@@ -1,5 +1,6 @@
 import {
   DEFAULT_CHAT_MODEL,
+  FIRECRAWL_DEVELOPER_PROVIDER_ID,
   FIRECRAWL_RESEARCH_PROVIDER_ID,
   FREE_ROUTER_MODEL_ID,
   type CompareEvent,
@@ -13,6 +14,7 @@ import { streamLiveCandidate } from "./candidate-live.js";
 import {
   MAX_OUTPUT_TOKENS,
   MAX_SUMMARY_OUTPUT_TOKENS,
+  DEVELOPER_SUMMARY_SYSTEM_PROMPT,
   RESEARCH_PAPER_SUMMARY_SYSTEM_PROMPT,
   WEB_SUMMARY_SYSTEM_PROMPT,
 } from "./constants.js";
@@ -26,19 +28,34 @@ export interface StreamCompareDeps extends WebGroundingDeps {
   sessionSecret?: string | null;
 }
 
-function buildResearchFallbackMarkdown(
+function buildIndexFallbackMarkdown(
   searchResult?: WebSearchResultData,
 ): string | undefined {
   const papers = searchResult?.papers;
-  if (!papers || papers.length === 0) return undefined;
-  const topLines = papers.slice(0, 5).map((paper) => {
-    const year = paper.createdDate ? ` (${paper.createdDate})` : "";
-    const summary = paper.abstract
-      ? ` — ${paper.abstract.slice(0, 200).trim()}${paper.abstract.length > 200 ? "..." : ""}`
-      : "";
-    return `- **[${paper.title}](${paper.url})** \`${paper.primaryId}\`${year}${summary}`;
-  });
-  return `Here are the top matching research papers retrieved:\n\n${topLines.join("\n")}`;
+  if (papers && papers.length > 0) {
+    const topLines = papers.slice(0, 5).map((paper) => {
+      const year = paper.createdDate ? ` (${paper.createdDate})` : "";
+      const summary = paper.abstract
+        ? ` — ${paper.abstract.slice(0, 200).trim()}${paper.abstract.length > 200 ? "..." : ""}`
+        : "";
+      return `- **[${paper.title}](${paper.url})** \`${paper.primaryId}\`${year}${summary}`;
+    });
+    return `Here are the top matching research papers retrieved:\n\n${topLines.join("\n")}`;
+  }
+
+  const developerResults = searchResult?.developerResults;
+  if (developerResults && developerResults.length > 0) {
+    const topLines = developerResults.slice(0, 5).map((item) => {
+      const license = item.license ? ` · ${item.license}` : "";
+      const excerpt = item.passages[0]?.text
+        ? ` — ${item.passages[0].text.replace(/\s+/g, " ").slice(0, 200).trim()}${item.passages[0].text.length > 200 ? "..." : ""}`
+        : "";
+      return `- **[${item.title}](${item.url})** \`${item.kind}\`${license}${excerpt}`;
+    });
+    return `Here are the top matching developer sources retrieved:\n\n${topLines.join("\n")}`;
+  }
+
+  return undefined;
 }
 
 export async function* streamCompare(params: {
@@ -55,7 +72,9 @@ export async function* streamCompare(params: {
 
   const modelId =
     input.model?.trim() ||
-    (input.webSearch ? FREE_ROUTER_MODEL_ID : DEFAULT_CHAT_MODEL);
+    (input.webSearch || input.researchPaper || input.developerSearch
+      ? FREE_ROUTER_MODEL_ID
+      : DEFAULT_CHAT_MODEL);
   const controller = new AbortController();
   const turnSignal = AbortSignal.any([signal, controller.signal]);
   try {
@@ -81,6 +100,7 @@ export async function* streamCompare(params: {
       searchProvider: deps?.searchProvider,
       scrapeProvider: deps?.scrapeProvider,
       researchProvider: deps?.researchProvider,
+      developerProvider: deps?.developerProvider,
       planQueries: deps?.planQueries,
     });
     if (!grounding.ok) {
@@ -88,16 +108,21 @@ export async function* streamCompare(params: {
     }
     const isResearchGrounding =
       grounding.searchResult?.provider === FIRECRAWL_RESEARCH_PROVIDER_ID;
-    const summarySystemPrompt = isResearchGrounding
-      ? RESEARCH_PAPER_SUMMARY_SYSTEM_PROMPT
-      : input.webSearch
-        ? WEB_SUMMARY_SYSTEM_PROMPT
-        : undefined;
-    const effectiveConnectors = isResearchGrounding
+    const isDeveloperGrounding =
+      grounding.searchResult?.provider === FIRECRAWL_DEVELOPER_PROVIDER_ID;
+    const summarySystemPrompt = isDeveloperGrounding
+      ? DEVELOPER_SUMMARY_SYSTEM_PROMPT
+      : isResearchGrounding
+        ? RESEARCH_PAPER_SUMMARY_SYSTEM_PROMPT
+        : input.webSearch
+          ? WEB_SUMMARY_SYSTEM_PROMPT
+          : undefined;
+    const isIndexGrounding = isResearchGrounding || isDeveloperGrounding;
+    const effectiveConnectors = isIndexGrounding
       ? undefined
       : input.enabledConnectors;
-    const researchFallback = isResearchGrounding
-      ? buildResearchFallbackMarkdown(grounding.searchResult)
+    const indexFallback = isIndexGrounding
+      ? buildIndexFallbackMarkdown(grounding.searchResult)
       : undefined;
     const executor: CandidateExecutor = isMock
       ? ({ prompt, signal: execSignal, emit }) =>
@@ -105,7 +130,11 @@ export async function* streamCompare(params: {
             modelId,
             prompt,
             displayPrompt:
-              input.researchQuery ?? input.searchQuery ?? input.prompt,
+              input.developerQuery ??
+              input.researchQuery ??
+              input.searchQuery ??
+              grounding.searchResult?.queries.join(", ") ??
+              input.prompt,
             searchResult: grounding.searchResult,
             enabledConnectors: effectiveConnectors,
             mcpManager: deps?.mcpManager,
@@ -117,8 +146,8 @@ export async function* streamCompare(params: {
             modelId,
             prompt,
             ...(summarySystemPrompt ? { system: summarySystemPrompt } : {}),
-            ...(researchFallback
-              ? { emptyResponseFallback: researchFallback }
+            ...(indexFallback
+              ? { emptyResponseFallback: indexFallback }
               : {}),
             disableReasoning:
               Boolean(input.webSearch) || modelId === FREE_ROUTER_MODEL_ID,

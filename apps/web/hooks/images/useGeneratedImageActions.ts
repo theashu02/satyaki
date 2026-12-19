@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { convertImageBlobToPng, downloadBlobFile } from "@/common";
 import { useClipboardCopy, useTransientFlag } from "@/common/hooks";
+import { getImageDownloadUrl } from "@/lib/api";
 import { isAbortError, queryKeys } from "@/hooks/queries";
 
 function resolveImageExtension(
@@ -104,7 +105,19 @@ export function useGeneratedImageActions(params: {
       }
     } catch (error) {
       if (!isAbortError(error, controller.signal)) {
-        window.open(imageUrl, "_blank", "noopener,noreferrer");
+        try {
+          const proxyBlob = await fetchCachedImageBlob(
+            getImageDownloadUrl(id),
+            controller.signal,
+          );
+          if (!controller.signal.aborted) {
+            const ext = resolveImageExtension(proxyBlob.type, imageUrl);
+            downloadBlobFile(`generated-${id}.${ext}`, proxyBlob);
+            return;
+          }
+        } catch {
+          window.open(imageUrl, "_blank", "noopener,noreferrer");
+        }
       }
     } finally {
       downloadingRef.current = false;

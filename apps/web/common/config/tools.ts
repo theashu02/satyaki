@@ -1,4 +1,5 @@
 import { RESEARCH_PAPER_TOKEN } from "@satyaki/types/research-paper";
+import { DEVELOPER_SEARCH_TOKEN } from "@satyaki/types/developer-search";
 import type {
   GeminiMentionOption,
   GeminiToolId,
@@ -26,9 +27,15 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
     placeholder: "Search academic papers, topics, or authors...",
   },
   {
+    id: "developer-search",
+    label: "Developer Search",
+    description: "Search developer documentation and code",
+    placeholder: "Search documentation, libraries, or developer topics...",
+  },
+  {
     id: "create-images",
     label: "Create images",
-    description: "Powered by Imagen",
+    description: "Powered by FLUX.1 schnell",
     placeholder: "Describe your image",
   },
   {
@@ -80,6 +87,14 @@ export const CONNECTOR_MENTIONS: readonly GeminiMentionOption[] = [
     category: "Connector",
     description: "Research papers across arXiv, DOI and PubMed",
     toolId: "research-paper",
+  },
+  {
+    id: "developer-search",
+    label: "Developer Search",
+    token: DEVELOPER_SEARCH_TOKEN,
+    category: "Connector",
+    description: "Search developer docs, READMEs, issues, and code passages",
+    toolId: "developer-search",
   },
   {
     id: "google-drive",

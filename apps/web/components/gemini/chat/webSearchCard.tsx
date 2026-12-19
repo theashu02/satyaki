@@ -6,6 +6,7 @@ import {
   ChevronRight,
   GraduationCap,
   Sparkles,
+  Terminal,
   TriangleExclamationPoint,
   X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import {
   resolveWebSearchCardMetadata,
   type WebSearchCardMetadata,
 } from "@/lib/gemini/webSearchPresentation";
+import { DeveloperSearchResultList } from "./developerSearchResultCard";
 import { ResearchPaperList } from "./researchPaperCard";
 import {
   WebSearchSourceAvatarStack,
@@ -79,7 +81,7 @@ function WebSearchPillHeader({
 }) {
   const showStateBadge = meta.isLoading || meta.isError || meta.isCancelled;
   const countText =
-    meta.isScrape || meta.isResearchPaper
+    meta.isScrape || meta.isResearchPaper || meta.isDeveloper
       ? meta.statusBadge
       : webSearch.sources.length > 0
         ? String(webSearch.sources.length)
@@ -100,6 +102,11 @@ function WebSearchPillHeader({
           />
         ) : meta.isResearchPaper ? (
           <GraduationCap
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-gemini-accent"
+          />
+        ) : meta.isDeveloper ? (
+          <Terminal
             aria-hidden="true"
             className="size-3.5 shrink-0 text-gemini-accent"
           />
@@ -167,7 +174,11 @@ function WebSearchBodyContent({
   isSheet: boolean;
 }) {
   const hasPapers = Boolean(webSearch.papers && webSearch.papers.length > 0);
-  const hasAnyResults = hasPapers || webSearch.sources.length > 0;
+  const hasDeveloperResults = Boolean(
+    webSearch.developerResults && webSearch.developerResults.length > 0,
+  );
+  const hasAnyResults =
+    hasPapers || hasDeveloperResults || webSearch.sources.length > 0;
 
   return (
     <CardContent
@@ -211,11 +222,7 @@ function WebSearchBodyContent({
                 className="size-4 shrink-0 text-gemini-accent"
                 strokeWidth={2}
               />
-              <span>
-                {meta.isResearchPaper
-                  ? "No matching research papers found."
-                  : "No results found."}
-              </span>
+              <span>{meta.emptyLabel}</span>
             </p>
           ) : null}
 
@@ -231,6 +238,8 @@ function WebSearchBodyContent({
 
           {hasPapers && webSearch.papers ? (
             <ResearchPaperList papers={webSearch.papers} />
+          ) : hasDeveloperResults && webSearch.developerResults ? (
+            <DeveloperSearchResultList items={webSearch.developerResults} />
           ) : webSearch.sources.length > 0 ? (
             <ol className="flex flex-col gap-0.5">
               {webSearch.sources.map((source, index) => (
@@ -245,9 +254,7 @@ function WebSearchBodyContent({
 
           {webSearch.truncated ? (
             <p className="px-2.5 pt-1 text-[11px] text-gemini-text-subtle">
-              {meta.isResearchPaper
-                ? `Paper list truncated to the top ${getWebSearchResultCount(webSearch)} results.`
-                : `Source list truncated to the top ${webSearch.sources.length} results.`}
+              {meta.truncatedMessage}
             </p>
           ) : null}
           {webSearch.partial ? (

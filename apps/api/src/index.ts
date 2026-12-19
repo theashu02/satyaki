@@ -1,6 +1,7 @@
 import { createApp } from "./app.js";
 import { getServerPort } from "./config/env.js";
 import { createApiServices } from "./services.js";
+import { closeDefaultImageCatalog } from "./modules/images/index.js";
 
 const services = createApiServices();
 export const { eventHub, mcpManager, documentServices } = services;
@@ -22,6 +23,7 @@ if (import.meta.main) {
       await Promise.all([
         mcpManager.disposeAll(),
         documentServices.repository.close(),
+        closeDefaultImageCatalog(),
       ]);
     }
   };

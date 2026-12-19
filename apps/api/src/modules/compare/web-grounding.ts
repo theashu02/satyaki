@@ -1,4 +1,10 @@
 import {
+  executeFirecrawlDeveloperSearch,
+  extractDeveloperQuery,
+  formatFirecrawlDeveloperPromptContext,
+  hasDeveloperMention,
+  resolveConfiguredFirecrawlDeveloperProvider,
+  type FirecrawlDeveloperProvider,
   executeFirecrawlResearchPaperSearch,
   executeFirecrawlScrape,
   executeWebSearch,
@@ -16,6 +22,7 @@ import {
   resolveWebSearchMaxQueries,
   resolveWebSearchMaxResults,
   sanitizeProviderError,
+  stripDeveloperMentions,
   type CompareEvent,
   type FirecrawlResearchPaperProvider,
   type FirecrawlScrapeProvider,
@@ -29,6 +36,7 @@ export interface WebGroundingDeps {
   searchProvider?: WebSearchProvider;
   scrapeProvider?: FirecrawlScrapeProvider;
   researchProvider?: FirecrawlResearchPaperProvider;
+  developerProvider?: FirecrawlDeveloperProvider;
   planQueries?: (params: {
     prompt: string;
     maxQueries: number;
@@ -131,6 +139,58 @@ function mergeScrapedAndSearchResults(
   };
 }
 
+/** Shared flow for single-query Firecrawl indexes (research, developer). */
+async function* runIndexGrounding(params: {
+  providerId: string;
+  query: string;
+  fallback: string;
+  effectivePrompt: string;
+  userQuestion?: string;
+  modelId: string;
+  signal: AbortSignal;
+  execute: () => Promise<{ resultData: WebSearchResultData; context: string; count: number }>;
+}): AsyncGenerator<CompareEvent, WebGroundingOutcome> {
+  const { providerId, query, signal } = params;
+  const queries = query ? [query] : [];
+  const aborted: WebGroundingOutcome = {
+    ok: false,
+    prompt: params.effectivePrompt,
+    usedWebContext: false,
+  };
+
+  yield buildSearchStatusEvent({ status: "preparing", queries, provider: providerId });
+  if (signal.aborted) return aborted;
+  yield buildSearchStatusEvent({ status: "searching", queries, provider: providerId });
+
+  const stage = yield* runGroundingStage(params.execute, {
+    signal,
+    fallback: params.fallback,
+    queries,
+    providerId,
+    modelId: params.modelId,
+  });
+  if (!stage.ok || signal.aborted) return aborted;
+
+  const { resultData, context, count } = stage.value;
+  yield { event: "search_results", data: resultData };
+  yield buildSearchStatusEvent({
+    status: count === 0 ? "empty" : "done",
+    queries: resultData.queries,
+    provider: resultData.provider,
+  });
+
+  return {
+    ok: true,
+  prompt: [
+    context,
+    "User question:",
+    params.userQuestion || query || params.effectivePrompt,
+  ].join("\n\n"),
+    searchResult: resultData,
+    usedWebContext: true,
+  };
+}
+
 export async function* streamWebGrounding(
   params: {
     input: CompareInput;
@@ -147,6 +207,7 @@ export async function* streamWebGrounding(
     searchProvider,
     scrapeProvider,
     researchProvider,
+    developerProvider,
     planQueries,
   } = params;
 
@@ -161,73 +222,48 @@ export async function* streamWebGrounding(
     Boolean(input.researchPaper) || hasResearchPaperMention(rawUserPrompt);
 
   if (wantsResearchPapers) {
-    const activeResearchProvider =
+    const provider =
       researchProvider ?? resolveConfiguredFirecrawlResearchProvider();
-    const researchQuery = extractResearchPaperQuery(
-      input.researchQuery ?? rawUserPrompt,
-    );
-    const initialQueries = researchQuery ? [researchQuery] : [];
-
-    yield buildSearchStatusEvent({
-      status: "preparing",
-      queries: initialQueries,
-      provider: activeResearchProvider.id,
-    });
-
-    if (signal.aborted) {
-      return abortedOutcome;
-    }
-
-    yield buildSearchStatusEvent({
-      status: "searching",
-      queries: initialQueries,
-      provider: activeResearchProvider.id,
-    });
-
-    const researchStage = yield* runGroundingStage(
-      async () =>
-        executeFirecrawlResearchPaperSearch({
-          query: researchQuery,
-          provider: activeResearchProvider,
-          signal,
-        }),
-      {
-        signal,
-        fallback: "Research paper search failed.",
-        queries: initialQueries,
-        providerId: activeResearchProvider.id,
-        modelId,
+    const query = extractResearchPaperQuery(input.researchQuery ?? rawUserPrompt);
+    return yield* runIndexGrounding({
+      providerId: provider.id,
+      query,
+      fallback: "Research paper search failed.",
+      effectivePrompt,
+      modelId,
+      signal,
+      execute: async () => {
+        const r = await executeFirecrawlResearchPaperSearch({ query, provider, signal });
+        return {
+          resultData: r.resultData,
+          context: formatFirecrawlResearchPromptContext(r),
+          count: r.papers.length,
+        };
       },
-    );
-
-    if (!researchStage.ok || signal.aborted) {
-      return abortedOutcome;
-    }
-
-    const researchResult = researchStage.value;
-    const isEmpty = researchResult.papers.length === 0;
-    const cleanedUserQuestion = researchQuery || effectivePrompt;
-
-    yield {
-      event: "search_results",
-      data: researchResult.resultData,
-    };
-    yield buildSearchStatusEvent({
-      status: isEmpty ? "empty" : "done",
-      queries: researchResult.resultData.queries,
-      provider: researchResult.resultData.provider,
     });
+  }
 
-    return {
-      ok: true,
-      prompt: [
-        formatFirecrawlResearchPromptContext(researchResult),
-        "User question:",
-        cleanedUserQuestion,
-      ].join("\n\n"),
-      searchResult: researchResult.resultData,
-      usedWebContext: true,
-    };
+  if (input.developerSearch || hasDeveloperMention(rawUserPrompt)) {
+    const provider =
+      developerProvider ?? resolveConfiguredFirecrawlDeveloperProvider();
+    const query = extractDeveloperQuery(input.developerQuery ?? rawUserPrompt);
+    return yield* runIndexGrounding({
+      providerId: provider.id,
+      query,
+      fallback: "Developer search failed.",
+      effectivePrompt,
+      userQuestion: stripDeveloperMentions(effectivePrompt),
+      modelId,
+      signal,
+      execute: async () => {
+        const r = await executeFirecrawlDeveloperSearch({ query, provider, signal });
+        return {
+          resultData: r.resultData,
+          context: formatFirecrawlDeveloperPromptContext(r),
+          count: r.items.length,
+        };
+      },
+    });
   }
 
   const scrapeUrls = extractScrapeUrlsFromPrompt(rawUserPrompt);

@@ -2,6 +2,7 @@ import type { EmitCompareEvent } from "./event-stream.js";
 import type { McpToolAccess } from "@satyaki/mcp";
 import { resolveConnectorTools } from "./connector-tools.js";
 import {
+  FIRECRAWL_DEVELOPER_PROVIDER_ID,
   FIRECRAWL_RESEARCH_PROVIDER_ID,
   type WebSearchResultData,
 } from "@satyaki/ai";
@@ -30,6 +31,8 @@ function buildMockChunks(params: {
       `[${modelId}] `,
       searchResult.provider === FIRECRAWL_RESEARCH_PROVIDER_ID
         ? `No matching research papers were found for "${preview}". `
+        : searchResult.provider === FIRECRAWL_DEVELOPER_PROVIDER_ID
+          ? `No matching developer documentation was found for "${preview}". `
         : searchResult.provider === "firecrawl"
           ? `No readable content could be scraped for "${preview}". `
           : `No web search results were found for "${preview}". `,
@@ -49,9 +52,11 @@ function buildMockChunks(params: {
     citationLine,
     searchResult.provider === FIRECRAWL_RESEARCH_PROVIDER_ID
       ? `recent research papers on "${preview}" highlight key architectural optimizations and empirical benchmarks.`
-      : searchResult.provider === "firecrawl"
-        ? `the scraped page content for "${preview}" provides live website details.`
-        : `verified sources for "${preview}" highlight up-to-date reference guidance.`,
+      : searchResult.provider === FIRECRAWL_DEVELOPER_PROVIDER_ID
+        ? `developer documentation for "${preview}" provides implementation guidance and examples.`
+        : searchResult.provider === "firecrawl"
+          ? `the scraped page content for "${preview}" provides live website details.`
+          : `verified sources for "${preview}" highlight up-to-date reference guidance.`,
   ];
 }
 

@@ -6,6 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./agents/document-agent": "./src/agents/document-agent.ts",
+    "./developer-search": "./src/developer-search.ts",
+    "./image-templates": "./src/image-templates.ts",
+    "./prompt-mentions": "./src/prompt-mentions.ts",
     "./research-paper": "./src/research-paper.ts"
   },
   "scripts": {

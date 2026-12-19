@@ -79,6 +79,13 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
   const showErrorSurface =
     item.stage === "error" || (isComplete && isImageFailed);
 
+  const loadingStageLabel =
+    item.stage === "refining"
+      ? "Refining prompt…"
+      : item.stage === "uploading"
+        ? "Saving image…"
+        : "Generating image…";
+
   return (
     <div className="w-full max-w-md space-y-2">
       {item.sourceAttachmentName || item.parentImageId ? (
@@ -129,7 +136,19 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
         ) : (
           <>
             {(!isComplete || (!isImageLoaded && !isImageFailed)) && (
-              <LumaVeilLoader phase={isLoadingStage ? "loading" : "revealing"} />
+              <>
+                <LumaVeilLoader
+                  phase={isLoadingStage ? "loading" : "revealing"}
+                />
+                {isLoadingStage ? (
+                  <span
+                    className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11.5px] font-medium text-white/90 backdrop-blur-md"
+                  >
+                    <Loader2 className="size-3 animate-spin" />
+                    <span>{loadingStageLabel}</span>
+                  </span>
+                ) : null}
+              </>
             )}
 
             {isComplete && item.imageUrl ? (
@@ -288,9 +307,18 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
             />
           </Button>
           {refinedExpanded ? (
-            <p className="mt-1 text-xs leading-relaxed text-gemini-text-muted">
-              {item.refinedPrompt}
-            </p>
+            <div className="mt-1 space-y-1 text-xs leading-relaxed text-gemini-text-muted">
+              <p>{item.refinedPrompt}</p>
+              <p className="text-[11px] text-gemini-text-subtle">
+                {[
+                  item.aspectRatio ? item.aspectRatio : null,
+                  typeof item.steps === "number" ? `${item.steps} steps` : null,
+                  "FLUX.1 schnell",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
           ) : null}
         </div>
       ) : null}

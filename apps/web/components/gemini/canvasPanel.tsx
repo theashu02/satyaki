@@ -138,8 +138,8 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
             className="h-full w-full border-0 bg-gemini-preview"
           />
         ) : tab === "preview" ? (
-          <div className="gemini-scrollbar h-full overflow-y-auto p-4 sm:p-6">
-            <div className="mx-auto max-w-2xl rounded-3xl bg-gemini-surface-elevated p-5 shadow-xs sm:p-7">
+          <div className="gemini-scrollbar h-full overflow-y-auto p-4 sm:p-2">
+            <div className="mx-auto max-w-full rounded-2xl bg-gemini-surface-elevated p-5 shadow-xs sm:p-5">
               <MarkdownContent content={previewMarkdown} />
             </div>
           </div>

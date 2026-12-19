@@ -1,15 +1,12 @@
 import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { createApiServices, type ApiServices } from "./services.js";
-import {
-  createChatRoutes,
-  createCompareRoutes,
-} from "./modules/compare/index.js";
+import { createChatRoutes, createCompareRoutes } from "./modules/compare/index.js";
 import { createConnectorsRoutes } from "./modules/connectors/index.js";
 import { createDocumentPdfRoutes } from "./modules/document-pdf/index.js";
 import { createEventsRoutes } from "./modules/events/index.js";
 import { healthRoutes } from "./modules/health/index.js";
-import { createImagesRoutes, imagesRoutes } from "./modules/images/index.js";
+import { createImagesRoutes } from "./modules/images/index.js";
 import { getCorsOrigins } from "./config/env.js";
 
 export function createApp(
@@ -34,18 +31,8 @@ export function createApp(
         origin: getCorsOrigins(),
         credentials: true,
         methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: [
-          "Content-Type",
-          "Authorization",
-          "Idempotency-Key",
-          "Range",
-        ],
-        exposeHeaders: [
-          "Content-Range",
-          "Accept-Ranges",
-          "Content-Disposition",
-          "ETag",
-        ],
+        allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "Range"],
+        exposeHeaders: ["Content-Range", "Accept-Ranges", "Content-Disposition", "ETag"],
       }),
     )
     .use(healthRoutes)
@@ -59,5 +46,7 @@ export function createApp(
     )
     .use(options?.compareRoutesPlugin ?? createCompareRoutes(streamDeps))
     .use(options?.chatRoutesPlugin ?? createChatRoutes(streamDeps))
-    .use(options?.imagesRoutesPlugin ?? imagesRoutes);
+    .use(
+      options?.imagesRoutesPlugin ?? createImagesRoutes({ sessionSecret: options?.sessionSecret }),
+    );
 }

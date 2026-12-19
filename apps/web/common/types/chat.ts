@@ -1,5 +1,6 @@
 import type {
   DocumentArtifactRefEvent,
+  DeveloperSearchItem,
   McpToolCallEvent,
   ResearchPaperItem,
   WebSearchMode,
@@ -18,6 +19,7 @@ export type GeminiToolId =
   | "create-images"
   | "web-search"
   | "research-paper"
+  | "developer-search"
   | "canvas"
   | "guided-learning"
   | "create-videos";
@@ -30,6 +32,7 @@ export interface GeminiWebSearchState {
   queries: string[];
   sources: WebSearchSource[];
   papers?: ResearchPaperItem[];
+  developerResults?: DeveloperSearchItem[];
   truncated: boolean;
   partial?: boolean;
   answer?: string;

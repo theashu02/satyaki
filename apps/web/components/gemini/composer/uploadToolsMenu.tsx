@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Plug,
   Plus,
+  Terminal,
   Upload,
   Video,
 } from "lucide-react";
@@ -49,6 +50,8 @@ export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
       return <Compass className="size-4" />;
     case "research-paper":
       return <GraduationCap className="size-4" />;
+    case "developer-search":
+      return <Terminal className="size-4" />;
     case "canvas":
       return <Code2 className="size-4" />;
     case "guided-learning":
@@ -127,15 +130,15 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                   variant="ghost"
                   size="icon"
                   className={cn(
-                    "size-10 shrink-0 rounded-full",
-                    effectiveActiveTool || activeConnectorCount > 0
+                    "size-9 shrink-0 rounded-full",
+                    !imageMode && (effectiveActiveTool || activeConnectorCount > 0)
                       ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-                      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                      : "text-gemini-text-muted hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10",
                   )}
                 >
                   <Plus
                     className={cn(
-                      "size-6 transition-transform duration-200",
+                      "size-5.5 transition-transform duration-200",
                       menuOpen && "rotate-45",
                     )}
                   />

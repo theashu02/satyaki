@@ -1,7 +1,10 @@
 export * from "./agents/document-agent.js";
+export * from "./developer-search.js";
+export * from "./image-templates.js";
 export * from "./research-paper.js";
 
 import type { AgentArtifactType } from "./agents/document-agent.js";
+import { DeveloperSearchItem } from "./developer-search.js";
 
 export interface SseEvent<TName extends string = string, TData = unknown> {
   event: TName;
@@ -51,6 +54,7 @@ export interface WebSearchResultData {
   queries: string[];
   sources: WebSearchSource[];
   papers?: ResearchPaperItem[];
+  developerResults?: DeveloperSearchItem[];
   truncated: boolean;
   partial?: boolean;
   answer?: string;
@@ -185,6 +189,8 @@ export interface CompareRequest {
   searchMode?: WebSearchMode;
   researchPaper?: boolean;
   researchQuery?: string;
+  developerSearch?: boolean;
+  developerQuery?: string;
   enabledConnectors?: string[];
 }
 
@@ -225,6 +231,28 @@ export interface GenerateImageRequest {
   prompt: string;
   steps?: number;
   aspectRatio?: ImageAspectRatio;
+  seed?: number;
+  sourceImageName?: string;
+}
+
+export interface GeneratedImageRecord {
+  id: string;
+  key: string;
+  imageUrl: string;
+  originalPrompt: string;
+  refinedPrompt: string;
+  aspectRatio: ImageAspectRatio;
+  steps: number;
+  seed?: number;
+  contentType: string;
+  createdAt: number;
+}
+
+export interface ImageListResponse {
+  items: GeneratedImageRecord[];
+  total: number;
+  limit: number;
+  offset: number;
 }
 
 export interface ImageEditHistoryTurn {
@@ -269,5 +297,10 @@ export type ImageStreamEvent =
       key: string;
       originalPrompt: string;
       refinedPrompt: string;
+      aspectRatio?: ImageAspectRatio;
+      steps?: number;
+      seed?: number;
+      contentType?: string;
+      createdAt?: number;
     }
   | { stage: "error"; id: string; message: string };

@@ -6,6 +6,7 @@ import {
 import { createLinkedTimeoutSignal } from "../../../common/async/linked-timeout.js";
 import { WebSearchError } from "../../web-search/errors.js";
 import { FIRECRAWL_DEFAULT_TIMEOUT_MS } from "../config.js";
+import { clampIndexResultCount, dedupeAndCap, truncateCleanText } from "../shared.js";
 import { createAbortedResearchError } from "./provider.js";
 import { extractResearchPaperQuery } from "./query.js";
 import {
@@ -17,13 +18,6 @@ import {
   type FirecrawlResearchPaperProvider,
   type FirecrawlResearchPaperSearchResult,
 } from "./types.js";
-
-function truncateCleanText(text: string, maxChars: number): string {
-  const compact = text.replace(/\s+/g, " ").trim();
-  if (compact.length <= maxChars) return compact;
-  if (maxChars <= 3) return compact.slice(0, Math.max(0, maxChars));
-  return `${compact.slice(0, maxChars - 3).trimEnd()}...`;
-}
 
 function formatAuthorsSummary(authors: readonly string[]): string {
   if (authors.length === 0) return "";
@@ -95,9 +89,10 @@ export async function executeFirecrawlResearchPaperSearch(params: {
     );
   }
 
-  const limit = Math.min(
+  const limit = clampIndexResultCount(
+    params.k,
+    FIRECRAWL_RESEARCH_DEFAULT_K,
     FIRECRAWL_RESEARCH_MAX_K,
-    Math.max(1, Math.trunc(params.k ?? FIRECRAWL_RESEARCH_DEFAULT_K)),
   );
   const maxAbstractChars =
     params.maxAbstractChars ?? FIRECRAWL_RESEARCH_MAX_ABSTRACT_CHARS;
@@ -128,21 +123,14 @@ export async function executeFirecrawlResearchPaperSearch(params: {
       throw createAbortedResearchError(signal.reason);
     }
 
-    const seenKeys = new Set<string>();
-    const uniquePapers: ResearchPaperItem[] = [];
-    for (const paper of rawResult.papers) {
-      const dedupeKey = `${paper.primaryId.toLowerCase()}|${paper.url.toLowerCase()}`;
-      if (seenKeys.has(dedupeKey)) continue;
-      seenKeys.add(dedupeKey);
-      uniquePapers.push(paper);
-      if (uniquePapers.length >= limit) break;
-    }
-
-    const truncated =
-      rawResult.papers.length > uniquePapers.length &&
-      uniquePapers.length >= limit;
+    const deduped = dedupeAndCap(
+      rawResult.papers,
+      limit,
+      (paper) => paper,
+      (paper) => `${paper.primaryId.toLowerCase()}|${paper.url.toLowerCase()}`,
+    );
     const papers = boundPapersContextBudget(
-      uniquePapers,
+      deduped.items,
       maxAbstractChars,
       maxTotalChars,
     );
@@ -169,7 +157,7 @@ export async function executeFirecrawlResearchPaperSearch(params: {
         queries: [cleanQuery],
         sources,
         papers,
-        truncated,
+        truncated: deduped.truncated,
         ...(rawResult.partial !== undefined
           ? { partial: rawResult.partial }
           : {}),

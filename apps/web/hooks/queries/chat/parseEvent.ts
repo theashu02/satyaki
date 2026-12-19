@@ -2,6 +2,7 @@ import type { CompareEvent } from "@satyaki/types";
 import {
   isRecord,
   parseEventData,
+  parseDeveloperResults,
   parseMcpProviderId,
   parseResearchPapers,
   parseStringArray,
@@ -51,12 +52,14 @@ export function parseChatEvent(value: unknown): CompareEvent {
   if (value.event === "search_results" && typeof data.truncated === "boolean") {
     const mode = parseWebSearchMode(data.mode);
     const papers = parseResearchPapers(data.papers);
+    const developerResults = parseDeveloperResults(data.developerResults);
     return {
       event: "search_results",
       data: {
         queries: parseStringArray(data.queries ?? [], "search_results.queries"),
         sources: parseWebSearchSources(data.sources),
         ...(papers !== undefined ? { papers } : {}),
+        ...(developerResults !== undefined ? { developerResults } : {}),
         truncated: data.truncated,
         ...(typeof data.partial === "boolean" ? { partial: data.partial } : {}),
         ...(typeof data.answer === "string" ? { answer: data.answer } : {}),

@@ -22,8 +22,7 @@ import {
 } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
 import {
-  createPendingResearchPaperState,
-  createPendingWebSearchState,
+  createPendingSearchStateForTurn,
   getStreamErrorMessage,
 } from "./helpers";
 
@@ -40,6 +39,8 @@ export interface StreamIntoMessageParams {
   searchMode?: WebSearchMode;
   researchPaper?: boolean;
   researchQuery?: string;
+  developerSearch?: boolean;
+  developerQuery?: string;
   enabledConnectors?: readonly string[];
   attachmentIds?: readonly string[];
   requestId?: string;
@@ -73,6 +74,8 @@ export function useChatRunner(shared: {
         searchMode = "fast",
         researchPaper = false,
         researchQuery,
+        developerSearch = false,
+        developerQuery,
         enabledConnectors,
         attachmentIds,
         requestId,
@@ -114,11 +117,18 @@ export function useChatRunner(shared: {
           modelId,
           conversationId,
           messageId: assistantMessageId,
-          webSearch: researchPaper
-            ? createPendingResearchPaperState(researchQuery ?? prompt)
-            : webSearch
-              ? createPendingWebSearchState(searchMode)
-              : null,
+          webSearch:
+            createPendingSearchStateForTurn({
+              isResearchPaperTurn: researchPaper,
+              isDeveloperSearchTurn: developerSearch,
+              isWebSearchTurn: webSearch,
+              prompt: developerSearch
+                ? (developerQuery ?? prompt)
+                : researchPaper
+                  ? (researchQuery ?? prompt)
+                  : prompt,
+              webSearchMode: searchMode,
+            }) ?? null,
         }),
       );
 
@@ -180,6 +190,12 @@ export function useChatRunner(shared: {
               ? {
                   researchPaper: true,
                   researchQuery: researchQuery ?? prompt,
+                }
+              : {}),
+            ...(developerSearch
+              ? {
+                  developerSearch: true,
+                  developerQuery: developerQuery ?? prompt,
                 }
               : {}),
             ...(enabledConnectors && enabledConnectors.length > 0

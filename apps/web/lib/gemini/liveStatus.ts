@@ -6,7 +6,8 @@ import {
 } from "@/common";
 import {
   getWebSearchResultCount,
-  isResearchPaperSearchState,
+  resolveSearchPresentationKind,
+  type SearchPresentationKind,
 } from "./webSearchPresentation";
 
 export type LiveAssistantStatusPhase =
@@ -27,6 +28,48 @@ export interface ResolveLiveAssistantStatusInput {
   mcpToolCalls?: readonly McpToolCallEvent[];
 }
 
+const SEARCH_STATUS_META: Readonly<
+  Record<
+    SearchPresentationKind,
+    {
+      readonly keyPrefix: string;
+      readonly preparingLabel: string;
+      readonly searchingLabel: string;
+      readonly defaultDetail: string;
+      readonly countKind: "web" | "scrape" | "research";
+    }
+  >
+> = {
+  web: {
+    keyPrefix: "searching",
+    preparingLabel: "Thinking...",
+    searchingLabel: "Searching...",
+    defaultDetail: "the web",
+    countKind: "web",
+  },
+  scrape: {
+    keyPrefix: "scraping",
+    preparingLabel: "Scraping website...",
+    searchingLabel: "Scraping website...",
+    defaultDetail: "",
+    countKind: "scrape",
+  },
+  research: {
+    keyPrefix: "research",
+    preparingLabel: "Searching research papers...",
+    searchingLabel: "Searching research papers...",
+    defaultDetail: "academic indexes",
+    countKind: "research",
+  },
+  developer: {
+    keyPrefix: "developer",
+    preparingLabel: "Searching developer docs...",
+    searchingLabel: "Searching developer docs...",
+    defaultDetail: "developer indexes",
+    countKind: "web",
+  },
+};
+
 export function resolveLiveAssistantStatus(
   input: ResolveLiveAssistantStatusInput,
 ): LiveAssistantStatus | null {
@@ -43,37 +86,30 @@ export function resolveLiveAssistantStatus(
   }
 
   if (webSearch) {
-    const isResearchPaper = isResearchPaperSearchState(webSearch);
-    const isScrape = !isResearchPaper && webSearch.provider === "firecrawl";
-
     if (webSearch.status === "error" || webSearch.status === "cancelled") {
       return null;
     }
 
+    const kind = resolveSearchPresentationKind(webSearch);
+    const meta = SEARCH_STATUS_META[kind];
+
     if (webSearch.status === "preparing") {
-      if (isResearchPaper) {
-        return {
-          key: "research-preparing",
-          phase: "searching",
-          label: "Searching research papers...",
-        };
-      }
       return {
-        key: isScrape ? "scraping-preparing" : "thinking",
-        phase: isScrape ? "searching" : "thinking",
-        label: isScrape ? "Scraping website..." : "Thinking...",
+        key: kind === "web" ? "thinking" : `${meta.keyPrefix}-preparing`,
+        phase: kind === "web" ? "thinking" : "searching",
+        label: meta.preparingLabel,
       };
     }
 
     if (webSearch.status === "searching") {
-      if (isScrape) {
+      if (kind === "scrape") {
         const hostPreview = formatSourceHostsPreview(
           webSearch.queries.map((url) => ({ url })),
         );
         return {
           key: `scraping:${hostPreview ?? ""}`,
           phase: "searching",
-          label: "Scraping website...",
+          label: meta.searchingLabel,
           ...(hostPreview ? { detail: hostPreview } : {}),
         };
       }
@@ -87,16 +123,12 @@ export function resolveLiveAssistantStatus(
         ? extraCount > 0
           ? `for "${activeQuery}" (+${extraCount} more)`
           : `for "${activeQuery}"`
-        : isResearchPaper
-          ? "academic indexes"
-          : "the web";
+        : meta.defaultDetail;
 
       return {
-        key: `${isResearchPaper ? "research" : "searching"}:${activeQuery ?? ""}`,
+        key: `${meta.keyPrefix}:${activeQuery ?? ""}`,
         phase: "searching",
-        label: isResearchPaper
-          ? "Searching research papers..."
-          : "Searching...",
+        label: meta.searchingLabel,
         detail,
       };
     }
@@ -108,10 +140,7 @@ export function resolveLiveAssistantStatus(
         return {
           key: `reading:${count}`,
           phase: "reading",
-          label: `Reading ${formatWebSourceCountLabel(
-            count,
-            isResearchPaper ? "research" : isScrape ? "scrape" : "web",
-          )}...`,
+          label: `Reading ${formatWebSourceCountLabel(count, meta.countKind)}...`,
           detail: hostPreview,
         };
       }

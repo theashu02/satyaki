@@ -19,6 +19,7 @@ import {
   Mail,
   MapPin,
   PlayCircle,
+  Terminal,
 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
 import type { GeminiMentionOption } from "@/common";
@@ -45,6 +46,13 @@ function renderMentionIcon(item: GeminiMentionOption): ReactNode {
     return (
       <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
         <GraduationCap className="size-4" />
+      </span>
+    );
+  }
+  if (item.toolId === "developer-search" || item.id === "developer-search") {
+    return (
+      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
+        <Terminal className="size-4" />
       </span>
     );
   }

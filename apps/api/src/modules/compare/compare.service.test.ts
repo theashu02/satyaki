@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type {
+  FirecrawlDeveloperProvider,
   FirecrawlResearchPaperProvider,
   FirecrawlScrapeProvider,
   WebSearchProvider,
@@ -476,5 +477,67 @@ describe("streamCompare service", () => {
       .join("");
     expect(text).toContain("https://arxiv.org/abs/2501.01005");
     expect(events[events.length - 1]?.event).toBe("done");
+  });
+
+  it("streams developer documentation results for @Developer queries", async () => {
+    const developerProvider: FirecrawlDeveloperProvider = {
+      id: "firecrawl-developer",
+      available: () => true,
+      async searchDeveloper({ query }) {
+        return {
+          items: [
+            {
+              id: "doc:https://docs.example.dev/guide",
+              kind: "doc",
+              url: "https://docs.example.dev/guide",
+              title: `Developer Guide: ${query}`,
+              passages: [
+                {
+                  text: "Install with bun add example.",
+                  citationUrl: "https://docs.example.dev/guide#install",
+                },
+              ],
+            },
+          ],
+        };
+      },
+    };
+    const events: CompareEvent[] = [];
+
+    for await (const event of streamCompare({
+      input: {
+        prompt: "@Developer bun package installation",
+        developerSearch: true,
+      },
+      signal: new AbortController().signal,
+      isMock: true,
+      deps: { developerProvider },
+    })) {
+      events.push(event);
+    }
+
+    const statuses = events
+      .filter((event) => event.event === "search_status")
+      .map((event) => event.data.status);
+    expect(statuses).toEqual(["preparing", "searching", "done"]);
+
+    const result = events.find((event) => event.event === "search_results");
+    expect(result?.data.provider).toBe("firecrawl-developer");
+    expect(result?.data.queries).toEqual(["bun package installation"]);
+    expect(result?.data.developerResults?.[0]?.passages[0]?.citationUrl).toBe(
+      "https://docs.example.dev/guide#install",
+    );
+    const completed = events.find((event) => event.event === "model_done");
+    expect(completed?.event).toBe("model_done");
+    if (completed?.event === "model_done") {
+      expect(completed.data.modelId).toBe("openrouter/free");
+    }
+
+    const text = events
+      .filter((event) => event.event === "model_delta")
+      .map((event) => event.data.delta)
+      .join("");
+    expect(text).toContain("https://docs.example.dev/guide");
+    expect(events.at(-1)?.event).toBe("done");
   });
 });

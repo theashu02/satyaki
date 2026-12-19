@@ -20,7 +20,9 @@ export const CompareBodySchema = t.Object({
   searchQuery: t.Optional(t.String()),
   searchMode: t.Optional(WebSearchModeSchema),
   researchPaper: t.Optional(t.Boolean()),
-  researchQuery: t.Optional(t.String()),
+  researchQuery: t.Optional(t.String({ maxLength: 400 })),
+  developerSearch: t.Optional(t.Boolean()),
+  developerQuery: t.Optional(t.String({ maxLength: 400 })),
   enabledConnectors: t.Optional(
     t.Array(t.String({ minLength: 1 }), { maxItems: 16 }),
   ),

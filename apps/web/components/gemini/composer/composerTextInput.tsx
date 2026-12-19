@@ -25,7 +25,7 @@ import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import {
   applyMentionInsertion,
-  didCompleteManualResearchPaperMention,
+  detectManualMentionTool,
   filterComposerMentions,
 } from "./composerMentionUtils";
 
@@ -187,17 +187,21 @@ export const ComposerTextInput = memo(function ComposerTextInput({
     }
   }, [autoFocus, focusTrigger, boundRef]);
 
-  const { data: liveConnectors = [] } = useConnectorsListQuery();
+  const { data: liveConnectors = [] } = useConnectorsListQuery({
+    enabled: !isImageMode,
+  });
 
   const filteredMentions = useMemo(
     () =>
-      filterComposerMentions({
-        value,
-        mentionsDismissed,
-        hasActiveConnectors,
-        liveConnectors,
-      }),
-    [hasActiveConnectors, liveConnectors, mentionsDismissed, value],
+      isImageMode
+        ? []
+        : filterComposerMentions({
+            value,
+            mentionsDismissed,
+            hasActiveConnectors,
+            liveConnectors,
+          }),
+    [hasActiveConnectors, isImageMode, liveConnectors, mentionsDismissed, value],
   );
 
   const hasSendableText = hasSendablePromptText(value);
@@ -212,12 +216,14 @@ export const ComposerTextInput = memo(function ComposerTextInput({
     setValue(nextValue);
     syncHasText(nextValue);
 
-    if (
-      !isImageMode &&
-      store.getState().composer.activeTool !== "research-paper" &&
-      didCompleteManualResearchPaperMention(previousValue, nextValue)
-    ) {
-      dispatch(setActiveTool("research-paper"));
+    if (!isImageMode) {
+      const completedTool = detectManualMentionTool(previousValue, nextValue);
+      if (
+        completedTool &&
+        store.getState().composer.activeTool !== completedTool
+      ) {
+        dispatch(setActiveTool(completedTool));
+      }
     }
   };
 
@@ -308,13 +314,16 @@ export const ComposerTextInput = memo(function ComposerTextInput({
 
       <textarea
         ref={boundRef}
+        name="prompt"
         rows={1}
         value={value}
         onChange={(event) => handleTextChange(event.target.value)}
         onKeyDown={handleKeyDown}
         onPaste={onPaste}
         placeholder={placeholderText}
-        aria-label="Enter a prompt for Satyaki"
+        aria-label={
+          isImageMode ? "Describe your image" : "Enter a prompt for Satyaki"
+        }
         className={cn(
           "no-scrollbar block min-h-7 w-full resize-none border-0 bg-transparent py-0.5 text-[15.5px] leading-6 text-gemini-text placeholder:truncate placeholder:text-gemini-text-subtle focus:outline-none sm:text-[16px]",
           showExpandToggle ? "pr-8" : "pr-1",

@@ -835,15 +835,27 @@
 }
 
 .media-gen-start-card {
+  position: relative;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.media-gen-start-card-shell {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: clamp(0, calc(var(--nearness, 1) * 1.35 - 0.15), 1);
   background-color: hsla(40, 49%, 92%, 0.61);
   backdrop-filter: blur(46px) saturate(190%);
   -webkit-backdrop-filter: blur(46px) saturate(190%);
   box-shadow:
     inset 0 0 0 1px rgba(17, 19, 21, 0.14),
     inset 0 1px 0.5px hsla(0, 0%, 100%, 0.4);
+  transition: opacity 220ms cubic-bezier(0.2, 0, 0, 1);
 }
 
-.dark .media-gen-start-card {
+.dark .media-gen-start-card-shell {
   background-color: hsla(0, 0%, 100%, 0.1);
   backdrop-filter: blur(26px);
   -webkit-backdrop-filter: blur(26px);
@@ -977,14 +989,13 @@
 .image-carousel-track {
   --scroll-position: 0;
   --center-scale: 1.15;
-  --wing-scale: 0.9;
+  --wing-scale: 0.93;
   --wing-opacity: 0.72;
-  --wing-blur: 2.6px;
-  --gap: 24px;
+  --gap: 28px;
   --card-width: clamp(
-    196px,
-    min(calc((100cqh - 56px) * 0.75 / 1.15), calc(100cqw - 112px), 312px),
-    312px
+    220px,
+    min(calc((100cqh - 32px) * 0.75 / 1.15), calc(100cqw - 120px), 400px),
+    400px
   );
   --selected-push: calc(
     (var(--center-scale) - var(--wing-scale)) / 2 * var(--card-width)
@@ -1001,7 +1012,7 @@
 }
 
 .dark .image-carousel-track {
-  --wing-opacity: 0.52;
+  --wing-opacity: 0.5;
 }
 
 .image-carousel-track.is-dragging {
@@ -1012,13 +1023,12 @@
 @media (max-width: 767.98px) {
   .image-carousel-track {
     --center-scale: 1.08;
-    --wing-scale: 0.87;
-    --wing-blur: 2.2px;
-    --gap: 14px;
+    --wing-scale: 0.88;
+    --gap: 16px;
     --card-width: clamp(
-      180px,
-      min(calc((100cqh - 32px) * 0.75 / 1.08), 58cqw),
-      250px
+      196px,
+      min(calc((100cqh - 24px) * 0.75 / 1.08), 66cqw),
+      290px
     );
   }
 }
@@ -1079,6 +1089,17 @@
   width: max(0px, calc(50cqw - var(--card-width) / 2 - var(--gap)));
 }
 
+@keyframes image-bloom-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .image-carousel-card {
   --cards-from-center: calc(var(--card-index, 0) - var(--scroll-position, 0));
   --distance-from-center: max(
@@ -1092,11 +1113,6 @@
   );
   --placed-shift: calc(
     clamp(-1, var(--cards-from-center), 1) * var(--selected-push)
-  );
-  --card-blur: clamp(
-    0px,
-    calc((1 - var(--nearness)) * var(--wing-blur)),
-    4px
   );
   position: relative;
   flex: 0 0 auto;
@@ -1114,19 +1130,23 @@
   contain: layout style;
 }
 
-.image-carousel-card-blur {
-  filter: blur(var(--card-blur));
-  will-change: filter;
+.image-template-art {
+  animation: image-bloom-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.image-card-share-btn {
+  opacity: clamp(0, calc(var(--nearness, 0) * 1.6 - 0.6), 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .image-mesh-slot,
-  .image-mesh-node {
+  .image-mesh-node,
+  .media-gen-start-card-shell {
     transition: none;
   }
 
-  .image-carousel-card-blur {
-    filter: blur(clamp(0px, calc((1 - var(--nearness)) * 1px), 1px));
+  .image-template-art {
+    animation: none;
   }
 }
 

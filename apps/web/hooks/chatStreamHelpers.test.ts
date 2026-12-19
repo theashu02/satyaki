@@ -71,7 +71,7 @@ import {
 } from "../components/gemini/composer";
 import {
   applyMentionInsertion,
-  didCompleteManualResearchPaperMention,
+  detectManualMentionTool,
   filterComposerMentions,
 } from "../components/gemini/composer/composerMentionUtils";
 import { parseChatEvent } from "./queries";
@@ -1192,11 +1192,11 @@ describe("chatStreamHelpers", () => {
       "Compare @Research Paper ",
     );
     expect(
-      didCompleteManualResearchPaperMention(
+      detectManualMentionTool(
         "@Research Paper",
         "@Research Paper ",
       ),
-    ).toBe(true);
+    ).toBe("research-paper");
     expect(hasSendablePromptText("@Research Paper ")).toBe(false);
     expect(
       hasSendablePromptText(

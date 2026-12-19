@@ -1,5 +1,8 @@
 import type {
   McpProviderId,
+  DeveloperPassageItem,
+  DeveloperResultKind,
+  DeveloperSearchItem,
   ModelUsage,
   ResearchPaperIds,
   ResearchPaperItem,
@@ -148,6 +151,67 @@ export function parseResearchPapers(
         ? { score: item.score }
         : {}),
       url: item.url,
+    };
+  });
+}
+
+const DEVELOPER_RESULT_KINDS = new Set<DeveloperResultKind>([
+  "doc",
+  "readme",
+  "issue",
+  "pull_request",
+  "web",
+]);
+
+export function parseDeveloperResults(
+  value: unknown,
+): DeveloperSearchItem[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) {
+    throw new TypeError("search_results developerResults must be an array");
+  }
+
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      typeof item.id !== "string" ||
+      typeof item.url !== "string" ||
+      typeof item.title !== "string" ||
+      typeof item.kind !== "string" ||
+      !DEVELOPER_RESULT_KINDS.has(item.kind as DeveloperResultKind) ||
+      !Array.isArray(item.passages)
+    ) {
+      throw new TypeError("search_results developer result is malformed");
+    }
+
+    const passages: DeveloperPassageItem[] = item.passages.map(
+      (passage: unknown) => {
+        if (!isRecord(passage) || typeof passage.text !== "string") {
+          throw new TypeError("search_results developer passage is malformed");
+        }
+        return {
+          text: passage.text,
+          ...(typeof passage.citationUrl === "string"
+            ? { citationUrl: passage.citationUrl }
+            : {}),
+          ...(typeof passage.truncated === "boolean"
+            ? { truncated: passage.truncated }
+            : {}),
+          ...(typeof passage.fullTokensEst === "number" &&
+          Number.isFinite(passage.fullTokensEst)
+            ? { fullTokensEst: passage.fullTokensEst }
+            : {}),
+        };
+      },
+    );
+
+    return {
+      id: item.id,
+      kind: item.kind as DeveloperResultKind,
+      url: item.url,
+      title: item.title,
+      passages,
+      ...(typeof item.license === "string" ? { license: item.license } : {}),
     };
   });
 }

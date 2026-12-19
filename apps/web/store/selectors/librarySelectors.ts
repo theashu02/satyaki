@@ -85,9 +85,17 @@ export const selectSearchMatches = createSelector(
         matches.push(materializeConversation(conv, messagesById));
         continue;
       }
-      const matchedMessage = conv.messageIds.some((msgId) =>
-        messagesById[msgId]?.content.toLowerCase().includes(normalized),
-      );
+      const matchedMessage = conv.messageIds.some((msgId) => {
+        const msg = messagesById[msgId];
+        if (!msg) return false;
+        if (msg.content.toLowerCase().includes(normalized)) return true;
+        if (msg.generatedImage?.originalPrompt.toLowerCase().includes(normalized)) {
+          return true;
+        }
+        return Boolean(
+          msg.generatedImage?.refinedPrompt?.toLowerCase().includes(normalized),
+        );
+      });
       if (matchedMessage) {
         matches.push(materializeConversation(conv, messagesById));
       }
