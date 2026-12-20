@@ -70,6 +70,7 @@ export type McpProviderId =
   | "figma"
   | "github"
   | "firecrawl"
+  | "himalayas"
   | "custom";
 
 export type McpTransportKind = "http" | "stdio";

@@ -29,6 +29,7 @@ packages/mcp/src/
     notion/                  # Notion Cloud OAuth + @notionhq/notion-mcp-server stdio presets
     linear/                  # Linear Cloud OAuth + Bearer API key presets
     firecrawl/               # Firecrawl Keyless HTTP, OAuth 2.1, Bearer API key, and local npx presets
+    himalayas/               # Himalayas Remote Jobs stateless Streamable HTTP (Public & OAuth 2.1 PKCE) presets
     postgres/                # PostgreSQL stdio MCP preset
     mongodb/                 # MongoDB Official stdio preset + parallel mongodb+srv:// DNS/TXT resolver
     github/                  # GitHub Remote PAT/OAuth presets + API URI-template output compactor
@@ -88,6 +89,9 @@ packages/mcp/src/
   - **Hosted Keyless:** No env vars or API key required (`https://mcp.firecrawl.dev/v2/mcp`).
   - **Hosted OAuth:** Optional `MCP_FIRECRAWL_OAUTH_CLIENT_ID`, `MCP_FIRECRAWL_OAUTH_CLIENT_SECRET` (`https://mcp.firecrawl.dev/v2/mcp-oauth`).
   - **Hosted Bearer / Stdio:** Per-connector Bearer key or stdio env `FIRECRAWL_API_KEY` (`fc-...`).
+- **Himalayas (`himalayas`):**
+  - **Public (Streamable HTTP):** No env vars or API key required (`https://mcp.himalayas.app/mcp`).
+  - **OAuth 2.1 (PKCE S256):** Optional `MCP_HIMALAYAS_OAUTH_CLIENT_ID`, `MCP_HIMALAYAS_OAUTH_CLIENT_SECRET` (Dynamic Client Registration is supported at `https://mcp.himalayas.app/oauth/register`).
 - **PostgreSQL (`postgres`):** Per-connector secret env `DATABASE_URI` (`postgresql://...`).
 - **MongoDB (`mongodb`):** Per-connector secret env `MDB_MCP_CONNECTION_STRING` (`mongodb+srv://...` or `mongodb://...`).
 - **GitHub (`github`):** Optional `MCP_GITHUB_OAUTH_CLIENT_ID`, `MCP_GITHUB_OAUTH_CLIENT_SECRET`; PAT preset uses per-connector `github_pat_...` / `ghp_...`.

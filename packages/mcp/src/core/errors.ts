@@ -66,6 +66,7 @@ export function isAuthFailureError(error: unknown): boolean {
   return (
     error.name === "UnauthorizedError" ||
     msg.includes("unauthorized") ||
+    msg.includes("authentication required") ||
     error.message.includes("401")
   );
 }

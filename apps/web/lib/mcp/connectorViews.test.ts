@@ -313,6 +313,54 @@ describe("connectorViews and modular connector UI", () => {
         testOnCreate: true,
       },
     });
+
+    const himalayasItem: McpConnectorCatalogItem = {
+      providerId: "himalayas",
+      name: "Himalayas",
+      description: "Search remote jobs, companies, and salary benchmarks.",
+      category: "data",
+      defaultTransport: "http",
+      defaultUrl: "https://mcp.himalayas.app/mcp",
+      supportedAuthModes: ["headers", "oauth"],
+      presets: [
+        {
+          id: "himalayas-public",
+          label: "Himalayas Remote Jobs (Public)",
+          description: "Stateless Streamable HTTP MCP",
+          transport: "http",
+          authMode: "headers",
+          url: "https://mcp.himalayas.app/mcp",
+        },
+      ],
+    };
+    const himalayasPublic = buildConnectorCreatePayload({
+      catalogItem: himalayasItem,
+      preset: himalayasItem.presets[0]!,
+      isServerOAuthPreconfigured: false,
+      name: "Himalayas Remote Jobs (Public)",
+      url: "https://mcp.himalayas.app/mcp",
+      command: "",
+      args: "",
+      token: "",
+      oauthClientId: "",
+      oauthClientSecret: "",
+      oauthScopes: "",
+      headers: "",
+      env: {},
+    });
+    expect(himalayasPublic).toEqual({
+      ok: true,
+      payload: {
+        providerId: "himalayas",
+        presetId: "himalayas-public",
+        name: "Himalayas Remote Jobs (Public)",
+        transport: "http",
+        authMode: "headers",
+        url: "https://mcp.himalayas.app/mcp",
+        enabled: true,
+        testOnCreate: true,
+      },
+    });
   });
 
   test("ConnectorSection, ConnectedMcpRow, and UnconnectedMcpRow render responsive shadcn markup", () => {

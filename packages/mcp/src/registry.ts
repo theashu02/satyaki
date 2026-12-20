@@ -15,6 +15,7 @@ import { customIntegration } from "./integrations/custom/index.js";
 import { figmaIntegration } from "./integrations/figma/index.js";
 import { firecrawlIntegration } from "./integrations/firecrawl/index.js";
 import { githubIntegration } from "./integrations/github/index.js";
+import { himalayasIntegration } from "./integrations/himalayas/index.js";
 import { linearIntegration } from "./integrations/linear/index.js";
 import { mongodbIntegration } from "./integrations/mongodb/index.js";
 import { notionIntegration } from "./integrations/notion/index.js";
@@ -30,6 +31,7 @@ export const ALL_INTEGRATIONS: readonly McpIntegration[] = [
   figmaIntegration,
   githubIntegration,
   firecrawlIntegration,
+  himalayasIntegration,
   customIntegration,
 ];
 

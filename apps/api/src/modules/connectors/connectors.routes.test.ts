@@ -31,6 +31,7 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
       expect(catalogJson.catalog.some((c) => c.providerId === "linear")).toBe(true);
       expect(catalogJson.catalog.some((c) => c.providerId === "github")).toBe(true);
       expect(catalogJson.catalog.some((c) => c.providerId === "firecrawl")).toBe(true);
+      expect(catalogJson.catalog.some((c) => c.providerId === "himalayas")).toBe(true);
 
       // 2. Create & auto-discover tools on live loopback MCP server
       const createRes = await testApp.fetch(
@@ -146,6 +147,50 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
 
       const delRes = await testApp.fetch(
         new Request(`http://localhost/api/connectors/${firecrawlJson.connector.id}`, {
+          method: "DELETE",
+        }),
+      );
+      expect(delRes.status).toBe(200);
+      expect(mcpManager.activeConnectionCount).toBe(0);
+    } finally {
+      await mcpManager.disposeAll();
+      await loopback.close();
+    }
+  });
+
+  it("connects a keyless Himalayas MCP connector without credentials", async () => {
+    const loopback = await startLoopbackTestMcpServer();
+    const mcpManager = new McpConnectorManager({
+      store: new MemoryMcpConnectionStore(),
+    });
+    const testApp = createApp({ mcpManager });
+
+    try {
+      const createRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerId: "himalayas",
+            presetId: "himalayas-public",
+            name: "Himalayas Remote Jobs (Public)",
+            transport: "http",
+            authMode: "headers",
+            url: loopback.url,
+          }),
+        }),
+      );
+      expect(createRes.status).toBe(201);
+      const createdJson = (await createRes.json()) as {
+        connector: McpConnectionPublic;
+      };
+      expect(createdJson.connector.providerId).toBe("himalayas");
+      expect(createdJson.connector.status).toBe("connected");
+      expect(createdJson.connector.toolCount).toBe(1);
+      expect(createdJson.connector.hasCredentials).toBe(false);
+
+      const delRes = await testApp.fetch(
+        new Request(`http://localhost/api/connectors/${createdJson.connector.id}`, {
           method: "DELETE",
         }),
       );
