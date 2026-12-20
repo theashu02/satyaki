@@ -234,6 +234,7 @@ export function parseMcpProviderId(value: unknown): McpProviderId {
     case "figma":
     case "github":
     case "firecrawl":
+    case "himalayas":
     case "custom":
       return value;
     default:

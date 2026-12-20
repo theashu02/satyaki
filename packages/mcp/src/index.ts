@@ -39,6 +39,7 @@ export { customIntegration } from "./integrations/custom/index.js";
 export { figmaIntegration } from "./integrations/figma/index.js";
 export { firecrawlIntegration } from "./integrations/firecrawl/index.js";
 export { githubIntegration } from "./integrations/github/index.js";
+export { himalayasIntegration } from "./integrations/himalayas/index.js";
 export { linearIntegration } from "./integrations/linear/index.js";
 export {
   mongodbIntegration,

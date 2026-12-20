@@ -24,7 +24,7 @@ import {
 } from "./index.js";
 
 describe("@satyaki/mcp naming & catalog", () => {
-  it("exposes database, notion, linear, slack, figma, github, firecrawl, and custom connectors", () => {
+  it("exposes database, notion, linear, slack, figma, github, firecrawl, himalayas, and custom connectors", () => {
     const ids = MCP_CONNECTOR_CATALOG.map((item) => item.providerId);
     expect(ids).toEqual([
       "database",
@@ -34,6 +34,7 @@ describe("@satyaki/mcp naming & catalog", () => {
       "figma",
       "github",
       "firecrawl",
+      "himalayas",
       "custom",
     ]);
 
@@ -53,6 +54,18 @@ describe("@satyaki/mcp naming & catalog", () => {
     );
     expect(firecrawl?.presets.find((p) => p.id === "firecrawl-oauth")?.url).toBe(
       "https://mcp.firecrawl.dev/v2/mcp-oauth",
+    );
+
+    const himalayas = MCP_CONNECTOR_CATALOG.find((item) => item.providerId === "himalayas");
+    expect(himalayas?.presets.map((p) => p.id)).toEqual([
+      "himalayas-public",
+      "himalayas-oauth",
+    ]);
+    expect(himalayas?.presets.find((p) => p.id === "himalayas-public")?.url).toBe(
+      "https://mcp.himalayas.app/mcp",
+    );
+    expect(himalayas?.presets.find((p) => p.id === "himalayas-oauth")?.url).toBe(
+      "https://mcp.himalayas.app/mcp",
     );
   });
 
@@ -113,6 +126,7 @@ describe("@satyaki/mcp naming & catalog", () => {
   it("blocks SSRF metadata IPs, private CIDRs, and insecure non-loopback HTTP URLs", () => {
     expect(() => assertSafeMcpUrl("https://mcp.notion.com/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("https://mcp.firecrawl.dev/v2/mcp")).not.toThrow();
+    expect(() => assertSafeMcpUrl("https://mcp.himalayas.app/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("http://127.0.0.1:3845/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("http://remote-mcp.example.com/mcp")).toThrow();
     expect(() => assertSafeMcpUrl("https://169.254.169.254/latest/meta-data")).toThrow();
@@ -317,5 +331,53 @@ it("recovers after a failed file-store commit without publishing the rejected ch
   } finally {
     await manager.disposeAll();
     await rm(dir, { recursive: true, force: true });
+  }
+});
+
+it("keeps keyless Himalayas connector connected when an auth-gated tool fails with Authentication required", async () => {
+  const fakeClient = {
+    listTools: async () => ({
+      tools: [
+        { name: "search_jobs", description: "Search public remote jobs" },
+        { name: "get_my_profile", description: "Get authenticated profile" },
+      ],
+    }),
+    callTool: async ({ name }: { name: string }) => {
+      if (name === "get_my_profile") {
+        throw new Error(
+          'Streamable HTTP error: Error POSTing to endpoint: {"jsonrpc":"2.0","id":2,"error":{"code":-32001,"message":"Authentication required. Connect your Himalayas account to use this tool."}}',
+        );
+      }
+      return { content: [{ type: "text", text: "Found 42 remote jobs" }] };
+    },
+  };
+  const manager = new McpConnectorManager({
+    store: new MemoryMcpConnectionStore(),
+    openClient: async () => ({
+      client: fakeClient as never,
+      transport: {} as never,
+      close: async () => {},
+      getRecentStderr: () => "",
+    }),
+  });
+  try {
+    const connector = await manager.createConnector({
+      providerId: "himalayas",
+      presetId: "himalayas-public",
+    });
+    const synced = await manager.refreshConnector(connector.id);
+    expect(synced.status).toBe("connected");
+    expect(synced.toolCount).toBe(2);
+
+    await expect(
+      manager.callTool(connector.id, "get_my_profile", {}),
+    ).rejects.toThrow("Authentication required");
+
+    expect((await manager.getConnector(connector.id))?.status).toBe("connected");
+    const pub = await manager.callTool(connector.id, "search_jobs", {});
+    expect(pub.isError).toBe(false);
+    expect(JSON.stringify(pub.content)).toContain("Found 42 remote jobs");
+  } finally {
+    await manager.disposeAll();
   }
 });

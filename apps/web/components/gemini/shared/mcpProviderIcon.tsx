@@ -5,6 +5,7 @@ import {
   GitBranch,
   Hash,
   Layers,
+  Mountain,
   PenTool,
   Plug,
 } from "lucide-react";
@@ -26,6 +27,8 @@ const PROVIDER_TILE_TONES: Record<McpProviderId, string> = {
     "bg-gemini-surface text-gemini-text ring-1 ring-gemini-border",
   firecrawl:
     "bg-gemini-brand-yellow/16 text-gemini-brand-yellow ring-1 ring-gemini-brand-yellow/25",
+  himalayas:
+    "bg-gemini-brand-blue/16 text-gemini-brand-blue ring-1 ring-gemini-brand-blue/25",
   custom:
     "bg-gemini-brand-green/16 text-gemini-brand-green ring-1 ring-gemini-brand-green/25",
 };
@@ -49,6 +52,8 @@ export function renderProviderIcon(
       return <GitBranch className={className} />;
     case "firecrawl":
       return <Flame className={className} />;
+    case "himalayas":
+      return <Mountain className={className} />;
     case "custom":
       return <Plug className={className} />;
   }

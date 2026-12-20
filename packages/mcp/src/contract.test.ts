@@ -342,6 +342,38 @@ describe("@satyaki/mcp Step 3 behavior contract", () => {
         ],
       },
       {
+        providerId: "himalayas",
+        category: "data",
+        defaultTransport: "http",
+        defaultUrl: "https://mcp.himalayas.app/mcp",
+        supportedAuthModes: ["headers", "oauth"],
+        docsUrl: "https://himalayas.app/docs/remote-jobs-mcp",
+        presets: [
+          {
+            id: "himalayas-public",
+            transport: "http",
+            authMode: "headers",
+            url: "https://mcp.himalayas.app/mcp",
+            command: undefined,
+            args: undefined,
+            envKeys: undefined,
+            requiresOAuthClientCredentials: undefined,
+            defaultOAuthScopesCount: 0,
+          },
+          {
+            id: "himalayas-oauth",
+            transport: "http",
+            authMode: "oauth",
+            url: "https://mcp.himalayas.app/mcp",
+            command: undefined,
+            args: undefined,
+            envKeys: undefined,
+            requiresOAuthClientCredentials: undefined,
+            defaultOAuthScopesCount: 0,
+          },
+        ],
+      },
+      {
         providerId: "custom",
         category: "custom",
         defaultTransport: "http",
@@ -618,6 +650,7 @@ describe("@satyaki/mcp Step 3 behavior contract", () => {
     const snapshot = mcp.buildIntegrationRegistry(filteredIntegrations);
     expect(snapshot.catalog.some((item) => item.providerId === "slack")).toBe(false);
     expect(snapshot.catalog.some((item) => item.providerId === "firecrawl")).toBe(true);
+    expect(snapshot.catalog.some((item) => item.providerId === "himalayas")).toBe(true);
 
     const runtime = mcp.createMcpServerRuntime({
       store: new mcp.MemoryMcpConnectionStore(),
