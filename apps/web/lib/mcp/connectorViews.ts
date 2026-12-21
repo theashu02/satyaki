@@ -137,6 +137,22 @@ export function groupCatalogBySections(
   );
 }
 
+export interface SplitConnectorPresets {
+  oauthPreset: McpConnectorPresetOption | null;
+  nonOAuthPresets: McpConnectorPresetOption[];
+}
+
+export function splitConnectorPresets(
+  item: McpConnectorCatalogItem,
+): SplitConnectorPresets {
+  const oauthPreset =
+    item.presets.find((preset) => preset.authMode === "oauth") ?? null;
+  const nonOAuthPresets = item.presets.filter(
+    (preset) => preset.authMode !== "oauth",
+  );
+  return { oauthPreset, nonOAuthPresets };
+}
+
 export interface ConnectorSetupPayloadInput {
   catalogItem: McpConnectorCatalogItem;
   preset: McpConnectorPresetOption;

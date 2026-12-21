@@ -7,6 +7,7 @@ import {
   GraduationCap,
   ImagePlus,
   LayoutGrid,
+  Plug,
   Search,
   SquarePen,
 } from "lucide-react";
@@ -56,6 +57,12 @@ const NAV_DESTINATIONS: ReadonlyArray<{
     href: APP_ROUTES.students,
     label: "Students",
     Icon: GraduationCap,
+  },
+  {
+    segment: "plugins",
+    href: APP_ROUTES.plugins,
+    label: "Plugins",
+    Icon: Plug,
   },
 ];
 

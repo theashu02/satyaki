@@ -409,7 +409,6 @@ export function PromptComposer({
             menuPlacement={menuPlacement}
             imageMode={isImageMode}
             connectorsActive={hasActiveConnectors}
-            activeConnectorCount={activeConnectors.length}
             onTriggerUpload={handleTriggerUpload}
             onAfterSelectTool={handleAfterSelectTool}
           />
@@ -509,7 +508,6 @@ export function PromptComposer({
               menuPlacement={menuPlacement}
               imageMode={isImageMode}
               webSearchMode={isWebSearchEnabled}
-              connectorsActive={activeConnectors.length > 0}
             />
           </div>
 

@@ -11,6 +11,7 @@ import {
 import type {
   McpConnectionPublic,
   McpConnectorCatalogItem,
+  McpProviderId,
 } from "@satyaki/types";
 import {
   authorizeConnectorInPopup,
@@ -39,19 +40,27 @@ function toErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+const EMPTY_CONNECTORS: McpConnectionPublic[] = [];
+
 export function useMcpConnectorsController() {
   const dispatch = useAppDispatch();
   const pendingProviderId = useAppSelector(
     (state) => state.workspaceUi.pendingConnectorProviderId,
   );
 
-  const { data: catalogMeta, isLoading: catalogLoading } =
-    useConnectorsCatalogMetaQuery();
   const {
-    data: connectors = [],
-    isLoading: listLoading,
+    data: catalogMeta,
+    isPending: catalogLoading,
+    error: catalogError,
+    refetch: refetchCatalog,
+  } = useConnectorsCatalogMetaQuery();
+  const {
+    data: connectorsData,
+    isPending: listLoading,
+    error: connectorsError,
     refetch: refetchConnectors,
   } = useConnectorsListQuery();
+  const connectors = connectorsData ?? EMPTY_CONNECTORS;
 
   const createMutation = useCreateConnectorMutation();
   const updateMutation = useUpdateConnectorMutation();
@@ -62,6 +71,8 @@ export function useMcpConnectorsController() {
     useState<McpConnectorCatalogItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [oauthBusyId, setOauthBusyId] = useState<string | null>(null);
+  const [oauthBusyProviderId, setOauthBusyProviderId] =
+    useState<McpProviderId | null>(null);
   const [busyConnectorIds, setBusyConnectorIds] = useState<Set<string>>(
     () => new Set(),
   );
@@ -158,41 +169,69 @@ export function useMcpConnectorsController() {
     [clearPendingProviderIfNeeded],
   );
 
-  const handleOAuthConnect = useCallback(
-    async (connectorId: string) => {
-      oauthAbortRef.current?.abort();
+  const beginOAuthFlow = useCallback(
+    (providerId: McpProviderId | null, connectorId: string | null) => {
+      // Reserve the flow before creation starts, including same-tick clicks.
+      if (oauthAbortRef.current) {
+        setError(
+          "Finish or close the current authorization before starting another.",
+        );
+        return null;
+      }
       const controller = new AbortController();
       oauthAbortRef.current = controller;
-
       setError(null);
+      setOauthBusyProviderId(providerId);
       setOauthBusyId(connectorId);
+      return controller;
+    },
+    [],
+  );
+
+  const finishOAuthFlow = useCallback((controller: AbortController) => {
+    if (oauthAbortRef.current !== controller) return;
+    oauthAbortRef.current = null;
+    if (isMountedRef.current) {
+      setOauthBusyId(null);
+      setOauthBusyProviderId(null);
+    }
+  }, []);
+
+  const authorizeConnector = useCallback(
+    async (connectorId: string, controller: AbortController) => {
+      if (controller.signal.aborted || !isMountedRef.current) return;
+      setOauthBusyId(connectorId);
+      const outcome = await authorizeConnectorInPopup(
+        connectorId,
+        controller.signal,
+      );
+      if (controller.signal.aborted || !isMountedRef.current) return;
+      await refetchConnectors();
+      if (controller.signal.aborted || !isMountedRef.current) return;
+      if (outcome.ok) {
+        dispatch(enableConnectorId(connectorId));
+      } else if (outcome.error) {
+        setError(outcome.error);
+      }
+    },
+    [dispatch, refetchConnectors],
+  );
+
+  const handleOAuthConnect = useCallback(
+    async (connectorId: string) => {
+      const controller = beginOAuthFlow(null, connectorId);
+      if (!controller) return;
       try {
-        const outcome = await authorizeConnectorInPopup(
-          connectorId,
-          controller.signal,
-        );
-        if (controller.signal.aborted || !isMountedRef.current) return;
-        await refetchConnectors();
-        if (!isMountedRef.current) return;
-        if (outcome.ok) {
-          dispatch(enableConnectorId(connectorId));
-        } else if (outcome.error) {
-          setError(outcome.error);
-        }
+        await authorizeConnector(connectorId, controller);
       } catch (err) {
         if (isMountedRef.current && !controller.signal.aborted) {
           setError(toErrorMessage(err, "OAuth authorization failed."));
         }
       } finally {
-        if (oauthAbortRef.current === controller) {
-          oauthAbortRef.current = null;
-          if (isMountedRef.current) {
-            setOauthBusyId(null);
-          }
-        }
+        finishOAuthFlow(controller);
       }
     },
-    [dispatch, refetchConnectors],
+    [authorizeConnector, beginOAuthFlow, finishOAuthFlow],
   );
 
   const handleCreateConnector = useCallback(
@@ -210,26 +249,116 @@ export function useMcpConnectorsController() {
         return;
       }
 
+      const isOAuth = built.payload.authMode === "oauth";
+      const controller = isOAuth
+        ? beginOAuthFlow(submission.catalogItem.providerId, null)
+        : null;
+      if (isOAuth && !controller) return;
       try {
         const created = await createMutation.mutateAsync(built.payload);
-        if (!isMountedRef.current) return;
-        dispatch(enableConnectorId(created.id));
+        if (!isMountedRef.current || controller?.signal.aborted) return;
         closeSetupForm();
 
-        if (created.authMode === "oauth") {
-          await handleOAuthConnect(created.id);
+        if (controller) {
+          await authorizeConnector(created.id, controller);
+        } else {
+          dispatch(enableConnectorId(created.id));
         }
       } catch (err) {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && !controller?.signal.aborted) {
           setError(toErrorMessage(err, "Failed to save MCP connector."));
         }
+      } finally {
+        if (controller) finishOAuthFlow(controller);
       }
     },
     [
       closeSetupForm,
       createMutation,
       dispatch,
-      handleOAuthConnect,
+      authorizeConnector,
+      beginOAuthFlow,
+      finishOAuthFlow,
+      preconfiguredOAuthProviders,
+    ],
+  );
+
+  const handleDirectOAuthConnect = useCallback(
+    async (catalogItem: McpConnectorCatalogItem) => {
+      const oauthPreset = catalogItem.presets.find(
+        (preset) => preset.authMode === "oauth",
+      );
+      if (!oauthPreset) {
+        setError(`${catalogItem.name} does not support OAuth authorization.`);
+        return;
+      }
+
+      if (
+        oauthPreset.requiresOAuthClientCredentials &&
+        !preconfiguredOAuthProviders.has(catalogItem.providerId)
+      ) {
+        setError(
+          `${catalogItem.name} OAuth requires server credentials to be configured first. Use "Via secret key" instead or set up ${catalogItem.name} OAuth env vars on the server.`,
+        );
+        return;
+      }
+
+      const controller = beginOAuthFlow(catalogItem.providerId, null);
+      if (!controller) return;
+      try {
+        const existingPendingOAuth = connectors.find(
+          (conn) =>
+            conn.providerId === catalogItem.providerId &&
+            conn.authMode === "oauth" &&
+            conn.status !== "connected",
+        );
+
+        let targetId = existingPendingOAuth?.id ?? null;
+        if (!targetId) {
+          const built = buildConnectorCreatePayload({
+            catalogItem,
+            preset: oauthPreset,
+            isServerOAuthPreconfigured: preconfiguredOAuthProviders.has(
+              catalogItem.providerId,
+            ),
+            name: oauthPreset.label,
+            url: oauthPreset.url ?? catalogItem.defaultUrl ?? "",
+            command: oauthPreset.command ?? "",
+            args: oauthPreset.args?.join(" ") ?? "",
+            token: "",
+            oauthClientId: "",
+            oauthClientSecret: "",
+            oauthScopes: oauthPreset.defaultOAuthScopes?.join(", ") ?? "",
+            headers: "",
+            env: {},
+          });
+          if (!built.ok) {
+            setError(built.error);
+            return;
+          }
+
+          const created = await createMutation.mutateAsync(built.payload);
+          if (!isMountedRef.current || controller.signal.aborted) return;
+          targetId = created.id;
+        }
+
+        await authorizeConnector(targetId, controller);
+      } catch (err) {
+        if (isMountedRef.current && !controller.signal.aborted) {
+          setError(
+            toErrorMessage(err, `Failed to start ${catalogItem.name} OAuth.`),
+          );
+        }
+      } finally {
+        finishOAuthFlow(controller);
+      }
+    },
+    [
+      connectors,
+      createMutation,
+      authorizeConnector,
+      beginOAuthFlow,
+      finishOAuthFlow,
       preconfiguredOAuthProviders,
     ],
   );
@@ -314,13 +443,19 @@ export function useMcpConnectorsController() {
       ? null
       : focusedSectionId;
 
-  const isLoading =
-    (listLoading || catalogLoading) &&
-    connectors.length === 0 &&
-    catalog.length === 0;
+  const isLoading = listLoading || catalogLoading;
+  const loadError =
+    (!catalogMeta ? catalogError : null) ??
+    (!connectorsData ? connectorsError : null);
+  const retryLoading = useCallback(() => {
+    void refetchCatalog();
+    void refetchConnectors();
+  }, [refetchCatalog, refetchConnectors]);
 
   return {
+    catalog,
     catalogCount: catalog.length,
+    allConnectors: connectors,
     connectors: filteredConnectors,
     directorySections,
     activeSetupItem,
@@ -329,19 +464,24 @@ export function useMcpConnectorsController() {
     error,
     setError,
     isLoading,
+    loadError,
+    retryLoading,
     isSubmitting: createMutation.isPending,
     oauthBusyId,
+    oauthBusyProviderId,
     busyConnectorIds,
     refreshingConnectorId: refreshMutation.isPending
       ? (refreshMutation.variables ?? null)
       : null,
     searchQuery,
+    deferredQuery,
     setSearchQuery,
     focusedSectionId: activeFocusedSectionId,
     setFocusedSectionId,
     openProviderSetup,
     closeSetupForm,
     handleCreateConnector,
+    handleDirectOAuthConnect,
     handleOAuthConnect,
     handleToggleEnabled,
     handleDelete,

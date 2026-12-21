@@ -15,7 +15,11 @@ import { useMcpConnectorsController } from "./useMcpConnectorsController";
 const SECTION_OVERVIEW_LIMIT = 6;
 const SEARCH_THRESHOLD = 8;
 
-export function McpConnectorsPanel() {
+export function McpConnectorsPanel({
+  showAllItems = false,
+}: {
+  showAllItems?: boolean;
+}) {
   const {
     catalogCount,
     connectors,
@@ -43,7 +47,10 @@ export function McpConnectorsPanel() {
     handleRefresh,
   } = useMcpConnectorsController();
 
-  const showSearch = catalogCount > SEARCH_THRESHOLD || focusedSectionId !== null;
+  const showSearch =
+    showAllItems ||
+    catalogCount > SEARCH_THRESHOLD ||
+    focusedSectionId !== null;
   const visibleSections = focusedSectionId
     ? directorySections.filter((section) => section.id === focusedSectionId)
     : directorySections;
@@ -141,9 +148,10 @@ export function McpConnectorsPanel() {
 
           {visibleSections.map((section) => {
             const isFocused = focusedSectionId === section.id;
-            const items = isFocused
-              ? section.items
-              : section.items.slice(0, SECTION_OVERVIEW_LIMIT);
+            const items =
+              showAllItems || isFocused
+                ? section.items
+                : section.items.slice(0, SECTION_OVERVIEW_LIMIT);
 
             return (
               <ConnectorSection

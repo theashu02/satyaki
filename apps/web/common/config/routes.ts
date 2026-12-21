@@ -7,6 +7,7 @@ export const APP_ROUTES = {
   students: "/app/students",
   notebooks: "/app/notebooks",
   gems: "/app/gems",
+  plugins: "/app/plugins",
 } as const;
 
 export const NON_CHAT_WORKSPACE_SEGMENTS = new Set<string>([
@@ -16,10 +17,15 @@ export const NON_CHAT_WORKSPACE_SEGMENTS = new Set<string>([
   "students",
   "notebooks",
   "gems",
+  "plugins",
 ]);
 
 export function getConversationPath(conversationId: string): string {
   return `${APP_ROUTES.chat}/${encodeURIComponent(conversationId)}`;
+}
+
+export function getPluginPath(providerId: string): string {
+  return `${APP_ROUTES.plugins}/${encodeURIComponent(providerId)}`;
 }
 
 export function decodeRouteParam(value: string): string {

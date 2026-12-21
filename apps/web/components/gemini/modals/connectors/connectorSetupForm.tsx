@@ -32,6 +32,7 @@ interface ConnectorSetupFormProps {
   oauthCallbackUrl: string;
   isServerOAuthPreconfigured: boolean;
   isSubmitting: boolean;
+  excludeOAuthPresets?: boolean;
   onCancel: () => void;
   onError: (message: string | null) => void;
   onSubmit: (payload: ConnectorSetupSubmission) => Promise<void>;
@@ -77,12 +78,17 @@ export function ConnectorSetupForm({
   oauthCallbackUrl,
   isServerOAuthPreconfigured,
   isSubmitting,
+  excludeOAuthPresets = false,
   onCancel,
   onError,
   onSubmit,
 }: ConnectorSetupFormProps) {
+  const visiblePresets = excludeOAuthPresets
+    ? catalogItem.presets.filter((preset) => preset.authMode !== "oauth")
+    : catalogItem.presets;
+
   const [draft, setDraft] = useState<SetupFormDraft>(() =>
-    createPresetDraft(catalogItem, catalogItem.presets[0] ?? null),
+    createPresetDraft(catalogItem, visiblePresets[0] ?? null),
   );
 
   const selectedPreset = draft.preset;
@@ -149,9 +155,9 @@ export function ConnectorSetupForm({
         </div>
       </div>
 
-      {catalogItem.presets.length > 1 ? (
+      {visiblePresets.length > 1 ? (
         <div className="flex flex-wrap gap-1.5">
-          {catalogItem.presets.map((preset) => {
+          {visiblePresets.map((preset) => {
             const selected = selectedPreset.id === preset.id;
             return (
               <Button

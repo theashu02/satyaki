@@ -77,24 +77,20 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
   menuPlacement,
   imageMode,
   webSearchMode: webSearchModeProp,
-  connectorsActive: connectorsActiveProp,
 }: {
   menuPlacement: "up" | "down";
   imageMode?: boolean;
   webSearchMode?: boolean;
-  connectorsActive?: boolean;
 }) {
   const dispatch = useAppDispatch();
   const chatModelId = useAppSelector((state) => state.composer.chatModelId);
   const activeSearchMode = useAppSelector(
     (state) => state.composer.webSearchMode,
   );
-  const { hasActiveConnectors, isImageMode, isWebSearchMode } =
-    useComposerStatus({
-      imageMode,
-      webSearchMode: webSearchModeProp,
-      connectorsActive: connectorsActiveProp,
-    });
+  const { isImageMode, isWebSearchMode } = useComposerStatus({
+    imageMode,
+    webSearchMode: webSearchModeProp,
+  });
   const isStreaming = useAppSelector(selectIsAnyStreaming);
 
   if (isImageMode) {
@@ -180,13 +176,7 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
             className="h-9 max-w-44 gap-1.5 rounded-full border border-transparent px-3 text-xs font-medium text-gemini-text-muted transition-[background-color,border-color,color] duration-150 hover:border-gemini-border/60 hover:bg-gemini-surface-hover hover:text-gemini-text disabled:opacity-55 motion-reduce:transition-none sm:max-w-56 sm:text-[13.5px]"
           >
             <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                hasActiveConnectors
-                  ? "bg-gemini-accent"
-                  : "bg-gemini-text-subtle/70",
-              )}
+              className="size-1.5 shrink-0 rounded-full bg-gemini-text-subtle/70"
             />
             <span className="truncate">{triggerLabel}</span>
             <ChevronDown className="size-3.5 shrink-0 opacity-75" />
