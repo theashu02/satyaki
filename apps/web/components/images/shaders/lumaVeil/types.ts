@@ -14,6 +14,7 @@ export interface VeilPalette {
   baseRgb: RgbTuple;
   cloudsRgb: readonly [RgbTuple, RgbTuple, RgbTuple, RgbTuple];
   cloudsRgba: readonly [string, string, string, string];
+  cloudsMidRgba: readonly [string, string, string, string];
   sheenRgba: string;
   sparkleRgba: string;
 }

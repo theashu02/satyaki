@@ -50,7 +50,7 @@ export async function authorizeConnectorInPopup(
     );
   }
 
-  const expectedApiOrigin = new URL(API_URL).origin;
+  const expectedApiOrigin = new URL(API_URL, window.location.origin).origin;
   const expectedCallbackOrigin = started.callbackOrigin
     ? (() => {
         try {

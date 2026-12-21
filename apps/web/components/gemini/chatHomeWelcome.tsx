@@ -14,7 +14,7 @@ import { dismissSuggestion, selectActiveGem } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { useChatStreamActions } from "./chat/chatStreamContext";
 import { ChatSparkToggle } from "./chatSparkToggle";
-import { PromptComposer } from "./composer";
+import { PromptComposer } from "./composer/promptComposer";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 

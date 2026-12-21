@@ -8,6 +8,7 @@ import type {
   McpConnectorCatalogItem,
   McpConnectorPresetOption,
 } from "@satyaki/types";
+import { splitConnectorPresets } from "@/lib/mcp/connectorViews";
 import { McpProviderTile } from "../../shared/mcpProviderIcon";
 import { ConnectorAuthFields } from "./connectorAuthFields";
 import { ConnectorField } from "./connectorField";
@@ -84,7 +85,7 @@ export function ConnectorSetupForm({
   onSubmit,
 }: ConnectorSetupFormProps) {
   const visiblePresets = excludeOAuthPresets
-    ? catalogItem.presets.filter((preset) => preset.authMode !== "oauth")
+    ? splitConnectorPresets(catalogItem).nonOAuthPresets
     : catalogItem.presets;
 
   const [draft, setDraft] = useState<SetupFormDraft>(() =>

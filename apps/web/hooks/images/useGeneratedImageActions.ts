@@ -7,6 +7,10 @@ import { useClipboardCopy, useTransientFlag } from "@/common/hooks";
 import { getImageDownloadUrl } from "@/lib/api";
 import { isAbortError, queryKeys } from "@/hooks/queries";
 
+const MAX_CACHED_IMAGE_BLOBS = 6;
+const IMAGE_BLOB_STALE_MS = 60 * 1000;
+const IMAGE_BLOB_GC_MS = 2 * 60 * 1000;
+
 function resolveImageExtension(
   mimeType: string | undefined,
   url: string,
@@ -70,7 +74,7 @@ export function useGeneratedImageActions(params: {
       if (signal.aborted) {
         throw new DOMException("Aborted", "AbortError");
       }
-      return queryClient.fetchQuery<Blob>({
+      const blob = await queryClient.fetchQuery<Blob>({
         queryKey: queryKeys.images.blob(url),
         queryFn: async ({ signal: querySignal }) => {
           const mergedSignal =
@@ -83,10 +87,31 @@ export function useGeneratedImageActions(params: {
           }
           return response.blob();
         },
-        staleTime: 5 * 60 * 1000,
-        gcTime: 10 * 60 * 1000,
+        staleTime: IMAGE_BLOB_STALE_MS,
+        gcTime: IMAGE_BLOB_GC_MS,
         retry: false,
       });
+
+      const cachedBlobs = queryClient.getQueryCache().findAll({
+        queryKey: [...queryKeys.images.all, "blob"],
+      });
+      if (cachedBlobs.length > MAX_CACHED_IMAGE_BLOBS) {
+        cachedBlobs.sort(
+          (a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt,
+        );
+        const evictCount = cachedBlobs.length - MAX_CACHED_IMAGE_BLOBS;
+        for (let i = 0; i < evictCount; i += 1) {
+          const oldest = cachedBlobs[i];
+          if (oldest && oldest.state.fetchStatus !== "fetching") {
+            queryClient.removeQueries({
+              queryKey: oldest.queryKey,
+              exact: true,
+            });
+          }
+        }
+      }
+
+      return blob;
     },
     [queryClient],
   );
@@ -115,8 +140,10 @@ export function useGeneratedImageActions(params: {
             downloadBlobFile(`generated-${id}.${ext}`, proxyBlob);
             return;
           }
-        } catch {
-          window.open(imageUrl, "_blank", "noopener,noreferrer");
+        } catch (fallbackError) {
+          if (!isAbortError(fallbackError, controller.signal)) {
+            window.open(imageUrl, "_blank", "noopener,noreferrer");
+          }
         }
       }
     } finally {

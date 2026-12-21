@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
@@ -63,6 +64,8 @@ const ImageComposerControls = dynamic(
   { ssr: false, loading: () => null },
 );
 
+const EMPTY_TEMPLATE_OPTIONS: readonly ImageInspirationCard[] = [];
+
 interface PromptComposerProps {
   menuPlacement?: "up" | "down";
   autoFocus?: boolean;
@@ -80,7 +83,7 @@ export function PromptComposer({
   focusTrigger = 0,
   imageMode,
   selectedTemplate = null,
-  templateOptions = [],
+  templateOptions = EMPTY_TEMPLATE_OPTIONS,
   onSelectTemplate,
   onClearTemplate,
 }: PromptComposerProps) {
@@ -144,11 +147,15 @@ export function PromptComposer({
     onUnsupported: showNotice,
   });
 
-  const activeToolMeta = activeTool
-    ? (GEMINI_TOOLS.find((tool) => tool.id === activeTool) ?? null)
-    : isImageMode
-      ? (GEMINI_TOOLS.find((tool) => tool.id === "create-images") ?? null)
-      : null;
+  const activeToolMeta = useMemo(
+    () =>
+      activeTool
+        ? (GEMINI_TOOLS.find((tool) => tool.id === activeTool) ?? null)
+        : isImageMode
+          ? (GEMINI_TOOLS.find((tool) => tool.id === "create-images") ?? null)
+          : null,
+    [activeTool, isImageMode],
+  );
 
   const showTemplateChips =
     isImageMode &&
@@ -159,12 +166,19 @@ export function PromptComposer({
   const showTopToolChip =
     Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
   const hasAttachments = attachments.length > 0;
-  const hasUploadingAttachment = attachments.some(
-    (att) => att.documentUploadStage === "uploading",
+  const hasUploadingAttachment = useMemo(
+    () => attachments.some((att) => att.documentUploadStage === "uploading"),
+    [attachments],
   );
-  const visibleAttachments = showTemplateChips
-    ? attachments.filter((att) => !att.mimeType.startsWith("image/") || !att.previewUrl)
-    : attachments;
+  const visibleAttachments = useMemo(
+    () =>
+      showTemplateChips
+        ? attachments.filter(
+            (att) => !att.mimeType.startsWith("image/") || !att.previewUrl,
+          )
+        : attachments,
+    [attachments, showTemplateChips],
+  );
   const hasChips =
     visibleAttachments.length > 0 ||
     showTopToolChip ||

@@ -97,7 +97,7 @@ export function useMcpConnectorsController() {
   const catalog = useMemo(() => catalogMeta?.catalog ?? [], [catalogMeta]);
   const oauthCallbackUrl =
     catalogMeta?.oauthCallbackUrl ??
-    `${API_URL.replace(/\/$/, "")}/api/connectors/oauth/callback`;
+    `${API_URL}/api/connectors/oauth/callback`;
   const preconfiguredOAuthProviders = useMemo(
     () => new Set(catalogMeta?.preconfiguredOAuthProviders ?? []),
     [catalogMeta],

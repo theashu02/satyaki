@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@repo/ui/utils";
-import type { CursorUniformState } from "./shaders";
+import type { CursorUniformState } from "./shaders/endCard";
 import { MediaGenEndCardShader } from "./mediaGenEndCardShader";
 
 interface ImageActionCardProps {
@@ -69,7 +69,6 @@ export function ImageActionCard({
 
   return (
     <button
-      type="button"
       role="radio"
       aria-checked={isCentered}
       aria-label={ariaLabel}

@@ -267,8 +267,9 @@ export function getDistinctPreviewFavicons(
 
 export function getWebSearchTriggerLabel(
   webSearch: GeminiWebSearchState,
+  precomputedMeta?: WebSearchCardMetadata,
 ): string {
-  const meta = resolveWebSearchCardMetadata(webSearch);
+  const meta = precomputedMeta ?? resolveWebSearchCardMetadata(webSearch);
   if (meta.isError) return meta.errorTitle;
   if (meta.isCancelled) return meta.accessibleTitle;
   if (meta.isEmpty) return meta.emptyTriggerLabel;

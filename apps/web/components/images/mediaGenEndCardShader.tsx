@@ -7,7 +7,7 @@ import {
   createEndCardRenderer,
   smoothstep01,
   type CursorUniformState,
-} from "./shaders";
+} from "./shaders/endCard";
 
 type EndCardShaderPhase = "off" | "intro" | "edge";
 

@@ -12,6 +12,7 @@ import {
 } from "@repo/ui/dialog";
 import { Input } from "@repo/ui/input";
 import { Textarea } from "@repo/ui/textarea";
+import { createEntityId } from "@/common/utils/async";
 import type { LocalCustomPlugin } from "./pluginCatalogMeta";
 
 interface CreatePluginDialogProps {
@@ -36,7 +37,7 @@ export function CreatePluginDialog({
     const cleanName = name.trim();
     if (!cleanName) return;
     onCreateLocal({
-      id: `local-${Date.now()}`,
+      id: createEntityId("local"),
       name: cleanName,
       description:
         description.trim() || "Custom workspace plugin draft (local UI only).",
@@ -166,7 +167,7 @@ export function UploadArchiveDialog({
     if (!selectedFile) return;
     const baseName = selectedFile.name.replace(/\.(zip|json|tar\.gz)$/i, "");
     onCreateLocal({
-      id: `archive-${Date.now()}`,
+      id: createEntityId("archive"),
       name: baseName || "Uploaded plugin",
       description: `Imported archive preview (${selectedFile.name})`,
       categoryLabel: "Custom",

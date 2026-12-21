@@ -62,7 +62,8 @@ export const ImageTemplateCard = memo(function ImageTemplateCard({
             alt={card.title}
             fill
             unoptimized={shouldBypassNextImageOptimization(card.imageSrc)}
-            priority={priority}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={isCentered ? "high" : "auto"}
             sizes="(max-width: 767px) 250px, 400px"
             onError={() => setImageFailed(true)}
             className="image-template-art object-cover transition-transform duration-500 ease-[cubic-bezier(0.2,0.8,0.2,1)] group-hover:scale-[1.03] motion-reduce:transition-none"

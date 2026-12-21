@@ -92,10 +92,15 @@ export function PluginDetailRoute({ pluginId }: { pluginId: string }) {
     [dispatch, router],
   );
 
-  const isOAuthBusy =
-    Boolean(catalogItem) &&
-    (oauthBusyProviderId === catalogItem?.providerId ||
-      connectedInstances.some((conn) => oauthBusyId === conn.id));
+  let isOAuthBusy =
+    Boolean(catalogItem) && oauthBusyProviderId === catalogItem?.providerId;
+  let isBusy = false;
+  let isRefreshing = false;
+  for (const conn of connectedInstances) {
+    if (oauthBusyId === conn.id) isOAuthBusy = true;
+    if (busyConnectorIds.has(conn.id)) isBusy = true;
+    if (refreshingConnectorId === conn.id) isRefreshing = true;
+  }
 
   return (
     <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-16 sm:px-5 sm:pt-3">
@@ -165,8 +170,8 @@ export function PluginDetailRoute({ pluginId }: { pluginId: string }) {
             onRefresh={handleRefresh}
             onDelete={handleDelete}
             isOAuthBusy={isOAuthBusy}
-            isBusy={connectedInstances.some((c) => busyConnectorIds.has(c.id))}
-            isRefreshing={connectedInstances.some((c) => refreshingConnectorId === c.id)}
+            isBusy={isBusy}
+            isRefreshing={isRefreshing}
           />
         )}
       </div>

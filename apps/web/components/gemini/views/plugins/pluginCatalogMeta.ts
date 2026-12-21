@@ -387,16 +387,6 @@ export function getPluginMeta(
   );
 }
 
-export function isSafeHttpUrl(raw?: string): raw is string {
-  if (!raw) return false;
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
-  } catch {
-    return false;
-  }
-}
-
 export function buildSkillsIndex(
   catalog: readonly McpConnectorCatalogItem[],
 ): PluginSkillPreview[] {
@@ -416,11 +406,16 @@ export function buildSkillsIndex(
 export function getSectionItems(
   sectionId: PluginSectionId,
   catalog: readonly McpConnectorCatalogItem[],
+  catalogById?: ReadonlyMap<McpProviderId, McpConnectorCatalogItem>,
 ): McpConnectorCatalogItem[] {
   const section = PLUGIN_DIRECTORY_SECTIONS.find((s) => s.id === sectionId);
   if (!section) return [];
-  const byId = new Map(catalog.map((item) => [item.providerId, item]));
-  return section.providerIds
-    .map((id) => byId.get(id))
-    .filter((item): item is McpConnectorCatalogItem => Boolean(item));
+  const byId =
+    catalogById ?? new Map(catalog.map((item) => [item.providerId, item]));
+  const items: McpConnectorCatalogItem[] = [];
+  for (const id of section.providerIds) {
+    const found = byId.get(id);
+    if (found) items.push(found);
+  }
+  return items;
 }

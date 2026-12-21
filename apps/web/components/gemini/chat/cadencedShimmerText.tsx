@@ -38,6 +38,7 @@ export const CadencedShimmerText = memo(function CadencedShimmerText({
 
     let sweepEndTimer: number | undefined;
     let nextCadenceTimer: number | undefined;
+    let sweepStartRaf: number | undefined;
     let isVisible = false;
     let isRunning = false;
 
@@ -45,6 +46,10 @@ export const CadencedShimmerText = memo(function CadencedShimmerText({
       if (sweepEndTimer !== undefined) {
         window.clearTimeout(sweepEndTimer);
         sweepEndTimer = undefined;
+      }
+      if (sweepStartRaf !== undefined) {
+        window.cancelAnimationFrame(sweepStartRaf);
+        sweepStartRaf = undefined;
       }
     };
 
@@ -61,14 +66,16 @@ export const CadencedShimmerText = memo(function CadencedShimmerText({
     const runSweep = () => {
       clearSweepEnd();
       el.classList.remove("is-sweeping");
-      // Trigger a single fresh sweep pass without layout thrashing loops.
-      void el.offsetWidth;
-      el.classList.add("is-sweeping");
-
-      sweepEndTimer = window.setTimeout(() => {
-        el.classList.remove("is-sweeping");
-        sweepEndTimer = undefined;
-      }, SWEEP_DURATION_MS);
+      // Schedule class re-addition on the next frame to restart CSS animation
+      // without forcing a synchronous layout reflow.
+      sweepStartRaf = window.requestAnimationFrame(() => {
+        sweepStartRaf = undefined;
+        el.classList.add("is-sweeping");
+        sweepEndTimer = window.setTimeout(() => {
+          el.classList.remove("is-sweeping");
+          sweepEndTimer = undefined;
+        }, SWEEP_DURATION_MS);
+      });
 
       nextCadenceTimer = window.setTimeout(runSweep, SWEEP_CADENCE_MS);
     };

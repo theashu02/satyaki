@@ -29,56 +29,99 @@ export function writeStoredJson(key: string, value: unknown): void {
   }
 }
 
-/**
+/*
  * Strips temporary chats, streaming flags, and volatile `blob:` object URLs before persistence.
  */
 export function serializeConversationsForStorage(
   conversations: GeminiConversation[],
 ): GeminiConversation[] {
-  return conversations
-    .filter((conv) => !conv.isTemporary)
-    .map((conv) => ({
-      ...conv,
-      messages: conv.messages.map((msg) => ({
+  const result: GeminiConversation[] = [];
+  for (const conv of conversations) {
+    if (conv.isTemporary) continue;
+
+    let convChanged = false;
+    const messages = conv.messages.map((msg) => {
+      const needsImageReset =
+        msg.generatedImage !== undefined &&
+        (msg.generatedImage.stage === "refining" ||
+          msg.generatedImage.stage === "generating" ||
+          msg.generatedImage.stage === "uploading");
+      const needsSearchReset =
+        msg.webSearch !== undefined &&
+        (msg.webSearch.status === "preparing" ||
+          msg.webSearch.status === "searching");
+      const needsToolReset =
+        msg.mcpToolCalls?.some((call) => call.status === "calling") ?? false;
+      const needsAttachmentStrip =
+        msg.attachments?.some(
+          (att) =>
+            att.previewUrl !== undefined ||
+            att.documentAttachmentId !== undefined ||
+            att.documentAttachmentKind !== undefined ||
+            att.documentUploadStage !== undefined ||
+            att.documentUploadError !== undefined,
+        ) ?? false;
+
+      if (
+        msg.isStreaming === false &&
+        !needsImageReset &&
+        !needsSearchReset &&
+        !needsToolReset &&
+        !needsAttachmentStrip
+      ) {
+        return msg;
+      }
+
+      convChanged = true;
+      return {
         ...msg,
         isStreaming: false,
-        generatedImage:
-          msg.generatedImage &&
-          (msg.generatedImage.stage === "refining" ||
-            msg.generatedImage.stage === "generating" ||
-            msg.generatedImage.stage === "uploading")
-            ? {
+        ...(needsImageReset && msg.generatedImage
+          ? {
+              generatedImage: {
                 ...msg.generatedImage,
-                stage: "error",
+                stage: "error" as const,
                 error: "Generation interrupted before completion.",
-              }
-            : msg.generatedImage,
-        webSearch:
-          msg.webSearch &&
-          (msg.webSearch.status === "preparing" ||
-            msg.webSearch.status === "searching")
-            ? {
+              },
+            }
+          : {}),
+        ...(needsSearchReset && msg.webSearch
+          ? {
+              webSearch: {
                 ...msg.webSearch,
-                status: "cancelled",
-              }
-            : msg.webSearch,
-        mcpToolCalls: msg.mcpToolCalls?.map((call) =>
-          call.status === "calling"
-            ? {
-                ...call,
-                status: "error",
-                error: "Tool call interrupted before completion.",
-              }
-            : call,
-        ),
-        attachments: msg.attachments?.map((att) => ({
-          id: att.id,
-          name: att.name,
-          size: att.size,
-          mimeType: att.mimeType,
-        })),
-      })),
-    }));
+                status: "cancelled" as const,
+              },
+            }
+          : {}),
+        ...(needsToolReset && msg.mcpToolCalls
+          ? {
+              mcpToolCalls: msg.mcpToolCalls.map((call) =>
+                call.status === "calling"
+                  ? {
+                      ...call,
+                      status: "error" as const,
+                      error: "Tool call interrupted before completion.",
+                    }
+                  : call,
+              ),
+            }
+          : {}),
+        ...(needsAttachmentStrip && msg.attachments
+          ? {
+              attachments: msg.attachments.map((att) => ({
+                id: att.id,
+                name: att.name,
+                size: att.size,
+                mimeType: att.mimeType,
+              })),
+            }
+          : {}),
+      };
+    });
+
+    result.push(convChanged ? { ...conv, messages } : conv);
+  }
+  return result;
 }
 
 export interface PersistedWorkspaceData {

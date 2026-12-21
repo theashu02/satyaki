@@ -31,6 +31,8 @@ export class EndCardWebGL2Renderer implements EndCardRenderer {
   >;
   private readonly waveDirState: [number, number, number] = [0, 0, 0];
   private readonly turbState: [number, number, number] = [0, 0, 0];
+  private readonly cursorUvState: [number, number] = [0.5, 0.4];
+  private readonly cursorVelState: [number, number] = [0, 0];
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -185,8 +187,8 @@ export class EndCardWebGL2Renderer implements EndCardRenderer {
       u_noise3DContrast: END_CARD_PARAMS.noise3DContrast,
       u_imageWave: 0,
       u_waveTime: 0,
-      u_cursorUv: [0.5, 0.4],
-      u_cursorVel: [0, 0],
+      u_cursorUv: this.cursorUvState,
+      u_cursorVel: this.cursorVelState,
       u_cursorPresence: 0,
       u_cursorLightColor: [0.89, 0.94, 1],
       u_cursorShadeColor: [0.06, 0.09, 0.18],
@@ -350,8 +352,10 @@ export class EndCardWebGL2Renderer implements EndCardRenderer {
       END_CARD_PARAMS.outsideParticlesVisibility * envelope;
     this.uniforms.u_lumaWarp = END_CARD_PARAMS.lumaWarp * envelope;
 
-    this.uniforms.u_cursorUv = [cursor.uvX, cursor.uvY];
-    this.uniforms.u_cursorVel = [cursor.velX, cursor.velY];
+    this.cursorUvState[0] = cursor.uvX;
+    this.cursorUvState[1] = cursor.uvY;
+    this.cursorVelState[0] = cursor.velX;
+    this.cursorVelState[1] = cursor.velY;
     this.uniforms.u_cursorPresence = cursor.presence;
 
     if (reducedMotion) {

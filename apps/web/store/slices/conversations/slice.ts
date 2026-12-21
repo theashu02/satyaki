@@ -23,9 +23,16 @@ import {
   type ResponseRewriteStyle,
 } from "@/common/utils/text";
 import {
+  cancelPendingWebSearch,
+  failPendingMcpToolCalls,
+  mergeWebSearchStatus,
+  upsertMcpToolCallEntry,
+} from "../streamHelpers";
+import {
   materializeConversation,
   normalizeConversations,
   removeConversationById,
+  removeConversationsByIds,
 } from "./adapters";
 import type { ConversationsState } from "./types";
 
@@ -156,21 +163,11 @@ const conversationsSlice = createSlice({
       if (action.payload.finalContent !== undefined) {
         msg.content = action.payload.finalContent;
       }
-      if (
-        msg.webSearch &&
-        (msg.webSearch.status === "preparing" ||
-          msg.webSearch.status === "searching")
-      ) {
-        msg.webSearch.status = "cancelled";
-      }
-      if (msg.mcpToolCalls) {
-        for (const call of msg.mcpToolCalls) {
-          if (call.status === "calling") {
-            call.status = "error";
-            call.error = "Cancelled before completion.";
-          }
-        }
-      }
+      cancelPendingWebSearch(msg.webSearch);
+      failPendingMcpToolCalls(
+        msg.mcpToolCalls,
+        "Cancelled before completion.",
+      );
       msg.isStreaming = false;
       conv.updatedAt = Date.now();
     },
@@ -185,14 +182,7 @@ const conversationsSlice = createSlice({
       const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
       const list = msg.mcpToolCalls ?? [];
-      const existingIndex = list.findIndex(
-        (item) => item.callId === action.payload.event.callId,
-      );
-      if (existingIndex >= 0) {
-        list[existingIndex] = action.payload.event;
-      } else {
-        list.push(action.payload.event);
-      }
+      upsertMcpToolCallEntry(list, action.payload.event);
       msg.mcpToolCalls = list;
     },
     setAssistantWebSearchStatus(
@@ -209,26 +199,7 @@ const conversationsSlice = createSlice({
     ) {
       const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
-      const current = msg.webSearch ?? {
-        status: action.payload.status,
-        queries: [],
-        sources: [],
-        truncated: false,
-      };
-      msg.webSearch = {
-        ...current,
-        status: action.payload.status,
-        queries: action.payload.queries ?? current.queries,
-        ...(action.payload.provider !== undefined
-          ? { provider: action.payload.provider }
-          : {}),
-        ...(action.payload.mode !== undefined
-          ? { mode: action.payload.mode }
-          : {}),
-        ...(action.payload.error !== undefined
-          ? { error: action.payload.error }
-          : {}),
-      };
+      msg.webSearch = mergeWebSearchStatus(msg.webSearch, action.payload);
       if (action.payload.status === "error") {
         msg.isStreaming = false;
       }
@@ -247,39 +218,23 @@ const conversationsSlice = createSlice({
       msg.webSearch = createCompletedWebSearchState(data);
     },
     stopAllStreamingMessages(state) {
-      for (const msg of Object.values(state.messagesById)) {
+      for (const msgId in state.messagesById) {
+        const msg = state.messagesById[msgId];
+        if (!msg) continue;
         if (msg.isStreaming) {
           msg.isStreaming = false;
         }
-        if (
-          msg.webSearch &&
-          (msg.webSearch.status === "preparing" ||
-            msg.webSearch.status === "searching")
-        ) {
-          msg.webSearch = {
-            ...msg.webSearch,
-            status: "cancelled",
-          };
-        }
+        cancelPendingWebSearch(msg.webSearch);
         if (
           msg.generatedImage &&
           (msg.generatedImage.stage === "refining" ||
             msg.generatedImage.stage === "generating" ||
             msg.generatedImage.stage === "uploading")
         ) {
-          msg.generatedImage = {
-            ...msg.generatedImage,
-            stage: "error",
-            error: "Generation cancelled.",
-          };
+          msg.generatedImage.stage = "error";
+          msg.generatedImage.error = "Generation cancelled.";
         }
-        if (msg.mcpToolCalls) {
-          msg.mcpToolCalls = msg.mcpToolCalls.map((call) =>
-            call.status === "calling"
-              ? { ...call, status: "error", error: "Cancelled." }
-              : call,
-          );
-        }
+        failPendingMcpToolCalls(msg.mcpToolCalls, "Cancelled.");
       }
     },
     applyAssistantImageEvent(
@@ -507,16 +462,14 @@ const conversationsSlice = createSlice({
       action: PayloadAction<string | null | undefined>,
     ) {
       const keepId = action.payload ?? null;
-      const toRemove: string[] = [];
+      const toRemove = new Set<string>();
       for (const id of state.order) {
         const conv = state.byId[id];
         if (conv?.isTemporary && conv.id !== keepId) {
-          toRemove.push(id);
+          toRemove.add(id);
         }
       }
-      for (const id of toRemove) {
-        removeConversationById(state, id);
-      }
+      removeConversationsByIds(state, toRemove);
     },
     clearAllConversations(state) {
       state.order = [];

@@ -7,7 +7,7 @@ import { AlertCircle, ChevronRight, X } from "lucide-react";
 import { Alert, AlertDescription } from "@repo/ui/alert";
 import { Button } from "@repo/ui/button";
 import type { McpConnectionPublic, McpConnectorCatalogItem, McpProviderId } from "@satyaki/types";
-import { APP_ROUTES, getPluginPath } from "@/common";
+import { getPluginPath } from "@/common/config/routes";
 import { getConnectorStatusPresentation } from "@/lib/mcp/connectorViews";
 import { useMcpConnectorsController } from "../modals/connectors/useMcpConnectorsController";
 import { PluginRowCard, PluginSquircleIcon } from "./plugins/pluginCard";
@@ -88,6 +88,11 @@ export function PluginsView() {
   const [localPlugins, setLocalPlugins] = useState<LocalCustomPlugin[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
+
+  const catalogById = useMemo(
+    () => new Map(catalog.map((item) => [item.providerId, item])),
+    [catalog],
+  );
 
   const connectorsByProvider = useMemo(() => {
     const map = new Map<McpProviderId, McpConnectionPublic[]>();
@@ -240,7 +245,7 @@ export function PluginsView() {
 
   return (
     <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-16 sm:px-5 sm:pt-3">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-4xl">
         {isSubView ? <PluginsBreadcrumb items={breadcrumbs} /> : null}
 
         {error ? (
@@ -364,7 +369,7 @@ export function PluginsView() {
               {selectedSectionMeta.title}
             </h2>
             <div className="-mx-2 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
-              {getSectionItems(selectedSectionMeta.id, catalog).map((item) =>
+              {getSectionItems(selectedSectionMeta.id, catalog, catalogById).map((item) =>
                 renderCatalogCard(item, false),
               )}
             </div>
@@ -393,7 +398,7 @@ export function PluginsView() {
         ) : (
           <div className="space-y-8 pt-5">
             {PLUGIN_DIRECTORY_SECTIONS.map((section) => {
-              const sectionItems = getSectionItems(section.id, catalog);
+              const sectionItems = getSectionItems(section.id, catalog, catalogById);
               if (sectionItems.length === 0) return null;
 
               return (

@@ -1,8 +1,9 @@
 import { treaty, type Treaty } from "@elysiajs/eden";
 import type { App } from "@satyaki/api";
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000"
+).replace(/\/+$/, "");
 
 export const api: Treaty.Create<App> = treaty<App>(API_URL, {
   fetch: { credentials: "include" },

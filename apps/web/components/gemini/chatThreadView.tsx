@@ -4,7 +4,7 @@ import { selectActiveSourcesMessageId, selectIsImageMode } from "@/store";
 import { useAppSelector } from "@/store/hooks";
 import { ChatThread } from "./chatThread";
 import { WebSearchRightPanel } from "./chat/webSearchSourcesPanel";
-import { PromptComposer } from "./composer";
+import { PromptComposer } from "./composer/promptComposer";
 
 export function ChatThreadView() {
   const isImageMode = useAppSelector(selectIsImageMode);

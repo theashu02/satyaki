@@ -29,7 +29,7 @@ import {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   revokeMessageAttachmentsThunk,
-  selectActiveConversation,
+  selectActiveConversationRecord,
   selectActiveEditTargetImage,
   selectActiveGem,
   selectIsAnyStreaming,
@@ -352,17 +352,18 @@ export function useChatStream() {
       const state = store.getState();
       if (submittingRef.current || selectIsAnyStreaming(state)) return;
 
-      const activeConversation = selectActiveConversation(state);
-      if (!activeConversation) return;
+      const activeRecord = selectActiveConversationRecord(state);
+      if (!activeRecord) return;
 
-      const msgIndex = activeConversation.messages.findIndex(
-        (m) => m.id === messageId,
-      );
+      const msgIndex = activeRecord.messageIds.indexOf(messageId);
       if (msgIndex === -1) return;
+
+      const messagesById = state.conversations.messagesById;
+      const originalMsg = messagesById[messageId];
+      if (!originalMsg) return;
 
       submittingRef.current = true;
       try {
-        const originalMsg = activeConversation.messages[msgIndex]!;
         const {
           selectedModel,
           chatModelId,
@@ -403,20 +404,27 @@ export function useChatStream() {
           toolId: mode.toolUsed,
           createdAt: now,
         };
+        const nextMsgId = activeRecord.messageIds[msgIndex + 1];
+        const nextMsg = nextMsgId ? messagesById[nextMsgId] : undefined;
         const prevAssistantAfterUser =
-          activeConversation.messages[msgIndex + 1]?.role === "assistant"
-            ? activeConversation.messages[msgIndex + 1]
-            : undefined;
+          nextMsg?.role === "assistant" ? nextMsg : undefined;
         const firstOriginalImageAttachment =
           originalMsg.attachments?.find(isImageAttachment);
         const preservedParentImageId =
           prevAssistantAfterUser?.generatedImage?.parentImageId;
-        const previousCompletedForEdit = preservedParentImageId
-          ? (activeConversation.messages
-              .slice(0, msgIndex)
-              .find((m) => m.generatedImage?.id === preservedParentImageId)
-              ?.generatedImage ?? null)
-          : null;
+        let previousCompletedForEdit: GeminiGeneratedImage | null = null;
+        if (preservedParentImageId) {
+          for (let i = 0; i < msgIndex; i += 1) {
+            const candidateId = activeRecord.messageIds[i];
+            const candidateImage = candidateId
+              ? messagesById[candidateId]?.generatedImage
+              : undefined;
+            if (candidateImage?.id === preservedParentImageId) {
+              previousCompletedForEdit = candidateImage;
+              break;
+            }
+          }
+        }
         const preservedSourceName =
           prevAssistantAfterUser?.generatedImage?.sourceAttachmentName ??
           firstOriginalImageAttachment?.name;
@@ -447,14 +455,18 @@ export function useChatStream() {
             : undefined,
         });
 
-        dispatch(
-          revokeMessageAttachmentsThunk(
-            activeConversation.messages.slice(msgIndex + 1),
-          ),
-        );
+        const truncatedMessages: GeminiMessage[] = [];
+        for (let i = msgIndex + 1; i < activeRecord.messageIds.length; i += 1) {
+          const removedId = activeRecord.messageIds[i];
+          const removedMsg = removedId ? messagesById[removedId] : undefined;
+          if (removedMsg) truncatedMessages.push(removedMsg);
+        }
+        if (truncatedMessages.length > 0) {
+          dispatch(revokeMessageAttachmentsThunk(truncatedMessages));
+        }
         dispatch(
           replaceHistoryFromIndex({
-            conversationId: activeConversation.id,
+            conversationId: activeRecord.id,
             truncateFromIndex: msgIndex,
             replacementMessages: [updatedUserMsg, assistantMsg],
             updatedAt: now,
@@ -463,7 +475,7 @@ export function useChatStream() {
 
         await dispatchTurnStream({
           prompt: newContent,
-          conversationId: activeConversation.id,
+          conversationId: activeRecord.id,
           assistantMessageId: assistantMsg.id,
           mode,
           modelId,
@@ -491,18 +503,18 @@ export function useChatStream() {
       const state = store.getState();
       if (submittingRef.current || selectIsAnyStreaming(state)) return;
 
-      const activeConversation = selectActiveConversation(state);
-      if (!activeConversation) return;
+      const activeRecord = selectActiveConversationRecord(state);
+      if (!activeRecord) return;
 
-      const idx = activeConversation.messages.findIndex(
-        (m) => m.id === assistantMessageId,
-      );
+      const idx = activeRecord.messageIds.indexOf(assistantMessageId);
       if (idx <= 0) return;
 
-      const targetAssistantMsg = activeConversation.messages[idx];
+      const messagesById = state.conversations.messagesById;
+      const targetAssistantMsg = messagesById[assistantMessageId];
       let userPromptMsg: GeminiMessage | undefined;
       for (let i = idx - 1; i >= 0; i -= 1) {
-        const candidate = activeConversation.messages[i];
+        const candidateId = activeRecord.messageIds[i];
+        const candidate = candidateId ? messagesById[candidateId] : undefined;
         if (candidate?.role === "user") {
           userPromptMsg = candidate;
           break;
@@ -548,16 +560,23 @@ export function useChatStream() {
         const preservedSourceName =
           targetAssistantMsg?.generatedImage?.sourceAttachmentName;
         const parentImageId = targetAssistantMsg?.generatedImage?.parentImageId;
-        const previousCompletedImage = parentImageId
-          ? (activeConversation.messages
-              .slice(0, idx)
-              .find((m) => m.generatedImage?.id === parentImageId)
-              ?.generatedImage ?? null)
-          : null;
+        let previousCompletedImage: GeminiGeneratedImage | null = null;
+        if (parentImageId) {
+          for (let i = 0; i < idx; i += 1) {
+            const candidateId = activeRecord.messageIds[i];
+            const candidateImage = candidateId
+              ? messagesById[candidateId]?.generatedImage
+              : undefined;
+            if (candidateImage?.id === parentImageId) {
+              previousCompletedImage = candidateImage;
+              break;
+            }
+          }
+        }
 
         dispatch(
           resetAssistantMessageForRegenerate({
-            conversationId: activeConversation.id,
+            conversationId: activeRecord.id,
             messageId: assistantMessageId,
             singleModelId: modelId,
             generatedImage: mode.isImageTurn
@@ -584,7 +603,7 @@ export function useChatStream() {
 
         await dispatchTurnStream({
           prompt: userPromptMsg.content,
-          conversationId: activeConversation.id,
+          conversationId: activeRecord.id,
           assistantMessageId,
           mode,
           modelId,

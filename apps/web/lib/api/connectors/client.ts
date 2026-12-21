@@ -20,8 +20,7 @@ export async function getConnectorsCatalogResponse(
   return {
     catalog: [...data.catalog],
     oauthCallbackUrl:
-      data.oauthCallbackUrl ??
-      `${API_URL.replace(/\/$/, "")}/api/connectors/oauth/callback`,
+      data.oauthCallbackUrl ?? `${API_URL}/api/connectors/oauth/callback`,
     preconfiguredOAuthProviders: [...(data.preconfiguredOAuthProviders ?? [])],
   };
 }

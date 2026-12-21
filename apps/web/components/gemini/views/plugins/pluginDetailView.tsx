@@ -22,11 +22,12 @@ import type {
   McpConnectionPublic,
   McpConnectorCatalogItem,
 } from "@satyaki/types";
+import { safeWebHref } from "@/common/utils/url";
 import { getConnectorStatusPresentation, splitConnectorPresets } from "@/lib/mcp/connectorViews";
 import { renderProviderIcon } from "../../shared/mcpProviderIcon";
 import { ConnectPluginControl } from "./connectPluginButton";
 import { PluginSquircleIcon } from "./pluginCard";
-import { getPluginMeta, isSafeHttpUrl } from "./pluginCatalogMeta";
+import { getPluginMeta } from "./pluginCatalogMeta";
 
 interface PluginDetailViewProps {
   item: McpConnectorCatalogItem;
@@ -62,12 +63,8 @@ export function PluginDetailView({
     ? getConnectorStatusPresentation(primaryConn.status)
     : null;
   const liveTools = primaryConn?.tools ?? [];
-  const docsUrl = isSafeHttpUrl(item.docsUrl)
-    ? item.docsUrl
-    : isSafeHttpUrl(meta.websiteUrl)
-      ? meta.websiteUrl
-      : undefined;
-  const websiteUrl = isSafeHttpUrl(meta.websiteUrl) ? meta.websiteUrl : undefined;
+  const websiteUrl = meta.websiteUrl ? safeWebHref(meta.websiteUrl) : undefined;
+  const docsUrl = (item.docsUrl ? safeWebHref(item.docsUrl) : undefined) ?? websiteUrl;
   const transportLabel =
     item.defaultTransport === "http" ? "Streamable HTTP" : "Local stdio";
   const authLabel = item.supportedAuthModes

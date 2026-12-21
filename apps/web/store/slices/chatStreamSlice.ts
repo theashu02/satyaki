@@ -6,6 +6,12 @@ import type {
 } from "@satyaki/types";
 import { createCompletedWebSearchState } from "@/common/utils/webSearch";
 import type { GeminiWebSearchState } from "@/common/types";
+import {
+  cancelPendingWebSearch,
+  failPendingMcpToolCalls,
+  mergeWebSearchStatus,
+  upsertMcpToolCallEntry,
+} from "./streamHelpers";
 
 export type ModelStreamStatus = "idle" | "streaming" | "done" | "error";
 
@@ -85,41 +91,19 @@ const chatStreamSlice = createSlice({
         error?: string;
       }>,
     ) {
-      const current = state.webSearch ?? {
-        status: action.payload.status,
-        queries: [],
-        sources: [],
-        truncated: false,
-      };
-      state.webSearch = {
-        ...current,
-        status: action.payload.status,
-        queries: action.payload.queries ?? current.queries,
-        ...(action.payload.provider !== undefined
-          ? { provider: action.payload.provider }
-          : {}),
-        ...(action.payload.mode !== undefined
-          ? { mode: action.payload.mode }
-          : {}),
-        ...(action.payload.error !== undefined
-          ? { error: action.payload.error }
-          : {}),
-      };
+      state.webSearch = mergeWebSearchStatus(state.webSearch, action.payload);
     },
     setWebSearchResults(state, action: PayloadAction<WebSearchResultData>) {
       state.webSearch = createCompletedWebSearchState(action.payload);
     },
     upsertMcpToolCall(state, action: PayloadAction<StreamToolCallEntry>) {
-      const idx = state.mcpToolCalls.findIndex(
-        (item) =>
-          item.modelId === action.payload.modelId &&
-          item.callId === action.payload.callId,
+      upsertMcpToolCallEntry(
+        state.mcpToolCalls,
+        action.payload,
+        (item, candidate) =>
+          item.modelId === candidate.modelId &&
+          item.callId === candidate.callId,
       );
-      if (idx >= 0) {
-        state.mcpToolCalls[idx] = action.payload;
-      } else {
-        state.mcpToolCalls.push(action.payload);
-      }
     },
     setModelFirstToken(state, action: PayloadAction<{ ttftMs: number }>) {
       if (state.ttftMs === null) {
@@ -149,19 +133,11 @@ const chatStreamSlice = createSlice({
     },
     finishStream(state) {
       state.isStreaming = false;
-      if (
-        state.webSearch &&
-        (state.webSearch.status === "preparing" ||
-          state.webSearch.status === "searching")
-      ) {
-        state.webSearch.status = "cancelled";
-      }
-      for (const toolCall of state.mcpToolCalls) {
-        if (toolCall.status === "calling") {
-          toolCall.status = "error";
-          toolCall.error = "Cancelled before completion.";
-        }
-      }
+      cancelPendingWebSearch(state.webSearch);
+      failPendingMcpToolCalls(
+        state.mcpToolCalls,
+        "Cancelled before completion.",
+      );
       if (state.status === "streaming") {
         state.status = "done";
       }

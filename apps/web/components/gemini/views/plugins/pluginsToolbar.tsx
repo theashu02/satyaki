@@ -263,7 +263,6 @@ export function PluginsToolbarRow({
             <DropdownMenuTrigger
               render={
                 <Button
-                  type="button"
                   variant="ghost"
                   size="icon"
                   aria-label="Filter by ownership"

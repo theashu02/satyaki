@@ -12,6 +12,7 @@ export interface LibraryAssetItem {
   conversationId: string;
   conversationTitle: string;
   artifact?: GeminiCanvasArtifact;
+  visualId?: string;
   visualTitle?: string;
   visualPrompt?: string;
   imageUrl?: string;
@@ -41,6 +42,7 @@ export const selectLibraryAssets = createSelector(
           items.push({
             conversationId: conv.id,
             conversationTitle: conv.title,
+            visualId: msg.generatedImage.id,
             visualTitle: msg.generatedImage.originalPrompt,
             visualPrompt:
               msg.generatedImage.refinedPrompt ??
