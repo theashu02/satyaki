@@ -9,6 +9,8 @@ const McpProviderIdSchema = t.Union([
   t.Literal("github"),
   t.Literal("firecrawl"),
   t.Literal("himalayas"),
+  t.Literal("ashby"),
+  t.Literal("vercel"),
   t.Literal("custom"),
 ]);
 

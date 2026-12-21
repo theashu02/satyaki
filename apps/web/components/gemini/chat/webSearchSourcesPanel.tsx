@@ -52,7 +52,7 @@ export const WebSearchSourcesTriggerChip = memo(
     const isFocusedInDesktopRail = !isWorkspacePanelOpen && isFocusedMessage;
 
     const meta = resolveWebSearchCardMetadata(webSearch);
-    const label = getWebSearchTriggerLabel(webSearch);
+    const label = getWebSearchTriggerLabel(webSearch, meta);
 
     return (
       <div className={cn("mb-2.5", isFocusedInDesktopRail && "lg:hidden", className)}>

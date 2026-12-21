@@ -79,3 +79,19 @@ export function removeConversationById(
   delete state.byId[id];
   state.order = state.order.filter((existingId) => existingId !== id);
 }
+
+export function removeConversationsByIds(
+  state: ConversationsState,
+  ids: ReadonlySet<string>,
+): void {
+  if (ids.size === 0) return;
+  for (const id of ids) {
+    const record = state.byId[id];
+    if (!record) continue;
+    for (const msgId of record.messageIds) {
+      delete state.messagesById[msgId];
+    }
+    delete state.byId[id];
+  }
+  state.order = state.order.filter((existingId) => !ids.has(existingId));
+}

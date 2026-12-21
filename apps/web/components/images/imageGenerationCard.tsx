@@ -28,7 +28,7 @@ import {
   OVERLAY_CONTROL_CLASS,
   shouldBypassNextImageOptimization,
 } from "./imageUtils";
-import { LumaVeilLoader } from "./shaders";
+import { LumaVeilLoader } from "./shaders/lumaVeil";
 
 const ImagePreviewDialog = dynamic(
   () => import("./imagePreviewDialog").then((mod) => mod.ImagePreviewDialog),

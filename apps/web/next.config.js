@@ -7,7 +7,7 @@ const nextConfig = {
     "nonpresidential-lukas-postaxial.ngrok-free.dev",
   ],
   experimental: {
-    optimizePackageImports: ["lucide-react", "@base-ui/react"],
+    optimizePackageImports: ["@base-ui/react"],
   },
   images: {
     dangerouslyAllowLocalIP: true,

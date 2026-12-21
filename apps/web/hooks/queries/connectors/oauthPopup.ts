@@ -8,11 +8,6 @@ export interface OAuthPopupResult {
   error?: string;
 }
 
-/**
- * Initiates MCP OAuth 2.1 + PKCE in a popup window, cleaning up message,
- * close-watcher timers, and abort listeners deterministically on completion,
- * cancel, unmount, or timeout.
- */
 export async function authorizeConnectorInPopup(
   connectorId: string,
   signal?: AbortSignal,
@@ -21,7 +16,7 @@ export async function authorizeConnectorInPopup(
     return { ok: false, connectorId };
   }
 
-  const started = await startMcpConnectorOAuth(connectorId, API_URL);
+  const started = await startMcpConnectorOAuth(connectorId, API_URL, signal);
   if (signal?.aborted) {
     return { ok: false, connectorId };
   }
@@ -55,7 +50,7 @@ export async function authorizeConnectorInPopup(
     );
   }
 
-  const expectedApiOrigin = new URL(API_URL).origin;
+  const expectedApiOrigin = new URL(API_URL, window.location.origin).origin;
   const expectedCallbackOrigin = started.callbackOrigin
     ? (() => {
         try {

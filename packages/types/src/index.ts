@@ -71,6 +71,8 @@ export type McpProviderId =
   | "github"
   | "firecrawl"
   | "himalayas"
+  | "ashby"
+  | "vercel"
   | "custom";
 
 export type McpTransportKind = "http" | "stdio";

@@ -22,9 +22,16 @@ export const McpToolCard = memo(function McpToolCard({
 
   if (calls.length === 0) return null;
 
-  const callingCount = calls.filter((c) => c.status === "calling").length;
-  const errorCount = calls.filter((c) => c.status === "error").length;
-  const doneCount = calls.filter((c) => c.status === "done").length;
+  let callingCount = 0;
+  let errorCount = 0;
+  let doneCount = 0;
+  const connectorNames = new Set<string>();
+  for (const call of calls) {
+    if (call.status === "calling") callingCount += 1;
+    else if (call.status === "error") errorCount += 1;
+    else if (call.status === "done") doneCount += 1;
+    connectorNames.add(call.connectorName);
+  }
 
   const summaryText =
     callingCount > 0
@@ -60,7 +67,7 @@ export const McpToolCard = memo(function McpToolCard({
               {summaryText}
             </p>
             <p className="truncate text-[11px] text-gemini-text-muted">
-              {Array.from(new Set(calls.map((c) => c.connectorName))).join(" · ")}
+              {Array.from(connectorNames).join(" · ")}
             </p>
           </div>
         </div>

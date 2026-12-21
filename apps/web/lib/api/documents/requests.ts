@@ -61,7 +61,7 @@ export function getDocumentPdfFileUrl(
   version: number,
   options?: { download?: boolean; chatId?: string },
 ): string {
-  const base = `${API_URL.replace(/\/$/, "")}/api/artifacts/pdf/${encodeURIComponent(documentId)}/versions/${version}/file`;
+  const base = `${API_URL}/api/artifacts/pdf/${encodeURIComponent(documentId)}/versions/${version}/file`;
   const params = new URLSearchParams();
   if (options?.download) params.set("download", "1");
   if (options?.chatId) params.set("chatId", options.chatId);

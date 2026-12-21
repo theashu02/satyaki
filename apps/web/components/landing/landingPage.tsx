@@ -10,7 +10,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
-import { APP_ROUTES } from "@/common";
+import { APP_ROUTES } from "@/common/config/routes";
 import { GeminiSparkleIcon } from "@/components/gemini/geminiIcons";
 import {
   LANDING_FEATURES,
@@ -41,7 +41,6 @@ export function LandingPage() {
   return (
     <div className="relative min-h-dvh bg-gemini-bg text-gemini-text">
       <div
-        aria-hidden="true"
         className="lm-glow-backdrop pointer-events-none fixed inset-0"
       />
 

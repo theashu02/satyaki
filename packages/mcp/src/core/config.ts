@@ -57,6 +57,45 @@ export function getDefaultOAuthCallbackUri(): string {
   return `http://localhost:${port}/api/connectors/oauth/callback`;
 }
 
+function normalizeHttpsMetadataUrl(raw?: string): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" && parsed.pathname !== "/") {
+      return parsed.toString();
+    }
+  } catch {
+    // Ignore malformed metadata URLs and fall back to DCR/static credentials
+  }
+  return undefined;
+}
+
+export function getOAuthClientMetadataUrl(): string | undefined {
+  const explicit = normalizeHttpsMetadataUrl(
+    readEnv("MCP_OAUTH_CLIENT_METADATA_URL"),
+  );
+  if (explicit) {
+    return explicit;
+  }
+  const publicUrl = readEnv("API_PUBLIC_URL")?.trim();
+  if (!publicUrl) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(publicUrl);
+    if (parsed.protocol === "https:") {
+      return new URL(
+        "/api/connectors/oauth/client-metadata.json",
+        parsed.origin,
+      ).toString();
+    }
+  } catch {
+    // Ignore invalid API_PUBLIC_URL
+  }
+  return undefined;
+}
+
 export function getPreconfiguredOAuthClientInfo(
   providerId: McpProviderId,
 ): OAuthClientInformationMixed | undefined {

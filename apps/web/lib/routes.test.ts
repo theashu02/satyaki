@@ -6,6 +6,7 @@ import {
   NON_CHAT_WORKSPACE_SEGMENTS,
   decodeRouteParam,
   getConversationPath,
+  getPluginPath,
 } from "../common";
 import { LandingPage } from "../components/landing/landingPage";
 import {
@@ -33,13 +34,19 @@ describe("workspace routes & cleanup", () => {
       students: "/app/students",
       notebooks: "/app/notebooks",
       gems: "/app/gems",
+      plugins: "/app/plugins",
     });
     expect(getConversationPath("conv 123/abc")).toBe("/app/conv%20123%2Fabc");
+    expect(getPluginPath("notion")).toBe("/app/plugins/notion");
+    expect(getPluginPath("custom server/v1")).toBe(
+      "/app/plugins/custom%20server%2Fv1",
+    );
     expect(decodeRouteParam("conv%20123%2Fabc")).toBe("conv 123/abc");
     expect(decodeRouteParam("%E0%A4%A")).toBe("%E0%A4%A");
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("image")).toBe(true);
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("library")).toBe(true);
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("gems")).toBe(true);
+    expect(NON_CHAT_WORKSPACE_SEGMENTS.has("plugins")).toBe(true);
   });
 
   test("LandingPage renders Satyaki hero and links to /app and /app/image", () => {

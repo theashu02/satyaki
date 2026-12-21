@@ -27,7 +27,7 @@ function isValidTemplatesResponse(
  * offline (for example during `next build` static generation).
  */
 export async function fetchInitialImageTemplates(): Promise<ImageTemplatesResponse> {
-  const endpoint = `${API_URL.replace(/\/+$/, "")}/api/images/templates`;
+  const endpoint = `${API_URL}/api/images/templates`;
   try {
     const response = await fetch(endpoint, {
       next: { revalidate: TEMPLATES_REVALIDATE_SECONDS },

@@ -1,3 +1,5 @@
+import { getOAuthClientMetadataUrl } from "@satyaki/mcp";
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
@@ -5,6 +7,44 @@ function escapeHtml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+function resolveOAuthBaseOrigin(
+  request: Request,
+  overrideOrigin?: string,
+): string {
+  const configuredBase = process.env.API_PUBLIC_URL?.trim();
+  if (configuredBase) {
+    return new URL(configuredBase).origin;
+  }
+
+  if (overrideOrigin?.trim()) {
+    try {
+      const parsed = new URL(overrideOrigin.trim());
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore invalid overrideOrigin and derive from incoming request
+    }
+  }
+
+  const requestUrl = new URL(request.url);
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  // A TLS proxy may preserve Host and forward only the original scheme.
+  const protocol =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? `${forwardedProto}:`
+      : requestUrl.protocol;
+  return new URL(`${protocol}//${forwardedHost || requestUrl.host}`).origin;
 }
 
 export function buildOAuthCallbackRedirectUri(
@@ -15,26 +55,36 @@ export function buildOAuthCallbackRedirectUri(
   if (configuredBase) {
     return new URL("/api/connectors/oauth/callback", configuredBase).toString();
   }
+  return new URL(
+    "/api/connectors/oauth/callback",
+    resolveOAuthBaseOrigin(request, overrideOrigin),
+  ).toString();
+}
 
-  if (overrideOrigin?.trim()) {
-    try {
-      const parsed = new URL(overrideOrigin.trim());
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        return new URL("/api/connectors/oauth/callback", parsed.origin).toString();
-      }
-    } catch {
-      // Ignore invalid overrideOrigin and derive from incoming request
-    }
-  }
+export function buildOAuthClientMetadataDocument(request: Request): {
+  client_id: string;
+  client_name: string;
+  client_uri?: string;
+  redirect_uris: string[];
+  grant_types: string[];
+  response_types: string[];
+  token_endpoint_auth_method: "none";
+} {
+  const origin = resolveOAuthBaseOrigin(request);
+  const clientId =
+    getOAuthClientMetadataUrl() ??
+    new URL("/api/connectors/oauth/client-metadata.json", origin).toString();
+  const isHttpsOrigin = origin.startsWith("https://");
 
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "http";
-  if (forwardedHost) {
-    return `${forwardedProto}://${forwardedHost}/api/connectors/oauth/callback`;
-  }
-
-  return new URL("/api/connectors/oauth/callback", request.url).toString();
+  return {
+    client_id: clientId,
+    client_name: "Satyaki AI",
+    ...(isHttpsOrigin ? { client_uri: origin } : {}),
+    redirect_uris: [buildOAuthCallbackRedirectUri(request)],
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    token_endpoint_auth_method: "none",
+  };
 }
 
 export function renderOAuthPopupHtml(payload: {
@@ -96,4 +146,3 @@ export function renderOAuthPopupHtml(payload: {
     },
   });
 }
-

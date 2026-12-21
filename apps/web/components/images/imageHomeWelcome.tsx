@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -10,13 +11,20 @@ import {
   type ImageTemplateCategory,
   type ImageTemplatesResponse,
 } from "@/components/images/imageTemplates";
-import { ImageHistoryDrawer } from "@/components/images/imageHistoryDrawer";
 import {
   ImageMeshBackdrop,
   type ImageMeshBackdropHandle,
 } from "@/components/images/imageMeshBackdrop";
 import { ImageZeroStateView } from "@/components/images/imageZeroStateView";
-import { PromptComposer } from "@/components/gemini/composer";
+
+const ImageHistoryDrawer = dynamic(
+  () =>
+    import("@/components/images/imageHistoryDrawer").then(
+      (mod) => mod.ImageHistoryDrawer,
+    ),
+  { ssr: false, loading: () => null },
+);
+import { PromptComposer } from "@/components/gemini/composer/promptComposer";
 import { useImageTemplatesQuery } from "@/hooks/queries";
 import {
   addAttachmentsThunk,
@@ -56,6 +64,7 @@ export function ImageHomeWelcome({
         : null,
   );
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [hasOpenedHistory, setHasOpenedHistory] = useState(false);
   const [composerFocusTick, setComposerFocusTick] = useState(0);
   const meshBackdropRef = useRef<ImageMeshBackdropHandle>(null);
 
@@ -108,6 +117,7 @@ export function ImageHomeWelcome({
   }, [dispatch]);
 
   const handleOpenHistory = useCallback(() => {
+    setHasOpenedHistory(true);
     setHistoryOpen(true);
   }, []);
 
@@ -167,11 +177,13 @@ export function ImageHomeWelcome({
         </div>
       </div>
 
-      <ImageHistoryDrawer
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        onReusePrompt={handleReusePrompt}
-      />
+      {hasOpenedHistory ? (
+        <ImageHistoryDrawer
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          onReusePrompt={handleReusePrompt}
+        />
+      ) : null}
     </div>
   );
 }

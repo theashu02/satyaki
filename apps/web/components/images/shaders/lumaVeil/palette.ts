@@ -68,6 +68,12 @@ export function readThemePalette(): VeilPalette {
         rgbToCssRgba(c2, 0.44),
         rgbToCssRgba(c3, 0.36),
       ],
+      cloudsMidRgba: [
+        rgbToCssRgba(c0, 0.14),
+        rgbToCssRgba(c1, 0.14),
+        rgbToCssRgba(c2, 0.14),
+        rgbToCssRgba(c3, 0.14),
+      ],
       sheenRgba: "rgba(255, 255, 255, 0.11)",
       sparkleRgba: "rgba(255, 255, 255, 0.86)",
     };
@@ -84,6 +90,12 @@ export function readThemePalette(): VeilPalette {
       rgbToCssRgba(c1, 0.34),
       rgbToCssRgba(c2, 0.32),
       rgbToCssRgba(c3, 0.25),
+    ],
+    cloudsMidRgba: [
+      rgbToCssRgba(c0, 0.14),
+      rgbToCssRgba(c1, 0.14),
+      rgbToCssRgba(c2, 0.14),
+      rgbToCssRgba(c3, 0.14),
     ],
     sheenRgba: "rgba(255, 255, 255, 0.46)",
     sparkleRgba: "rgba(255, 255, 255, 0.94)",

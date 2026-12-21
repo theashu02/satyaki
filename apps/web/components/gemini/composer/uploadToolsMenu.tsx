@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useState, type ReactNode } from "react";
-import dynamic from "next/dynamic";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   BookOpen,
@@ -10,7 +9,6 @@ import {
   Compass,
   GraduationCap,
   Image as ImageIcon,
-  Plug,
   Plus,
   Terminal,
   Upload,
@@ -24,8 +22,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
@@ -33,14 +29,6 @@ import { cn } from "@repo/ui/utils";
 import { APP_ROUTES, GEMINI_TOOLS, type GeminiToolId } from "@/common";
 import { setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-
-const DynamicConnectorsSubmenuContent = dynamic(
-  () =>
-    import("./connectorsSubmenuContent").then(
-      (mod) => mod.ConnectorsSubmenuContent,
-    ),
-  { ssr: false },
-);
 
 export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
   switch (toolId) {
@@ -65,7 +53,6 @@ interface UploadToolsMenuProps {
   menuPlacement: "up" | "down";
   imageMode?: boolean;
   connectorsActive?: boolean;
-  activeConnectorCount?: number;
   onTriggerUpload: () => void;
   onAfterSelectTool?: () => void;
 }
@@ -74,7 +61,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
   menuPlacement,
   imageMode,
   connectorsActive = false,
-  activeConnectorCount = 0,
   onTriggerUpload,
   onAfterSelectTool,
 }: UploadToolsMenuProps) {
@@ -131,7 +117,7 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                   size="icon"
                   className={cn(
                     "size-9 shrink-0 rounded-full",
-                    !imageMode && (effectiveActiveTool || activeConnectorCount > 0)
+                    !imageMode && effectiveActiveTool
                       ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
                       : "text-gemini-text-muted hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10",
                   )}
@@ -169,22 +155,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
             <Upload className="size-4 text-gemini-text-muted" />
             <span>Upload files</span>
           </DropdownMenuItem>
-          {!imageMode ? (
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text data-popup-open:bg-gemini-surface-hover">
-                <Plug className="size-4 text-gemini-text-muted" />
-                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                  <span>Connectors</span>
-                  {activeConnectorCount > 0 ? (
-                    <span className="rounded-full bg-gemini-accent/15 px-2 py-0.5 text-[11px] font-medium text-gemini-accent">
-                      {activeConnectorCount} active
-                    </span>
-                  ) : null}
-                </span>
-              </DropdownMenuSubTrigger>
-              {menuOpen ? <DynamicConnectorsSubmenuContent /> : null}
-            </DropdownMenuSub>
-          ) : null}
         </DropdownMenuGroup>
 
         <DropdownMenuSeparator className="my-1.5 bg-gemini-border/70" />

@@ -60,7 +60,10 @@ export function useCarouselMomentum({
     if (!track) return;
 
     const maxIndex = Math.max(0, itemCount - 1);
-    const step = measureStepWidth();
+    // Use cached step width updated on mount, itemCount changes, and ResizeObserver
+    // so scroll/glide rAF frames never trigger forced synchronous layout reads.
+    const step =
+      stepWidthRef.current > 0 ? stepWidthRef.current : measureStepWidth();
     const rawPos = step > 0 ? track.scrollLeft / step : 0;
     const clampedPos = Math.min(maxIndex, Math.max(0, rawPos));
 
@@ -112,7 +115,8 @@ export function useCarouselMomentum({
 
       const maxIndex = Math.max(0, itemCount - 1);
       const clampedIndex = Math.min(maxIndex, Math.max(0, targetIndex));
-      const step = measureStepWidth();
+      const step =
+        stepWidthRef.current > 0 ? stepWidthRef.current : measureStepWidth();
       const targetLeft = clampedIndex * step;
 
       cancelGlide();
@@ -343,7 +347,8 @@ export function useCarouselMomentum({
     resizeObserver.observe(track);
     resizeObserver.observe(content);
 
-    // Initial layout sync
+    // Initial layout sync (measure once before first scroll/glide frame)
+    measureStepWidth();
     syncFromScrollOffset();
 
     return () => {

@@ -56,6 +56,8 @@ const SidebarChatRow = memo(function SidebarChatRow({
   onCommitRename: (id: string, nextTitle: string) => void;
   onCancelRename: () => void;
 }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
   return (
     <li className="group relative">
       {isEditing ? (
@@ -89,7 +91,7 @@ const SidebarChatRow = memo(function SidebarChatRow({
             <span className="truncate">{conv.title}</span>
           </Link>
 
-          <DropdownMenu>
+          <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger
               render={
                 <Button
@@ -108,11 +110,13 @@ const SidebarChatRow = memo(function SidebarChatRow({
                 </Button>
               }
             />
-            <ChatActionsMenuContent
-              conversationId={conv.id}
-              pinned={conv.pinned}
-              onStartRename={() => onStartRename(conv.id)}
-            />
+            {menuOpen ? (
+              <ChatActionsMenuContent
+                conversationId={conv.id}
+                pinned={conv.pinned}
+                onStartRename={() => onStartRename(conv.id)}
+              />
+            ) : null}
           </DropdownMenu>
         </div>
       )}

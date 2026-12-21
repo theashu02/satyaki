@@ -65,7 +65,8 @@ export function drawCanvas2DFrame(
     },
   ] as const;
 
-  for (const orb of orbits) {
+  for (let i = 0; i < orbits.length; i += 1) {
+    const orb = orbits[i]!;
     const grad = ctx.createRadialGradient(
       orb.cx,
       orb.cy,
@@ -75,7 +76,7 @@ export function drawCanvas2DFrame(
       orb.radius,
     );
     grad.addColorStop(0, orb.color);
-    grad.addColorStop(0.55, orb.color.replace(/[\d.]+\)$/, "0.14)"));
+    grad.addColorStop(0.55, palette.cloudsMidRgba[i]!);
     grad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, width, height);

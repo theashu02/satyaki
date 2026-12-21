@@ -28,15 +28,6 @@ export async function uploadDocumentAttachment(params: {
 
     return response.data as UploadDocumentAttachmentResponse;
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "value" in error &&
-      typeof (error as { value?: unknown }).value === "object" &&
-      (error as { value?: { error?: string } }).value?.error
-    ) {
-      throw new Error((error as { value: { error: string } }).value.error);
-    }
     throw unwrapApiError(error, "File upload failed");
   }
 }

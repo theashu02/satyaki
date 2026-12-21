@@ -27,6 +27,9 @@ import { useChatStreamActions } from "./chatStreamContext";
 import { LiveStatusIndicator } from "./liveStatusIndicator";
 import { WebSearchSourcesTriggerChip } from "./webSearchSourcesPanel";
 
+const EMPTY_MCP_TOOL_CALLS: readonly McpToolCallEvent[] = [];
+const EMPTY_DOCUMENT_ARTIFACTS: readonly DocumentArtifactRefEvent[] = [];
+
 const MarkdownContent = dynamic(
   () => import("./markdownContent").then((mod) => mod.MarkdownContent),
   {
@@ -224,9 +227,9 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const mcpToolCalls =
     liveMcpToolCalls && liveMcpToolCalls.length > 0
       ? liveMcpToolCalls
-      : meta.mcpToolCalls ?? [];
-  const documentArtifacts: readonly DocumentArtifactRefEvent[] =
-    meta.documentArtifacts ?? [];
+      : (meta.mcpToolCalls ?? EMPTY_MCP_TOOL_CALLS);
+  const documentArtifacts =
+    meta.documentArtifacts ?? EMPTY_DOCUMENT_ARTIFACTS;
   const showFooterActions =
     !meta.isStreaming &&
     (meta.hasContent ||

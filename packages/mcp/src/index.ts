@@ -1,5 +1,8 @@
 export { FileMcpConnectionStore } from "./storage/file-store.js";
-export { getPreconfiguredOAuthClientInfo } from "./core/config.js";
+export {
+  getOAuthClientMetadataUrl,
+  getPreconfiguredOAuthClientInfo,
+} from "./core/config.js";
 export {
   decryptJson,
   decryptJsonWithKeyStatus,
@@ -35,6 +38,7 @@ export type {
   ResolvedMcpToolkit,
   UpdateConnectorInput,
 } from "./core/types.js";
+export { ashbyIntegration } from "./integrations/ashby/index.js";
 export { customIntegration } from "./integrations/custom/index.js";
 export { figmaIntegration } from "./integrations/figma/index.js";
 export { firecrawlIntegration } from "./integrations/firecrawl/index.js";
@@ -51,6 +55,7 @@ export {
   createSlackCompatibleOAuthFetch,
   slackIntegration,
 } from "./integrations/slack/index.js";
+export { vercelIntegration } from "./integrations/vercel/index.js";
 export {
   ALL_INTEGRATIONS,
   buildIntegrationRegistry,

@@ -20,6 +20,7 @@ import {
 } from "@/common";
 import { useAutoResizeTextarea } from "@/hooks";
 import { useConnectorsListQuery } from "@/hooks/queries";
+import type { McpConnectionPublic } from "@satyaki/types";
 import { enableConnectorId, setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
@@ -38,6 +39,7 @@ const EXPANDED_MAX_HEIGHT_PX = 340;
 const DEFAULT_MAX_HEIGHT_PX = 184;
 const TALL_MULTILINE_THRESHOLD_PX = 96;
 const SINGLE_LINE_COLLAPSE_CHAR_LIMIT = 24;
+const EMPTY_CONNECTORS: readonly McpConnectionPublic[] = [];
 
 export interface ComposerTextInputHandle {
   getValue: () => string;
@@ -187,7 +189,7 @@ export const ComposerTextInput = memo(function ComposerTextInput({
     }
   }, [autoFocus, focusTrigger, boundRef]);
 
-  const { data: liveConnectors = [] } = useConnectorsListQuery({
+  const { data: liveConnectors = EMPTY_CONNECTORS } = useConnectorsListQuery({
     enabled: !isImageMode,
   });
 

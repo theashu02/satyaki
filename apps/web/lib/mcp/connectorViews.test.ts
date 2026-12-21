@@ -15,6 +15,7 @@ import {
   buildConnectorCreatePayload,
   formatConnectorSubtitle,
   groupCatalogBySections,
+  splitConnectorPresets,
 } from "./connectorViews";
 
 const SAMPLE_CATALOG: McpConnectorCatalogItem[] = [
@@ -411,5 +412,57 @@ describe("connectorViews and modular connector UI", () => {
     expect(formHtml).toContain("<form");
     expect(formHtml).toContain('type="submit"');
     expect(formHtml).toContain("Save &amp; Authorize");
+  });
+
+  test("splitConnectorPresets separates OAuth from secret-key presets and ConnectorSetupForm omits OAuth when excludeOAuthPresets is set", () => {
+    const mixedItem: McpConnectorCatalogItem = {
+      providerId: "linear",
+      name: "Linear",
+      description: "Query issues and cycles.",
+      category: "engineering",
+      defaultTransport: "http",
+      defaultUrl: "https://mcp.linear.app/mcp",
+      supportedAuthModes: ["oauth", "token"],
+      presets: [
+        {
+          id: "linear-oauth",
+          label: "Linear Cloud MCP (OAuth)",
+          description: "OAuth 2.1",
+          transport: "http",
+          authMode: "oauth",
+          url: "https://mcp.linear.app/mcp",
+        },
+        {
+          id: "linear-token",
+          label: "Linear API Key (Bearer)",
+          description: "API Key",
+          transport: "http",
+          authMode: "token",
+          url: "https://mcp.linear.app/mcp",
+          tokenPlaceholder: "lin_api_...",
+        },
+      ],
+    };
+
+    const split = splitConnectorPresets(mixedItem);
+    expect(split.oauthPreset?.id).toBe("linear-oauth");
+    expect(split.nonOAuthPresets.map((p) => p.id)).toEqual(["linear-token"]);
+
+    const secretKeyFormHtml = renderToStaticMarkup(
+      createElement(ConnectorSetupForm, {
+        catalogItem: mixedItem,
+        oauthCallbackUrl: "https://api.example.com/oauth/callback",
+        isServerOAuthPreconfigured: false,
+        isSubmitting: false,
+        excludeOAuthPresets: true,
+        onCancel: () => {},
+        onError: () => {},
+        onSubmit: async () => {},
+      }),
+    );
+    expect(secretKeyFormHtml).toContain("Access / API Token");
+    expect(secretKeyFormHtml).toContain("Save &amp; Connect");
+    expect(secretKeyFormHtml).not.toContain("Linear Cloud MCP (OAuth)");
+    expect(secretKeyFormHtml).not.toContain("Save &amp; Authorize");
   });
 });

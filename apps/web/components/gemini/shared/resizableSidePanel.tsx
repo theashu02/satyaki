@@ -11,22 +11,12 @@ import {
   clampSidePanelWidth,
   MAX_SIDE_PANEL_WIDTH_PX,
   MIN_SIDE_PANEL_WIDTH_PX,
-} from "@/common";
-import { useResizablePanelWidth } from "@/hooks";
+} from "@/common/config/sidePanel";
+import { useMediaQuery } from "@/common/hooks/useMediaQuery";
+import { useResizablePanelWidth } from "@/common/hooks/useResizablePanelWidth";
 
 export function useIsDesktopViewport(): boolean {
-  const [isDesktop, setIsDesktop] = useState(true);
-
-  useEffect(() => {
-    if (!window.matchMedia) return;
-    const mediaQuery = window.matchMedia("(min-width: 1024px)");
-    const syncViewport = () => setIsDesktop(mediaQuery.matches);
-    syncViewport();
-    mediaQuery.addEventListener("change", syncViewport);
-    return () => mediaQuery.removeEventListener("change", syncViewport);
-  }, []);
-
-  return isDesktop;
+  return useMediaQuery("(min-width: 1024px)", true);
 }
 
 export function ResizableSidePanel({

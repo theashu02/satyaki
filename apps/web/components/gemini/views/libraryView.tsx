@@ -25,7 +25,14 @@ import {
   selectLibraryAssets,
   selectScheduledConversations,
   startNewChatThunk,
+  type LibraryAssetItem,
 } from "@/store";
+import type { GeminiConversation } from "@/common/types";
+
+const EMPTY_LIBRARY_ASSETS: LibraryAssetItem[] = [];
+const EMPTY_SCHEDULED_CONVERSATIONS: GeminiConversation[] = [];
+const selectEmptyLibraryAssets = () => EMPTY_LIBRARY_ASSETS;
+const selectEmptyScheduledConversations = () => EMPTY_SCHEDULED_CONVERSATIONS;
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { useChatStreamActions } from "../chat/chatStreamContext";
@@ -69,8 +76,14 @@ export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const { sendPrompt } = useChatStreamActions();
-  const allItems = useAppSelector(selectLibraryAssets);
-  const scheduledConvs = useAppSelector(selectScheduledConversations);
+  const allItems = useAppSelector(
+    mode === "library" ? selectLibraryAssets : selectEmptyLibraryAssets,
+  );
+  const scheduledConvs = useAppSelector(
+    mode === "scheduled"
+      ? selectScheduledConversations
+      : selectEmptyScheduledConversations,
+  );
 
   const { title, subtitle, Icon: HeaderIcon } = VIEW_METADATA[mode];
 
@@ -165,11 +178,10 @@ export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {allItems.map((item, idx) =>
+            {allItems.map((item) =>
               item.artifact ? (
                 <button
-                  key={`${item.artifact.id}-${idx}`}
-                  type="button"
+                  key={`${item.conversationId}:${item.artifact.id}`}
                   onClick={() => {
                     dispatch(
                       openArtifactFromLibraryThunk(
@@ -206,7 +218,7 @@ export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
                 </button>
               ) : (
                 <Link
-                  key={`visual-${idx}`}
+                  key={`${item.conversationId}:${item.visualId ?? item.imageUrl}`}
                   href={getConversationPath(item.conversationId)}
                   onClick={() =>
                     dispatch(selectConversationThunk(item.conversationId))

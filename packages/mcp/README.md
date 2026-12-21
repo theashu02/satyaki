@@ -30,6 +30,8 @@ packages/mcp/src/
     linear/                  # Linear Cloud OAuth + Bearer API key presets
     firecrawl/               # Firecrawl Keyless HTTP, OAuth 2.1, Bearer API key, and local npx presets
     himalayas/               # Himalayas Remote Jobs stateless Streamable HTTP (Public & OAuth 2.1 PKCE) presets
+    ashby/                   # Ashby Recruiting MCP Streamable HTTP (OAuth 2.1 PKCE + DCR) preset
+    vercel/                  # Vercel official Streamable HTTP MCP (OAuth 2.1 PKCE + CIMD / DCR) preset
     postgres/                # PostgreSQL stdio MCP preset
     mongodb/                 # MongoDB Official stdio preset + parallel mongodb+srv:// DNS/TXT resolver
     github/                  # GitHub Remote PAT/OAuth presets + API URI-template output compactor
@@ -76,7 +78,8 @@ packages/mcp/src/
 | --- | --- | --- |
 | `MCP_ENCRYPTION_KEY` | 64-hex key or passphrase for AES-256-GCM secret encryption | Required in `NODE_ENV=production`; local fallback in dev/test |
 | `MCP_STORE_PATH` | Path to persisted encrypted connector JSON file | `.satyaki/mcp-connectors.json` |
-| `API_PUBLIC_URL` / `PORT` | Fallback OAuth callback base URL for background token refreshes | `http://localhost:4000/api/connectors/oauth/callback` |
+| `API_PUBLIC_URL` / `PORT` | Fallback OAuth callback base URL for background token refreshes (and HTTPS base for default CIMD metadata URL) | `http://localhost:4000/api/connectors/oauth/callback` |
+| `MCP_OAUTH_CLIENT_METADATA_URL` | Optional explicit HTTPS Client ID Metadata Document (CIMD) URL for MCP servers supporting URL-based client IDs (e.g., Vercel MCP) | Derived from `API_PUBLIC_URL` when HTTPS |
 | `MCP_ALLOW_PRIVATE_NETWORK` | Allow private/LAN IPs in HTTP MCP URLs (`"true"` to enable) | `"false"` (SSRF blocked) |
 | `MCP_ALLOW_INSECURE_HTTP` | Allow non-loopback plain `http://` MCP URLs (`"true"` to enable) | `"false"` |
 | `MCP_ALLOW_UNSAFE_STDIO` | Allow non-allowlisted stdio executables (`"true"` to enable) | `"false"` |
@@ -92,6 +95,10 @@ packages/mcp/src/
 - **Himalayas (`himalayas`):**
   - **Public (Streamable HTTP):** No env vars or API key required (`https://mcp.himalayas.app/mcp`).
   - **OAuth 2.1 (PKCE S256):** Optional `MCP_HIMALAYAS_OAUTH_CLIENT_ID`, `MCP_HIMALAYAS_OAUTH_CLIENT_SECRET` (Dynamic Client Registration is supported at `https://mcp.himalayas.app/oauth/register`).
+- **Ashby (`ashby`):**
+  - **OAuth 2.1 (PKCE S256):** Optional `MCP_ASHBY_OAUTH_CLIENT_ID`, `MCP_ASHBY_OAUTH_CLIENT_SECRET` (`https://mcp.ashbyhq.com/mcp/v1`; Dynamic Client Registration is supported at `https://mcp-auth.ashbyhq.com/oidc/reg`). An Ashby Organization Admin must enable **MCP Server** under **Admin > Organization Setup > Opt-In Features**.
+- **Vercel (`vercel`):**
+  - **OAuth 2.1 (PKCE S256 + CIMD / DCR):** Uses `https://mcp.vercel.com` (project-specific `mcp.vercel.com/<team>/<project>` URLs are deprecated). Automatically advertises `clientMetadataUrl` (CIMD) when `MCP_OAUTH_CLIENT_METADATA_URL` or an HTTPS `API_PUBLIC_URL` is configured (served at `/api/connectors/oauth/client-metadata.json`), or accepts optional `MCP_VERCEL_OAUTH_CLIENT_ID` / `MCP_VERCEL_OAUTH_CLIENT_SECRET` for an approved Vercel OAuth app.
 - **PostgreSQL (`postgres`):** Per-connector secret env `DATABASE_URI` (`postgresql://...`).
 - **MongoDB (`mongodb`):** Per-connector secret env `MDB_MCP_CONNECTION_STRING` (`mongodb+srv://...` or `mongodb://...`).
 - **GitHub (`github`):** Optional `MCP_GITHUB_OAUTH_CLIENT_ID`, `MCP_GITHUB_OAUTH_CLIENT_SECRET`; PAT preset uses per-connector `github_pat_...` / `ghp_...`.

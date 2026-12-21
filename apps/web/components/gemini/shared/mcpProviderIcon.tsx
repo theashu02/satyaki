@@ -8,6 +8,8 @@ import {
   Mountain,
   PenTool,
   Plug,
+  Triangle,
+  Users,
 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
 import type { McpProviderId } from "@satyaki/types";
@@ -29,6 +31,10 @@ const PROVIDER_TILE_TONES: Record<McpProviderId, string> = {
     "bg-gemini-brand-yellow/16 text-gemini-brand-yellow ring-1 ring-gemini-brand-yellow/25",
   himalayas:
     "bg-gemini-brand-blue/16 text-gemini-brand-blue ring-1 ring-gemini-brand-blue/25",
+  ashby:
+    "bg-gemini-brand-purple/16 text-gemini-brand-purple ring-1 ring-gemini-brand-purple/25",
+  vercel:
+    "bg-gemini-surface text-gemini-text ring-1 ring-gemini-border",
   custom:
     "bg-gemini-brand-green/16 text-gemini-brand-green ring-1 ring-gemini-brand-green/25",
 };
@@ -54,6 +60,10 @@ export function renderProviderIcon(
       return <Flame className={className} />;
     case "himalayas":
       return <Mountain className={className} />;
+    case "ashby":
+      return <Users className={className} />;
+    case "vercel":
+      return <Triangle className={cn(className, "fill-current")} />;
     case "custom":
       return <Plug className={className} />;
   }
