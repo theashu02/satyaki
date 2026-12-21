@@ -4,7 +4,7 @@ import { publicMcpToolName } from "./naming.js";
 const MAX_PROMPT_SELECTED_TOOLS = 16;
 const VALID_TOOL_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const IDENTITY_TOOL_RE =
-  /(?:^|__|_|-)(?:get_me|whoami|current_user|get_user|list[_-]databases|list[_-]collections|list[_-]tables|collection[_-]schema|db[_-]stats|get_workspace)(?:$|_|-)/i;
+  /(?:^|__|_|-)(?:get_me|whoami|current_user|get_user|list[_-]databases|list[_-]collections|list[_-]tables|collection[_-]schema|db[_-]stats|get_workspace|list[_-]teams|list[_-]projects|list[_-]workspaces|list[_-]organizations|list[_-]orgs)(?:$|_|-)/i;
 const WRITE_TOOL_RE =
   /(?:^|__|_|-)(?:create|delete|update|add|push|merge|fork|assign|request|remove|drop|insert|star|unstar|dismiss|close|submit|edit|write|post|rename|switch|connect)(?:$|_|-)/i;
 const WRITE_PROMPT_RE =
@@ -37,7 +37,7 @@ export function selectRelevantMcpTools<T extends { description?: string }>(
     const nameLower = name.toLowerCase();
 
     let score = 0;
-    if (IDENTITY_TOOL_RE.test(nameLower)) score += 12;
+    if (IDENTITY_TOOL_RE.test(nameLower)) score += 24;
     if (
       /(?:search[_-]|list[_-]|get[_-]|find(?:[_-]|$)|query|read[_-]|fetch[_-]|aggregate|count|schema|stats)/.test(
         nameLower,

@@ -45,12 +45,12 @@ export const PLUGIN_DIRECTORY_SECTIONS: readonly PluginSectionMeta[] = [
   {
     id: "workspace",
     title: "Productivity & Collaboration",
-    providerIds: ["notion", "slack", "linear", "figma"],
+    providerIds: ["notion", "slack", "linear", "figma", "ashby"],
   },
   {
     id: "developer",
     title: "Developer & Data",
-    providerIds: ["github", "database", "firecrawl", "himalayas", "custom"],
+    providerIds: ["github", "vercel", "database", "firecrawl", "himalayas", "custom"],
   },
 ];
 
@@ -330,6 +330,78 @@ export const PLUGIN_CATALOG_META: Record<McpProviderId, PluginCatalogEnrichment>
       },
     ],
     websiteUrl: "https://himalayas.app/",
+  },
+  ashby: {
+    publisher: "Ashby",
+    tagline: "Candidates, interviews, and pipelines",
+    categoryLabel: "Productivity",
+    version: "1.0.0",
+    overview: [
+      "Connect Satyaki to Ashby MCP via individual OAuth 2.1 to search candidates and records, review upcoming interviews and submitted feedback, inspect job pipelines, and update candidate notes or application stages.",
+      "Every user signs in individually and inherits their existing Ashby permissions. An Ashby Organization Admin must enable MCP Server under Admin > Organization Setup > Opt-In Features before connecting.",
+    ],
+    starterPrompts: [
+      "Show my upcoming interviews and pending recruiting tasks",
+      "Summarize the job pipeline and candidate feedback for our open engineering role",
+      "Search candidates by name and review their current interview stage",
+    ],
+    skills: [
+      {
+        id: "ashby-search-records",
+        name: "search-records",
+        description:
+          "Search and filter Ashby candidates, jobs, and recruiting records by name or field criteria.",
+      },
+      {
+        id: "ashby-interviews-feedback",
+        name: "interviews-and-feedback",
+        description:
+          "Inspect upcoming interviews, interview plans, details, and submitted scorecards.",
+      },
+      {
+        id: "ashby-pipeline-updates",
+        name: "pipeline-and-updates",
+        description:
+          "Review job pipelines and pending tasks, add candidate notes, or move application stages.",
+      },
+    ],
+    websiteUrl: "https://www.ashbyhq.com/",
+  },
+  vercel: {
+    publisher: "Vercel",
+    tagline: "Projects, deployments, logs, and docs",
+    categoryLabel: "Engineering",
+    version: "1.0.0",
+    overview: [
+      "Connect Satyaki to Vercel's official remote MCP server (`https://mcp.vercel.com`) via OAuth 2.1 to search Vercel documentation, list teams and projects, inspect deployments, analyze runtime logs and grouped errors, and query Web Analytics.",
+      "Supports Client ID Metadata Documents (CIMD) when deployed behind HTTPS (`API_PUBLIC_URL` or `MCP_OAUTH_CLIENT_METADATA_URL`) as well as preconfigured OAuth app credentials. Access is scoped to the Vercel teams and permissions you approve.",
+    ],
+    starterPrompts: [
+      "List my Vercel teams and projects",
+      "Check the latest deployment status and runtime errors for my project",
+      "Search Vercel docs for Next.js caching and ISR configuration",
+    ],
+    skills: [
+      {
+        id: "vercel-projects-deployments",
+        name: "projects-and-deployments",
+        description:
+          "List teams and projects, inspect project configuration, check deployments, and fetch protected deployment URLs.",
+      },
+      {
+        id: "vercel-runtime-observability",
+        name: "runtime-logs-and-errors",
+        description:
+          "Read filtered runtime logs and investigate grouped runtime errors and affected routes.",
+      },
+      {
+        id: "vercel-docs-analytics",
+        name: "docs-and-analytics",
+        description:
+          "Search Vercel documentation and query Web Analytics visitors, page views, and custom events.",
+      },
+    ],
+    websiteUrl: "https://vercel.com/",
   },
   custom: {
     publisher: "Custom",

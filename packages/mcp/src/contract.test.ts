@@ -27,6 +27,7 @@ describe("@satyaki/mcp Step 3 behavior contract", () => {
       "publicMcpToolName",
       "McpReauthRequiredError",
       "getPreconfiguredOAuthClientInfo",
+      "getOAuthClientMetadataUrl",
       "normalizeOAuthScopeString",
       "createSlackCompatibleOAuthFetch",
       "OAuthPendingStateRegistry",
@@ -374,6 +375,48 @@ describe("@satyaki/mcp Step 3 behavior contract", () => {
         ],
       },
       {
+        providerId: "ashby",
+        category: "productivity",
+        defaultTransport: "http",
+        defaultUrl: "https://mcp.ashbyhq.com/mcp/v1",
+        supportedAuthModes: ["oauth"],
+        docsUrl: "https://docs.ashbyhq.com/ashby-mcp-server-beta",
+        presets: [
+          {
+            id: "ashby-oauth",
+            transport: "http",
+            authMode: "oauth",
+            url: "https://mcp.ashbyhq.com/mcp/v1",
+            command: undefined,
+            args: undefined,
+            envKeys: undefined,
+            requiresOAuthClientCredentials: undefined,
+            defaultOAuthScopesCount: 3,
+          },
+        ],
+      },
+      {
+        providerId: "vercel",
+        category: "engineering",
+        defaultTransport: "http",
+        defaultUrl: "https://mcp.vercel.com",
+        supportedAuthModes: ["oauth"],
+        docsUrl: "https://vercel.com/docs/agent-resources/vercel-mcp",
+        presets: [
+          {
+            id: "vercel-oauth",
+            transport: "http",
+            authMode: "oauth",
+            url: "https://mcp.vercel.com",
+            command: undefined,
+            args: undefined,
+            envKeys: undefined,
+            requiresOAuthClientCredentials: undefined,
+            defaultOAuthScopesCount: 2,
+          },
+        ],
+      },
+      {
         providerId: "custom",
         category: "custom",
         defaultTransport: "http",
@@ -651,6 +694,8 @@ describe("@satyaki/mcp Step 3 behavior contract", () => {
     expect(snapshot.catalog.some((item) => item.providerId === "slack")).toBe(false);
     expect(snapshot.catalog.some((item) => item.providerId === "firecrawl")).toBe(true);
     expect(snapshot.catalog.some((item) => item.providerId === "himalayas")).toBe(true);
+    expect(snapshot.catalog.some((item) => item.providerId === "ashby")).toBe(true);
+    expect(snapshot.catalog.some((item) => item.providerId === "vercel")).toBe(true);
 
     const runtime = mcp.createMcpServerRuntime({
       store: new mcp.MemoryMcpConnectionStore(),

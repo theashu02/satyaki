@@ -1,5 +1,6 @@
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { getOAuthClientMetadataUrl } from "../core/config.js";
 import { getOAuthClientSecret } from "../core/errors.js";
 import { normalizeOAuthScopeString, resolveFetchLike } from "../core/http.js";
 import type {
@@ -33,6 +34,7 @@ export function createConnectorOAuthRuntime(params: {
   record: McpConnectionRecord;
   secrets?: McpSecretData;
   redirectUri: string;
+  clientMetadataUrl?: string;
   store: McpConnectionStore;
   secretKey?: string;
   oauthState?: string;
@@ -43,6 +45,7 @@ export function createConnectorOAuthRuntime(params: {
   const {
     record,
     redirectUri,
+    clientMetadataUrl = getOAuthClientMetadataUrl(),
     store,
     secretKey,
     oauthState,
@@ -61,6 +64,7 @@ export function createConnectorOAuthRuntime(params: {
     connectorId: record.id,
     providerId: record.providerId,
     redirectUri,
+    clientMetadataUrl,
     oauthState,
     oauthScope,
     hasClientSecret: hasStoredClientSecret,
@@ -80,6 +84,7 @@ export function createConnectorOAuthRuntime(params: {
 export async function beginOAuthAuthorization(params: {
   record: McpConnectionRecord;
   redirectUri: string;
+  clientMetadataUrl?: string;
   store: McpConnectionStore;
   stateRegistry: OAuthPendingStateRegistry;
   secretKey?: string;
@@ -89,8 +94,16 @@ export async function beginOAuthAuthorization(params: {
   | { status: "authorized" }
   | { status: "redirect"; authorizationUrl: string; state: string; callbackOrigin: string }
 > {
-  const { record, redirectUri, store, stateRegistry, secretKey, fetchFn, registry } =
-    params;
+  const {
+    record,
+    redirectUri,
+    clientMetadataUrl,
+    store,
+    stateRegistry,
+    secretKey,
+    fetchFn,
+    registry,
+  } = params;
   if (!record.url) {
     throw new Error("OAuth requires an HTTP MCP server URL.");
   }
@@ -101,6 +114,7 @@ export async function beginOAuthAuthorization(params: {
   const { provider, oauthScope, compatFetch } = createConnectorOAuthRuntime({
     record,
     redirectUri,
+    clientMetadataUrl,
     store,
     secretKey,
     oauthState: pending.state,

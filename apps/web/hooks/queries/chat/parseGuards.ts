@@ -235,6 +235,8 @@ export function parseMcpProviderId(value: unknown): McpProviderId {
     case "github":
     case "firecrawl":
     case "himalayas":
+    case "ashby":
+    case "vercel":
     case "custom":
       return value;
     default:

@@ -244,9 +244,21 @@ export function PluginsView() {
   };
 
   return (
-    <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-16 sm:px-5 sm:pt-3">
-      <div className="mx-auto w-full max-w-4xl">
-        {isSubView ? <PluginsBreadcrumb items={breadcrumbs} /> : null}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {isSubView ? (
+        <div className="shrink-0 px-4 pt-2 sm:px-5 sm:pt-3">
+          <PluginsBreadcrumb items={breadcrumbs} />
+        </div>
+      ) : null}
+
+      <div
+        className={
+          isSubView
+            ? "gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-16 sm:px-5"
+            : "gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-16 sm:px-5 sm:pt-3"
+        }
+      >
+        <div className="mx-auto w-full max-w-4xl">
 
         {error ? (
           <Alert variant="destructive" className="mb-4 pr-9">
@@ -460,6 +472,7 @@ export function PluginsView() {
           onCreateLocal={handleCreateLocalPlugin}
         />
       ) : null}
+      </div>
     </div>
   );
 }

@@ -103,9 +103,12 @@ export function PluginDetailRoute({ pluginId }: { pluginId: string }) {
   }
 
   return (
-    <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-16 sm:px-5 sm:pt-3">
-      <div className="mx-auto w-full max-w-4xl">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 px-4 pt-2 sm:px-5 sm:pt-3">
         <PluginsBreadcrumb items={breadcrumbs} />
+      </div>
+      <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-16 sm:px-5">
+        <div className="mx-auto w-full max-w-4xl">
 
         {error ? (
           <Alert variant="destructive" className="mb-4 pr-9">
@@ -174,6 +177,7 @@ export function PluginDetailRoute({ pluginId }: { pluginId: string }) {
             isRefreshing={isRefreshing}
           />
         )}
+        </div>
       </div>
     </div>
   );

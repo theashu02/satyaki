@@ -39,7 +39,6 @@ export function PluginsBreadcrumb({
 }) {
   return (
     <nav
-      aria-label="Breadcrumb"
       className="mb-3 flex flex-wrap items-center gap-1 text-sm text-gemini-text-subtle"
     >
       {items.map((crumb, idx) => {
@@ -60,13 +59,14 @@ export function PluginsBreadcrumb({
                 {crumb.label}
               </Link>
             ) : !isLast && crumb.onClick ? (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
                 onClick={crumb.onClick}
-                className="rounded-md px-1 py-0.5 transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text"
+                className="h-auto rounded-md px-1 py-0.5 text-sm font-normal text-gemini-text-subtle transition-colors hover:bg-gemini-surface-hover hover:text-gemini-text"
               >
                 {crumb.label}
-              </button>
+              </Button>
             ) : (
               <span
                 className={cn(

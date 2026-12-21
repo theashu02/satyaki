@@ -11,6 +11,7 @@ import type {
   OutputCompactorHook,
   StdioEnvPrepareHook,
 } from "./core/types.js";
+import { ashbyIntegration } from "./integrations/ashby/index.js";
 import { customIntegration } from "./integrations/custom/index.js";
 import { figmaIntegration } from "./integrations/figma/index.js";
 import { firecrawlIntegration } from "./integrations/firecrawl/index.js";
@@ -21,6 +22,7 @@ import { mongodbIntegration } from "./integrations/mongodb/index.js";
 import { notionIntegration } from "./integrations/notion/index.js";
 import { postgresIntegration } from "./integrations/postgres/index.js";
 import { slackIntegration } from "./integrations/slack/index.js";
+import { vercelIntegration } from "./integrations/vercel/index.js";
 
 export const ALL_INTEGRATIONS: readonly McpIntegration[] = [
   mongodbIntegration,
@@ -32,6 +34,8 @@ export const ALL_INTEGRATIONS: readonly McpIntegration[] = [
   githubIntegration,
   firecrawlIntegration,
   himalayasIntegration,
+  ashbyIntegration,
+  vercelIntegration,
   customIntegration,
 ];
 

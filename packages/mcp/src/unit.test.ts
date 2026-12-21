@@ -5,9 +5,12 @@ import { join } from "node:path";
 import {
   assertSafeMcpUrl,
   assertSafeStdioSpec,
+  beginOAuthAuthorization,
   decryptJson,
   encryptJson,
   FileMcpConnectionStore,
+  finishOAuthAuthorization,
+  getOAuthClientMetadataUrl,
   MemoryMcpConnectionStore,
   McpConnectorManager,
   buildAiSdkMcpTools,
@@ -15,16 +18,18 @@ import {
   MCP_CONNECTOR_CATALOG,
   OAuthPendingStateRegistry,
   publicMcpToolName,
+  readSecretsFromRecord,
   resolveAiSdkToolName,
   resolveMongoSrvConnectionString,
   scrubMcpSecret,
+  selectRelevantMcpTools,
   stripSecretsForPublic,
   writeSecretsToRecord,
   type McpConnectionRecord,
 } from "./index.js";
 
 describe("@satyaki/mcp naming & catalog", () => {
-  it("exposes database, notion, linear, slack, figma, github, firecrawl, himalayas, and custom connectors", () => {
+  it("exposes database, notion, linear, slack, figma, github, firecrawl, himalayas, ashby, vercel, and custom connectors", () => {
     const ids = MCP_CONNECTOR_CATALOG.map((item) => item.providerId);
     expect(ids).toEqual([
       "database",
@@ -35,6 +40,8 @@ describe("@satyaki/mcp naming & catalog", () => {
       "github",
       "firecrawl",
       "himalayas",
+      "ashby",
+      "vercel",
       "custom",
     ]);
 
@@ -67,6 +74,25 @@ describe("@satyaki/mcp naming & catalog", () => {
     expect(himalayas?.presets.find((p) => p.id === "himalayas-oauth")?.url).toBe(
       "https://mcp.himalayas.app/mcp",
     );
+
+    const ashby = MCP_CONNECTOR_CATALOG.find((item) => item.providerId === "ashby");
+    expect(ashby?.presets.map((p) => p.id)).toEqual(["ashby-oauth"]);
+    expect(ashby?.presets[0]?.url).toBe("https://mcp.ashbyhq.com/mcp/v1");
+    expect(ashby?.presets[0]?.authMode).toBe("oauth");
+    expect(ashby?.presets[0]?.defaultOAuthScopes).toEqual([
+      "openid",
+      "mcp",
+      "offline_access",
+    ]);
+
+    const vercel = MCP_CONNECTOR_CATALOG.find((item) => item.providerId === "vercel");
+    expect(vercel?.presets.map((p) => p.id)).toEqual(["vercel-oauth"]);
+    expect(vercel?.presets[0]?.url).toBe("https://mcp.vercel.com");
+    expect(vercel?.presets[0]?.authMode).toBe("oauth");
+    expect(vercel?.presets[0]?.defaultOAuthScopes).toEqual([
+      "openid",
+      "offline_access",
+    ]);
   });
 
   it("generates bounded collision-safe tool names under 64 chars", () => {
@@ -127,6 +153,8 @@ describe("@satyaki/mcp naming & catalog", () => {
     expect(() => assertSafeMcpUrl("https://mcp.notion.com/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("https://mcp.firecrawl.dev/v2/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("https://mcp.himalayas.app/mcp")).not.toThrow();
+    expect(() => assertSafeMcpUrl("https://mcp.ashbyhq.com/mcp/v1")).not.toThrow();
+    expect(() => assertSafeMcpUrl("https://mcp.vercel.com")).not.toThrow();
     expect(() => assertSafeMcpUrl("http://127.0.0.1:3845/mcp")).not.toThrow();
     expect(() => assertSafeMcpUrl("http://remote-mcp.example.com/mcp")).toThrow();
     expect(() => assertSafeMcpUrl("https://169.254.169.254/latest/meta-data")).toThrow();
@@ -380,4 +408,322 @@ it("keeps keyless Himalayas connector connected when an auth-gated tool fails wi
   } finally {
     await manager.disposeAll();
   }
+});
+
+it("discovers Ashby OAuth metadata, registers a public PKCE client via DCR, and requests documented scopes", async () => {
+  const store = new MemoryMcpConnectionStore();
+  const stateRegistry = new OAuthPendingStateRegistry({ ttlMs: 60_000, maxEntries: 8 });
+  const manager = new McpConnectorManager({ store });
+  let capturedDcrBody: Record<string, unknown> | null = null;
+  const redirectUri = "http://localhost:4000/api/connectors/oauth/callback";
+
+  const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+
+    if (url === "https://mcp.ashbyhq.com/mcp/v1") {
+      return new Response("", {
+        status: 401,
+        headers: {
+          "WWW-Authenticate":
+            'Bearer resource_metadata="https://mcp.ashbyhq.com/.well-known/oauth-protected-resource", scope="openid mcp offline_access"',
+        },
+      });
+    }
+
+    if (
+      url === "https://mcp.ashbyhq.com/.well-known/oauth-protected-resource" ||
+      url === "https://mcp.ashbyhq.com/.well-known/oauth-protected-resource/mcp/v1"
+    ) {
+      return Response.json({
+        resource: "https://mcp.ashbyhq.com/mcp/v1",
+        authorization_servers: ["https://mcp-auth.ashbyhq.com/oidc"],
+        scopes_supported: ["openid", "mcp", "offline_access"],
+        bearer_methods_supported: ["header"],
+      });
+    }
+
+    if (
+      url === "https://mcp-auth.ashbyhq.com/.well-known/oauth-authorization-server/oidc" ||
+      url === "https://mcp-auth.ashbyhq.com/oidc/.well-known/openid-configuration"
+    ) {
+      return Response.json({
+        issuer: "https://mcp-auth.ashbyhq.com/oidc",
+        authorization_endpoint: "https://mcp-auth.ashbyhq.com/oidc/auth",
+        token_endpoint: "https://mcp-auth.ashbyhq.com/oidc/token",
+        registration_endpoint: "https://mcp-auth.ashbyhq.com/oidc/reg",
+        code_challenge_methods_supported: ["S256"],
+        grant_types_supported: ["implicit", "authorization_code", "refresh_token"],
+        response_types_supported: ["code id_token", "code", "id_token", "none"],
+        scopes_supported: ["openid", "mcp", "offline_access"],
+        token_endpoint_auth_methods_supported: [
+          "client_secret_basic",
+          "client_secret_jwt",
+          "client_secret_post",
+          "private_key_jwt",
+          "none",
+        ],
+        authorization_response_iss_parameter_supported: true,
+      });
+    }
+
+    if (url === "https://mcp-auth.ashbyhq.com/oidc/reg" && init?.method === "POST") {
+      capturedDcrBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+      return Response.json(
+        {
+          client_id: "ashby-dcr-client-1",
+          redirect_uris: [redirectUri],
+          grant_types: ["authorization_code", "refresh_token"],
+          response_types: ["code"],
+          token_endpoint_auth_method: "none",
+        },
+        { status: 201 },
+      );
+    }
+
+    return new Response(`Unexpected URL: ${url}`, { status: 404 });
+  };
+
+  try {
+    const created = await manager.createConnector({
+      providerId: "ashby",
+      presetId: "ashby-oauth",
+    });
+    expect(created.status).toBe("requires_auth");
+    expect(created.url).toBe("https://mcp.ashbyhq.com/mcp/v1");
+
+    const record = await store.get(created.id);
+    expect(record).not.toBeNull();
+
+    const start = await beginOAuthAuthorization({
+      record: record!,
+      redirectUri,
+      store,
+      stateRegistry,
+      fetchFn: mockFetch,
+    });
+
+    expect(start.status).toBe("redirect");
+    if (start.status !== "redirect") {
+      throw new Error("Expected redirect status");
+    }
+    expect(capturedDcrBody).toMatchObject({
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: "none",
+      scope: "openid mcp offline_access",
+    });
+
+    const authUrl = new URL(start.authorizationUrl);
+    expect(`${authUrl.origin}${authUrl.pathname}`).toBe(
+      "https://mcp-auth.ashbyhq.com/oidc/auth",
+    );
+    expect(authUrl.searchParams.get("client_id")).toBe("ashby-dcr-client-1");
+    expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(authUrl.searchParams.get("scope")).toBe("openid mcp offline_access");
+    expect(authUrl.searchParams.get("resource")).toBe(
+      "https://mcp.ashbyhq.com/mcp/v1",
+    );
+    expect(authUrl.searchParams.get("state")).toBe(start.state);
+  } finally {
+    stateRegistry.dispose();
+    await manager.disposeAll();
+  }
+});
+
+it("resolves CIMD metadata URL safely from env without enabling non-HTTPS localhost URLs", () => {
+  const prevExplicit = process.env.MCP_OAUTH_CLIENT_METADATA_URL;
+  const prevPublic = process.env.API_PUBLIC_URL;
+  try {
+    delete process.env.MCP_OAUTH_CLIENT_METADATA_URL;
+    process.env.API_PUBLIC_URL = "http://localhost:4000";
+    expect(getOAuthClientMetadataUrl()).toBeUndefined();
+
+    process.env.API_PUBLIC_URL = "https://api.satyaki.app";
+    expect(getOAuthClientMetadataUrl()).toBe(
+      "https://api.satyaki.app/api/connectors/oauth/client-metadata.json",
+    );
+
+    process.env.MCP_OAUTH_CLIENT_METADATA_URL =
+      "https://cdn.satyaki.app/oauth/client-metadata.json";
+    expect(getOAuthClientMetadataUrl()).toBe(
+      "https://cdn.satyaki.app/oauth/client-metadata.json",
+    );
+
+    process.env.MCP_OAUTH_CLIENT_METADATA_URL = "http://insecure.example.com/meta.json";
+    expect(getOAuthClientMetadataUrl()).toBe(
+      "https://api.satyaki.app/api/connectors/oauth/client-metadata.json",
+    );
+  } finally {
+    if (prevExplicit === undefined) delete process.env.MCP_OAUTH_CLIENT_METADATA_URL;
+    else process.env.MCP_OAUTH_CLIENT_METADATA_URL = prevExplicit;
+    if (prevPublic === undefined) delete process.env.API_PUBLIC_URL;
+    else process.env.API_PUBLIC_URL = prevPublic;
+  }
+});
+
+it("completes Vercel MCP OAuth using CIMD without DCR and persists encrypted tokens", async () => {
+  const store = new MemoryMcpConnectionStore();
+  const stateRegistry = new OAuthPendingStateRegistry({ ttlMs: 60_000, maxEntries: 8 });
+  const manager = new McpConnectorManager({ store });
+  const clientMetadataUrl =
+    "https://api.satyaki.app/api/connectors/oauth/client-metadata.json";
+  const redirectUri = "https://api.satyaki.app/api/connectors/oauth/callback";
+  let dcrCalled = false;
+  let tokenRequestParams: URLSearchParams | null = null;
+
+  const mockFetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const url =
+      typeof input === "string"
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url;
+
+    if (
+      url === "https://mcp.vercel.com/.well-known/oauth-protected-resource" ||
+      url === "https://mcp.vercel.com/.well-known/oauth-protected-resource/"
+    ) {
+      return Response.json({
+        resource: "https://mcp.vercel.com/",
+        authorization_servers: ["https://vercel.com"],
+        scopes_supported: ["openid"],
+      });
+    }
+
+    if (
+      url === "https://vercel.com/.well-known/oauth-authorization-server" ||
+      url === "https://vercel.com/.well-known/openid-configuration"
+    ) {
+      return Response.json({
+        issuer: "https://vercel.com",
+        authorization_endpoint: "https://vercel.com/oauth/authorize",
+        token_endpoint: "https://vercel.com/api/login/oauth/token",
+        registration_endpoint: "https://vercel.com/api/login/oauth/register",
+        code_challenge_methods_supported: ["S256"],
+        grant_types_supported: ["authorization_code", "refresh_token"],
+        response_types_supported: ["code"],
+        scopes_supported: ["openid", "email", "offline_access", "profile"],
+        token_endpoint_auth_methods_supported: ["client_secret_post", "none"],
+        client_id_metadata_document_supported: true,
+      });
+    }
+
+    if (url.includes("/oauth/register")) {
+      dcrCalled = true;
+      return new Response("DCR should not be called when CIMD is active", {
+        status: 500,
+      });
+    }
+
+    if (
+      url === "https://vercel.com/api/login/oauth/token" &&
+      init?.method === "POST"
+    ) {
+      tokenRequestParams = new URLSearchParams(String(init.body));
+      return Response.json({
+        access_token: "vcp_oauth_access_token_test",
+        refresh_token: "vcp_oauth_refresh_token_test",
+        token_type: "Bearer",
+        expires_in: 3600,
+        scope: "openid offline_access",
+      });
+    }
+
+    return new Response(`Unexpected URL: ${url}`, { status: 404 });
+  };
+
+  try {
+    const created = await manager.createConnector({
+      providerId: "vercel",
+      presetId: "vercel-oauth",
+    });
+    expect(created.status).toBe("requires_auth");
+    expect(created.url).toBe("https://mcp.vercel.com/");
+
+    const record = await store.get(created.id);
+    expect(record).not.toBeNull();
+
+    const start = await beginOAuthAuthorization({
+      record: record!,
+      redirectUri,
+      clientMetadataUrl,
+      store,
+      stateRegistry,
+      fetchFn: mockFetch,
+    });
+
+    expect(dcrCalled).toBe(false);
+    expect(start.status).toBe("redirect");
+    if (start.status !== "redirect") {
+      throw new Error("Expected redirect status");
+    }
+
+    const authUrl = new URL(start.authorizationUrl);
+    expect(`${authUrl.origin}${authUrl.pathname}`).toBe(
+      "https://vercel.com/oauth/authorize",
+    );
+    expect(authUrl.searchParams.get("client_id")).toBe(clientMetadataUrl);
+    expect(authUrl.searchParams.get("redirect_uri")).toBe(redirectUri);
+    expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(authUrl.searchParams.get("scope")).toBe("openid offline_access");
+    expect(authUrl.searchParams.get("resource")).toBe("https://mcp.vercel.com/");
+    expect(authUrl.searchParams.get("state")).toBe(start.state);
+
+    const finished = await finishOAuthAuthorization({
+      state: start.state,
+      code: "vercel-auth-code-123",
+      store,
+      stateRegistry,
+      fetchFn: mockFetch,
+    });
+
+    expect(finished.status).toBe("connected");
+    expect(tokenRequestParams).not.toBeNull();
+    expect(tokenRequestParams!.get("grant_type")).toBe("authorization_code");
+    expect(tokenRequestParams!.get("client_id")).toBe(clientMetadataUrl);
+    expect(tokenRequestParams!.get("code")).toBe("vercel-auth-code-123");
+    expect(tokenRequestParams!.get("redirect_uri")).toBe(redirectUri);
+    expect(tokenRequestParams!.get("resource")).toBe("https://mcp.vercel.com/");
+    expect(tokenRequestParams!.get("code_verifier")).toBeTruthy();
+
+    const persistedSecrets = readSecretsFromRecord(finished);
+    expect(persistedSecrets.oauthTokens?.access_token).toBe(
+      "vcp_oauth_access_token_test",
+    );
+    expect(persistedSecrets.oauthTokens?.refresh_token).toBe(
+      "vcp_oauth_refresh_token_test",
+    );
+    expect(persistedSecrets.oauthCodeVerifier).toBeUndefined();
+    expect(JSON.stringify(stripSecretsForPublic(finished))).not.toContain(
+      "vcp_oauth_access_token_test",
+    );
+  } finally {
+    stateRegistry.dispose();
+    await manager.disposeAll();
+  }
+});
+
+it("keeps team and project discovery tools when ranking large tool catalogs", () => {
+  const manyTools: Record<string, { description?: string }> = {};
+  for (let i = 0; i < 25; i++) {
+    manyTools[`deployment_action_${i}`] = {
+      description: `Check deployment status and runtime errors ${i}`,
+    };
+  }
+  manyTools.list_teams = { description: "List accessible teams" };
+  manyTools.list_projects = { description: "List projects for a team" };
+  manyTools.open_deployments = { description: "Open deployments view" };
+  manyTools.get_runtime_errors = { description: "Get runtime errors" };
+
+  const selected = selectRelevantMcpTools(
+    manyTools,
+    "Check the latest deployment status and runtime errors for my project",
+    16,
+  );
+  expect(Object.keys(selected)).toContain("list_teams");
+  expect(Object.keys(selected)).toContain("list_projects");
 });

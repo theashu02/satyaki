@@ -6,6 +6,7 @@ import {
 import { Elysia, t } from "elysia";
 import {
   buildOAuthCallbackRedirectUri,
+  buildOAuthClientMetadataDocument,
   renderOAuthPopupHtml,
 } from "./oauth-callback.js";
 import {
@@ -161,6 +162,13 @@ export function createConnectorsRoutes(mcpManager: McpConnectorManager) {
         params: ConnectorIdParamsSchema,
         body: StartOAuthBodySchema,
       },
+    )
+    .get("/oauth/client-metadata.json", ({ request }) =>
+      Response.json(buildOAuthClientMetadataDocument(request), {
+        headers: {
+          "Cache-Control": "public, max-age=3600",
+        },
+      }),
     )
     .get(
       "/oauth/callback",

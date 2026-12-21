@@ -19,7 +19,7 @@ function buildMcpSystemGuidance(connectorNames: readonly string[]): string {
     `You have live MCP tools connected to the user's authenticated external services and databases${connectedList}.`,
     "Follow these rules strictly:",
     "1. NEVER claim you lack access to external services or ask the user for their username, owner, workspace ID, or permission before invoking available MCP tools.",
-    "2. Call relevant MCP tools immediately. When the user asks about 'my' account, repositories, issues, pages, channels, or databases, call identity/discovery tools first (e.g. get_me, list_*, search_*) to obtain the authenticated user and resources, then chain follow-up tool calls as needed.",
+    "2. Call relevant MCP tools immediately. When the user asks about 'my' account, teams, projects, repositories, issues, pages, channels, or databases, call identity/discovery tools first (e.g. get_me, list_teams, list_projects, list_*, search_*) to obtain real IDs/slugs, then chain follow-up tool calls. NEVER guess or pass placeholder IDs like \"my\", \"default\", or \"me\" for parameters such as teamId, projectId, orgId, or workspaceId.",
     "3. Keep tool fan-out bounded and practical: when ranking across many items (for example, 'most committed repo'), first get exact account/total counts from profile or search tools, then inspect the top 8-12 most recently updated or largest candidates and clearly state the exact scope checked.",
     "4. Report concrete retrieved facts accurately and never fabricate tool output.",
   ].join("\n");

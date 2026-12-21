@@ -24,6 +24,9 @@ const SQUIRCLE_ICON_TONES: Record<McpProviderId, string> = {
     "bg-gemini-brand-yellow/14 text-gemini-brand-yellow border-gemini-brand-yellow/25",
   himalayas:
     "bg-gemini-brand-blue/14 text-gemini-brand-blue border-gemini-brand-blue/20",
+  ashby:
+    "bg-gemini-brand-purple/14 text-gemini-brand-purple border-gemini-brand-purple/20",
+  vercel: "bg-gemini-surface-elevated text-gemini-text border-gemini-border",
   custom:
     "bg-gemini-brand-green/14 text-gemini-brand-green border-gemini-brand-green/20",
 };

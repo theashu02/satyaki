@@ -32,6 +32,8 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
       expect(catalogJson.catalog.some((c) => c.providerId === "github")).toBe(true);
       expect(catalogJson.catalog.some((c) => c.providerId === "firecrawl")).toBe(true);
       expect(catalogJson.catalog.some((c) => c.providerId === "himalayas")).toBe(true);
+      expect(catalogJson.catalog.some((c) => c.providerId === "ashby")).toBe(true);
+      expect(catalogJson.catalog.some((c) => c.providerId === "vercel")).toBe(true);
 
       // 2. Create & auto-discover tools on live loopback MCP server
       const createRes = await testApp.fetch(
@@ -199,6 +201,131 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
     } finally {
       await mcpManager.disposeAll();
       await loopback.close();
+    }
+  });
+
+  it("registers an Ashby OAuth MCP connector in requires_auth state without exposing credentials", async () => {
+    const mcpManager = new McpConnectorManager({
+      store: new MemoryMcpConnectionStore(),
+    });
+    const testApp = createApp({ mcpManager });
+
+    try {
+      const catalogRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors/catalog"),
+      );
+      expect(catalogRes.status).toBe(200);
+      const catalogJson = (await catalogRes.json()) as {
+        catalog: McpConnectorCatalogItem[];
+      };
+      const ashbyCatalog = catalogJson.catalog.find((c) => c.providerId === "ashby");
+      expect(ashbyCatalog?.defaultUrl).toBe("https://mcp.ashbyhq.com/mcp/v1");
+      expect(ashbyCatalog?.presets.map((p) => p.id)).toEqual(["ashby-oauth"]);
+
+      const createRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerId: "ashby",
+            presetId: "ashby-oauth",
+          }),
+        }),
+      );
+      expect(createRes.status).toBe(201);
+      const createdJson = (await createRes.json()) as {
+        connector: McpConnectionPublic;
+      };
+      expect(createdJson.connector.providerId).toBe("ashby");
+      expect(createdJson.connector.presetId).toBe("ashby-oauth");
+      expect(createdJson.connector.transport).toBe("http");
+      expect(createdJson.connector.authMode).toBe("oauth");
+      expect(createdJson.connector.url).toBe("https://mcp.ashbyhq.com/mcp/v1");
+      expect(createdJson.connector.status).toBe("requires_auth");
+      expect(createdJson.connector.hasCredentials).toBe(false);
+
+      const delRes = await testApp.fetch(
+        new Request(`http://localhost/api/connectors/${createdJson.connector.id}`, {
+          method: "DELETE",
+        }),
+      );
+      expect(delRes.status).toBe(200);
+      expect(mcpManager.activeConnectionCount).toBe(0);
+    } finally {
+      await mcpManager.disposeAll();
+    }
+  });
+
+  it("serves CIMD client metadata JSON and registers a Vercel OAuth MCP connector cleanly", async () => {
+    const mcpManager = new McpConnectorManager({
+      store: new MemoryMcpConnectionStore(),
+    });
+    const testApp = createApp({ mcpManager });
+
+    try {
+      const metadataRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors/oauth/client-metadata.json", {
+          headers: {
+            "x-forwarded-proto": "https",
+            "x-forwarded-host": "api.satyaki.app",
+          },
+        }),
+      );
+      expect(metadataRes.status).toBe(200);
+      expect(metadataRes.headers.get("cache-control")).toContain("max-age=3600");
+      expect(await metadataRes.json()).toEqual({
+        client_id:
+          "https://api.satyaki.app/api/connectors/oauth/client-metadata.json",
+        client_name: "Satyaki AI",
+        client_uri: "https://api.satyaki.app",
+        redirect_uris: ["https://api.satyaki.app/api/connectors/oauth/callback"],
+        grant_types: ["authorization_code", "refresh_token"],
+        response_types: ["code"],
+        token_endpoint_auth_method: "none",
+      });
+
+      const catalogRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors/catalog"),
+      );
+      expect(catalogRes.status).toBe(200);
+      const catalogJson = (await catalogRes.json()) as {
+        catalog: McpConnectorCatalogItem[];
+      };
+      const vercelCatalog = catalogJson.catalog.find((c) => c.providerId === "vercel");
+      expect(vercelCatalog?.defaultUrl).toBe("https://mcp.vercel.com");
+      expect(vercelCatalog?.presets.map((p) => p.id)).toEqual(["vercel-oauth"]);
+
+      const createRes = await testApp.fetch(
+        new Request("http://localhost/api/connectors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            providerId: "vercel",
+            presetId: "vercel-oauth",
+          }),
+        }),
+      );
+      expect(createRes.status).toBe(201);
+      const createdJson = (await createRes.json()) as {
+        connector: McpConnectionPublic;
+      };
+      expect(createdJson.connector.providerId).toBe("vercel");
+      expect(createdJson.connector.presetId).toBe("vercel-oauth");
+      expect(createdJson.connector.transport).toBe("http");
+      expect(createdJson.connector.authMode).toBe("oauth");
+      expect(createdJson.connector.url).toBe("https://mcp.vercel.com/");
+      expect(createdJson.connector.status).toBe("requires_auth");
+      expect(createdJson.connector.hasCredentials).toBe(false);
+
+      const delRes = await testApp.fetch(
+        new Request(`http://localhost/api/connectors/${createdJson.connector.id}`, {
+          method: "DELETE",
+        }),
+      );
+      expect(delRes.status).toBe(200);
+      expect(mcpManager.activeConnectionCount).toBe(0);
+    } finally {
+      await mcpManager.disposeAll();
     }
   });
 });

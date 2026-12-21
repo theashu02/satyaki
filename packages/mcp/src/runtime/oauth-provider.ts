@@ -21,6 +21,7 @@ export interface PersistedOAuthProviderOptions {
   connectorId: string;
   providerId: McpProviderId;
   redirectUri: string;
+  clientMetadataUrl?: string;
   oauthState?: string;
   oauthScope?: string;
   hasClientSecret?: boolean;
@@ -40,6 +41,7 @@ export function createPersistedOAuthProvider(
     connectorId,
     providerId,
     redirectUri,
+    clientMetadataUrl,
     oauthState,
     oauthScope,
     hasClientSecret = false,
@@ -81,10 +83,24 @@ export function createPersistedOAuthProvider(
     ...(oauthScope ? { scope: oauthScope } : {}),
   };
 
+  const validClientMetadataUrl = (() => {
+    const trimmed = clientMetadataUrl?.trim();
+    if (!trimmed) return undefined;
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "https:" && parsed.pathname !== "/"
+        ? parsed.toString()
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+
   return {
     get redirectUrl() {
       return redirectUri;
     },
+    ...(validClientMetadataUrl ? { clientMetadataUrl: validClientMetadataUrl } : {}),
     get clientMetadata() {
       return clientMetadata;
     },
