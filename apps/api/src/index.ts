@@ -1,7 +1,10 @@
 import { createApp } from "./app.js";
-import { getServerPort } from "./config/env.js";
-import { createApiServices } from "./services.js";
+import { logger } from "./common/logging/logger.js";
+import { getServerPort, validateStartupEnv } from "./config/env.js";
 import { closeDefaultImageCatalog } from "./modules/images/index.js";
+import { createApiServices } from "./services.js";
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 const services = createApiServices();
 export const { eventHub, mcpManager, documentServices } = services;
@@ -10,33 +13,61 @@ export const app = createApp(services);
 export type App = typeof app;
 
 if (import.meta.main) {
+  validateStartupEnv();
   const port = getServerPort();
   let stopping = false;
+
   const stopServer = async () => {
     if (stopping) return;
     stopping = true;
+    logger.info("Graceful shutdown initiated");
+
+    const forceExitTimer = setTimeout(() => {
+      logger.error("Graceful shutdown timed out; forcing exit", {
+        timeoutMs: SHUTDOWN_TIMEOUT_MS,
+      });
+      process.exit(1);
+    }, SHUTDOWN_TIMEOUT_MS);
+    forceExitTimer.unref();
+
     try {
       const drained = app.stop(false);
       eventHub.closeAll();
       await drained;
     } finally {
-      await Promise.all([
+      const results = await Promise.allSettled([
         mcpManager.disposeAll(),
         documentServices.repository.close(),
-        closeDefaultImageCatalog(),
+        services.imageCatalog?.close?.() ?? closeDefaultImageCatalog(),
       ]);
+      clearTimeout(forceExitTimer);
+      for (const result of results) {
+        if (result.status === "rejected") {
+          logger.error("Resource teardown failed during shutdown", {
+            error:
+              result.reason instanceof Error
+                ? result.reason.message
+                : String(result.reason),
+          });
+        }
+      }
+      logger.info("Graceful shutdown complete");
     }
   };
-  const onSignal = () => {
+
+  const onSignal = (signal: string) => {
+    logger.info("Received shutdown signal", { signal });
     void stopServer().catch((error) => {
-      console.error("API shutdown failed", error);
+      logger.error("API shutdown failed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
       process.exitCode = 1;
     });
   };
 
-  process.once("SIGINT", onSignal);
-  process.once("SIGTERM", onSignal);
+  process.once("SIGINT", () => onSignal("SIGINT"));
+  process.once("SIGTERM", () => onSignal("SIGTERM"));
 
-  app.listen(port);
-  console.info(`API listening on http://localhost:${port}`);
+  app.listen({ port, idleTimeout: 120 });
+  logger.info("API server listening", { url: `http://localhost:${port}` });
 }

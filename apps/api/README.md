@@ -9,6 +9,7 @@ list of exact frontend origins in other environments, for example
 - `GET /api/health` reports API availability.
 - `GET /api/events` opens an SSE connection.
 - `POST /api/compare` and `POST /api/chat` accept a prompt and optional model and connector IDs. Both routes stream typed events through the same compare service.
+- See [docs/API.md](./docs/API.md) for the complete API reference, request/response schemas, authentication flow (`pdf-session.ts`), and architecture diagrams.
 - Import `eventHub` from the server entry point to publish typed shared events.
 - Import the `App` type from `@satyaki/api` when creating an Eden Treaty client.
 

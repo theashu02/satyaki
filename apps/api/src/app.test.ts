@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { app, eventHub } from "./index.js";
 import { createApp } from "./app.js";
+import { validateStartupEnv } from "./config/env.js";
 import { createCompareRoutes } from "./modules/compare/index.js";
 
 describe("API routes", () => {
@@ -215,6 +216,74 @@ describe("API routes", () => {
         delete process.env.MOCK_STREAM;
       } else {
         process.env.MOCK_STREAM = previousMock;
+      }
+    }
+  });
+
+  it("propagates X-Request-Id and returns consistent JSON error envelopes", async () => {
+    const customId = "req-correlation-123";
+    const okRes = await app.fetch(
+      new Request("http://localhost/api/health", {
+        headers: { "X-Request-Id": customId },
+      }),
+    );
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("x-request-id")).toBe(customId);
+
+    const notFoundRes = await app.fetch(
+      new Request("http://localhost/api/does-not-exist"),
+    );
+    expect(notFoundRes.status).toBe(404);
+    const notFoundRequestId = notFoundRes.headers.get("x-request-id");
+    expect(notFoundRequestId).toBeTruthy();
+    expect(await notFoundRes.json()).toEqual({
+      errorCode: "NOT_FOUND",
+      error: "Route not found.",
+      requestId: notFoundRequestId,
+    });
+
+    const invalidRes = await app.fetch(
+      new Request("http://localhost/api/compare", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Request-Id": customId,
+        },
+        body: JSON.stringify({ prompt: "" }),
+      }),
+    );
+    expect(invalidRes.status).toBe(422);
+    expect(await invalidRes.json()).toEqual({
+      errorCode: "VALIDATION_ERROR",
+      error: "Invalid request payload or parameters.",
+      requestId: customId,
+    });
+  });
+
+  it("validates startup environment variables and rejects partial S3 configuration", () => {
+    const s3Keys = [
+      "S3_ENDPOINT",
+      "S3_ACCESS_KEY_ID",
+      "S3_SECRET_ACCESS_KEY",
+      "S3_BUCKET",
+      "S3_PUBLIC_URL",
+    ] as const;
+    const saved = new Map<string, string | undefined>();
+    for (const key of s3Keys) {
+      saved.set(key, process.env[key]);
+      delete process.env[key];
+    }
+
+    try {
+      expect(() => validateStartupEnv()).not.toThrow();
+
+      process.env.S3_ENDPOINT = "https://s3.example.com";
+      expect(() => validateStartupEnv()).toThrow("Incomplete S3 configuration");
+    } finally {
+      for (const key of s3Keys) {
+        const value = saved.get(key);
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
       }
     }
   });

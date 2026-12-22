@@ -9,19 +9,14 @@ import type {
   PdfVersionSummary,
 } from "@satyaki/types";
 import type { DocumentPdfServices } from "../../model.js";
-import { SAFE_ID_RE } from "../../utils/http.js";
+import { SAFE_ID_RE, sanitizeFilenameForHeader } from "../../utils/http.js";
 import { DocumentPdfApiError } from "../../errors/document-pdf-api-error.js";
 
 export function sanitizeTexFilenameForHeader(
   title: string,
   version: number,
 ): string {
-  const base = title
-    .replace(/[^\w\s.-]+/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  return `${base || "document"}-v${version}.tex`;
+  return sanitizeFilenameForHeader(title, version, "tex");
 }
 
 export function parsePositiveVersion(rawVersion: string): number {
@@ -87,19 +82,26 @@ export async function getDocumentWithRevisions(
     order: "desc",
   });
 
-  return {
-    document: doc,
-    revisions: revisions.map(({ sourceCode: _ignored, ...meta }) => {
-      void _ignored;
-      return meta;
-    }),
-    versions: revisions.map((rev) => ({
+  const revisionMetas: Array<Omit<ArtifactRevision, "sourceCode">> = [];
+  const versions: PdfVersionSummary[] = [];
+
+  for (const rev of revisions) {
+    const { sourceCode: _ignored, ...meta } = rev;
+    void _ignored;
+    revisionMetas.push(meta);
+    versions.push({
       version: rev.version,
       promptSummary: rev.promptSummary,
       templateId: doc.templateId,
       status: rev.pdfStoragePath ? "ready" : doc.status,
       createdAt: rev.createdAt,
-    })),
+    });
+  }
+
+  return {
+    document: doc,
+    revisions: revisionMetas,
+    versions,
   };
 }
 

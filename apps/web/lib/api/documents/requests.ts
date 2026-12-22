@@ -51,9 +51,7 @@ export async function getDocumentPdfSource(
   if (response.error) {
     throw unwrapApiError(response.error, "Failed to load LaTeX source");
   }
-  return typeof response.data === "string"
-    ? response.data
-    : String(response.data ?? "");
+  return response.data ?? "";
 }
 
 export function getDocumentPdfFileUrl(

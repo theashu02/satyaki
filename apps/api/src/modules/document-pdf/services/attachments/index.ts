@@ -1,5 +1,4 @@
 import type { createDataAttachmentReader } from "./validate-data.js";
-import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { hasPdfMagicHeader, PDF_LIMITS } from "@satyaki/types";
 import { DocumentPdfApiError } from "../../errors/document-pdf-api-error.js";
@@ -8,6 +7,15 @@ import type {
   UploadedAttachmentKind,
   UploadedAttachmentMeta,
 } from "../../model.js";
+
+function generateAttachmentId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  let hex = "";
+  for (const b of bytes) {
+    hex += b.toString(16).padStart(2, "0");
+  }
+  return `att_${hex}`;
+}
 
 const MAX_DATA_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ATTACHMENT_ID_RE = /^att_[a-f0-9]{20}$/;
@@ -79,7 +87,7 @@ export async function storeUploadedPdfAttachment(
   }
   const mimeType = kind === "csv" ? "text/csv" : "application/" + kind;
 
-  const attachmentId = `att_${randomBytes(10).toString("hex")}`;
+  const attachmentId = generateAttachmentId();
   const storageKey = `attachments/${attachmentId}.${kind}`;
   const metaKey = `attachments/${attachmentId}.meta.json`;
   const meta: UploadedAttachmentMeta = {

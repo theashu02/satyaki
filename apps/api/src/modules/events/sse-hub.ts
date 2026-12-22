@@ -1,12 +1,23 @@
 import type { SseEvent } from "@satyaki/types";
+import { AppError } from "../../common/errors/app-error.js";
 
 const encoder = new TextEncoder();
+const DEFAULT_MAX_SUBSCRIBERS = 1_000;
+
+export interface SseHubOptions {
+  maxSubscribers?: number;
+}
 
 export interface SseHub {
-  subscribe: () => ReadableStream<Uint8Array>;
+  subscribe: (signal?: AbortSignal) => ReadableStream<Uint8Array>;
   publish: (event: SseEvent) => void;
   closeAll: () => void;
   readonly subscriberCount: number;
+}
+
+interface SubscriberEntry {
+  controller: ReadableStreamDefaultController<Uint8Array>;
+  cleanup: () => void;
 }
 
 function encodeEvent(event: SseEvent): Uint8Array {
@@ -36,22 +47,60 @@ function encodeEvent(event: SseEvent): Uint8Array {
   return encoder.encode(fields.join("\n"));
 }
 
-export function createSseHub(): SseHub {
-  const subscribers = new Set<ReadableStreamDefaultController<Uint8Array>>();
+export function createSseHub(options?: SseHubOptions): SseHub {
+  const maxSubscribers = options?.maxSubscribers ?? DEFAULT_MAX_SUBSCRIBERS;
+  const subscribers = new Set<SubscriberEntry>();
+
+  const removeEntry = (entry: SubscriberEntry, closeStream: boolean) => {
+    if (!subscribers.delete(entry)) return;
+    entry.cleanup();
+    if (closeStream) {
+      try {
+        entry.controller.close();
+      } catch {
+        // Ignore controllers already closed by client disconnect
+      }
+    }
+  };
 
   return {
-    subscribe(): ReadableStream<Uint8Array> {
-      let subscriber: ReadableStreamDefaultController<Uint8Array> | undefined;
+    subscribe(signal?: AbortSignal): ReadableStream<Uint8Array> {
+      if (subscribers.size >= maxSubscribers) {
+        throw new AppError(
+          503,
+          "SSE_CAPACITY_EXCEEDED",
+          "Maximum concurrent SSE subscriber capacity reached.",
+        );
+      }
+
+      let entry: SubscriberEntry | undefined;
 
       return new ReadableStream<Uint8Array>({
         start(controller) {
-          subscriber = controller;
-          subscribers.add(controller);
+          if (signal?.aborted) {
+            try {
+              controller.close();
+            } catch {
+              // Ignore already closed controller
+            }
+            return;
+          }
+
+          const onAbort = () => {
+            if (entry) removeEntry(entry, true);
+          };
+          const cleanup = () => {
+            signal?.removeEventListener("abort", onAbort);
+          };
+
+          entry = { controller, cleanup };
+          subscribers.add(entry);
+          signal?.addEventListener("abort", onAbort, { once: true });
           controller.enqueue(encoder.encode(": connected\n\n"));
         },
         cancel() {
-          if (subscriber) {
-            subscribers.delete(subscriber);
+          if (entry) {
+            removeEntry(entry, false);
           }
         },
       });
@@ -59,23 +108,17 @@ export function createSseHub(): SseHub {
     publish(event: SseEvent): void {
       const encodedEvent = encodeEvent(event);
 
-      for (const subscriber of subscribers) {
+      for (const entry of subscribers) {
         try {
-          subscriber.enqueue(encodedEvent);
+          entry.controller.enqueue(encodedEvent);
         } catch {
-          subscribers.delete(subscriber);
+          removeEntry(entry, false);
         }
       }
     },
     closeAll(): void {
-      for (const subscriber of subscribers) {
-        try {
-          subscriber.close();
-        } catch {
-          // Ignore controllers already closed by client disconnect
-        } finally {
-          subscribers.delete(subscriber);
-        }
+      for (const entry of [...subscribers]) {
+        removeEntry(entry, true);
       }
     },
     get subscriberCount(): number {

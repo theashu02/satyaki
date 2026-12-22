@@ -1,11 +1,6 @@
-import { streamDocumentBytes } from "./services/documents/file-stream.js";
-import { Elysia } from "elysia";
-import { resolvePdfPrincipal } from "../../common/auth/pdf-session.js";
-import {
-  parseByteRange,
-  SAFE_ID_RE,
-  sanitizeFilenameForHeader,
-} from "./utils/http.js";
+import { Elysia, status } from "elysia";
+import { createAuthPlugin } from "../../plugins/auth.js";
+import { DocumentPdfApiError } from "./errors/document-pdf-api-error.js";
 import {
   DocumentDetailsQuerySchema,
   DocumentFileQuerySchema,
@@ -13,28 +8,25 @@ import {
   DocumentVersionParamsSchema,
   type DocumentPdfRoutesDeps,
 } from "./model.js";
+import { storeUploadedPdfAttachment } from "./services/attachments/index.js";
+import { createDataAttachmentReader } from "./services/attachments/validate-data.js";
+import { streamDocumentBytes } from "./services/documents/file-stream.js";
 import {
   getAuthorizedRevision,
   getDocumentWithRevisions,
   parsePositiveVersion,
   sanitizeTexFilenameForHeader,
 } from "./services/documents/index.js";
-import { DocumentPdfApiError } from "./errors/document-pdf-api-error.js";
-import { createDataAttachmentReader } from "./services/attachments/validate-data.js";
-import { storeUploadedPdfAttachment } from "./services/attachments/index.js";
+import {
+  parseByteRange,
+  SAFE_ID_RE,
+  sanitizeFilenameForHeader,
+} from "./utils/http.js";
 
-function jsonError(status: number, errorCode: string, error: string): Response {
-  return new Response(JSON.stringify({ errorCode, error }), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
-function handleApiError(error: unknown, fallbackMessage: string): Response {
-  if (error instanceof DocumentPdfApiError) {
-    return jsonError(error.status, error.errorCode, error.message);
-  }
-  return jsonError(500, "INTERNAL_ERROR", fallbackMessage);
+function parseOptionalInt(raw?: string): number | undefined {
+  if (!raw) return undefined;
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) ? parsed : undefined;
 }
 
 export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
@@ -45,43 +37,39 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
     name: "module:document-pdf",
     prefix: "/artifacts/pdf",
   })
-    .post("/upload", async ({ request, set }) => {
-      const principal = resolvePdfPrincipal(request, { sessionSecret });
-      if (!principal) {
-        set.status = 401;
-        return { errorCode: "FORBIDDEN", error: "Authentication required." };
-      }
+    .use(createAuthPlugin(sessionSecret))
+    .post(
+      "/upload",
+      async ({ request, principal }) => {
+        let formData: FormData;
+        try {
+          formData = await request.formData();
+        } catch {
+          throw new DocumentPdfApiError(
+            400,
+            "MALFORMED_REQUEST",
+            "Expected multipart/form-data upload.",
+          );
+        }
 
-      let formData: FormData;
-      try {
-        formData = await request.formData();
-      } catch {
-        set.status = 400;
-        return {
-          errorCode: "MALFORMED_REQUEST",
-          error: "Expected multipart/form-data upload.",
-        };
-      }
+        const rawChatId = String(formData.get("chatId") ?? "").trim();
+        if (rawChatId && !SAFE_ID_RE.test(rawChatId)) {
+          throw new DocumentPdfApiError(
+            400,
+            "INVALID_CHAT_ID",
+            "Provided chatId is invalid.",
+          );
+        }
 
-      const rawChatId = String(formData.get("chatId") ?? "").trim();
-      if (rawChatId && !SAFE_ID_RE.test(rawChatId)) {
-        set.status = 400;
-        return {
-          errorCode: "INVALID_CHAT_ID",
-          error: "Provided chatId is invalid.",
-        };
-      }
+        const fileEntry = formData.get("file");
+        if (!(fileEntry instanceof File)) {
+          throw new DocumentPdfApiError(
+            400,
+            "MISSING_FILE",
+            "A file field named 'file' is required.",
+          );
+        }
 
-      const fileEntry = formData.get("file");
-      if (!(fileEntry instanceof File)) {
-        set.status = 400;
-        return {
-          errorCode: "MISSING_FILE",
-          error: "A file field named 'file' is required.",
-        };
-      }
-
-      try {
         const meta = await storeUploadedPdfAttachment(services, {
           ownerId: principal.ownerId,
           ...(rawChatId ? { chatId: rawChatId } : {}),
@@ -89,8 +77,8 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
           signal: request.signal,
           readData,
         });
-        set.status = 201;
-        return {
+
+        return status(201, {
           ok: true,
           attachmentId: meta.attachmentId,
           filename: meta.filename,
@@ -98,182 +86,144 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
           kind: meta.kind,
           byteLength: meta.byteLength,
           storageKey: meta.storageKey,
-        };
-      } catch (error) {
-        return handleApiError(error, "Failed to store uploaded file.");
-      }
-    })
+        });
+      },
+      { requireAuth: true },
+    )
     .get(
       "/:documentId",
-      async ({ params, query, request, set }) => {
-        const principal = resolvePdfPrincipal(request, { sessionSecret });
-        if (!principal) {
-          set.status = 401;
-          return { errorCode: "FORBIDDEN", error: "Authentication required." };
-        }
-
-        const beforeVersion = query.beforeVersion
-          ? Number(query.beforeVersion)
-          : undefined;
-        const limit = query.limit ? Number(query.limit) : undefined;
-
-        try {
-          const data = await getDocumentWithRevisions(
-            services,
-            principal.ownerId,
-            params.documentId,
-            {
-              chatId: query.chatId,
-              beforeVersion:
-                beforeVersion !== undefined && Number.isInteger(beforeVersion)
-                  ? beforeVersion
-                  : undefined,
-              limit:
-                limit !== undefined && Number.isInteger(limit)
-                  ? limit
-                  : undefined,
-            },
-          );
-          set.headers["cache-control"] = "private, no-store";
-          return data;
-        } catch (error) {
-          return handleApiError(error, "Failed to load PDF document.");
-        }
+      async ({ params, query, principal, set }) => {
+        const data = await getDocumentWithRevisions(
+          services,
+          principal.ownerId,
+          params.documentId,
+          {
+            chatId: query.chatId,
+            beforeVersion: parseOptionalInt(query.beforeVersion),
+            limit: parseOptionalInt(query.limit),
+          },
+        );
+        set.headers["cache-control"] = "private, no-store";
+        return data;
       },
       {
+        requireAuth: true,
         params: DocumentIdParamsSchema,
         query: DocumentDetailsQuerySchema,
       },
     )
     .get(
       "/:documentId/versions/:version/file",
-      async ({ params, query, request }) => {
-        const principal = resolvePdfPrincipal(request, { sessionSecret });
-        if (!principal) {
-          return jsonError(401, "FORBIDDEN", "Authentication required.");
+      async ({ params, query, request, principal }) => {
+        const versionNumber = parsePositiveVersion(params.version);
+        const { document, revision } = await getAuthorizedRevision(
+          services,
+          principal.ownerId,
+          params.documentId,
+          versionNumber,
+          query.chatId,
+        );
+
+        if (!revision.pdfStoragePath) {
+          throw new DocumentPdfApiError(
+            404,
+            "NOT_FOUND",
+            "No compiled PDF binary exists for this revision.",
+          );
         }
 
-        try {
-          const versionNumber = parsePositiveVersion(params.version);
-          const { document, revision } = await getAuthorizedRevision(
-            services,
-            principal.ownerId,
-            params.documentId,
-            versionNumber,
-            query.chatId,
+        const stat = await services.storage.stat(revision.pdfStoragePath);
+        if (!stat.exists) {
+          throw new DocumentPdfApiError(
+            404,
+            "NOT_FOUND",
+            "Compiled PDF binary is unavailable in storage.",
           );
+        }
 
-          if (!revision.pdfStoragePath) {
-            return jsonError(
-              404,
-              "NOT_FOUND",
-              "No compiled PDF binary exists for this revision.",
-            );
-          }
+        const filename = sanitizeFilenameForHeader(
+          document.title,
+          revision.version,
+        );
+        const disposition =
+          query.download === "1" || query.download === "true"
+            ? `attachment; filename="${filename}"`
+            : `inline; filename="${filename}"`;
 
-          const stat = await services.storage.stat(revision.pdfStoragePath);
-          if (!stat.exists) {
-            return jsonError(
-              404,
-              "NOT_FOUND",
-              "Compiled PDF binary is unavailable in storage.",
-            );
-          }
+        const baseHeaders: Record<string, string> = {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": disposition,
+          "Accept-Ranges": "bytes",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        };
 
-          const filename = sanitizeFilenameForHeader(
-            document.title,
-            revision.version,
-          );
-          const disposition =
-            query.download === "1" || query.download === "true"
-              ? `attachment; filename="${filename}"`
-              : `inline; filename="${filename}"`;
-
-          const baseHeaders: Record<string, string> = {
-            "Content-Type": "application/pdf",
-            "Content-Disposition": disposition,
-            "Accept-Ranges": "bytes",
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-          };
-
-          const rangeHeader = request.headers.get("range");
-          const range = rangeHeader
-            ? parseByteRange(rangeHeader, stat.size)
-            : null;
-          if (range === "invalid") {
-            return new Response(null, {
-              status: 416,
-              headers: {
-                ...baseHeaders,
-                "Content-Range": `bytes */${stat.size}`,
-              },
-            });
-          }
-
-          const start = range?.start ?? 0;
-          const end = range?.end ?? stat.size - 1;
-          return new Response(
-            streamDocumentBytes(
-              services.storage,
-              revision.pdfStoragePath,
-              start,
-              end,
-              request.signal,
-            ),
-            {
-              status: range ? 206 : 200,
-              headers: {
-                ...baseHeaders,
-                "Content-Length": String(end - start + 1),
-                ...(range
-                  ? { "Content-Range": `bytes ${start}-${end}/${stat.size}` }
-                  : {}),
-              },
+        const rangeHeader = request.headers.get("range");
+        const range = rangeHeader
+          ? parseByteRange(rangeHeader, stat.size)
+          : null;
+        if (range === "invalid") {
+          return new Response(null, {
+            status: 416,
+            headers: {
+              ...baseHeaders,
+              "Content-Range": `bytes */${stat.size}`,
             },
-          );
-        } catch (error) {
-          return handleApiError(error, "Failed to stream compiled PDF.");
+          });
         }
+
+        const start = range?.start ?? 0;
+        const end = range?.end ?? stat.size - 1;
+        return new Response(
+          streamDocumentBytes(
+            services.storage,
+            revision.pdfStoragePath,
+            start,
+            end,
+            request.signal,
+          ),
+          {
+            status: range ? 206 : 200,
+            headers: {
+              ...baseHeaders,
+              "Content-Length": String(end - start + 1),
+              ...(range
+                ? { "Content-Range": `bytes ${start}-${end}/${stat.size}` }
+                : {}),
+            },
+          },
+        );
       },
       {
+        requireAuth: true,
         params: DocumentVersionParamsSchema,
         query: DocumentFileQuerySchema,
       },
     )
     .get(
       "/:documentId/versions/:version/source",
-      async ({ params, query, request, set }) => {
-        const principal = resolvePdfPrincipal(request, { sessionSecret });
-        if (!principal) {
-          set.status = 401;
-          return { errorCode: "FORBIDDEN", error: "Authentication required." };
-        }
+      async ({ params, query, principal, set }) => {
+        const versionNumber = parsePositiveVersion(params.version);
+        const { document, revision } = await getAuthorizedRevision(
+          services,
+          principal.ownerId,
+          params.documentId,
+          versionNumber,
+          query.chatId,
+        );
+        const filename = sanitizeTexFilenameForHeader(
+          document.title,
+          revision.version,
+        );
 
-        try {
-          const versionNumber = parsePositiveVersion(params.version);
-          const { document, revision } = await getAuthorizedRevision(
-            services,
-            principal.ownerId,
-            params.documentId,
-            versionNumber,
-            query.chatId,
-          );
-          const filename = sanitizeTexFilenameForHeader(
-            document.title,
-            revision.version,
-          );
-
-          set.headers["content-type"] = "text/plain; charset=utf-8";
-          set.headers["content-disposition"] = `inline; filename="${filename}"`;
-          set.headers["cache-control"] = "private, no-store";
-          set.headers["x-content-type-options"] = "nosniff";
-          return revision.sourceCode;
-        } catch (error) {
-          return handleApiError(error, "Failed to load LaTeX source.");
-        }
+        set.headers["content-type"] = "text/plain; charset=utf-8";
+        set.headers["content-disposition"] = `inline; filename="${filename}"`;
+        set.headers["cache-control"] = "private, no-store";
+        set.headers["x-content-type-options"] = "nosniff";
+        return revision.sourceCode;
       },
       {
+        requireAuth: true,
         params: DocumentVersionParamsSchema,
         query: DocumentFileQuerySchema,
       },

@@ -2,12 +2,13 @@ import { createLinkedTimeoutSignal } from "../../common/async/linked-timeout.js"
 import type { AbortOptions } from "../../common/types/abort-options.js";
 import { FLUX_MODEL_ID } from "./prompts.js";
 
-const CLOUDFLARE_IMAGE_TIMEOUT_MS = 30_000;
+const CLOUDFLARE_IMAGE_TIMEOUT_MS = 60_000;
 const MAX_TRANSIENT_RETRIES = 1;
 const RETRY_BASE_DELAY_MS = 450;
 
 export interface CloudflareGenerateImageOptions extends AbortOptions {
   seed?: number;
+  timeoutMs?: number;
 }
 
 export interface DetectedImageFormat {
@@ -115,96 +116,121 @@ export async function generateImageWithCloudflare(
     "/ai/run/" +
     FLUX_MODEL_ID;
   const serializedBody = JSON.stringify(requestBody);
-  const { signal, cleanup } = createLinkedTimeoutSignal(
-    CLOUDFLARE_IMAGE_TIMEOUT_MS,
-    options?.abortSignal,
-    "Image operation timed out.",
-  );
+  const attemptTimeoutMs =
+    typeof options?.timeoutMs === "number" &&
+    Number.isFinite(options.timeoutMs) &&
+    options.timeoutMs > 0
+      ? options.timeoutMs
+      : CLOUDFLARE_IMAGE_TIMEOUT_MS;
+  const parentSignal = options?.abortSignal;
+  let lastError: unknown;
 
-  try {
-    let lastError: unknown;
-
-    for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt += 1) {
-      try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            Authorization: "Bearer " + apiToken,
-            "Content-Type": "application/json",
-          },
-          body: serializedBody,
-          signal,
-        });
-
-        if (response.status === 429) {
-          await response.body?.cancel();
-          throw new Error(
-            "Daily free Cloudflare Workers AI quota reached. Resets at 00:00 UTC.",
-          );
-        }
-
-        if (isRetryableStatus(response.status) && attempt < MAX_TRANSIENT_RETRIES) {
-          await response.body?.cancel();
-          await waitAbortableMs(RETRY_BASE_DELAY_MS * 2 ** attempt, signal);
-          continue;
-        }
-
-        const parsed: CloudflareImageResponse | null = await response
-          .json()
-          .catch((error) => {
-            signal.throwIfAborted();
-            if (!(error instanceof SyntaxError)) throw error;
-            return null;
-          });
-
-        if (!response.ok || !parsed?.success) {
-          const apiError =
-            parsed?.errors
-              ?.map((e) => e.message)
-              .filter(Boolean)
-              .join("; ") ||
-            "Cloudflare Workers AI request failed with status " +
-              response.status +
-              ".";
-          throw new Error(apiError);
-        }
-
-        const rawImage = parsed.result?.image?.trim();
-        if (!rawImage) {
-          throw new Error(
-            "Cloudflare Workers AI returned an empty image payload.",
-          );
-        }
-
-        const base64Data = rawImage.replace(
-          /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
-          "",
-        );
-        const buffer = Buffer.from(base64Data, "base64");
-        if (buffer.byteLength === 0) {
-          throw new Error(
-            "Decoded image buffer from Cloudflare Workers AI is empty.",
-          );
-        }
-
-        const { contentType } = detectImageContentType(buffer);
-        return { buffer, contentType };
-      } catch (error) {
-        lastError = error;
-        if (signal.aborted || !(error instanceof TypeError)) {
-          throw error;
-        }
-        if (attempt >= MAX_TRANSIENT_RETRIES) {
-          throw error;
-        }
-        await waitAbortableMs(RETRY_BASE_DELAY_MS * 2 ** attempt, signal);
-      }
+  for (let attempt = 0; attempt <= MAX_TRANSIENT_RETRIES; attempt += 1) {
+    if (parentSignal?.aborted) {
+      throw parentSignal.reason ?? new DOMException("Aborted", "AbortError");
     }
 
-    throw lastError instanceof Error
-      ? lastError
-      : new Error("Cloudflare Workers AI request failed.");
-  } finally {
-    cleanup();
+    const { signal, cleanup } = createLinkedTimeoutSignal(
+      attemptTimeoutMs,
+      parentSignal,
+      "Image operation timed out.",
+    );
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + apiToken,
+          "Content-Type": "application/json",
+        },
+        body: serializedBody,
+        signal,
+      });
+
+      if (response.status === 429) {
+        await response.body?.cancel();
+        throw new Error(
+          "Daily free Cloudflare Workers AI quota reached. Resets at 00:00 UTC.",
+        );
+      }
+
+      if (isRetryableStatus(response.status) && attempt < MAX_TRANSIENT_RETRIES) {
+        await response.body?.cancel();
+        cleanup();
+        await waitAbortableMs(
+          RETRY_BASE_DELAY_MS * 2 ** attempt,
+          parentSignal ?? new AbortController().signal,
+        );
+        continue;
+      }
+
+      const parsed: CloudflareImageResponse | null = await response
+        .json()
+        .catch((error) => {
+          signal.throwIfAborted();
+          if (!(error instanceof SyntaxError)) throw error;
+          return null;
+        });
+
+      if (!response.ok || !parsed?.success) {
+        const apiError =
+          parsed?.errors
+            ?.map((e) => e.message)
+            .filter(Boolean)
+            .join("; ") ||
+          "Cloudflare Workers AI request failed with status " +
+            response.status +
+            ".";
+        throw new Error(apiError);
+      }
+
+      const rawImage = parsed.result?.image?.trim();
+      if (!rawImage) {
+        throw new Error(
+          "Cloudflare Workers AI returned an empty image payload.",
+        );
+      }
+
+      const base64Data = rawImage.replace(
+        /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
+        "",
+      );
+      const buffer = Buffer.from(base64Data, "base64");
+      if (buffer.byteLength === 0) {
+        throw new Error(
+          "Decoded image buffer from Cloudflare Workers AI is empty.",
+        );
+      }
+
+      const { contentType } = detectImageContentType(buffer);
+      return { buffer, contentType };
+    } catch (error) {
+      lastError = error;
+      if (parentSignal?.aborted) {
+        throw error;
+      }
+      const isAttemptTimeout =
+        signal.aborted &&
+        (signal.reason instanceof DOMException
+          ? signal.reason.name === "TimeoutError"
+          : true);
+      const isRetryableError = isAttemptTimeout || error instanceof TypeError;
+      if (!isRetryableError || attempt >= MAX_TRANSIENT_RETRIES) {
+        if (isAttemptTimeout && signal.reason instanceof Error) {
+          throw signal.reason;
+        }
+        throw error;
+      }
+      await waitAbortableMs(
+        RETRY_BASE_DELAY_MS * 2 ** attempt,
+        parentSignal ?? new AbortController().signal,
+      );
+    } finally {
+      cleanup();
+    }
   }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Cloudflare Workers AI request failed.");
 }

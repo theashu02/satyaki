@@ -65,6 +65,7 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
         </span>
       ) : (
         <button
+          type="button"
           onClick={onTriggerUpload}
           className={cn(
             "inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-gemini-text-muted/65 px-2.5 text-[15px] font-normal text-gemini-text transition-colors duration-150",
@@ -85,6 +86,7 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
         <DropdownMenuTrigger
           render={
             <button
+              type="button"
               className={cn(
                 "inline-flex h-8 items-center gap-1 rounded-full bg-black/8 px-2.5 text-[15px] font-normal text-gemini-text transition-colors duration-150",
                 "hover:bg-black/14 dark:bg-white/12 dark:hover:bg-white/18",
@@ -134,7 +136,9 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
       </DropdownMenu>
 
       <button
+        type="button"
         onClick={onSwitchToFreeform}
+        aria-label="Edit prompt in text input"
         className="inline-flex size-7 items-center justify-center rounded-full text-gemini-text-muted transition-colors duration-150 hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10"
       >
         <Pencil className="size-3.5" />

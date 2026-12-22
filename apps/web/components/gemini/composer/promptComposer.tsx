@@ -248,7 +248,7 @@ export function PromptComposer({
         dispatch(setDraft(""));
       }
       onClearTemplate?.();
-      void sendPrompt(rawDraft);
+      void sendPrompt(rawDraft, isImageMode ? "create-images" : undefined);
     },
     [
       dispatch,

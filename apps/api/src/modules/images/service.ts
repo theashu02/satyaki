@@ -7,14 +7,21 @@ import {
   type ImageAspectRatio,
   type ImageStreamEvent,
 } from "@satyaki/ai";
+import { AppError, notFoundError } from "../../common/errors/app-error.js";
+import { logger } from "../../common/logging/logger.js";
 import {
+  createLazyDefaultImageCatalog,
   createMemoryImageCatalog,
-  getDefaultImageCatalog,
   type ImageCatalogStore,
 } from "./catalog.js";
-import { deleteGeneratedImage, readGeneratedImage, uploadGeneratedImage } from "./storage.js";
+import {
+  deleteGeneratedImage,
+  readGeneratedImage,
+  uploadGeneratedImage,
+} from "./storage.js";
 
 const MAX_CONCURRENT_GENERATIONS = 4;
+const DEFAULT_MAX_WAITERS = 64;
 
 export interface ImagesRouteDeps {
   refinePrompt: typeof refineImagePrompt;
@@ -36,12 +43,14 @@ const DEFAULT_IMAGES_ROUTE_DEPS: Omit<ImagesRouteDeps, "catalog"> = {
   maxConcurrency: MAX_CONCURRENT_GENERATIONS,
 };
 
-export function resolveImagesDependencies(deps: Partial<ImagesRouteDeps>): ImagesRouteDeps {
+export function resolveImagesDependencies(
+  deps: Partial<ImagesRouteDeps>,
+): ImagesRouteDeps {
   const catalog =
     deps.catalog ??
     (deps.uploadImage && deps.uploadImage !== DEFAULT_IMAGES_ROUTE_DEPS.uploadImage
       ? createMemoryImageCatalog()
-      : getDefaultImageCatalog());
+      : createLazyDefaultImageCatalog());
   return {
     ...DEFAULT_IMAGES_ROUTE_DEPS,
     ...deps,
@@ -49,13 +58,22 @@ export function resolveImagesDependencies(deps: Partial<ImagesRouteDeps>): Image
   };
 }
 
-export function createConcurrencySemaphore(maxConcurrency: number) {
+interface SemaphoreWaiter {
+  resolve: (release: () => void) => void;
+  reject: (error: unknown) => void;
+  cleanup: () => void;
+}
+
+/**
+ * Bounded O(1) FIFO concurrency semaphore using a Set for constant-time
+ * enqueue, dequeue, and abort removal without unbounded queue growth.
+ */
+export function createConcurrencySemaphore(
+  maxConcurrency: number,
+  maxQueueSize = DEFAULT_MAX_WAITERS,
+) {
   let activeCount = 0;
-  const waiters: Array<{
-    resolve: (release: () => void) => void;
-    reject: (error: unknown) => void;
-    cleanup: () => void;
-  }> = [];
+  const waiters = new Set<SemaphoreWaiter>();
 
   const createReleaser = () => {
     let released = false;
@@ -63,9 +81,10 @@ export function createConcurrencySemaphore(maxConcurrency: number) {
       if (released) return;
       released = true;
       activeCount = Math.max(0, activeCount - 1);
-      while (waiters.length > 0 && activeCount < maxConcurrency) {
-        const next = waiters.shift();
+      while (waiters.size > 0 && activeCount < maxConcurrency) {
+        const next = waiters.values().next().value;
         if (!next) break;
+        waiters.delete(next);
         next.cleanup();
         activeCount += 1;
         next.resolve(createReleaser());
@@ -81,24 +100,79 @@ export function createConcurrencySemaphore(maxConcurrency: number) {
       activeCount += 1;
       return createReleaser();
     }
+    if (waiters.size >= maxQueueSize) {
+      throw new AppError(
+        503,
+        "IMAGE_QUEUE_FULL",
+        "Image generation queue is currently full. Please retry shortly.",
+      );
+    }
 
     return new Promise<() => void>((resolve, reject) => {
       const onAbort = () => {
-        const idx = waiters.indexOf(entry);
-        if (idx !== -1) {
-          waiters.splice(idx, 1);
-        }
+        waiters.delete(entry);
         cleanup();
         reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
       };
       const cleanup = () => {
         signal.removeEventListener("abort", onAbort);
       };
-      const entry = { resolve, reject, cleanup };
+      const entry: SemaphoreWaiter = { resolve, reject, cleanup };
       signal.addEventListener("abort", onAbort, { once: true });
-      waiters.push(entry);
+      waiters.add(entry);
     });
   };
+}
+
+export async function getAuthorizedImageRecord(
+  ownerId: string,
+  id: string,
+  deps: Pick<ImagesRouteDeps, "catalog">,
+): Promise<GeneratedImageRecord> {
+  const record = await deps.catalog.get(ownerId, id);
+  if (!record) {
+    throw notFoundError("Generated image not found.");
+  }
+  return record;
+}
+
+export async function getAuthorizedImageAsset(
+  ownerId: string,
+  id: string,
+  deps: Pick<ImagesRouteDeps, "catalog" | "readImage">,
+): Promise<{
+  record: GeneratedImageRecord;
+  bytes: Uint8Array;
+  contentType: string;
+}> {
+  const record = await getAuthorizedImageRecord(ownerId, id, deps);
+  const object = await deps.readImage(record.key);
+  if (!object) {
+    throw notFoundError("Image file not found in storage.");
+  }
+  return {
+    record,
+    bytes: object.bytes,
+    contentType: record.contentType || object.contentType,
+  };
+}
+
+export async function deleteAuthorizedImage(
+  ownerId: string,
+  id: string,
+  deps: Pick<ImagesRouteDeps, "catalog" | "deleteImage">,
+): Promise<{ deleted: true; id: string }> {
+  const removed = await deps.catalog.remove(ownerId, id);
+  if (!removed) {
+    throw notFoundError("Generated image not found.");
+  }
+  await deps.deleteImage(removed.key).catch((error) => {
+    logger.warn("Failed to delete image object from storage", {
+      imageId: id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  });
+  return { deleted: true, id };
 }
 
 export async function* streamImageEvents(params: {
@@ -207,7 +281,10 @@ export async function* streamImageEvents(params: {
       yield {
         stage: "error",
         id,
-        message: sanitizeProviderError(error, "Unexpected error during image generation."),
+        message: sanitizeProviderError(
+          error,
+          "Unexpected error during image generation.",
+        ),
       };
     }
   } finally {
@@ -215,12 +292,20 @@ export async function* streamImageEvents(params: {
   }
 }
 
-export function buildImageDownloadFilename(prompt: string, contentType: string): string {
+export function buildImageDownloadFilename(
+  prompt: string,
+  contentType: string,
+): string {
   const slug = prompt
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
-  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+  const ext =
+    contentType === "image/png"
+      ? "png"
+      : contentType === "image/webp"
+        ? "webp"
+        : "jpg";
   return `satyaki-${slug || "image"}.${ext}`;
 }

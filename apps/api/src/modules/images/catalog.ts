@@ -5,34 +5,44 @@ export type { ImageCatalogStore } from "@satyaki/db/images";
 
 export function createMemoryImageCatalog(): ImageCatalogStore {
   const records = new Map<string, Map<string, GeneratedImageRecord>>();
-  const forOwner = (ownerId: string) => {
-    let owned = records.get(ownerId);
-    if (!owned) {
-      owned = new Map();
-      records.set(ownerId, owned);
-    }
-    return owned;
-  };
 
   return {
     async list(ownerId, params) {
       const limit = Math.min(100, Math.max(1, Math.trunc(params?.limit ?? 40)));
       const offset = Math.max(0, Math.trunc(params?.offset ?? 0));
-      const ordered = [...forOwner(ownerId).values()].sort(
+      const owned = records.get(ownerId);
+      if (!owned || owned.size === 0) {
+        return { items: [], total: 0, limit, offset };
+      }
+      const ordered = [...owned.values()].sort(
         (a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id),
       );
-      return { items: ordered.slice(offset, offset + limit), total: ordered.length, limit, offset };
+      return {
+        items: ordered.slice(offset, offset + limit),
+        total: ordered.length,
+        limit,
+        offset,
+      };
     },
     async get(ownerId, id) {
-      return forOwner(ownerId).get(id) ?? null;
+      return records.get(ownerId)?.get(id) ?? null;
     },
     async upsert(ownerId, record) {
-      forOwner(ownerId).set(record.id, record);
+      let owned = records.get(ownerId);
+      if (!owned) {
+        owned = new Map();
+        records.set(ownerId, owned);
+      }
+      owned.set(record.id, record);
     },
     async remove(ownerId, id) {
-      const owned = forOwner(ownerId);
+      const owned = records.get(ownerId);
+      if (!owned) return null;
       const record = owned.get(id) ?? null;
       owned.delete(id);
+      if (owned.size === 0) {
+        records.delete(ownerId);
+      }
       return record;
     },
   };
@@ -43,6 +53,20 @@ let defaultCatalog: ImageCatalogStore | null = null;
 export function getDefaultImageCatalog(): ImageCatalogStore {
   if (!defaultCatalog) defaultCatalog = createImageCatalogFromEnv();
   return defaultCatalog;
+}
+
+/**
+ * Defers opening the default SQLite catalog until first actual read/write so
+ * importing routes or running tests with injected catalogs has zero I/O side effects.
+ */
+export function createLazyDefaultImageCatalog(): ImageCatalogStore {
+  return {
+    list: (ownerId, params) => getDefaultImageCatalog().list(ownerId, params),
+    get: (ownerId, id) => getDefaultImageCatalog().get(ownerId, id),
+    upsert: (ownerId, record) => getDefaultImageCatalog().upsert(ownerId, record),
+    remove: (ownerId, id) => getDefaultImageCatalog().remove(ownerId, id),
+    close: () => closeDefaultImageCatalog(),
+  };
 }
 
 export async function closeDefaultImageCatalog(): Promise<void> {
