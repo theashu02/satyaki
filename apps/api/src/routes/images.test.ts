@@ -8,6 +8,7 @@ import type { GeneratedImageRecord, ImageStreamEvent } from "@satyaki/types";
 import { createApp } from "../app.js";
 import { createSignedSessionToken } from "../common/auth/pdf-session.js";
 import { createMemoryImageCatalog, createImagesRoutes } from "../modules/images/index.js";
+import { createConcurrencySemaphore } from "../modules/images/service.js";
 
 const originalFetch = globalThis.fetch;
 const originalAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -311,6 +312,40 @@ describe("generateImageWithCloudflare", () => {
     expect(attempts).toBe(2);
     expect(result.contentType).toBe("image/png");
     expect(result.buffer.equals(pngBytes)).toBe(true);
+  });
+
+  it("retries once with a fresh timeout budget when the first attempt times out", async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = "acc_test";
+    process.env.CLOUDFLARE_API_TOKEN = "cfut_test_token";
+    const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+    let attempts = 0;
+
+    globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      attempts += 1;
+      if (attempts === 1) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            "abort",
+            () => reject(init.signal?.reason ?? new DOMException("Timed out", "TimeoutError")),
+            { once: true },
+          );
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          result: { image: jpegBytes.toString("base64") },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const result = await generateImageWithCloudflare("neon billboard", 4, {
+      timeoutMs: 30,
+    });
+    expect(attempts).toBe(2);
+    expect(result.contentType).toBe("image/jpeg");
+    expect(result.buffer.equals(jpegBytes)).toBe(true);
   });
 });
 
@@ -622,5 +657,30 @@ describe("GET /api/images/templates", () => {
         process.env.IMAGE_TEMPLATES_CDN_URL = originalCdn;
       }
     }
+  });
+});
+
+describe("createConcurrencySemaphore", () => {
+  it("enforces FIFO concurrency, cleans up aborted waiters, and rejects overflow beyond maxQueueSize", async () => {
+    const acquire = createConcurrencySemaphore(1, 1);
+    const ac1 = new AbortController();
+    const ac2 = new AbortController();
+    const ac3 = new AbortController();
+
+    const releaseFirst = await acquire(ac1.signal);
+    const secondPromise = acquire(ac2.signal);
+
+    await expect(acquire(ac3.signal)).rejects.toThrow(
+      "Image generation queue is currently full.",
+    );
+
+    ac2.abort();
+    await expect(secondPromise).rejects.toThrow();
+
+    const ac4 = new AbortController();
+    const fourthPromise = acquire(ac4.signal);
+    releaseFirst();
+    const releaseFourth = await fourthPromise;
+    releaseFourth();
   });
 });

@@ -1,11 +1,8 @@
-export class DocumentPdfApiError extends Error {
-  readonly status: number;
-  readonly errorCode: string;
+import { AppError } from "../../../common/errors/app-error.js";
 
+export class DocumentPdfApiError extends AppError {
   constructor(status: number, errorCode: string, message: string) {
-    super(message);
+    super(status, errorCode, message);
     this.name = "DocumentPdfApiError";
-    this.status = status;
-    this.errorCode = errorCode;
   }
 }

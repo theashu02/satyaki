@@ -129,6 +129,10 @@ export const ComposerTextInput = memo(function ComposerTextInput({
   }, [draftRevision, store, syncHasText, textareaRef]);
 
   useEffect(() => {
+    onHasTextChange(hasSendablePromptText(valueRef.current));
+  }, [onHasTextChange]);
+
+  useEffect(() => {
     inputHandleRef.current = {
       getValue: () => valueRef.current,
       setValue: (nextValue: string) => {

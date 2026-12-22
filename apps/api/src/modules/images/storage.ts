@@ -1,14 +1,15 @@
+import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { S3Client } from "bun";
-import { assertSafeStorageKey, LocalDocumentStorageAdapter } from "@satyaki/db";
-
-interface StorageConfig {
-  endpoint: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  bucket: string;
-  publicUrl: string;
-}
+import { assertSafeStorageKey } from "@satyaki/db";
+import {
+  getApiPublicUrl,
+  getLocalImageStorageDir,
+  getServerPort,
+  isLocalImageStorageAllowed,
+  readOptionalS3Config,
+  type S3StorageConfig,
+} from "../../config/env.js";
 
 const IMAGE_CONTENT_TYPE_BY_EXT: Record<string, string> = {
   jpg: "image/jpeg",
@@ -17,36 +18,10 @@ const IMAGE_CONTENT_TYPE_BY_EXT: Record<string, string> = {
   webp: "image/webp",
 };
 
-const LOCAL_IMAGES_DIR = path.resolve(
-  process.env.LOCAL_IMAGE_STORAGE_DIR?.trim() ||
-    path.join(process.cwd(), ".data", "generated-images"),
-);
-
 let cachedClient: S3Client | null = null;
 let cachedConfigSignature: string | null = null;
-let localAdapter: LocalDocumentStorageAdapter | null = null;
 
-function readOptionalS3Config(): StorageConfig | null {
-  const endpoint = process.env.S3_ENDPOINT?.trim();
-  const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim();
-  const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim();
-  const bucket = process.env.S3_BUCKET?.trim();
-  const publicUrl = process.env.S3_PUBLIC_URL?.trim();
-
-  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket || !publicUrl) {
-    return null;
-  }
-
-  return {
-    endpoint: endpoint.replace(/\/+$/, ""),
-    accessKeyId,
-    secretAccessKey,
-    bucket,
-    publicUrl: publicUrl.replace(/\/+$/, ""),
-  };
-}
-
-function getS3Client(config: StorageConfig): S3Client {
+function getS3Client(config: S3StorageConfig): S3Client {
   const signature = `${config.endpoint}|${config.bucket}|${config.accessKeyId}|${config.secretAccessKey}`;
   if (!cachedClient || cachedConfigSignature !== signature) {
     cachedClient = new S3Client({
@@ -60,11 +35,13 @@ function getS3Client(config: StorageConfig): S3Client {
   return cachedClient;
 }
 
-function getLocalAdapter(): LocalDocumentStorageAdapter {
-  if (!localAdapter) {
-    localAdapter = new LocalDocumentStorageAdapter(LOCAL_IMAGES_DIR);
+function resolveSafeLocalFilePath(normalizedKey: string): string {
+  const baseDir = getLocalImageStorageDir();
+  const resolved = path.resolve(baseDir, normalizedKey);
+  if (resolved !== baseDir && !resolved.startsWith(`${baseDir}${path.sep}`)) {
+    throw new Error("Resolved image storage path escapes storage root.");
   }
-  return localAdapter;
+  return resolved;
 }
 
 export function isS3ImageStorageConfigured(): boolean {
@@ -77,12 +54,11 @@ export function inferContentTypeFromKey(key: string): string {
 }
 
 function getLocalImageBaseUrl(): string {
-  const configured = process.env.API_PUBLIC_URL?.trim();
+  const configured = getApiPublicUrl();
   if (configured) {
-    return configured.replace(/\/+$/, "");
+    return configured;
   }
-  const port = process.env.PORT?.trim() || "4000";
-  return `http://localhost:${port}`;
+  return `http://localhost:${getServerPort()}`;
 }
 
 export async function uploadGeneratedImage(
@@ -99,14 +75,15 @@ export async function uploadGeneratedImage(
     return `${config.publicUrl}/${normalizedKey}`;
   }
 
-  if (process.env.ALLOW_LOCAL_IMAGE_STORAGE === "false") {
+  if (!isLocalImageStorageAllowed()) {
     throw new Error(
       "Missing S3 object storage environment variables and local image storage is disabled.",
     );
   }
 
-  const adapter = getLocalAdapter();
-  await adapter.putBytes(normalizedKey, buffer, contentType);
+  const filePath = resolveSafeLocalFilePath(normalizedKey);
+  await mkdir(path.dirname(filePath), { recursive: true });
+  await Bun.write(filePath, buffer);
   const imageId = path.basename(normalizedKey, path.extname(normalizedKey));
   return `${getLocalImageBaseUrl()}/api/images/${encodeURIComponent(imageId)}/file`;
 }
@@ -129,10 +106,10 @@ export async function readGeneratedImage(
     };
   }
 
-  const adapter = getLocalAdapter();
-  const info = await adapter.stat(normalizedKey);
-  if (!info.exists) return null;
-  const bytes = await adapter.getBytes(normalizedKey);
+  const filePath = resolveSafeLocalFilePath(normalizedKey);
+  const file = Bun.file(filePath);
+  if (!(await file.exists())) return null;
+  const bytes = new Uint8Array(await file.arrayBuffer());
   return {
     bytes,
     contentType: inferContentTypeFromKey(normalizedKey),
@@ -149,6 +126,6 @@ export async function deleteGeneratedImage(key: string): Promise<void> {
     return;
   }
 
-  const adapter = getLocalAdapter();
-  await adapter.delete(normalizedKey);
+  const filePath = resolveSafeLocalFilePath(normalizedKey);
+  await rm(filePath, { force: true });
 }

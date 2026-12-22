@@ -173,6 +173,10 @@
   --gemini-art-glow: rgba(255, 255, 255, 0.12);
   --gemini-art-hill-a: rgba(32, 33, 36, 0.18);
   --gemini-art-hill-b: rgba(32, 33, 36, 0.24);
+  --gemini-dictation-halo-gray: rgba(68, 71, 70, 0.12);
+  --gemini-dictation-container: #d3e3fd;
+  --gemini-dictation-on-container: #041e49;
+  --gemini-butterfly-wave-color: #1f1f1f;
 }
 
 /* Dark theme tokens (.gb_K / .gb_2b / lr26 dark-theme) */
@@ -256,6 +260,10 @@
   --gemini-art-glow: rgba(255, 255, 255, 0.12);
   --gemini-art-hill-a: rgba(15, 23, 42, 0.22);
   --gemini-art-hill-b: rgba(15, 23, 42, 0.26);
+  --gemini-dictation-halo-gray: rgba(227, 227, 227, 0.12);
+  --gemini-dictation-container: #1f3760;
+  --gemini-dictation-on-container: #d3e3fd;
+  --gemini-butterfly-wave-color: #e6e6e6;
 }
 
 @layer base {
@@ -1157,4 +1165,84 @@
     var(--gemini-brand-green) 210deg 300deg,
     var(--gemini-brand-yellow) 300deg 360deg
   );
+}
+
+/* Gemini speech-dictation steady circular button overlay & butterfly wave transitions */
+.gemini-mic-wrapper {
+  isolation: isolate;
+}
+
+.gemini-mic-halo-base {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 38px;
+  height: 38px;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background-color: var(--gemini-dictation-halo-gray);
+  transform: translate(-50%, -50%) scale(0.75);
+  transition:
+    transform 200ms cubic-bezier(0.2, 0, 0, 1),
+    opacity 180ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.gemini-mic-halo-base::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Starting: steady Gemini .gray-circle while microphone/recognition opens */
+.gemini-mic-wrapper[data-dictation-phase="starting"] .gemini-mic-halo-base {
+  opacity: 1;
+  background-color: var(--gemini-dictation-halo-gray);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* Active listening: steady circular container (no blinking or pulsing) */
+.gemini-mic-wrapper[data-dictation-phase="listening"] .gemini-mic-halo-base {
+  opacity: 1;
+  background-color: var(--gemini-dictation-container);
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* Gemini <butterfly-wave-view> enter fade (observed 0.25s linear 0.1s) */
+.gemini-butterfly-wave {
+  opacity: 1;
+  transition: opacity 250ms linear 100ms;
+}
+
+@starting-style {
+  .gemini-butterfly-wave {
+    opacity: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .gemini-mic-wrapper[data-dictation-phase="listening"]
+    .gemini-mic-halo-base::before {
+    border-color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gemini-mic-halo-base,
+  .gemini-mic-icon-glyph,
+  .gemini-mic-stop-glyph,
+  .gemini-butterfly-wave {
+    transition: opacity 150ms ease, background-color 150ms ease !important;
+  }
+
+  .gemini-mic-wrapper[data-dictation-phase="starting"] .gemini-mic-halo-base,
+  .gemini-mic-wrapper[data-dictation-phase="listening"] .gemini-mic-halo-base {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
 }

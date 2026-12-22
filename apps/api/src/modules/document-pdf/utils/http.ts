@@ -3,13 +3,14 @@ export const SAFE_ID_RE = /^[a-zA-Z0-9._-]{1,128}$/;
 export function sanitizeFilenameForHeader(
   title: string,
   version: number,
+  extension = "pdf",
 ): string {
   const base = title
     .replace(/[^\w\s.-]+/g, "")
     .replace(/\s+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
-  return `${base || "document"}-v${version}.pdf`;
+  return `${base || "document"}-v${version}.${extension}`;
 }
 
 export function parseByteRange(

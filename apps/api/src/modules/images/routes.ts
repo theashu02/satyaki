@@ -1,5 +1,5 @@
 import { Elysia, sse } from "elysia";
-import { resolvePdfPrincipal } from "../../common/auth/pdf-session.js";
+import { createAuthPlugin } from "../../plugins/auth.js";
 import {
   GenerateImageBodySchema,
   ImageIdParamsSchema,
@@ -9,6 +9,9 @@ import {
 import {
   buildImageDownloadFilename,
   createConcurrencySemaphore,
+  deleteAuthorizedImage,
+  getAuthorizedImageAsset,
+  getAuthorizedImageRecord,
   resolveImagesDependencies,
   streamImageEvents,
   type ImagesRouteDeps,
@@ -23,24 +26,39 @@ export {
 } from "./model.js";
 export type { ImagesRouteDeps } from "./service.js";
 
+function buildImageBinaryResponse(
+  bytes: Uint8Array,
+  contentType: string,
+  downloadFilename?: string,
+): Response {
+  const body =
+    bytes.buffer instanceof ArrayBuffer
+      ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      : new Uint8Array(bytes);
+  return new Response(body, {
+    headers: {
+      "Content-Type": contentType,
+      ...(downloadFilename
+        ? { "Content-Disposition": `attachment; filename="${downloadFilename}"` }
+        : {}),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 export function createImagesRoutes(deps: Partial<ImagesRouteDeps> = {}) {
   const resolvedDeps = resolveImagesDependencies(deps);
   const acquireSlot = createConcurrencySemaphore(resolvedDeps.maxConcurrency);
-  const principalFor = (request: Request) =>
-    resolvePdfPrincipal(request, { sessionSecret: resolvedDeps.sessionSecret });
 
   return new Elysia({
     name: "module:images",
     prefix: "/images",
   })
+    .use(createAuthPlugin(resolvedDeps.sessionSecret))
     .post(
       "/generate",
-      ({ body, request, set }) => {
-        const principal = principalFor(request);
-        if (!principal) {
-          set.status = 401;
-          return { error: "Authentication required." };
-        }
+      ({ body, request, principal }) => {
         return (async function* () {
           for await (const event of streamImageEvents({
             ownerId: principal.ownerId,
@@ -57,22 +75,22 @@ export function createImagesRoutes(deps: Partial<ImagesRouteDeps> = {}) {
           }
         })();
       },
-      { body: GenerateImageBodySchema },
+      {
+        requireAuth: true,
+        body: GenerateImageBodySchema,
+      },
     )
     .get(
       "/",
-      async ({ query, request, set }) => {
-        const principal = principalFor(request);
-        if (!principal) {
-          set.status = 401;
-          return { error: "Authentication required." };
-        }
-        return resolvedDeps.catalog.list(principal.ownerId, {
+      ({ query, principal }) =>
+        resolvedDeps.catalog.list(principal.ownerId, {
           limit: query.limit,
           offset: query.offset,
-        });
+        }),
+      {
+        requireAuth: true,
+        query: ImageListQuerySchema,
       },
-      { query: ImageListQuerySchema },
     )
     .get(
       "/templates",
@@ -87,102 +105,59 @@ export function createImagesRoutes(deps: Partial<ImagesRouteDeps> = {}) {
     )
     .get(
       "/:id",
-      async ({ params, request, set }) => {
-        const principal = principalFor(request);
-        if (!principal) {
-          set.status = 401;
-          return { error: "Authentication required." };
-        }
-        const record = await resolvedDeps.catalog.get(principal.ownerId, params.id);
-        if (!record) {
-          set.status = 404;
-          return { error: "Generated image not found." };
-        }
-        return record;
+      ({ params, principal }) =>
+        getAuthorizedImageRecord(principal.ownerId, params.id, resolvedDeps),
+      {
+        requireAuth: true,
+        params: ImageIdParamsSchema,
       },
-      { params: ImageIdParamsSchema },
     )
     .get(
       "/:id/file",
-      async ({ params, request, set }) => {
-        const principal = principalFor(request);
-        if (!principal) {
-          set.status = 401;
-          return { error: "Authentication required." };
-        }
-        const record = await resolvedDeps.catalog.get(principal.ownerId, params.id);
-        if (!record) {
-          set.status = 404;
-          return { error: "Generated image not found." };
-        }
-        const object = await resolvedDeps.readImage(record.key);
-        if (!object) {
-          set.status = 404;
-          return { error: "Image file not found in storage." };
-        }
-        return new Response(new Uint8Array(object.bytes), {
-          headers: {
-            "Content-Type": record.contentType || object.contentType,
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+      async ({ params, principal }) => {
+        const asset = await getAuthorizedImageAsset(
+          principal.ownerId,
+          params.id,
+          resolvedDeps,
+        );
+        return buildImageBinaryResponse(asset.bytes, asset.contentType);
       },
-      { params: ImageIdParamsSchema },
+      {
+        requireAuth: true,
+        params: ImageIdParamsSchema,
+      },
     )
     .get(
       "/:id/download",
-      async ({ params, request, set }) => {
-        const principal = principalFor(request);
-        if (!principal) {
-          set.status = 401;
-          return { error: "Authentication required." };
-        }
-        const record = await resolvedDeps.catalog.get(principal.ownerId, params.id);
-        if (!record) {
-          set.status = 404;
-          return { error: "Generated image not found." };
-        }
-        const object = await resolvedDeps.readImage(record.key);
-        if (!object) {
-          set.status = 404;
-          return { error: "Image file not found in storage." };
-        }
-        const contentType = record.contentType || object.contentType;
-        const filename = buildImageDownloadFilename(record.originalPrompt, contentType);
-        return new Response(new Uint8Array(object.bytes), {
-          headers: {
-            "Content-Type": contentType,
-            "Content-Disposition": `attachment; filename="${filename}"`,
-            "Cache-Control": "private, no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
+      async ({ params, principal }) => {
+        const asset = await getAuthorizedImageAsset(
+          principal.ownerId,
+          params.id,
+          resolvedDeps,
+        );
+        const filename = buildImageDownloadFilename(
+          asset.record.originalPrompt,
+          asset.contentType,
+        );
+        return buildImageBinaryResponse(
+          asset.bytes,
+          asset.contentType,
+          filename,
+        );
       },
-      { params: ImageIdParamsSchema },
+      {
+        requireAuth: true,
+        params: ImageIdParamsSchema,
+      },
     )
     .delete(
       "/:id",
-      async ({ params, request, set }) => {
-        const principal = principalFor(request);
-        if (!principal) {
-          set.status = 401;
-          return { error: "Authentication required." };
-        }
-        const removed = await resolvedDeps.catalog.remove(principal.ownerId, params.id);
-        if (!removed) {
-          set.status = 404;
-          return { error: "Generated image not found." };
-        }
-        await resolvedDeps.deleteImage(removed.key).catch((error) => {
-          console.warn(
-            "[apps/api] Failed to delete image object from storage.",
-            error instanceof Error ? error.message : String(error),
-          );
-        });
-        return { deleted: true, id: params.id };
+      ({ params, principal }) =>
+        deleteAuthorizedImage(principal.ownerId, params.id, resolvedDeps),
+      {
+        requireAuth: true,
+        params: ImageIdParamsSchema,
       },
-      { params: ImageIdParamsSchema },
     );
 }
 

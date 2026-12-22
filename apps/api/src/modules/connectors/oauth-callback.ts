@@ -1,4 +1,5 @@
 import { getOAuthClientMetadataUrl } from "@satyaki/mcp";
+import { getApiPublicUrl } from "../../config/env.js";
 
 function escapeHtml(text: string): string {
   return text
@@ -13,7 +14,7 @@ function resolveOAuthBaseOrigin(
   request: Request,
   overrideOrigin?: string,
 ): string {
-  const configuredBase = process.env.API_PUBLIC_URL?.trim();
+  const configuredBase = getApiPublicUrl();
   if (configuredBase) {
     return new URL(configuredBase).origin;
   }
@@ -51,7 +52,7 @@ export function buildOAuthCallbackRedirectUri(
   request: Request,
   overrideOrigin?: string,
 ): string {
-  const configuredBase = process.env.API_PUBLIC_URL?.trim();
+  const configuredBase = getApiPublicUrl();
   if (configuredBase) {
     return new URL("/api/connectors/oauth/callback", configuredBase).toString();
   }

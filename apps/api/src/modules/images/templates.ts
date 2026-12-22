@@ -4,6 +4,7 @@ import {
   type ImageTemplateCategory,
   type ImageTemplatesResponse,
 } from "@satyaki/types/image-templates";
+import { getImageTemplatesCdnUrl } from "../../config/env.js";
 
 function resolveTemplateAssetUrl(
   imageSrc: string,
@@ -25,8 +26,7 @@ export function buildImageTemplatesResponse(params?: {
   cdnBaseUrl?: string;
 }): ImageTemplatesResponse {
   const base = buildImageTemplatesSeedResponse(params?.category);
-  const cdnBaseUrl =
-    params?.cdnBaseUrl ?? process.env.IMAGE_TEMPLATES_CDN_URL?.trim();
+  const cdnBaseUrl = params?.cdnBaseUrl ?? getImageTemplatesCdnUrl();
 
   if (!cdnBaseUrl) {
     return base;

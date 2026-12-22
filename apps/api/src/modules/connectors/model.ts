@@ -57,3 +57,10 @@ export const StartOAuthBodySchema = t.Optional(
     callbackOrigin: t.Optional(t.String()),
   }),
 );
+
+export const OAuthCallbackQuerySchema = t.Object({
+  code: t.Optional(t.String()),
+  state: t.Optional(t.String()),
+  error: t.Optional(t.String()),
+  error_description: t.Optional(t.String()),
+});

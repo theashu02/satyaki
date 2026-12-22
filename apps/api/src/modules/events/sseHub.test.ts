@@ -55,4 +55,29 @@ describe("createSseHub", () => {
     expect(hub.subscriberCount).toBe(0);
     reader.releaseLock();
   });
+
+  it("removes aborted subscribers immediately and enforces maxSubscribers capacity", () => {
+    const hub = createSseHub({ maxSubscribers: 2 });
+    const ac1 = new AbortController();
+    const ac2 = new AbortController();
+
+    const r1 = hub.subscribe(ac1.signal).getReader();
+    const r2 = hub.subscribe(ac2.signal).getReader();
+    expect(hub.subscriberCount).toBe(2);
+
+    expect(() => hub.subscribe()).toThrow(
+      "Maximum concurrent SSE subscriber capacity reached.",
+    );
+
+    ac1.abort();
+    expect(hub.subscriberCount).toBe(1);
+
+    const r3 = hub.subscribe().getReader();
+    expect(hub.subscriberCount).toBe(2);
+
+    hub.closeAll();
+    r1.releaseLock();
+    r2.releaseLock();
+    r3.releaseLock();
+  });
 });
