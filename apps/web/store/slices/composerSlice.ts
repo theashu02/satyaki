@@ -19,6 +19,7 @@ export interface ComposerState {
   activeTool: GeminiToolId | null;
   draft: string;
   draftRevision: number;
+  dictationTranscript: string;
   attachments: GeminiAttachment[];
   isStreaming: boolean;
   imageAspectRatio: ImageAspectRatio;
@@ -37,6 +38,7 @@ const initialState: ComposerState = {
   activeTool: null,
   draft: "",
   draftRevision: 0,
+  dictationTranscript: "",
   attachments: [],
   isStreaming: false,
   imageAspectRatio: "1:1",
@@ -74,6 +76,18 @@ const composerSlice = createSlice({
     setDraft(state, action: PayloadAction<string>) {
       state.draft = action.payload;
       state.draftRevision += 1;
+    },
+    setDictationTranscript(state, action: PayloadAction<string>) {
+      state.dictationTranscript = action.payload;
+    },
+    commitDictationTranscript(state) {
+      if (!state.dictationTranscript) return;
+      state.draft = state.dictationTranscript;
+      state.draftRevision += 1;
+      state.dictationTranscript = "";
+    },
+    clearDictationTranscript(state) {
+      state.dictationTranscript = "";
     },
     addAttachments(state, action: PayloadAction<GeminiAttachment[]>) {
       state.attachments.push(...action.payload);
@@ -166,6 +180,7 @@ const composerSlice = createSlice({
       state.activeTool = null;
       state.draft = "";
       state.draftRevision += 1;
+      state.dictationTranscript = "";
       state.attachments = [];
       state.unlinkedEditConversationId = null;
       state.pendingPdfChatId = null;
@@ -176,6 +191,8 @@ const composerSlice = createSlice({
 export const {
   addAttachments,
   clearAttachments,
+  clearDictationTranscript,
+  commitDictationTranscript,
   cycleSelectedModel,
   disableConnectorId,
   enableConnectorId,
@@ -184,6 +201,7 @@ export const {
   setActiveTool,
   setChatModelId,
   setComposerMode,
+  setDictationTranscript,
   setDraft,
   setEnabledConnectorIds,
   setImageAspectRatio,
