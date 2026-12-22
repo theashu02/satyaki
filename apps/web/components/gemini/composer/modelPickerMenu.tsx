@@ -29,45 +29,38 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 const MENU_SURFACE_CLASS =
-  "no-scrollbar w-68 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-gemini-border/75 bg-gemini-surface-elevated/95 p-1.5 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.22)] backdrop-blur-xl ring-0 dark:shadow-[0_16px_40px_-10px_rgba(0,0,0,0.55)]";
+  "no-scrollbar w-58 max-w-[calc(100vw-1.5rem)] rounded-[20px] border border-gemini-border/65 bg-gemini-composer p-2 shadow-gemini-elevated ring-0";
 
 function PickerOptionItem({
   label,
   meta,
-  description,
   selected,
   onSelect,
 }: {
   label: string;
   meta: string;
-  description: string;
   selected: boolean;
   onSelect: () => void;
 }) {
   return (
     <DropdownMenuItem
       onClick={onSelect}
-      className={cn(
-        "cursor-pointer justify-between gap-2.5 rounded-xl px-2.5 py-2 text-gemini-text transition-colors duration-150 focus:bg-gemini-surface-hover focus:text-gemini-text motion-reduce:transition-none",
-        selected &&
-          "bg-gemini-surface-active/45 focus:bg-gemini-surface-active/60",
-      )}
+      className="cursor-pointer items-center gap-2 rounded-xl p-2 text-gemini-text transition-colors duration-150 focus:bg-gemini-surface-hover focus:text-gemini-text motion-reduce:transition-none"
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-1.5">
-          <span className="truncate text-[13px] font-medium leading-snug text-gemini-text">
-            {label}
-          </span>
-          <span className="shrink-0 text-[11px] font-normal text-gemini-text-subtle/85">
-            · {meta}
-          </span>
-        </div>
-        <p className="mt-0.5 truncate text-[11.5px] leading-snug text-gemini-text-subtle">
-          {description}
-        </p>
-      </div>
-      <span className="flex size-4 shrink-0 items-center justify-center text-gemini-accent">
-        {selected ? <Check className="size-3.5" strokeWidth={2.25} /> : null}
+      <span
+        aria-hidden="true"
+        className="flex size-5 shrink-0 items-center justify-center text-gemini-text"
+      >
+        {selected ? <Check className="size-4.5" strokeWidth={1.75} /> : null}
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[12px] font-normal leading-4.25 text-gemini-text">
+          {label}
+        </span>
+        <span className="block truncate text-[12px] font-normal leading-4.25 text-gemini-text/55">
+          {meta}
+        </span>
       </span>
     </DropdownMenuItem>
   );
@@ -132,13 +125,12 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
               </span>
             </DropdownMenuLabel>
 
-            <div className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto">
+            <div className="no-scrollbar max-h-84 overflow-y-auto">
               {PARALLEL_WEB_SEARCH_MODE_OPTIONS.map((option) => (
                 <PickerOptionItem
                   key={option.id}
                   label={option.label}
                   meta={option.badge}
-                  description={option.description}
                   selected={activeSearchMode === option.id}
                   onSelect={() => dispatch(setWebSearchMode(option.id))}
                 />
@@ -191,17 +183,12 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
         className={MENU_SURFACE_CLASS}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-gemini-text-subtle">
-            Select model
-          </DropdownMenuLabel>
-
-          <div className="no-scrollbar max-h-72 space-y-0.5 overflow-y-auto">
+          <div className="no-scrollbar max-h-84 overflow-y-auto">
             {CHAT_MODEL_OPTIONS.map((model) => (
               <PickerOptionItem
                 key={model.id}
                 label={model.label}
                 meta={model.provider}
-                description={model.description}
                 selected={chatModelId === model.id}
                 onSelect={() => dispatch(setChatModelId(model.id))}
               />
