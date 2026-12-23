@@ -8,7 +8,7 @@ import { Button } from "./button";
 import { cn } from "./utils";
 
 const toastVariants = cva(
-  "animate-gemini-enter shadow-gemini-elevated flex w-max max-w-[min(92vw,440px)] items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-medium",
+  "animate-gemini-enter shadow-gemini-elevated flex w-max max-w-[min(92vw,440px)] items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-normal",
   {
     variants: {
       variant: {
