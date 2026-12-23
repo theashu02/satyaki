@@ -155,7 +155,7 @@ export function Toast({
           size="icon-xs"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text ml-1 rounded-full"
+          className="text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text ml-1 rounded"
         >
           <X aria-hidden="true" className="size-3.5" />
         </Button>
