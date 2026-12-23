@@ -6,13 +6,14 @@ import {
   BookOpen,
   Check,
   Code2,
-  Compass,
+  Globe,
   GraduationCap,
   Image as ImageIcon,
   Plus,
   Terminal,
   Upload,
   Video,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import {
@@ -30,23 +31,22 @@ import { APP_ROUTES, GEMINI_TOOLS, type GeminiToolId } from "@/common";
 import { setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
+const ICON_CLASS = "size-4";
+const ICON_STROKE_WIDTH = 2.8;
+
+const TOOL_ICONS: Record<GeminiToolId, LucideIcon> = {
+  "create-images": ImageIcon,
+  "web-search": Globe,
+  "research-paper": GraduationCap,
+  "developer-search": Terminal,
+  canvas: Code2,
+  "guided-learning": BookOpen,
+  "create-videos": Video,
+};
+
 export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
-  switch (toolId) {
-    case "create-images":
-      return <ImageIcon className="size-4" />;
-    case "web-search":
-      return <Compass className="size-4" />;
-    case "research-paper":
-      return <GraduationCap className="size-4" />;
-    case "developer-search":
-      return <Terminal className="size-4" />;
-    case "canvas":
-      return <Code2 className="size-4" />;
-    case "guided-learning":
-      return <BookOpen className="size-4" />;
-    case "create-videos":
-      return <Video className="size-4" />;
-  }
+  const Icon = TOOL_ICONS[toolId];
+  return <Icon className={ICON_CLASS} strokeWidth={ICON_STROKE_WIDTH} />;
 }
 
 interface UploadToolsMenuProps {
@@ -145,9 +145,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
         className="no-scrollbar w-64 max-w-[calc(100vw-2rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/4"
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-            Add context
-          </DropdownMenuLabel>
           <DropdownMenuItem
             onClick={onTriggerUpload}
             className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
@@ -160,9 +157,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
         <DropdownMenuSeparator className="my-1.5 bg-gemini-border/70" />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-            Tools
-          </DropdownMenuLabel>
           {GEMINI_TOOLS.map((tool) => {
             const isBlockedByConnectors =
               tool.id === "web-search" && connectorsActive;

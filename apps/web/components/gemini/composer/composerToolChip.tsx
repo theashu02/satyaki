@@ -34,7 +34,7 @@ export function ComposerToolChip({
     <Button
       variant="ghost"
       className={cn(
-        "group/chip inline-flex min-w-0 shrink-0 items-center rounded-full border-0 bg-black/8 py-0 font-medium text-gemini-text transition-colors duration-150 hover:bg-black/14 hover:text-gemini-text active:translate-y-0 disabled:pointer-events-none disabled:opacity-55 motion-reduce:transition-none dark:bg-white/12 dark:text-[#e6e6e6] dark:hover:bg-white/18",
+        "group/chip inline-flex max-w-full min-w-0 shrink items-center rounded-full border-0 bg-black/8 py-0 font-medium text-gemini-text transition-colors duration-150 hover:bg-black/14 hover:text-gemini-text active:translate-y-0 disabled:pointer-events-none disabled:opacity-55 motion-reduce:transition-none dark:bg-white/12 dark:text-[#e6e6e6] dark:hover:bg-white/18",
         CHIP_SIZE_CLASSES[size],
         className,
       )}
@@ -56,9 +56,9 @@ export function ComposerToolChip({
 
       {removable ? (
         <span
-          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-gemini-text text-gemini-bg transition-all duration-150 sm:hidden sm:bg-transparent sm:text-current sm:group-hover/chip:inline-flex sm:group-focus-visible/chip:inline-flex"
+          className="inline-flex size-4 shrink-0 items-center justify-center rounded-full text-current opacity-75 transition-opacity duration-150 sm:hidden sm:opacity-85 sm:group-hover/chip:inline-flex sm:group-focus-visible/chip:inline-flex"
         >
-          <X className="size-5" />
+          <X className="size-5" strokeWidth={2.2} />
         </span>
       ) : null}
     </Button>

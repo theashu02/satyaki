@@ -17,6 +17,7 @@ import {
   hasSendablePromptText,
   stripDeveloperMentions,
   stripResearchPaperMentions,
+  type GeminiToolId,
 } from "@/common";
 import { useComposerStatus, useTransientMessage } from "@/hooks";
 import {
@@ -131,20 +132,22 @@ export function PromptComposer({
     onStart: useCallback(() => setIsTemplateChipMode(false), []),
   });
 
+  const resolvedToolId = isImageMode
+    ? "create-images"
+    : activeTool === "web-search" && !isWebSearchEnabled
+      ? null
+      : activeTool;
   const activeToolMeta = useMemo(
     () =>
-      activeTool
-        ? (GEMINI_TOOLS.find((tool) => tool.id === activeTool) ?? null)
-        : isImageMode
-          ? (GEMINI_TOOLS.find((tool) => tool.id === "create-images") ?? null)
-          : null,
-    [activeTool, isImageMode],
+      resolvedToolId
+        ? (GEMINI_TOOLS.find((tool) => tool.id === resolvedToolId) ?? null)
+        : null,
+    [resolvedToolId],
   );
 
   const showTemplateChips =
     isImageMode && isTemplateChipMode && Boolean(selectedTemplate) && Boolean(onSelectTemplate);
   const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
-  const showTopToolChip = Boolean(activeToolMeta) && !isImageMode && activeTool !== "web-search";
   const hasAttachments = attachments.length > 0;
   const hasUploadingAttachment = useMemo(
     () => attachments.some((att) => att.documentUploadStage === "uploading"),
@@ -159,13 +162,13 @@ export function PromptComposer({
   );
   const hasChips =
     visibleAttachments.length > 0 ||
-    showTopToolChip ||
     Boolean(activeGem) ||
     showEditTargetChip ||
     hasActiveConnectors;
 
   // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
-  const isMultilineLayout = isTextMultiline || hasChips || isImageMode || isWebSearchEnabled;
+  const isMultilineLayout =
+    isTextMultiline || hasChips || isImageMode || Boolean(activeToolMeta);
 
   const handleLineStateChange = useCallback(
     ({
@@ -278,23 +281,25 @@ export function PromptComposer({
     dispatch(startNewChatThunk());
   }, [dispatch]);
 
-  const handleClearTool = useCallback(() => {
-    const active = store.getState().composer.activeTool;
-    const stripMention =
-      active === "research-paper"
-        ? stripResearchPaperMentions
-        : active === "developer-search"
-          ? stripDeveloperMentions
-          : null;
-    if (stripMention) {
-      const current = inputHandleRef.current?.getValue() ?? "";
-      const stripped = stripMention(current);
-      if (stripped !== current) {
-        inputHandleRef.current?.setValue(stripped);
+  const handleClearTool = useCallback(
+    (toolId: GeminiToolId) => {
+      const stripMention =
+        toolId === "research-paper"
+          ? stripResearchPaperMentions
+          : toolId === "developer-search"
+            ? stripDeveloperMentions
+            : null;
+      if (stripMention) {
+        const current = inputHandleRef.current?.getValue() ?? "";
+        const stripped = stripMention(current);
+        if (stripped !== current) {
+          inputHandleRef.current?.setValue(stripped);
+        }
       }
-    }
-    dispatch(setActiveTool(null));
-  }, [dispatch, store]);
+      dispatch(setActiveTool(null));
+    },
+    [dispatch],
+  );
 
   const handleDisableConnector = useCallback(
     (connectorId: string) => {
@@ -377,8 +382,6 @@ export function PromptComposer({
         {hasChips ? (
           <ComposerChipsBar
             activeGem={activeGem}
-            showTopToolChip={showTopToolChip}
-            activeToolMeta={activeToolMeta}
             isImageMode={isImageMode}
             activeConnectors={activeConnectors}
             showEditTargetChip={showEditTargetChip}
@@ -386,7 +389,6 @@ export function PromptComposer({
             activeConversationId={activeConversationId}
             attachments={visibleAttachments}
             onClearGem={handleClearGem}
-            onClearTool={handleClearTool}
             onDisableConnector={handleDisableConnector}
             onUnlinkEditImage={handleUnlinkEditImage}
             onRemoveAttachment={handleRemoveAttachment}
@@ -396,12 +398,12 @@ export function PromptComposer({
         <ComposerToolControls
           menuPlacement={menuPlacement}
           isImageMode={isImageMode}
-          isWebSearchEnabled={isWebSearchEnabled}
           hasActiveConnectors={hasActiveConnectors}
           isStreaming={isStreaming}
           activeToolMeta={activeToolMeta}
           onTriggerUpload={handleTriggerUpload}
           onAfterSelectTool={handleAfterSelectTool}
+          onClearTool={handleClearTool}
         />
 
         {showTemplateChips && selectedTemplate && onSelectTemplate ? (

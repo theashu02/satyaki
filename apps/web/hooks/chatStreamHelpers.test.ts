@@ -66,9 +66,12 @@ import {
   WebSearchSourcesTriggerChip,
 } from "../components/gemini/chat/webSearchSourcesPanel";
 import {
+  ComposerChipsBar,
   ComposerToolChip,
   ModelPickerMenu,
   computeMentionsPopoverLayout,
+  renderGeminiToolIcon,
+  resolveToolChipSpec,
 } from "../components/gemini/composer";
 import {
   applyMentionInsertion,
@@ -668,6 +671,8 @@ describe("chatStreamHelpers", () => {
     expect(removableHtml).toContain('data-testid="dev-icon"');
     expect(removableHtml).toContain('aria-label="Remove Developer tool"');
     expect(removableHtml).toContain("sm:group-hover/chip:inline-flex");
+    expect(removableHtml).toContain("size-3.5");
+    expect(removableHtml).not.toContain("bg-gemini-text");
 
     const triggerHtml = renderToStaticMarkup(
       createElement(ComposerToolChip, {
@@ -680,6 +685,85 @@ describe("chatStreamHelpers", () => {
     expect(triggerHtml).toContain('data-testid="chevron-icon"');
     expect(triggerHtml).toContain("h-7");
     expect(triggerHtml).not.toContain("sm:group-hover/chip:inline-flex");
+
+    const chipsBarHtml = renderToStaticMarkup(
+      createElement(ComposerChipsBar, {
+        activeGem: {
+          id: "gem_1",
+          name: "Coach",
+          description: "Helps with interviews",
+          instruction: "Be concise.",
+          accentColor: "#0b57d0",
+          icon: "sparkles",
+          isCustom: false,
+        },
+        isImageMode: false,
+        activeConnectors: [],
+        showEditTargetChip: false,
+        activeEditTargetImage: null,
+        activeConversationId: null,
+        attachments: [],
+        onClearGem: () => {},
+        onDisableConnector: () => {},
+        onUnlinkEditImage: () => {},
+        onRemoveAttachment: () => {},
+      }),
+    );
+    expect(chipsBarHtml).toContain("Gem: Coach");
+    expect(chipsBarHtml).not.toContain("Remove Developer Search");
+
+    const devChipHtml = renderToStaticMarkup(
+      createElement(ComposerToolChip, {
+        label: "Developer Search",
+        leadingIcon: createElement("span", { "data-testid": "dev-chip-icon" }),
+        removable: true,
+        "aria-label": "Remove Developer Search",
+      }),
+    );
+    expect(devChipHtml).toContain("Developer Search");
+    expect(devChipHtml).toContain("h-9");
+    expect(devChipHtml).toContain("sm:group-hover/chip:inline-flex");
+
+    const webIconHtml = renderToStaticMarkup(
+      createElement("span", null, renderGeminiToolIcon("web-search")),
+    );
+    expect(webIconHtml).toContain("lucide-globe");
+
+    const imageTool = GEMINI_TOOLS.find(
+      (tool) => tool.id === "create-images",
+    )!;
+    const developerTool = GEMINI_TOOLS.find(
+      (tool) => tool.id === "developer-search",
+    )!;
+    const webSearchTool = GEMINI_TOOLS.find(
+      (tool) => tool.id === "web-search",
+    )!;
+
+    expect(resolveToolChipSpec(null, false)).toBeNull();
+
+    expect(resolveToolChipSpec(imageTool, true)).toMatchObject({
+      id: "create-images",
+      label: "Images",
+      ariaLabel: "Exit create images",
+      disabled: false,
+      showImageControls: true,
+    });
+
+    expect(resolveToolChipSpec(webSearchTool, true)).toMatchObject({
+      id: "web-search",
+      label: "Search",
+      tooltip: "Web search enabled",
+      ariaLabel: "Disable web search",
+      disabled: true,
+    });
+
+    expect(resolveToolChipSpec(developerTool, false)).toMatchObject({
+      id: "developer-search",
+      label: "Developer Search",
+      ariaLabel: "Remove Developer Search",
+      tooltip: "Developer Search enabled (click to exit)",
+      disabled: false,
+    });
   });
 
   test("parses mcp_tool_call events, manages MCP connector state & stop cleanup, and renders McpToolCard", () => {

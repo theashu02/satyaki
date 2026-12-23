@@ -9,11 +9,16 @@ export {
   DictationMicButton,
   type DictationMicButtonProps,
 } from "./dictationMicButton";
+export { ComposerChipsBar } from "./composerChipsBar";
 export {
   ComposerToolChip,
   type ComposerToolChipProps,
 } from "./composerToolChip";
-export { ComposerToolControls } from "./composerToolControls";
+export {
+  ComposerToolControls,
+  resolveToolChipSpec,
+  type ToolChipDisplaySpec,
+} from "./composerToolControls";
 export { ModelPickerMenu } from "./modelPickerMenu";
 export { UploadToolsMenu, renderGeminiToolIcon } from "./uploadToolsMenu";
 export {
