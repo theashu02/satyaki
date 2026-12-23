@@ -139,9 +139,7 @@ export function PromptComposer({
       : activeTool;
   const activeToolMeta = useMemo(
     () =>
-      resolvedToolId
-        ? (GEMINI_TOOLS.find((tool) => tool.id === resolvedToolId) ?? null)
-        : null,
+      resolvedToolId ? (GEMINI_TOOLS.find((tool) => tool.id === resolvedToolId) ?? null) : null,
     [resolvedToolId],
   );
 
@@ -167,8 +165,7 @@ export function PromptComposer({
     hasActiveConnectors;
 
   // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
-  const isMultilineLayout =
-    isTextMultiline || hasChips || isImageMode || Boolean(activeToolMeta);
+  const isMultilineLayout = isTextMultiline || hasChips || isImageMode || Boolean(activeToolMeta);
 
   const handleLineStateChange = useCallback(
     ({
@@ -347,7 +344,7 @@ export function PromptComposer({
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
       className={cn(
-        "relative w-full rounded-[32px] border transition-[border-color,box-shadow,padding] duration-150 motion-reduce:transition-none",
+        "relative w-full rounded-[32px] border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
         isMultilineLayout
           ? "px-4 pt-3.5 pb-2.5 sm:px-4.5 sm:pt-3.5 sm:pb-3"
           : "px-3 py-2.5 sm:px-3 sm:py-3",
@@ -375,10 +372,7 @@ export function PromptComposer({
         }}
       />
 
-      <div
-        className="satyaki-composer-grid"
-        data-multiline={isMultilineLayout ? "true" : "false"}
-      >
+      <div className="satyaki-composer-grid" data-multiline={isMultilineLayout ? "true" : "false"}>
         {hasChips ? (
           <ComposerChipsBar
             activeGem={activeGem}
@@ -457,18 +451,12 @@ export function PromptComposer({
       </div>
 
       {notice ? (
-        <div
-          className="bg-gemini-surface text-gemini-text-muted mx-2 mt-1.5 rounded-xl px-3 py-1.5 text-xs"
-        >
+        <div className="bg-gemini-surface text-gemini-text-muted mx-2 mt-1.5 rounded-xl px-3 py-1.5 text-xs">
           {notice}
         </div>
       ) : null}
 
-      <Toast
-        open={Boolean(speechToast)}
-        variant="warning"
-        onDismiss={clearSpeechToast}
-      >
+      <Toast open={Boolean(speechToast)} variant="warning" onDismiss={clearSpeechToast}>
         {speechToast}
       </Toast>
     </div>

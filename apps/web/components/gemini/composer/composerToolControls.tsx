@@ -41,7 +41,7 @@ const TOOL_CHIP_CONFIG: Partial<
 > = {
   "create-images": {
     label: "Images",
-    tooltip: "Create images · FLUX.1 schnell (click to exit)",
+    tooltip: "Create images",
     ariaLabel: "Exit create images",
     showImageControls: true,
     disableWhileStreaming: false,

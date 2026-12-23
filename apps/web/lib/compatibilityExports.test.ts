@@ -36,6 +36,7 @@ const barrelPairs: Array<[string, string[]]> = [
       "../components/gemini/composer/composerToolChip",
       "../components/gemini/composer/composerToolControls",
       "../components/gemini/composer/modelPickerMenu",
+      "../components/gemini/composer/pickerOptionItem",
       "../components/gemini/composer/uploadToolsMenu",
       "../components/gemini/composer/mentionsPopover",
     ],

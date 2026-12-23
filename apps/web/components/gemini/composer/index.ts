@@ -20,6 +20,12 @@ export {
   type ToolChipDisplaySpec,
 } from "./composerToolControls";
 export { ModelPickerMenu } from "./modelPickerMenu";
+export {
+  PickerMenuContent,
+  PickerOptionItem,
+  type PickerMenuContentProps,
+  type PickerOptionItemProps,
+} from "./pickerOptionItem";
 export { UploadToolsMenu, renderGeminiToolIcon } from "./uploadToolsMenu";
 export {
   MentionsPopover,
