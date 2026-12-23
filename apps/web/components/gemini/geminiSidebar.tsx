@@ -79,7 +79,7 @@ const SidebarContent = memo(function SidebarContent({
     (state) =>
       segment === null && state.workspaceUi.activeConversationId === null,
   );
-  const iconClass = expanded ? "size-4.5 shrink-0" : "size-4 shrink-0";
+  const iconClass = expanded ? "size-4.5 shrink-0" : "size-4.5 shrink-0";
 
   const closeMobileIfNeeded = useCallback(() => {
     if (isMobile) {
@@ -137,7 +137,7 @@ const SidebarContent = memo(function SidebarContent({
           href={APP_ROUTES.chat}
           expanded={expanded}
           onClick={handleNewChat}
-          icon={<SquarePen className={iconClass} />}
+          icon={<SquarePen className={iconClass} strokeWidth={2.5} />}
           className={
             expanded
               ? cn(
@@ -156,7 +156,7 @@ const SidebarContent = memo(function SidebarContent({
             label="Search chats"
             expanded={false}
             onClick={handleOpenSearch}
-            icon={<Search className={iconClass} />}
+            icon={<Search className={iconClass} strokeWidth={2.5} />}
           />
         ) : null}
 
@@ -168,7 +168,7 @@ const SidebarContent = memo(function SidebarContent({
             active={segment === itemSegment}
             expanded={expanded}
             onClick={closeMobileIfNeeded}
-            icon={<Icon className={iconClass} />}
+            icon={<Icon className={iconClass} strokeWidth={2.5} />}
           />
         ))}
 
