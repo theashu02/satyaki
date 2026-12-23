@@ -66,6 +66,7 @@ import {
   WebSearchSourcesTriggerChip,
 } from "../components/gemini/chat/webSearchSourcesPanel";
 import {
+  ComposerToolChip,
   ModelPickerMenu,
   computeMentionsPopoverLayout,
 } from "../components/gemini/composer";
@@ -643,7 +644,7 @@ describe("chatStreamHelpers", () => {
       store,
       createElement(ModelPickerMenu, { menuPlacement: "up" }),
     );
-    expect(fastSearchHtml).toContain("Fast · Free");
+    expect(fastSearchHtml).toContain("Fast");
     expect(fastSearchHtml).toContain("Choose web search mode, currently Fast");
 
     store.dispatch(setWebSearchMode("turbo"));
@@ -651,7 +652,34 @@ describe("chatStreamHelpers", () => {
       store,
       createElement(ModelPickerMenu, { menuPlacement: "up" }),
     );
-    expect(turboSearchHtml).toContain("Turbo · Free");
+    expect(turboSearchHtml).toContain("Turbo");
+  });
+
+  test("ComposerToolChip renders reusable removable tool chips and dropdown trigger chips", () => {
+    const removableHtml = renderToStaticMarkup(
+      createElement(ComposerToolChip, {
+        label: "Developer",
+        leadingIcon: createElement("span", { "data-testid": "dev-icon" }),
+        removable: true,
+        "aria-label": "Remove Developer tool",
+      }),
+    );
+    expect(removableHtml).toContain("Developer");
+    expect(removableHtml).toContain('data-testid="dev-icon"');
+    expect(removableHtml).toContain('aria-label="Remove Developer tool"');
+    expect(removableHtml).toContain("sm:group-hover/chip:inline-flex");
+
+    const triggerHtml = renderToStaticMarkup(
+      createElement(ComposerToolChip, {
+        label: "Research",
+        size: "sm",
+        trailingIcon: createElement("span", { "data-testid": "chevron-icon" }),
+      }),
+    );
+    expect(triggerHtml).toContain("Research");
+    expect(triggerHtml).toContain('data-testid="chevron-icon"');
+    expect(triggerHtml).toContain("h-7");
+    expect(triggerHtml).not.toContain("sm:group-hover/chip:inline-flex");
   });
 
   test("parses mcp_tool_call events, manages MCP connector state & stop cleanup, and renders McpToolCard", () => {

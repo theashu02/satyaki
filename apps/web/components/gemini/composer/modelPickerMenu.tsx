@@ -1,21 +1,17 @@
 "use client";
 
 import { memo } from "react";
-import { Check, ChevronDown, Globe, Zap } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
-import { cn } from "@repo/ui/utils";
 import {
   CHAT_MODEL_OPTIONS,
-  OPENROUTER_FREE_MODEL_ID,
   PARALLEL_WEB_SEARCH_MODE_OPTIONS,
   getChatModelLabel,
   getWebSearchModeLabel,
@@ -27,6 +23,7 @@ import {
   setWebSearchMode,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { ComposerToolChip } from "./composerToolChip";
 
 const MENU_SURFACE_CLASS =
   "no-scrollbar w-58 max-w-[calc(100vw-1.5rem)] rounded-[20px] border border-gemini-border/65 bg-gemini-composer p-2 shadow-gemini-elevated ring-0";
@@ -48,7 +45,6 @@ function PickerOptionItem({
       className="cursor-pointer items-center gap-2 rounded-xl p-2 text-gemini-text transition-colors duration-150 focus:bg-gemini-surface-hover focus:text-gemini-text motion-reduce:transition-none"
     >
       <span
-        aria-hidden="true"
         className="flex size-5 shrink-0 items-center justify-center text-gemini-text"
       >
         {selected ? <Check className="size-4.5" strokeWidth={1.75} /> : null}
@@ -97,16 +93,14 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
         <DropdownMenuTrigger
           disabled={isStreaming}
           render={
-            <Button
-              variant="ghost"
+            <ComposerToolChip
+              label={activeSearchLabel}
               disabled={isStreaming}
-              aria-label={`Choose web search mode, currently ${activeSearchLabel}`}
-              className="h-9 max-w-48 gap-1.5 rounded-full border border-gemini-accent/35 bg-gemini-surface-active/65 px-3 text-xs font-medium text-gemini-text transition-[background-color,border-color] duration-150 hover:bg-gemini-surface-active disabled:opacity-55 motion-reduce:transition-none sm:max-w-56"
-            >
-              <Zap className="size-3.5 shrink-0 text-gemini-accent" />
-              <span className="truncate">{activeSearchLabel} · Free</span>
-              <ChevronDown className="size-3.5 shrink-0 opacity-75" />
-            </Button>
+              className="max-w-48 sm:max-w-56"
+              trailingIcon={
+                <ChevronDown className="size-3.5 shrink-0 opacity-75" />
+              }
+            />
           }
         />
 
@@ -117,14 +111,6 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
           className={MENU_SURFACE_CLASS}
         >
           <DropdownMenuGroup>
-            <DropdownMenuLabel className="flex items-center justify-between px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-gemini-text-subtle">
-              <span>Parallel Search Mode</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-gemini-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-gemini-accent">
-                <Globe className="size-2.5" />
-                live web
-              </span>
-            </DropdownMenuLabel>
-
             <div className="no-scrollbar max-h-84 overflow-y-auto">
               {PARALLEL_WEB_SEARCH_MODE_OPTIONS.map((option) => (
                 <PickerOptionItem
@@ -137,15 +123,6 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
               ))}
             </div>
           </DropdownMenuGroup>
-
-          <DropdownMenuSeparator className="my-1.5 bg-gemini-border/55" />
-
-          <div className="flex items-center justify-between rounded-xl bg-gemini-surface/65 px-2.5 py-1.5 text-[11px] text-gemini-text-subtle">
-            <span>Summary model</span>
-            <span className="font-mono text-gemini-text">
-              {OPENROUTER_FREE_MODEL_ID}
-            </span>
-          </div>
         </DropdownMenuContent>
       </DropdownMenu>
     );
@@ -164,7 +141,6 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
           <Button
             variant="ghost"
             disabled={isStreaming}
-            aria-label={`Choose chat model, currently ${triggerLabel}`}
             className="h-9 max-w-44 gap-1.5 rounded-full border border-transparent px-3 text-xs font-medium text-gemini-text-muted transition-[background-color,border-color,color] duration-150 hover:border-gemini-border/60 hover:bg-gemini-surface-hover hover:text-gemini-text disabled:opacity-55 motion-reduce:transition-none sm:max-w-56 sm:text-[13.5px]"
           >
             <span
