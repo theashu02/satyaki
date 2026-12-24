@@ -1,12 +1,13 @@
 "use client";
 
 import { memo, useCallback } from "react";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   Clock,
   GraduationCap,
   ImagePlus,
   LayoutGrid,
+  Notebook,
   Plug,
   Search,
   SquarePen,
@@ -21,6 +22,7 @@ import {
   toggleDesktopSidebar,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { readKnowledgeBases } from "./knowledge-base/storage";
 import { SidebarChatsList } from "./sidebar/sidebarChatsList";
 import { SidebarFooter } from "./sidebar/sidebarFooter";
 import { SidebarHeader } from "./sidebar/sidebarHeader";
@@ -73,6 +75,7 @@ const SidebarContent = memo(function SidebarContent({
   isMobile: boolean;
 }) {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const segment = useSelectedLayoutSegment();
   const isZeroStateActive = useAppSelector(
     (state) =>
@@ -103,6 +106,15 @@ const SidebarContent = memo(function SidebarContent({
       dispatch(toggleDesktopSidebar());
     }
   }, [dispatch, isMobile]);
+
+  const handleOpenKnowledgeBase = useCallback(() => {
+    const target =
+      readKnowledgeBases().length > 0
+        ? APP_ROUTES.knowledgeBase
+        : APP_ROUTES.knowledgeBaseCreate;
+    router.push(target);
+    closeMobileIfNeeded();
+  }, [closeMobileIfNeeded, router]);
 
   return (
     <div
@@ -156,6 +168,14 @@ const SidebarContent = memo(function SidebarContent({
             icon={<Icon className={iconClass} strokeWidth={2.5} />}
           />
         ))}
+
+        <SidebarRailButton
+          label="Knowledge Base"
+          active={segment === "knowledge-base"}
+          expanded={expanded}
+          onClick={handleOpenKnowledgeBase}
+          icon={<Notebook className={iconClass} strokeWidth={2.5} />}
+        />
 
         {expanded ? (
           <>
