@@ -4,17 +4,23 @@
   "type": "module",
   "private": true,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./worker": "./src/worker.ts"
   },
   "scripts": {
     "dev": "bun --env-file=../../apps/api/.env src/index.ts",
+    "worker": "bun --env-file=../../apps/api/.env src/worker.ts",
     "build": "bun build src/index.ts --target=bun --outdir=dist",
     "lint": "eslint src --max-warnings 0",
     "test": "bun --env-file=../../apps/api/.env test",
     "check-types": "tsc --noEmit"
   },
   "dependencies": {
-    "@pageindex/sdk": "^0.18.2"
+    "@pageindex/sdk": "^0.18.2",
+    "@satyaki/db": "workspace:*",
+    "ai": "^7.1.1",
+    "bullmq": "^6.9.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@babel/eslint-parser": "8.0.1",

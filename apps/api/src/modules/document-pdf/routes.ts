@@ -1,4 +1,9 @@
 import { Elysia, status } from "elysia";
+import {
+  createDocumentQueue,
+  enqueueDocument as enqueueKbDocument,
+  type DocumentJobData,
+} from "@satyaki/knowledge-base";
 import { createAuthPlugin } from "../../plugins/auth.js";
 import { DocumentPdfApiError } from "./errors/document-pdf-api-error.js";
 import {
@@ -9,7 +14,6 @@ import {
   type DocumentPdfRoutesDeps,
 } from "./model.js";
 import { storeUploadedPdfAttachment } from "./services/attachments/index.js";
-import { createDataAttachmentReader } from "./services/attachments/validate-data.js";
 import { streamDocumentBytes } from "./services/documents/file-stream.js";
 import {
   getAuthorizedRevision,
@@ -31,7 +35,17 @@ function parseOptionalInt(raw?: string): number | undefined {
 
 export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
   const { services, sessionSecret } = deps;
-  const readData = createDataAttachmentReader();
+  let defaultQueue: ReturnType<typeof createDocumentQueue> | null = null;
+
+  const enqueueUploadedDocument = async (data: DocumentJobData) => {
+    if (deps.enqueueDocument) {
+      await deps.enqueueDocument(data);
+      return;
+    }
+    if (!Bun.env.VALKEY_URL) return;
+    defaultQueue ??= createDocumentQueue();
+    await enqueueKbDocument(defaultQueue, data);
+  };
 
   return new Elysia({
     name: "module:document-pdf",
@@ -61,6 +75,15 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
           );
         }
 
+        const rawFolderId = String(formData.get("folderId") ?? "").trim();
+        if (rawFolderId && !SAFE_ID_RE.test(rawFolderId)) {
+          throw new DocumentPdfApiError(
+            400,
+            "INVALID_FOLDER_ID",
+            "Provided folderId is invalid.",
+          );
+        }
+
         const fileEntry = formData.get("file");
         if (!(fileEntry instanceof File)) {
           throw new DocumentPdfApiError(
@@ -74,8 +97,12 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
           ownerId: principal.ownerId,
           ...(rawChatId ? { chatId: rawChatId } : {}),
           file: fileEntry,
-          signal: request.signal,
-          readData,
+        });
+
+        await enqueueUploadedDocument({
+          storageKey: meta.storageKey,
+          fileName: meta.filename,
+          ...(rawFolderId ? { folderId: rawFolderId } : {}),
         });
 
         return status(201, {
