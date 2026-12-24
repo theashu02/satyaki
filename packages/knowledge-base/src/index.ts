@@ -5,6 +5,10 @@ export {
 export { PageIndexClient, type PageIndexClientConfig } from "@pageindex/sdk";
 export { createPageIndexTools } from "./tools.js";
 export {
+  queryKnowledgeBase,
+  type QueryKnowledgeBaseParams,
+} from "./retrieval.js";
+export {
   processDocument,
   type DocumentJobData,
   type DocumentProcessResult,

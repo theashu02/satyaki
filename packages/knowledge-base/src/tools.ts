@@ -1,12 +1,17 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import { createScopedPageIndexClient } from "./client.js";
+import {
+  createPageIndexClient,
+  createScopedPageIndexClient,
+} from "./client.js";
 
 export function createPageIndexTools(
-  folderId: string,
+  folderId?: string,
   options?: { enableVision?: boolean },
 ): ToolSet {
-  const client = createScopedPageIndexClient(folderId);
+  const client = folderId
+    ? createScopedPageIndexClient(folderId)
+    : createPageIndexClient();
 
   const baseTools = {
     pageindex_browse_documents: tool({
