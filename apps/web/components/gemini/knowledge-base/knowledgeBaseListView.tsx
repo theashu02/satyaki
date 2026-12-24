@@ -118,21 +118,21 @@ export function KnowledgeBaseListView() {
   }, []);
 
   return (
-    <div className="gemini-scrollbar relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-gemini-kb-surface px-7 pt-14 pb-14 dark:bg-transparent min-[960px]:pt-20">
-      <div className="w-full max-w-177">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex flex-col items-start gap-4">
+    <div className="gemini-scrollbar relative flex min-h-0 flex-1 flex-col items-center overflow-y-auto bg-gemini-bg px-7 pt-2 pb-14 dark:bg-transparent min-[960px]:pt-3">
+      <div className="w-full max-w-5xl">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
             <span
-              className="flex size-7 items-center justify-center text-gemini-text"
+              className="flex size-10 shrink-0 items-center justify-center text-gemini-text"
             >
-              <Notebook className="size-7" strokeWidth={1.6} />
+              <Notebook className="size-10" strokeWidth={1.7} />
             </span>
 
-            <div>
-              <h1 className="m-0 p-0 text-[20px] leading-6 font-medium tracking-normal text-gemini-text">
+            <div className="min-w-0">
+              <h1 className="m-0 p-0 text-2xl leading-tight font-medium tracking-normal text-gemini-text">
                 Knowledge Base
               </h1>
-              <p className="mt-1 text-[13px] leading-4.25 text-gemini-kb-muted">
+              <p className="mt-0.5 text-[13px] leading-4.25 text-gemini-kb-muted">
                 {items.length === 1
                   ? "1 knowledge base"
                   : `${items.length} knowledge bases`}

@@ -70,7 +70,7 @@ export function KnowledgeBaseCreateView() {
   const canSubmit = name.trim().length > 0 && !isSubmitting;
 
   return (
-    <div className="relative grid min-h-0 flex-1 items-start justify-items-stretch overflow-y-auto bg-gemini-kb-surface pt-18 pb-10 dark:bg-transparent min-[960px]:items-center min-[960px]:justify-items-center min-[960px]:pt-0 min-[960px]:pb-14">
+    <div className="relative grid min-h-0 flex-1 items-start justify-items-stretch overflow-y-auto bg-gemini-bg pt-18 pb-10 min-[960px]:items-center min-[960px]:justify-items-center min-[960px]:pt-0 min-[960px]:pb-14">
       <div className="relative mx-7 w-auto min-w-0 max-w-full overflow-hidden min-[960px]:w-177 min-[960px]:overflow-visible">
         <div className="flex flex-col items-start gap-4">
           <span
