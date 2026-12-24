@@ -17,13 +17,11 @@ import { SidebarRailButton } from "./sidebarRailButton";
 interface SidebarMoreSectionProps {
   segment: string | null;
   onNavigate: () => void;
-  onOpenConnectedApps: () => void;
 }
 
 export function SidebarMoreSection({
   segment,
   onNavigate,
-  onOpenConnectedApps,
 }: SidebarMoreSectionProps) {
   return (
     <>
@@ -61,7 +59,7 @@ export function SidebarMoreSection({
             <span>Gems</span>
           </DropdownMenuItem>
           <DropdownMenuItem
-            onClick={onOpenConnectedApps}
+            // onClick={() => {}}
             className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
           >
             <Sparkles className="size-4 text-gemini-text-muted" />

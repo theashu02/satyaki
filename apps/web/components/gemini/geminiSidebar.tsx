@@ -17,7 +17,6 @@ import { APP_ROUTES } from "@/common";
 import {
   setMobileSidebarOpen,
   setSearchOpen,
-  setSettingsTab,
   startNewChatThunk,
   toggleDesktopSidebar,
 } from "@/store";
@@ -105,11 +104,6 @@ const SidebarContent = memo(function SidebarContent({
     }
   }, [dispatch, isMobile]);
 
-  const handleOpenConnectedApps = useCallback(() => {
-    dispatch(setSettingsTab("apps"));
-    closeMobileIfNeeded();
-  }, [closeMobileIfNeeded, dispatch]);
-
   return (
     <div
       className={cn(
@@ -135,20 +129,11 @@ const SidebarContent = memo(function SidebarContent({
         <SidebarRailButton
           label="New chat"
           href={APP_ROUTES.chat}
+          active={isZeroStateActive}
           expanded={expanded}
           onClick={handleNewChat}
           icon={<SquarePen className={iconClass} strokeWidth={2.5} />}
-          className={
-            expanded
-              ? cn(
-                  "mb-1 h-10 px-3 font-medium",
-                  isZeroStateActive &&
-                    "bg-gemini-bg/75 text-gemini-text hover:bg-gemini-bg/75 dark:bg-gemini-bg/85",
-                )
-              : isZeroStateActive
-                ? "bg-gemini-surface-hover text-gemini-text"
-                : undefined
-          }
+          className={expanded ? "mb-1 h-10 px-3 font-medium" : undefined}
         />
 
         {!expanded ? (
@@ -177,7 +162,6 @@ const SidebarContent = memo(function SidebarContent({
             <SidebarMoreSection
               segment={segment}
               onNavigate={closeMobileIfNeeded}
-              onOpenConnectedApps={handleOpenConnectedApps}
             />
             <SidebarChatsList isMobile={isMobile} />
           </>

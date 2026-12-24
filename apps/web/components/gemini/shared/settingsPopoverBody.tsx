@@ -40,7 +40,6 @@ export function SettingsPopoverBody({
       ) : (
         <>
           <Button
-            type="button"
             variant="ghost"
             onClick={() => openTab("instructions")}
             className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
@@ -49,16 +48,14 @@ export function SettingsPopoverBody({
             <ChevronRight className="size-4 text-gemini-text-subtle" />
           </Button>
           <Button
-            type="button"
             variant="ghost"
-            onClick={() => openTab("apps")}
+            onClick={() => {}}
             className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
           >
             <span>Connected apps</span>
             <Check className="size-4 text-gemini-accent" />
           </Button>
           <Button
-            type="button"
             variant="ghost"
             onClick={() => openTab("shortcuts")}
             className="h-auto w-full justify-start gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
