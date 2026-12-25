@@ -4,21 +4,15 @@ import type {
   DeveloperSearchItem,
 } from "@satyaki/types/developer-search";
 import { MAX_DEVELOPER_QUERY_CHARS } from "@satyaki/types/developer-search";
-import { createLinkedTimeoutSignal } from "../../../common/async/linked-timeout.js";
 import { WebSearchError } from "../../web-search/errors.js";
-import {
-  FIRECRAWL_DEFAULT_BASE_URL,
-  FIRECRAWL_DEFAULT_TIMEOUT_MS,
-  resolveFirecrawlConfig,
-} from "../config.js";
+import { resolveFirecrawlConfig } from "../config.js";
 import {
   clampIndexResultCount,
   dedupeAndCap,
-  extractIndexEnvelope,
+  fetchFirecrawlIndexEnvelope,
+  isFirecrawlProviderAvailable,
+  normalizeFirecrawlBaseUrl,
   normalizeHttpUrl,
-  readBoundedHttpError,
-  readBoundedJsonResponse,
-  toIndexProviderError,
   truncatePreservingMarkdown,
 } from "../shared.js";
 import {
@@ -27,7 +21,6 @@ import {
   FIRECRAWL_DEVELOPER_MAX_K,
   FIRECRAWL_DEVELOPER_MAX_PASSAGES_PER_ITEM,
   FIRECRAWL_DEVELOPER_PROVIDER_ID,
-  type FirecrawlDeveloperApiResponse,
   type FirecrawlDeveloperFetchFn,
   type FirecrawlDeveloperProvider,
   type FirecrawlDeveloperProviderResult,
@@ -168,8 +161,7 @@ function normalizeDeveloperItem(
 }
 
 export function buildFirecrawlDeveloperSearchUrl(baseUrl: string): string {
-  const normalizedBase = baseUrl.trim().replace(/\/+$/, "");
-  return new URL(`${normalizedBase}/v2/search/developer`).toString();
+  return new URL(`${normalizeFirecrawlBaseUrl(baseUrl)}/v2/search/developer`).toString();
 }
 
 export class FirecrawlDeveloperSearchProvider
@@ -188,9 +180,9 @@ export class FirecrawlDeveloperSearchProvider
   ) {}
 
   available(): boolean {
-    return (
-      this.options.apiKey.trim().length > 0 &&
-      URL.canParse(this.options.baseUrl ?? FIRECRAWL_DEFAULT_BASE_URL)
+    return isFirecrawlProviderAvailable(
+      this.options.apiKey,
+      this.options.baseUrl,
     );
   }
 
@@ -221,79 +213,49 @@ export class FirecrawlDeveloperSearchProvider
       );
     }
 
-    const baseUrl =
-      this.options.baseUrl?.trim() || FIRECRAWL_DEFAULT_BASE_URL;
     const requestedK = request.k ?? this.options.defaultK;
     const k = clampDeveloperResultCount(requestedK);
-    const timeoutMs = this.options.timeoutMs ?? FIRECRAWL_DEFAULT_TIMEOUT_MS;
-    const fetchImpl = this.options.fetch ?? globalThis.fetch;
-    const requestUrl = buildFirecrawlDeveloperSearchUrl(baseUrl);
-
-    const { signal, cleanup } = createLinkedTimeoutSignal(
-      timeoutMs,
-      parentSignal,
-      "Developer search timed out.",
+    const requestUrl = buildFirecrawlDeveloperSearchUrl(
+      normalizeFirecrawlBaseUrl(this.options.baseUrl),
     );
 
-    try {
-      const response = await fetchImpl(requestUrl, {
+    const envelope =
+      await fetchFirecrawlIndexEnvelope<FirecrawlDeveloperRawItem>({
+        requestUrl,
         method: "POST",
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify(
           requestedK !== undefined ? { query, k } : { query },
         ),
-        signal,
-      });
-
-      if (!response.ok) {
-        throw await readBoundedHttpError(
-          response,
-          "Firecrawl developer search",
-        );
-      }
-
-      const payload = await readBoundedJsonResponse<FirecrawlDeveloperApiResponse>(
-        response,
-        "Firecrawl developer search",
-      );
-      const envelope = extractIndexEnvelope(
-        payload,
-        "developer",
-        "Firecrawl developer search API",
-      );
-      const { items, truncated } = dedupeAndCap(
-        envelope.rawResults,
-        k,
-        normalizeDeveloperItem,
-        (item) => item.url.toLowerCase(),
-      );
-
-      return {
-        items,
-        ...(truncated ? { truncated: true } : {}),
-        ...(envelope.partial !== undefined
-          ? { partial: envelope.partial }
-          : {}),
-        ...(envelope.requestId ? { requestId: envelope.requestId } : {}),
-        ...(envelope.latencyMs !== undefined
-          ? { latencyMs: envelope.latencyMs }
-          : {}),
-      };
-    } catch (error) {
-      throw toIndexProviderError(error, {
         apiKey,
-        signal,
+        explicitTimeoutMs: this.options.timeoutMs,
         parentSignal,
+        fetchImpl: this.options.fetch,
+        indexKey: "developer",
+        label: "Firecrawl developer search",
+        apiLabel: "Firecrawl developer search API",
         abortMessage: "Developer search aborted",
         timeoutMessage: "Developer search timed out.",
         fallbackMessage: "Failed to search developer index.",
       });
-    } finally {
-      cleanup();
-    }
+
+    const { items, truncated } = dedupeAndCap(
+      envelope.rawResults,
+      k,
+      normalizeDeveloperItem,
+      (item) => item.url.toLowerCase(),
+    );
+
+    return {
+      items,
+      ...(truncated ? { truncated: true } : {}),
+      ...(envelope.partial !== undefined
+        ? { partial: envelope.partial }
+        : {}),
+      ...(envelope.requestId ? { requestId: envelope.requestId } : {}),
+      ...(envelope.latencyMs !== undefined
+        ? { latencyMs: envelope.latencyMs }
+        : {}),
+    };
   }
 }
 

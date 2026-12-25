@@ -1,4 +1,7 @@
-import { resolvePositiveEnvInt } from "../../common/config/integer.js";
+import {
+  resolveNonNegativeEnvInt,
+  resolvePositiveEnvInt,
+} from "../../common/config/integer.js";
 
 export const FIRECRAWL_DEFAULT_BASE_URL = "https://api.firecrawl.dev";
 export const FIRECRAWL_MAX_URLS = 3;
@@ -13,15 +16,6 @@ export interface FirecrawlConfig {
   readonly baseUrl: string;
   readonly maxAgeMs: number;
   readonly timeoutMs: number;
-}
-
-function resolveNonNegativeEnvInt(
-  rawValue: string | undefined,
-  fallback: number,
-): number {
-  if (rawValue === undefined || rawValue.trim() === "") return fallback;
-  const parsed = Number(rawValue);
-  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
 }
 
 export function resolveFirecrawlConfig(

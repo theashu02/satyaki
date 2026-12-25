@@ -2,6 +2,10 @@ import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { getCorsOrigins } from "./config/env.js";
 import { observabilityPlugin } from "./plugins/observability.js";
+import {
+  createRateLimitPlugin,
+  type RateLimitPluginOptions,
+} from "./plugins/rate-limit.js";
 import { createApiServices, type ApiServices } from "./services.js";
 import {
   createChatRoutes,
@@ -10,20 +14,28 @@ import {
 import { createConnectorsRoutes } from "./modules/connectors/index.js";
 import { createDocumentPdfRoutes } from "./modules/document-pdf/index.js";
 import { createEventsRoutes } from "./modules/events/index.js";
-import { healthRoutes } from "./modules/health/index.js";
+import { createHealthRoutes } from "./modules/health/index.js";
 import { createImagesRoutes } from "./modules/images/index.js";
 import { createKnowledgeBaseRoutes } from "./modules/knowledge-base/index.js";
 
 export function createApp(
   options?: Partial<ApiServices> & {
     sessionSecret?: string | null;
+    rateLimit?: RateLimitPluginOptions;
     compareRoutesPlugin?: ReturnType<typeof createCompareRoutes>;
     chatRoutesPlugin?: ReturnType<typeof createChatRoutes>;
     imagesRoutesPlugin?: ReturnType<typeof createImagesRoutes>;
   },
 ) {
-  const { eventHub, mcpManager, documentServices, imageCatalog } =
-    createApiServices(options);
+  const {
+    eventHub,
+    mcpManager,
+    documentServices,
+    documentQueue,
+    valkeyClient,
+    readinessChecks,
+    imageCatalog,
+  } = createApiServices(options);
 
   const streamDeps = {
     mcpManager,
@@ -50,17 +62,27 @@ export function createApp(
           "Content-Disposition",
           "ETag",
           "X-Request-Id",
+          "X-RateLimit-Limit",
+          "X-RateLimit-Remaining",
+          "Retry-After",
         ],
       }),
     )
     .use(observabilityPlugin)
-    .use(healthRoutes)
+    .use(
+      createRateLimitPlugin({
+        client: valkeyClient,
+        ...options?.rateLimit,
+      }),
+    )
+    .use(createHealthRoutes(readinessChecks))
     .use(createEventsRoutes(eventHub))
     .use(createConnectorsRoutes(mcpManager))
     .use(
       createDocumentPdfRoutes({
         services: documentServices,
         sessionSecret: options?.sessionSecret,
+        enqueueDocument: (data) => documentQueue.enqueue(data),
       }),
     )
     .use(

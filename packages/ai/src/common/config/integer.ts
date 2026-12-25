@@ -9,3 +9,12 @@ export function resolvePositiveEnvInt(
   const parsed = Number(rawValue);
   return isPositiveInteger(parsed) ? parsed : fallback;
 }
+
+export function resolveNonNegativeEnvInt(
+  rawValue: string | undefined,
+  fallback: number,
+): number {
+  if (rawValue === undefined || rawValue.trim() === "") return fallback;
+  const parsed = Number(rawValue);
+  return Number.isInteger(parsed) && parsed >= 0 ? parsed : fallback;
+}

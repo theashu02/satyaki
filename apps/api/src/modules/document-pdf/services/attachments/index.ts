@@ -8,12 +8,21 @@ import type {
 } from "../../model.js";
 
 function generateAttachmentId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(10));
-  let hex = "";
-  for (const b of bytes) {
-    hex += b.toString(16).padStart(2, "0");
+  const buf = Buffer.allocUnsafe(10);
+  crypto.getRandomValues(buf);
+  return `att_${buf.toString("hex")}`;
+}
+
+function isValidNonEmptyTextBytes(bytes: Uint8Array): boolean {
+  let hasNonWhitespace = false;
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    const b = bytes[i]!;
+    if (b === 0) return false;
+    if (b !== 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d) {
+      hasNonWhitespace = true;
+    }
   }
-  return `att_${hex}`;
+  return hasNonWhitespace;
 }
 
 const MAX_TXT_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -65,18 +74,20 @@ export async function storeUploadedPdfAttachment(
     );
   }
 
-  const bytes = new Uint8Array(await params.file.arrayBuffer());
-  if (kind === "pdf" && !hasPdfMagicHeader(bytes)) {
-    throw new DocumentPdfApiError(
-      400,
-      "MALFORMED_PDF",
-      "Uploaded PDF is missing a valid %PDF- signature.",
-    );
+  // Reject malformed PDFs using only the first 8 bytes before buffering the full file.
+  if (kind === "pdf") {
+    const header = new Uint8Array(await params.file.slice(0, 8).arrayBuffer());
+    if (!hasPdfMagicHeader(header)) {
+      throw new DocumentPdfApiError(
+        400,
+        "MALFORMED_PDF",
+        "Uploaded PDF is missing a valid %PDF- signature.",
+      );
+    }
   }
-  if (
-    kind === "txt" &&
-    (bytes.includes(0) || new TextDecoder().decode(bytes).trim().length === 0)
-  ) {
+
+  const bytes = new Uint8Array(await params.file.arrayBuffer());
+  if (kind === "txt" && !isValidNonEmptyTextBytes(bytes)) {
     throw new DocumentPdfApiError(
       400,
       "INVALID_TXT",
@@ -131,15 +142,16 @@ export async function getAuthorizedAttachmentMeta(
     );
   }
   const metaKey = `attachments/${normalized}.meta.json`;
-  const stat = await services.storage.stat(metaKey);
-  if (!stat.exists) {
+  let meta: UploadedAttachmentMeta;
+  try {
+    meta = await services.storage.getJson<UploadedAttachmentMeta>(metaKey);
+  } catch {
     throw new DocumentPdfApiError(
       404,
       "NOT_FOUND",
       `Attachment "${attachmentRef}" was not found.`,
     );
   }
-  const meta = await services.storage.getJson<UploadedAttachmentMeta>(metaKey);
   if (meta.ownerId !== ownerId) {
     throw new DocumentPdfApiError(
       403,

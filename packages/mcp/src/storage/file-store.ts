@@ -1,78 +1,67 @@
-import { resolve } from "node:path";
-import { Worker } from "node:worker_threads";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { resolveMcpStorePath } from "../core/config.js";
 import type { McpConnectionRecord, McpConnectionStore } from "../core/types.js";
-import workerAsset from "./file-store-worker.js" with { type: "file" };
-import type { StoreRequest } from "./file-store-worker.js";
 
+/**
+ * Non-blocking atomic JSON file store for local development MCP connectors.
+ * Serializes mutations through a promise tail without spawning worker threads.
+ */
 export class FileMcpConnectionStore implements McpConnectionStore {
   private readonly path: string;
-  private worker?: Worker;
-  private idleTimer?: ReturnType<typeof setTimeout>;
+  private cache?: Map<string, McpConnectionRecord>;
   private tail: Promise<void> = Promise.resolve();
 
   constructor(filePath?: string) {
     this.path = resolveMcpStorePath(filePath);
   }
 
-  private stopWorker() {
-    clearTimeout(this.idleTimer);
-    const worker = this.worker;
-    this.worker = undefined;
-    return worker?.terminate();
+  private async load(): Promise<Map<string, McpConnectionRecord>> {
+    if (this.cache) return this.cache;
+    const records = new Map<string, McpConnectionRecord>();
+    try {
+      const file = (await Bun.file(this.path).json()) as {
+        records?: McpConnectionRecord[];
+      };
+      if (!Array.isArray(file?.records)) {
+        throw new Error("Invalid MCP connector store.");
+      }
+      for (const record of file.records) {
+        if (typeof record?.id === "string") {
+          records.set(record.id, record);
+        }
+      }
+    } catch (error) {
+      if (
+        !(error instanceof Error && "code" in error && error.code === "ENOENT")
+      ) {
+        throw error;
+      }
+    }
+    this.cache = records;
+    return records;
   }
 
-  private async dispatch<T>(request: StoreRequest): Promise<T> {
-    clearTimeout(this.idleTimer);
-    const worker = (this.worker ??= new Worker(
-      resolve(import.meta.dir, workerAsset),
-      {
-        workerData: this.path,
-      },
-    ));
+  private async persist(
+    records: Map<string, McpConnectionRecord>,
+  ): Promise<void> {
+    await mkdir(dirname(this.path), { recursive: true, mode: 0o700 });
+    const tmp = `${this.path}.${crypto.randomUUID()}.tmp`;
     try {
-      return await new Promise<T>((resolveReply, reject) => {
-        const cleanup = () => {
-          worker.off("message", onMessage);
-          worker.off("error", onError);
-          worker.off("exit", onExit);
-        };
-        const onMessage = (reply: { value: T } | { error: string }) => {
-          cleanup();
-          if ("error" in reply) reject(new Error(reply.error));
-          else resolveReply(reply.value);
-        };
-        const onError = (error: Error) => {
-          cleanup();
-          this.worker = undefined;
-          reject(error);
-        };
-        const onExit = (code: number) =>
-          onError(new Error("MCP store worker exited with code " + code));
-        worker.once("message", onMessage);
-        worker.once("error", onError);
-        worker.once("exit", onExit);
-        try {
-          worker.postMessage(request);
-        } catch (error) {
-          cleanup();
-          reject(error);
-        }
-      });
+      const contents = `${JSON.stringify(
+        { version: 1, records: [...records.values()] },
+        null,
+        2,
+      )}\n`;
+      await writeFile(tmp, contents, { mode: 0o600, flag: "wx" });
+      await rename(tmp, this.path);
     } finally {
-      this.idleTimer = setTimeout(() => {
-        void this.stopWorker();
-      }, 30_000);
-      this.idleTimer.unref();
-      worker.unref();
+      await unlink(tmp).catch(() => {});
     }
   }
 
-  private enqueue<T>(request: StoreRequest): Promise<T> {
-    const next = this.tail.then(() => {
-      this.worker?.ref();
-      return this.dispatch<T>(request);
-    });
+  private enqueue<T>(fn: () => Promise<T>): Promise<T> {
+    const next = this.tail.then(fn);
     this.tail = next.then(
       () => {},
       () => {},
@@ -80,27 +69,51 @@ export class FileMcpConnectionStore implements McpConnectionStore {
     return next;
   }
 
-  list() {
-    return this.enqueue<McpConnectionRecord[]>({ action: "list" });
-  }
-  get(id: string) {
-    return this.enqueue<McpConnectionRecord | null>({ action: "get", id });
-  }
-  upsert(record: McpConnectionRecord) {
-    return this.enqueue<McpConnectionRecord>({
-      action: "upsert",
-      record: structuredClone(record),
+  list(): Promise<McpConnectionRecord[]> {
+    return this.enqueue(async () => {
+      const records = await this.load();
+      return [...records.values()].map((record) => structuredClone(record));
     });
   }
-  delete(id: string) {
-    return this.enqueue<boolean>({ action: "delete", id });
+
+  get(id: string): Promise<McpConnectionRecord | null> {
+    return this.enqueue(async () => {
+      const records = await this.load();
+      const found = records.get(id);
+      return found ? structuredClone(found) : null;
+    });
+  }
+
+  upsert(record: McpConnectionRecord): Promise<McpConnectionRecord> {
+    const copy = structuredClone(record);
+    return this.enqueue(async () => {
+      const records = await this.load();
+      records.set(copy.id, copy);
+      try {
+        await this.persist(records);
+      } catch (error) {
+        this.cache = undefined;
+        throw error;
+      }
+      return structuredClone(copy);
+    });
+  }
+
+  delete(id: string): Promise<boolean> {
+    return this.enqueue(async () => {
+      const records = await this.load();
+      if (!records.delete(id)) return false;
+      try {
+        await this.persist(records);
+      } catch (error) {
+        this.cache = undefined;
+        throw error;
+      }
+      return true;
+    });
   }
 
   flush(): Promise<void> {
-    const closed = this.tail.then(async () => {
-      await this.stopWorker();
-    });
-    this.tail = closed.catch(() => {});
-    return closed;
+    return this.tail;
   }
 }

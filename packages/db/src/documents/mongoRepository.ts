@@ -1,4 +1,5 @@
-import { MongoClient, type Collection, type Db } from "mongodb";
+import type { Collection, Db } from "mongodb";
+import { acquireSharedMongoClient } from "../shared/mongo.js";
 import type {
   AgentArtifactType,
   ArtifactDocument,
@@ -43,25 +44,17 @@ function isMongoDuplicateKeyError(error: unknown): boolean {
 }
 
 export class MongoDocumentRepository implements DocumentRepository {
-  private readonly client: MongoClient;
+  private readonly mongo: ReturnType<typeof acquireSharedMongoClient>;
   private readonly dbName: string;
-  private connected = false;
-  private indexesEnsured = false;
+  private indexesPromise: Promise<void> | null = null;
 
   constructor(uri: string, dbName = "satyaki_pdf") {
-    this.client = new MongoClient(uri, {
-      maxPoolSize: 20,
-      serverSelectionTimeoutMS: 5_000,
-    });
+    this.mongo = acquireSharedMongoClient(uri);
     this.dbName = dbName;
   }
 
-  private async getDb(): Promise<Db> {
-    if (!this.connected) {
-      await this.client.connect();
-      this.connected = true;
-    }
-    return this.client.db(this.dbName);
+  private getDb(): Promise<Db> {
+    return this.mongo.getDb(this.dbName);
   }
 
   private async collections(): Promise<{
@@ -75,28 +68,30 @@ export class MongoDocumentRepository implements DocumentRepository {
     };
   }
 
-  async ensureIndexes(): Promise<void> {
-    if (this.indexesEnsured) return;
-    const { documents, revisions } = await this.collections();
+  ensureIndexes(): Promise<void> {
+    if (!this.indexesPromise) {
+      this.indexesPromise = (async () => {
+        const { documents, revisions } = await this.collections();
+        await Promise.all([
+          documents.createIndex({ id: 1 }, { unique: true }),
+          documents.createIndex({ userId: 1, conversationId: 1, updatedAt: -1 }),
+          documents.createIndex({ conversationId: 1, updatedAt: -1 }),
 
-    await Promise.all([
-      documents.createIndex({ id: 1 }, { unique: true }),
-      documents.createIndex({ userId: 1, conversationId: 1, updatedAt: -1 }),
-      documents.createIndex({ conversationId: 1, updatedAt: -1 }),
-
-      revisions.createIndex({ id: 1 }, { unique: true }),
-      revisions.createIndex({ documentId: 1, version: 1 }, { unique: true }),
-      revisions.createIndex({ documentId: 1, version: -1 }),
-    ]);
-
-    this.indexesEnsured = true;
+          revisions.createIndex({ id: 1 }, { unique: true }),
+          revisions.createIndex({ documentId: 1, version: 1 }, { unique: true }),
+          revisions.createIndex({ documentId: 1, version: -1 }),
+        ]);
+      })().catch((error) => {
+        this.indexesPromise = null;
+        throw error;
+      });
+    }
+    return this.indexesPromise;
   }
 
   async close(): Promise<void> {
-    if (this.connected) {
-      await this.client.close();
-      this.connected = false;
-    }
+    this.indexesPromise = null;
+    await this.mongo.release();
   }
 
   private async hasDocumentAccess(
@@ -175,7 +170,7 @@ export class MongoDocumentRepository implements DocumentRepository {
       createdAt: nowIso,
     };
 
-    const session = this.client.startSession();
+    const session = (await this.mongo.getClient()).startSession();
     try {
       await session.withTransaction(async () => {
         await documents.insertOne(doc, { session });
@@ -324,7 +319,7 @@ export class MongoDocumentRepository implements DocumentRepository {
     const compileWarnings = [...(input.compileWarnings ?? [])];
     const { documents, revisions } = await this.collections();
 
-    const session = this.client.startSession();
+    const session = (await this.mongo.getClient()).startSession();
     let created: ArtifactRevision | null = null;
 
     try {

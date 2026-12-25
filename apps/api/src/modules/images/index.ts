@@ -10,7 +10,6 @@ export {
   ImageIdParamsSchema,
   ImageListQuerySchema,
   ImageTemplatesQuerySchema,
-  imagesRoutes,
 } from "./routes.js";
 export { buildImageTemplatesResponse } from "./templates.js";
 export type { ImagesRouteDeps } from "./routes.js";

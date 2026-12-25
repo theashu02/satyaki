@@ -11,7 +11,10 @@ import {
   DEFAULT_REGISTRY,
   type RegisteredIntegrationsSnapshot,
 } from "../registry.js";
-import { OAuthPendingStateRegistry } from "./oauth-state.js";
+import {
+  OAuthPendingStateRegistry,
+  type OAuthPendingStateStore,
+} from "./oauth-state.js";
 import { beginOAuthAuthorization, finishOAuthAuthorization } from "./oauth.js";
 import {
   buildNewConnectorRecord,
@@ -31,13 +34,14 @@ export interface McpConnectorManagerOptions extends Partial<ConnectorClientOptio
   maxConnections?: number;
   idleTtlMs?: number;
   callTimeoutMs?: number;
+  oauthStates?: OAuthPendingStateStore;
 }
 
 /** Coordinates persisted connector configuration, OAuth, and pooled tool access. */
 export class McpConnectorManager {
   readonly store: McpConnectionStore;
   readonly registry: RegisteredIntegrationsSnapshot;
-  readonly oauthStates = new OAuthPendingStateRegistry();
+  readonly oauthStates: OAuthPendingStateStore;
   private readonly secretKey?: string;
   private readonly fetchFn: ConnectorClientOptions["fetchFn"];
   private readonly callTimeoutMs: number;
@@ -46,6 +50,7 @@ export class McpConnectorManager {
   constructor(options?: McpConnectorManagerOptions) {
     this.store = options?.store ?? new FileMcpConnectionStore();
     this.registry = options?.registry ?? DEFAULT_REGISTRY;
+    this.oauthStates = options?.oauthStates ?? new OAuthPendingStateRegistry();
     this.secretKey = options?.secretKey;
     this.fetchFn = options?.fetchFn;
     this.callTimeoutMs = Math.max(500, options?.callTimeoutMs ?? 30_000);
@@ -127,7 +132,7 @@ export class McpConnectorManager {
   }
 
   async deleteConnector(id: string): Promise<boolean> {
-    await this.connections.invalidate(id);
+    await this.connections.invalidate(id, true);
     return this.store.delete(id);
   }
 
@@ -279,7 +284,7 @@ export class McpConnectorManager {
   }
 
   async disposeAll(): Promise<void> {
-    this.oauthStates.dispose();
+    await this.oauthStates.dispose();
     await this.connections.dispose();
     await this.store.flush?.();
   }

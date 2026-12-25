@@ -1,13 +1,14 @@
 import { getOAuthClientMetadataUrl } from "@satyaki/mcp";
 import { getApiPublicUrl } from "../../config/env.js";
 
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+function serializeScriptJson(value: unknown): string {
+  // Escape HTML/script breakouts and JS line separators for safe inline <script> embedding.
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }
 
 function resolveOAuthBaseOrigin(
@@ -20,13 +21,12 @@ function resolveOAuthBaseOrigin(
   }
 
   if (overrideOrigin?.trim()) {
-    try {
-      const parsed = new URL(overrideOrigin.trim());
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-        return parsed.origin;
-      }
-    } catch {
-      // Ignore invalid overrideOrigin and derive from incoming request
+    const parsed = URL.parse(overrideOrigin.trim());
+    if (
+      parsed &&
+      (parsed.protocol === "http:" || parsed.protocol === "https:")
+    ) {
+      return parsed.origin;
     }
   }
 
@@ -48,18 +48,18 @@ function resolveOAuthBaseOrigin(
   return new URL(`${protocol}//${forwardedHost || requestUrl.host}`).origin;
 }
 
+function buildCallbackUriFromBase(base: string): string {
+  return new URL("/api/connectors/oauth/callback", base).toString();
+}
+
 export function buildOAuthCallbackRedirectUri(
   request: Request,
   overrideOrigin?: string,
 ): string {
   const configuredBase = getApiPublicUrl();
-  if (configuredBase) {
-    return new URL("/api/connectors/oauth/callback", configuredBase).toString();
-  }
-  return new URL(
-    "/api/connectors/oauth/callback",
-    resolveOAuthBaseOrigin(request, overrideOrigin),
-  ).toString();
+  return buildCallbackUriFromBase(
+    configuredBase ?? resolveOAuthBaseOrigin(request, overrideOrigin),
+  );
 }
 
 export function buildOAuthClientMetadataDocument(request: Request): {
@@ -71,7 +71,10 @@ export function buildOAuthClientMetadataDocument(request: Request): {
   response_types: string[];
   token_endpoint_auth_method: "none";
 } {
-  const origin = resolveOAuthBaseOrigin(request);
+  const configuredBase = getApiPublicUrl();
+  const origin = configuredBase
+    ? new URL(configuredBase).origin
+    : resolveOAuthBaseOrigin(request);
   const clientId =
     getOAuthClientMetadataUrl() ??
     new URL("/api/connectors/oauth/client-metadata.json", origin).toString();
@@ -81,7 +84,7 @@ export function buildOAuthClientMetadataDocument(request: Request): {
     client_id: clientId,
     client_name: "Satyaki AI",
     ...(isHttpsOrigin ? { client_uri: origin } : {}),
-    redirect_uris: [buildOAuthCallbackRedirectUri(request)],
+    redirect_uris: [buildCallbackUriFromBase(configuredBase ?? origin)],
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     token_endpoint_auth_method: "none",
@@ -93,7 +96,7 @@ export function renderOAuthPopupHtml(payload: {
   connectorId?: string;
   message: string;
 }): Response {
-  const jsonPayload = JSON.stringify({
+  const jsonPayload = serializeScriptJson({
     type: "satyaki-mcp-oauth",
     ok: payload.ok,
     connectorId: payload.connectorId,
@@ -103,7 +106,7 @@ export function renderOAuthPopupHtml(payload: {
   const safeTitle = payload.ok
     ? "MCP Connector Authorized"
     : "MCP Authorization Failed";
-  const safeMessage = escapeHtml(payload.message);
+  const safeMessage = Bun.escapeHTML(payload.message);
 
   const html = `<!doctype html>
 <html lang="en">

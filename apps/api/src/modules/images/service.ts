@@ -175,6 +175,12 @@ export async function deleteAuthorizedImage(
   return { deleted: true, id };
 }
 
+function imageExtForContentType(contentType: string): "png" | "webp" | "jpg" {
+  if (contentType === "image/png") return "png";
+  if (contentType === "image/webp") return "webp";
+  return "jpg";
+}
+
 export async function* streamImageEvents(params: {
   ownerId: string;
   prompt: string;
@@ -232,15 +238,13 @@ export async function* streamImageEvents(params: {
     const detected = detectImageContentType(buffer);
     const resolvedContentType =
       contentType && contentType !== "image/jpeg" ? contentType : detected.contentType;
-    const ext =
-      resolvedContentType === "image/png"
-        ? "png"
-        : resolvedContentType === "image/webp"
-          ? "webp"
-          : "jpg";
+    const ext = imageExtForContentType(resolvedContentType);
     const key = `generations/${id}.${ext}`;
     const imageUrl = await deps.uploadImage(buffer, key, resolvedContentType);
-    if (requestSignal.aborted) return;
+    if (requestSignal.aborted) {
+      await deps.deleteImage(key).catch(() => {});
+      return;
+    }
 
     const createdAt = Date.now();
     const record: GeneratedImageRecord = {
@@ -263,19 +267,7 @@ export async function* streamImageEvents(params: {
       throw error;
     }
 
-    yield {
-      stage: "complete",
-      id,
-      imageUrl,
-      key,
-      originalPrompt: prompt,
-      refinedPrompt,
-      aspectRatio,
-      steps,
-      ...(typeof seed === "number" ? { seed } : {}),
-      contentType: resolvedContentType,
-      createdAt,
-    };
+    yield { stage: "complete", ...record };
   } catch (error) {
     if (!requestSignal.aborted) {
       yield {
@@ -301,11 +293,5 @@ export function buildImageDownloadFilename(
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
-  const ext =
-    contentType === "image/png"
-      ? "png"
-      : contentType === "image/webp"
-        ? "webp"
-        : "jpg";
-  return `satyaki-${slug || "image"}.${ext}`;
+  return `satyaki-${slug || "image"}.${imageExtForContentType(contentType)}`;
 }

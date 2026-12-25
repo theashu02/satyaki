@@ -160,5 +160,3 @@ export function createImagesRoutes(deps: Partial<ImagesRouteDeps> = {}) {
       },
     );
 }
-
-export const imagesRoutes = createImagesRoutes();

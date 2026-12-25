@@ -72,32 +72,3 @@ export function createDocumentWorker(options?: {
     },
   );
 }
-
-if (import.meta.main) {
-  const client = createPageIndexClient();
-  const storage = createDocumentStorageFromEnv();
-  const worker = createDocumentWorker({ client, storage });
-
-  worker.on("completed", (job, result) => {
-    console.log(
-      `[kb-worker] completed job=${job.id} docId=${result.docId} status=${result.status}`,
-    );
-  });
-
-  worker.on("failed", (job, error) => {
-    console.error(
-      `[kb-worker] failed job=${job?.id ?? "unknown"}: ${error.message}`,
-    );
-  });
-
-  const shutdown = async () => {
-    await worker.close();
-    await client.close();
-    process.exit(0);
-  };
-
-  process.once("SIGINT", () => void shutdown());
-  process.once("SIGTERM", () => void shutdown());
-
-  console.log(`[kb-worker] listening on queue "${KNOWLEDGE_BASE_QUEUE_NAME}"`);
-}

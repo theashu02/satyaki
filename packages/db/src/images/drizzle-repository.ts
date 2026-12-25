@@ -40,6 +40,7 @@ export class DrizzleImageCatalog implements ImageCatalogStore {
       .onConflictDoUpdate({
         target: generatedImages.id,
         set: { record, createdAt: record.createdAt },
+        setWhere: eq(generatedImages.ownerId, ownerId),
       });
   }
 

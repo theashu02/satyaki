@@ -1,8 +1,23 @@
+import { createLinkedTimeoutSignal } from "../../common/async/linked-timeout.js";
 import { sanitizeProviderError } from "../../common/errors/sanitize-provider-error.js";
 import { WebSearchError } from "../web-search/errors.js";
+import {
+  FIRECRAWL_DEFAULT_BASE_URL,
+  FIRECRAWL_DEFAULT_TIMEOUT_MS,
+} from "./config.js";
 
 export const FIRECRAWL_INDEX_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 export const FIRECRAWL_INDEX_MAX_URL_CHARS = 2_048;
+
+const WHITESPACE_RE = /\s+/g;
+const WWW_PREFIX_RE = /^www\./;
+const TRAILING_SLASHES_RE = /\/+$/;
+const UTF8_DECODER = new TextDecoder();
+
+export type FirecrawlFetchFn = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
 
 export interface FirecrawlIndexEnvelope<TRaw> {
   readonly rawResults: readonly TRaw[];
@@ -11,12 +26,38 @@ export interface FirecrawlIndexEnvelope<TRaw> {
   readonly latencyMs?: number;
 }
 
+export function normalizeFirecrawlBaseUrl(baseUrl?: string): string {
+  return (baseUrl?.trim() || FIRECRAWL_DEFAULT_BASE_URL).replace(
+    TRAILING_SLASHES_RE,
+    "",
+  );
+}
+
+export function isFirecrawlProviderAvailable(
+  apiKey: string,
+  baseUrl?: string,
+): boolean {
+  return (
+    apiKey.trim().length > 0 &&
+    URL.canParse(baseUrl?.trim() || FIRECRAWL_DEFAULT_BASE_URL)
+  );
+}
+
+export function normalizeBudget(
+  value: number | undefined,
+  fallback: number,
+): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.trunc(value))
+    : fallback;
+}
+
 export function truncateCleanText(text: string, maxChars: number): string {
   if (maxChars <= 0 || !text) return "";
   const preSliceLimit = maxChars * 4;
   const candidate =
     text.length > preSliceLimit ? text.slice(0, preSliceLimit) : text;
-  const compact = candidate.replace(/\s+/g, " ").trim();
+  const compact = candidate.replace(WHITESPACE_RE, " ").trim();
   if (compact.length <= maxChars) return compact;
   if (maxChars <= 3) return compact.slice(0, maxChars);
   return `${compact.slice(0, maxChars - 3).trimEnd()}...`;
@@ -25,6 +66,7 @@ export function truncateCleanText(text: string, maxChars: number): string {
 export function truncatePreservingMarkdown(
   text: string,
   maxChars: number,
+  marker = "\n...",
 ): { text: string; wasTruncated: boolean } {
   if (maxChars <= 0 || !text) {
     return { text: "", wasTruncated: Boolean(text) };
@@ -33,7 +75,6 @@ export function truncatePreservingMarkdown(
   if (trimmed.length <= maxChars) {
     return { text: trimmed, wasTruncated: false };
   }
-  const marker = "\n...";
   if (maxChars <= marker.length) {
     return { text: trimmed.slice(0, maxChars), wasTruncated: true };
   }
@@ -59,16 +100,19 @@ export function normalizeHttpUrl(
   maxChars = FIRECRAWL_INDEX_MAX_URL_CHARS,
 ): { href: string; host: string } | null {
   const trimmed = rawUrl?.trim();
-  if (!trimmed || trimmed.length > maxChars || !URL.canParse(trimmed)) {
+  if (!trimmed || trimmed.length > maxChars) {
     return null;
   }
-  const parsed = new URL(trimmed);
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+  const parsed = URL.parse(trimmed);
+  if (
+    !parsed ||
+    (parsed.protocol !== "https:" && parsed.protocol !== "http:")
+  ) {
     return null;
   }
   return {
     href: parsed.href,
-    host: parsed.hostname.replace(/^www\./, ""),
+    host: parsed.hostname.replace(WWW_PREFIX_RE, ""),
   };
 }
 
@@ -137,6 +181,12 @@ export async function readBoundedJsonResponse<T>(
   label: string,
   maxBytes = FIRECRAWL_INDEX_MAX_RESPONSE_BYTES,
 ): Promise<T> {
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`${label} response exceeded the size limit.`);
+  }
+
   const reader = response.body?.getReader();
   if (!reader) {
     throw new Error(`${label} returned an empty body.`);
@@ -144,10 +194,14 @@ export async function readBoundedJsonResponse<T>(
 
   const chunks: Uint8Array[] = [];
   let received = 0;
+  let streamDone = false;
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        streamDone = true;
+        break;
+      }
       if (received + value.byteLength > maxBytes) {
         throw new Error(`${label} response exceeded the size limit.`);
       }
@@ -155,22 +209,19 @@ export async function readBoundedJsonResponse<T>(
       received += value.byteLength;
     }
   } finally {
-    try {
-      await reader.cancel();
-    } catch {
-      // Stream may already be closed or aborted
+    if (!streamDone) {
+      try {
+        await reader.cancel();
+      } catch {
+        // Stream may already be closed or aborted
+      }
     }
     reader.releaseLock();
   }
 
-  const bytes = new Uint8Array(received);
-  let offset = 0;
-  for (let i = 0; i < chunks.length; i += 1) {
-    const chunk = chunks[i]!;
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return JSON.parse(new TextDecoder().decode(bytes)) as T;
+  const bytes =
+    chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks, received);
+  return JSON.parse(UTF8_DECODER.decode(bytes)) as T;
 }
 
 export function extractIndexEnvelope<TRaw>(
@@ -239,6 +290,69 @@ export function extractIndexEnvelope<TRaw>(
     ...(requestId ? { requestId } : {}),
     ...(latencyMs !== undefined ? { latencyMs } : {}),
   };
+}
+
+export async function fetchFirecrawlIndexEnvelope<TRaw>(options: {
+  requestUrl: string;
+  method?: "GET" | "POST";
+  body?: string;
+  apiKey: string;
+  explicitTimeoutMs?: number;
+  parentSignal?: AbortSignal;
+  fetchImpl?: FirecrawlFetchFn;
+  indexKey: string;
+  label: string;
+  apiLabel: string;
+  abortMessage: string;
+  timeoutMessage: string;
+  fallbackMessage: string;
+}): Promise<FirecrawlIndexEnvelope<TRaw>> {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+  // Avoid stacking a redundant timeout timer when caller already supplies an abort signal
+  // and no provider-specific timeout override was configured.
+  const linked =
+    options.explicitTimeoutMs !== undefined || !options.parentSignal
+      ? createLinkedTimeoutSignal(
+          options.explicitTimeoutMs ?? FIRECRAWL_DEFAULT_TIMEOUT_MS,
+          options.parentSignal,
+          options.timeoutMessage,
+        )
+      : { signal: options.parentSignal, cleanup: () => {} };
+
+  try {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${options.apiKey}`,
+      ...(options.body !== undefined
+        ? { "Content-Type": "application/json" }
+        : {}),
+    };
+    const response = await fetchImpl(options.requestUrl, {
+      ...(options.method ? { method: options.method } : {}),
+      headers,
+      ...(options.body !== undefined ? { body: options.body } : {}),
+      signal: linked.signal,
+    });
+
+    if (!response.ok) {
+      throw await readBoundedHttpError(response, options.label);
+    }
+
+    const payload = await readBoundedJsonResponse<
+      Parameters<typeof extractIndexEnvelope<TRaw>>[0]
+    >(response, options.label);
+    return extractIndexEnvelope<TRaw>(payload, options.indexKey, options.apiLabel);
+  } catch (error) {
+    throw toIndexProviderError(error, {
+      apiKey: options.apiKey,
+      signal: linked.signal,
+      parentSignal: options.parentSignal,
+      abortMessage: options.abortMessage,
+      timeoutMessage: options.timeoutMessage,
+      fallbackMessage: options.fallbackMessage,
+    });
+  } finally {
+    linked.cleanup();
+  }
 }
 
 export function toIndexProviderError(

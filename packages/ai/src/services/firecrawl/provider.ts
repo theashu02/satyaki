@@ -2,11 +2,14 @@ import { Firecrawl } from "firecrawl";
 import { sanitizeProviderError } from "../../common/errors/sanitize-provider-error.js";
 import { WebSearchError } from "../web-search/errors.js";
 import {
-  FIRECRAWL_DEFAULT_BASE_URL,
   FIRECRAWL_DEFAULT_MAX_AGE_MS,
   FIRECRAWL_DEFAULT_TIMEOUT_MS,
   resolveFirecrawlConfig,
 } from "./config.js";
+import {
+  isFirecrawlProviderAvailable,
+  normalizeFirecrawlBaseUrl,
+} from "./shared.js";
 import type {
   FirecrawlClientLike,
   FirecrawlDocumentLike,
@@ -47,12 +50,17 @@ function raceWithAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T>
   });
 }
 
+const SCRIPT_TAG_RE = /<script\b[^>]*>[\s\S]*?<\/script>/gi;
+const STYLE_TAG_RE = /<style\b[^>]*>[\s\S]*?<\/style>/gi;
+const HTML_TAG_RE = /<[^>]+>/g;
+const WHITESPACE_RE = /\s+/g;
+
 function stripHtmlToText(html: string): string {
   return html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(SCRIPT_TAG_RE, " ")
+    .replace(STYLE_TAG_RE, " ")
+    .replace(HTML_TAG_RE, " ")
+    .replace(WHITESPACE_RE, " ")
     .trim();
 }
 
@@ -120,9 +128,9 @@ export class FirecrawlWebScrapeProvider implements FirecrawlScrapeProvider {
 
   available(): boolean {
     if (this.options.client) return true;
-    return (
-      this.options.apiKey.trim().length > 0 &&
-      URL.canParse(this.options.baseUrl ?? FIRECRAWL_DEFAULT_BASE_URL)
+    return isFirecrawlProviderAvailable(
+      this.options.apiKey,
+      this.options.baseUrl,
     );
   }
 
@@ -142,9 +150,7 @@ export class FirecrawlWebScrapeProvider implements FirecrawlScrapeProvider {
       throw createAbortedScrapeError(signal.reason);
     }
 
-    const apiUrl = (
-      this.options.baseUrl?.trim() || FIRECRAWL_DEFAULT_BASE_URL
-    ).replace(/\/$/, "");
+    const apiUrl = normalizeFirecrawlBaseUrl(this.options.baseUrl);
     const timeoutMs = this.options.timeoutMs ?? FIRECRAWL_DEFAULT_TIMEOUT_MS;
     const maxAge = this.options.maxAgeMs ?? FIRECRAWL_DEFAULT_MAX_AGE_MS;
 

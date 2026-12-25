@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { app, eventHub } from "./index.js";
 import { createApp } from "./app.js";
 import { validateStartupEnv } from "./config/env.js";
@@ -16,6 +16,36 @@ describe("API routes", () => {
     } finally {
       server.stop(true);
     }
+  });
+
+  it("reports dependency readiness on /api/ready with 200 or 503", async () => {
+    const readyApp = createApp({
+      readinessChecks: {
+        checkValkey: async () => "ok",
+        checkDatabase: async () => "ok",
+      },
+    });
+    const okRes = await readyApp.handle(new Request("http://localhost/api/ready"));
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({
+      status: "ready",
+      checks: { valkey: "ok", database: "ok" },
+    });
+
+    const degradedApp = createApp({
+      readinessChecks: {
+        checkValkey: async () => "failed",
+        checkDatabase: async () => "ok",
+      },
+    });
+    const failRes = await degradedApp.handle(
+      new Request("http://localhost/api/ready"),
+    );
+    expect(failRes.status).toBe(503);
+    expect(await failRes.json()).toEqual({
+      status: "not_ready",
+      checks: { valkey: "failed", database: "ok" },
+    });
   });
 
   it("allows the local web app to make credentialed requests", async () => {
@@ -258,6 +288,62 @@ describe("API routes", () => {
       error: "Invalid request payload or parameters.",
       requestId: customId,
     });
+  });
+
+  it("emits structured HTTP access logs without leaking query parameters", async () => {
+    const infoSpy = spyOn(console, "info").mockImplementation(() => {});
+    const warnSpy = spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      const okRes = await app.fetch(
+        new Request("http://localhost/api/health?token=super-secret", {
+          headers: { "X-Request-Id": "req-log-ok" },
+        }),
+      );
+      expect(okRes.status).toBe(200);
+
+      const notFoundRes = await app.fetch(
+        new Request("http://localhost/api/missing-endpoint?secret=abc", {
+          headers: { "X-Request-Id": "req-log-404" },
+        }),
+      );
+      expect(notFoundRes.status).toBe(404);
+
+      // Elysia runs onAfterResponse asynchronously after yielding the Response.
+      await Bun.sleep(10);
+
+      const okLog = infoSpy.mock.calls
+        .map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+        .find((entry) => entry.requestId === "req-log-ok");
+      expect(okLog).toMatchObject({
+        level: "info",
+        service: "satyaki-api",
+        message: "HTTP request completed",
+        requestId: "req-log-ok",
+        method: "GET",
+        path: "/api/health",
+        status: 200,
+      });
+      expect(typeof okLog?.durationMs).toBe("number");
+      expect(JSON.stringify(okLog)).not.toContain("super-secret");
+
+      const warnLog = warnSpy.mock.calls
+        .map(([line]) => JSON.parse(String(line)) as Record<string, unknown>)
+        .find((entry) => entry.requestId === "req-log-404");
+      expect(warnLog).toMatchObject({
+        level: "warn",
+        service: "satyaki-api",
+        message: "HTTP request completed",
+        requestId: "req-log-404",
+        method: "GET",
+        path: "/api/missing-endpoint",
+        status: 404,
+      });
+      expect(JSON.stringify(warnLog)).not.toContain("secret=abc");
+    } finally {
+      infoSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
   });
 
   it("validates startup environment variables and rejects partial S3 configuration", () => {

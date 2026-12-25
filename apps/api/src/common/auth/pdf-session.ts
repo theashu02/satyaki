@@ -87,26 +87,23 @@ export function resolvePdfPrincipal(
     options?.sessionSecret !== undefined
       ? options.sessionSecret
       : getSessionSecret();
-  const cookies = parseCookies(request.headers.get("cookie"));
 
+  // Check Bearer token first to avoid parsing cookies on API-key/token requests.
   if (secret) {
     const authHeader = request.headers.get("authorization");
     if (authHeader?.startsWith("Bearer ")) {
       const token = authHeader.slice("Bearer ".length).trim();
       const verified = verifySignedSessionToken(token, secret);
-      if (verified) {
-        return { ownerId: verified, isDevSession: false };
-      }
-      return null;
+      return verified ? { ownerId: verified, isDevSession: false } : null;
     }
+  }
 
+  const cookies = parseCookies(request.headers.get("cookie"));
+  if (secret) {
     const sessionCookie = cookies.get(SESSION_COOKIE_NAME);
     if (sessionCookie) {
       const verified = verifySignedSessionToken(sessionCookie, secret);
-      if (verified) {
-        return { ownerId: verified, isDevSession: false };
-      }
-      return null;
+      return verified ? { ownerId: verified, isDevSession: false } : null;
     }
   }
 

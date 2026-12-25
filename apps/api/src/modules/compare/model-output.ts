@@ -1,3 +1,4 @@
+import { getErrorMessage } from "../../common/errors/app-error.js";
 import type { EmitCompareEvent } from "./event-stream.js";
 import {
   sanitizeProviderError,
@@ -6,15 +7,7 @@ import {
   type ToolSet,
 } from "@satyaki/ai";
 
-function formatErrorMessage(error: unknown): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-  if (typeof error === "string" && error.trim()) {
-    return error;
-  }
-  return "Unexpected execution failure";
-}
+const NON_WHITESPACE_RE = /\S/;
 
 /** Tracks one response across provider attempts and translates SDK chunks to API events. */
 export class ModelOutput {
@@ -36,7 +29,9 @@ export class ModelOutput {
       if (signal.aborted) return;
       if (part.type === "text-delta" && part.text) {
         this.firstTokenMs ??= this.elapsed();
-        if (part.text.trim()) this.meaningful = true;
+        if (!this.meaningful && NON_WHITESPACE_RE.test(part.text)) {
+          this.meaningful = true;
+        }
         await this.emit({
           event: "model_delta",
           data: { modelId: this.modelId, delta: part.text },
@@ -44,7 +39,7 @@ export class ModelOutput {
       } else if (part.type === "error") {
         throw part.error instanceof Error
           ? part.error
-          : new Error(formatErrorMessage(part.error));
+          : new Error(getErrorMessage(part.error, "Unexpected execution failure"));
       } else if (part.type === "finish") {
         this.usage = {
           inputTokens: part.totalUsage.inputTokens ?? 0,
@@ -82,7 +77,10 @@ export class ModelOutput {
       event: "model_error",
       data: {
         modelId: this.modelId,
-        error: sanitizeProviderError(error, formatErrorMessage(error)),
+        error: sanitizeProviderError(
+          error,
+          getErrorMessage(error, "Unexpected execution failure"),
+        ),
       },
     });
   }

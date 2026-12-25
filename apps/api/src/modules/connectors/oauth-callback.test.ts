@@ -4,6 +4,7 @@ import { McpConnectorManager, MemoryMcpConnectionStore } from "@satyaki/mcp";
 import {
   buildOAuthCallbackRedirectUri,
   buildOAuthClientMetadataDocument,
+  renderOAuthPopupHtml,
 } from "./oauth-callback.js";
 import { createConnectorsRoutes } from "./routes.js";
 
@@ -160,5 +161,16 @@ describe("OAuth public callback origin", () => {
       startOAuth.mockRestore();
       await manager.disposeAll();
     }
+  });
+
+  it("escapes script-breakout payloads inside renderOAuthPopupHtml", async () => {
+    const res = renderOAuthPopupHtml({
+      ok: false,
+      message: "</script><script>alert(1)</script>",
+    });
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).not.toContain("</script><script>");
+    expect(html).toContain("\\u003c/script\\u003e");
   });
 });

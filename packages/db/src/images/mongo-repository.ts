@@ -1,5 +1,6 @@
-import { MongoClient, type Collection } from "mongodb";
+import type { Collection } from "mongodb";
 import type { GeneratedImageRecord } from "@satyaki/types";
+import { acquireSharedMongoClient } from "../shared/mongo.js";
 import { imageListPage, type ImageCatalogStore } from "./repository.js";
 
 interface ImageDocument {
@@ -10,23 +11,21 @@ interface ImageDocument {
 }
 
 export class MongoImageCatalog implements ImageCatalogStore {
-  private readonly client: MongoClient;
+  private readonly mongo: ReturnType<typeof acquireSharedMongoClient>;
   private collectionPromise: Promise<Collection<ImageDocument>> | null = null;
 
   constructor(
     uri: string,
     private readonly dbName: string,
   ) {
-    this.client = new MongoClient(uri, { maxPoolSize: 20, serverSelectionTimeoutMS: 5_000 });
+    this.mongo = acquireSharedMongoClient(uri);
   }
 
   private collection(): Promise<Collection<ImageDocument>> {
     if (!this.collectionPromise) {
       this.collectionPromise = (async () => {
-        await this.client.connect();
-        const collection = this.client
-          .db(this.dbName)
-          .collection<ImageDocument>("generated_images");
+        const db = await this.mongo.getDb(this.dbName);
+        const collection = db.collection<ImageDocument>("generated_images");
         await collection.createIndex({ ownerId: 1, createdAt: -1, _id: -1 });
         return collection;
       })().catch((error) => {
@@ -71,7 +70,7 @@ export class MongoImageCatalog implements ImageCatalogStore {
   }
 
   async close() {
-    await this.client.close();
     this.collectionPromise = null;
+    await this.mongo.release();
   }
 }

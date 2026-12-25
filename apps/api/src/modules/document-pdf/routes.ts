@@ -1,9 +1,5 @@
 import { Elysia, status } from "elysia";
-import {
-  createDocumentQueue,
-  enqueueDocument as enqueueKbDocument,
-  type DocumentJobData,
-} from "@satyaki/knowledge-base";
+import type { DocumentJobData } from "@satyaki/knowledge-base";
 import { createAuthPlugin } from "../../plugins/auth.js";
 import { DocumentPdfApiError } from "./errors/document-pdf-api-error.js";
 import {
@@ -35,16 +31,10 @@ function parseOptionalInt(raw?: string): number | undefined {
 
 export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
   const { services, sessionSecret } = deps;
-  let defaultQueue: ReturnType<typeof createDocumentQueue> | null = null;
 
   const enqueueUploadedDocument = async (data: DocumentJobData) => {
-    if (deps.enqueueDocument) {
-      await deps.enqueueDocument(data);
-      return;
-    }
-    if (!Bun.env.VALKEY_URL) return;
-    defaultQueue ??= createDocumentQueue();
-    await enqueueKbDocument(defaultQueue, data);
+    if (!deps.enqueueDocument) return;
+    await deps.enqueueDocument(data);
   };
 
   return new Elysia({

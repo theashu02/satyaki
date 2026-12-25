@@ -16,7 +16,9 @@ let fallbackKeyMaterial: Buffer | null = null;
 let warnedFallbackKey = false;
 
 export function randomBytesWeb(length: number): Buffer {
-  return Buffer.from(crypto.getRandomValues(new Uint8Array(length)));
+  const buf = Buffer.allocUnsafe(length);
+  crypto.getRandomValues(buf);
+  return buf;
 }
 
 export function sha256Hex(input: string): string {

@@ -15,16 +15,24 @@ import type {
   FirecrawlScrapeProvider,
   FirecrawlScrapeResult,
 } from "./types.js";
+import {
+  clampIndexResultCount,
+  truncatePreservingMarkdown,
+} from "./shared.js";
 import { createAbortedScrapeError } from "./provider.js";
 
 const SNIPPET_PRE_SLICE_CHARS = FIRECRAWL_SNIPPET_MAX_CHARS * 4;
+const MD_IMAGE_RE = /!\[([^\]]*)\]\([^)]*\)/g;
+const MD_LINK_RE = /\[([^\]]+)\]\([^)]*\)/g;
+const MD_SYMBOLS_RE = /[`#*_>|]/g;
+const WHITESPACE_RE = /\s+/g;
 
 function stripMarkdownForSnippet(text: string): string {
   return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/[`#*_>|]/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(MD_IMAGE_RE, "$1")
+    .replace(MD_LINK_RE, "$1")
+    .replace(MD_SYMBOLS_RE, " ")
+    .replace(WHITESPACE_RE, " ")
     .trim();
 }
 
@@ -64,14 +72,11 @@ function capPageMarkdown(
       continue;
     }
     const budget = Math.max(0, Math.min(maxCharsPerPage, remaining));
-    const marker = "\n...[truncated]";
-    const trimmed = page.markdown.trim();
-    const text =
-      trimmed.length > budget
-        ? budget > marker.length
-          ? trimmed.slice(0, budget - marker.length).trimEnd() + marker
-          : trimmed.slice(0, budget)
-        : trimmed;
+    const { text } = truncatePreservingMarkdown(
+      page.markdown,
+      budget,
+      "\n...[truncated]",
+    );
     remaining -= text.length;
     bounded.push({ ...page, markdown: text });
   }
@@ -88,13 +93,21 @@ export async function executeFirecrawlScrape(params: {
   timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<FirecrawlScrapeResult> {
-  const maxUrls =
-    Math.trunc(Math.max(1, params.maxUrls ?? FIRECRAWL_MAX_URLS)) || 0;
+  const maxUrls = clampIndexResultCount(
+    params.maxUrls,
+    FIRECRAWL_MAX_URLS,
+    Number.MAX_SAFE_INTEGER,
+  );
   const uniqueUrls = new Set<string>();
+  let truncated = false;
   for (const raw of params.urls) {
-    if (uniqueUrls.size >= maxUrls) break;
     const url = raw.trim();
-    if (url) uniqueUrls.add(url);
+    if (!url || uniqueUrls.has(url)) continue;
+    if (uniqueUrls.size >= maxUrls) {
+      truncated = true;
+      break;
+    }
+    uniqueUrls.add(url);
   }
   const targetUrls = [...uniqueUrls];
   if (targetUrls.length === 0) {
@@ -171,7 +184,7 @@ export async function executeFirecrawlScrape(params: {
       resultData: {
         queries: targetUrls,
         sources,
-        truncated: targetUrls.length < params.urls.length,
+        truncated,
         provider: params.provider.id,
       },
     };
