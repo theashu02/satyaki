@@ -1,17 +1,15 @@
+import type { PageIndexClient } from "@pageindex/sdk";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
-import {
-  createPageIndexClient,
-  createScopedPageIndexClient,
-} from "./client.js";
+import { createPageIndexClient } from "./client.js";
 
 export function createPageIndexTools(
   folderId?: string,
-  options?: { enableVision?: boolean },
+  options?: { enableVision?: boolean; client?: PageIndexClient },
 ): ToolSet {
-  const client = folderId
-    ? createScopedPageIndexClient(folderId)
-    : createPageIndexClient();
+  const client =
+    options?.client ??
+    createPageIndexClient(folderId ? { folderScope: folderId } : undefined);
 
   const baseTools = {
     pageindex_browse_documents: tool({

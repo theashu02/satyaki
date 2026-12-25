@@ -1,17 +1,12 @@
 import type { ResearchPaperIds, ResearchPaperItem } from "@satyaki/types";
-import { createLinkedTimeoutSignal } from "../../../common/async/linked-timeout.js";
 import { WebSearchError } from "../../web-search/errors.js";
-import {
-  FIRECRAWL_DEFAULT_BASE_URL,
-  FIRECRAWL_DEFAULT_TIMEOUT_MS,
-  resolveFirecrawlConfig,
-} from "../config.js";
+import { resolveFirecrawlConfig } from "../config.js";
 import {
   clampIndexResultCount,
-  extractIndexEnvelope,
-  readBoundedHttpError,
-  readBoundedJsonResponse,
-  toIndexProviderError,
+  dedupeAndCap,
+  fetchFirecrawlIndexEnvelope,
+  isFirecrawlProviderAvailable,
+  normalizeFirecrawlBaseUrl,
 } from "../shared.js";
 import { resolveResearchPaperUrl } from "./query.js";
 import {
@@ -24,7 +19,6 @@ import {
   type FirecrawlResearchPaperProviderResult,
   type FirecrawlResearchPaperRawItem,
   type FirecrawlResearchPaperSearchRequest,
-  type FirecrawlResearchPapersApiResponse,
 } from "./types.js";
 
 export function createAbortedResearchError(cause?: unknown): WebSearchError {
@@ -170,8 +164,9 @@ export function buildFirecrawlResearchPapersUrl(params: {
   query: string;
   k: number;
 }): string {
-  const normalizedBase = params.baseUrl.trim().replace(/\/+$/, "");
-  const endpoint = new URL(`${normalizedBase}/v2/search/research/papers`);
+  const endpoint = new URL(
+    `${normalizeFirecrawlBaseUrl(params.baseUrl)}/v2/search/research/papers`,
+  );
   endpoint.searchParams.set("query", params.query);
   endpoint.searchParams.set("k", String(params.k));
   return endpoint.toString();
@@ -193,9 +188,9 @@ export class FirecrawlResearchPapersProvider
   ) {}
 
   available(): boolean {
-    return (
-      this.options.apiKey.trim().length > 0 &&
-      URL.canParse(this.options.baseUrl ?? FIRECRAWL_DEFAULT_BASE_URL)
+    return isFirecrawlProviderAvailable(
+      this.options.apiKey,
+      this.options.baseUrl,
     );
   }
 
@@ -223,79 +218,45 @@ export class FirecrawlResearchPapersProvider
       );
     }
 
-    const baseUrl =
-      this.options.baseUrl?.trim() || FIRECRAWL_DEFAULT_BASE_URL;
     const k = clampResultCount(request.k ?? this.options.defaultK);
-    const timeoutMs = this.options.timeoutMs ?? FIRECRAWL_DEFAULT_TIMEOUT_MS;
-    const fetchImpl = this.options.fetch ?? globalThis.fetch;
     const requestUrl = buildFirecrawlResearchPapersUrl({
-      baseUrl,
+      baseUrl: normalizeFirecrawlBaseUrl(this.options.baseUrl),
       query,
       k,
     });
 
-    const { signal, cleanup } = createLinkedTimeoutSignal(
-      timeoutMs,
-      parentSignal,
-      "Research paper search timed out.",
-    );
-
-    try {
-      const researchResponse = await fetchImpl(requestUrl, {
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-        },
-        signal,
-      });
-
-      if (!researchResponse.ok) {
-        throw await readBoundedHttpError(
-          researchResponse,
-          "Firecrawl research search",
-        );
-      }
-
-      const payload =
-        await readBoundedJsonResponse<FirecrawlResearchPapersApiResponse>(
-          researchResponse,
-          "Firecrawl research search",
-        );
-      const envelope = extractIndexEnvelope(
-        payload,
-        "research",
-        "Firecrawl research papers API",
-      );
-
-      const papers: ResearchPaperItem[] = [];
-      for (let i = 0; i < envelope.rawResults.length; i += 1) {
-        const normalized = normalizeRawPaperItem(envelope.rawResults[i]!, i);
-        if (normalized) {
-          papers.push(normalized);
-        }
-      }
-
-      return {
-        papers,
-        ...(envelope.partial !== undefined
-          ? { partial: envelope.partial }
-          : {}),
-        ...(envelope.requestId ? { requestId: envelope.requestId } : {}),
-        ...(envelope.latencyMs !== undefined
-          ? { latencyMs: envelope.latencyMs }
-          : {}),
-      };
-    } catch (error) {
-      throw toIndexProviderError(error, {
+    const envelope =
+      await fetchFirecrawlIndexEnvelope<FirecrawlResearchPaperRawItem>({
+        requestUrl,
         apiKey,
-        signal,
+        explicitTimeoutMs: this.options.timeoutMs,
         parentSignal,
+        fetchImpl: this.options.fetch,
+        indexKey: "research",
+        label: "Firecrawl research search",
+        apiLabel: "Firecrawl research papers API",
         abortMessage: "Research paper search aborted",
         timeoutMessage: "Research paper search timed out.",
         fallbackMessage: "Failed to search research papers.",
       });
-    } finally {
-      cleanup();
-    }
+
+    const { items: papers } = dedupeAndCap(
+      envelope.rawResults,
+      k,
+      normalizeRawPaperItem,
+      (paper) => `${paper.primaryId.toLowerCase()}|${paper.url.toLowerCase()}`,
+    );
+
+    return {
+      papers,
+      ...(envelope.partial !== undefined
+        ? { partial: envelope.partial }
+        : {}),
+      ...(envelope.requestId ? { requestId: envelope.requestId } : {}),
+      ...(envelope.latencyMs !== undefined
+        ? { latencyMs: envelope.latencyMs }
+        : {}),
+    };
   }
 }
 

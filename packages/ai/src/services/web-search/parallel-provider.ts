@@ -48,8 +48,11 @@ function throwIfAborted(signal?: AbortSignal): void {
   }
 }
 
+const WHITESPACE_RE = /\s+/g;
+
 export class ParallelWebSearchProvider implements WebSearchProvider {
   readonly id = "parallel";
+  private sdkClient?: ParallelSearchClient;
 
   constructor(
     private readonly options: {
@@ -69,7 +72,7 @@ export class ParallelWebSearchProvider implements WebSearchProvider {
     if (this.options.client) return true;
     return (
       this.options.apiKey.trim().length > 0 &&
-      URL.canParse(this.options.baseURL ?? "https://api.parallel.ai")
+      URL.canParse(this.options.baseURL?.trim() || "https://api.parallel.ai")
     );
   }
 
@@ -123,13 +126,13 @@ export class ParallelWebSearchProvider implements WebSearchProvider {
 
     const client: ParallelSearchClient =
       this.options.client ??
-      new Parallel({
+      (this.sdkClient ??= new Parallel({
         apiKey,
         baseURL: this.options.baseURL?.trim() || undefined,
         timeout: timeoutMs,
         maxRetries: 1,
         ...(this.options.fetch ? { fetch: this.options.fetch } : {}),
-      });
+      }));
 
     const effectiveMode = request.mode ?? this.options.mode ?? "fast";
 
@@ -180,13 +183,18 @@ export class ParallelWebSearchProvider implements WebSearchProvider {
       if (sources.length >= maxResults) return { sources, truncated: true };
       seen.add(url);
 
-      const compactSnippet = item.excerpts
-        .map((excerpt) => excerpt.replace(/\s+/g, " ").trim())
-        .filter(Boolean)
-        .join(" ... ");
+      let compactSnippet = "";
+      for (const excerpt of item.excerpts ?? []) {
+        const cleaned = excerpt.replace(WHITESPACE_RE, " ").trim();
+        if (!cleaned) continue;
+        compactSnippet = compactSnippet
+          ? `${compactSnippet} ... ${cleaned}`
+          : cleaned;
+        if (compactSnippet.length > maxCharsPerResult) break;
+      }
       const snippet =
         compactSnippet.length > maxCharsPerResult
-          ? compactSnippet.slice(0, maxCharsPerResult).trimEnd() + "..."
+          ? `${compactSnippet.slice(0, maxCharsPerResult).trimEnd()}...`
           : compactSnippet;
 
       sources.push({

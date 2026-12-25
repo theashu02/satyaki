@@ -1,5 +1,7 @@
+import type { PageIndexClient } from "@pageindex/sdk";
 import { streamText, stepCountIs, type ModelMessage } from "ai";
-import { getOpenRouter } from "@satyaki/ai/registry";
+import { DEFAULT_CHAT_MODEL, getModel } from "@satyaki/ai/registry";
+import { createPageIndexClient } from "./client.js";
 import { createPageIndexTools } from "./tools.js";
 
 const SYSTEM_PROMPT = `You are a knowledge base assistant. Answer strictly using the provided PageIndex tools.
@@ -18,25 +20,46 @@ export interface QueryKnowledgeBaseParams {
   modelId?: string;
   enableVision?: boolean;
   abortSignal?: AbortSignal;
+  client?: PageIndexClient;
 }
 
 export function queryKnowledgeBase(params: QueryKnowledgeBaseParams) {
   const {
     folderId,
     messages,
-    modelId = "openrouter/free",
+    modelId = DEFAULT_CHAT_MODEL,
     enableVision = false,
     abortSignal,
   } = params;
 
-  const tools = createPageIndexTools(folderId, { enableVision });
+  const ownsClient = !params.client;
+  const client =
+    params.client ??
+    createPageIndexClient(folderId ? { folderScope: folderId } : undefined);
 
-  return streamText({
-    model: getOpenRouter().chat(modelId),
-    system: SYSTEM_PROMPT,
-    messages,
-    tools,
-    stopWhen: stepCountIs(10),
-    abortSignal,
-  });
+  let closed = false;
+  const closeOwnedClient = () => {
+    if (!ownsClient || closed) return;
+    closed = true;
+    void client.close().catch(() => {});
+  };
+
+  const tools = createPageIndexTools(folderId, { enableVision, client });
+
+  try {
+    return streamText({
+      model: getModel(modelId),
+      system: SYSTEM_PROMPT,
+      messages,
+      tools,
+      stopWhen: stepCountIs(10),
+      abortSignal,
+      onFinish: closeOwnedClient,
+      onAbort: closeOwnedClient,
+      onError: closeOwnedClient,
+    });
+  } catch (error) {
+    closeOwnedClient();
+    throw error;
+  }
 }

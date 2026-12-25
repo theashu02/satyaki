@@ -14,7 +14,7 @@ import {
   type RegisteredIntegrationsSnapshot,
 } from "../registry.js";
 import { createPersistedOAuthProvider } from "./oauth-provider.js";
-import type { OAuthPendingStateRegistry } from "./oauth-state.js";
+import type { OAuthPendingStateStore } from "./oauth-state.js";
 import { readSecretsFromRecord, writeSecretsToRecord } from "./store.js";
 
 function resolveConnectorOAuthScope(
@@ -86,7 +86,7 @@ export async function beginOAuthAuthorization(params: {
   redirectUri: string;
   clientMetadataUrl?: string;
   store: McpConnectionStore;
-  stateRegistry: OAuthPendingStateRegistry;
+  stateRegistry: OAuthPendingStateStore;
   secretKey?: string;
   fetchFn?: FetchLike;
   registry?: RegisteredIntegrationsSnapshot;
@@ -108,7 +108,7 @@ export async function beginOAuthAuthorization(params: {
     throw new Error("OAuth requires an HTTP MCP server URL.");
   }
 
-  const pending = stateRegistry.create(record.id, redirectUri);
+  const pending = await stateRegistry.create(record.id, redirectUri);
   let capturedUrl: URL | null = null;
 
   const { provider, oauthScope, compatFetch } = createConnectorOAuthRuntime({
@@ -133,7 +133,7 @@ export async function beginOAuthAuthorization(params: {
       fetchFn: compatFetch,
     });
   } catch (error) {
-    stateRegistry.consume(pending.state);
+    await stateRegistry.consume(pending.state);
     if (
       error instanceof Error &&
       error.message.toLowerCase().includes("does not support dynamic client registration")
@@ -148,12 +148,12 @@ export async function beginOAuthAuthorization(params: {
   }
 
   if (result === "AUTHORIZED") {
-    stateRegistry.consume(pending.state);
+    await stateRegistry.consume(pending.state);
     return { status: "authorized" };
   }
 
   if (!capturedUrl) {
-    stateRegistry.consume(pending.state);
+    await stateRegistry.consume(pending.state);
     throw new Error("MCP OAuth flow did not produce an authorization URL.");
   }
 
@@ -169,13 +169,13 @@ export async function finishOAuthAuthorization(params: {
   state: string;
   code: string;
   store: McpConnectionStore;
-  stateRegistry: OAuthPendingStateRegistry;
+  stateRegistry: OAuthPendingStateStore;
   secretKey?: string;
   fetchFn?: FetchLike;
   registry?: RegisteredIntegrationsSnapshot;
 }): Promise<McpConnectionRecord> {
   const { state, code, store, stateRegistry, secretKey, fetchFn, registry } = params;
-  const pending = stateRegistry.consume(state);
+  const pending = await stateRegistry.consume(state);
   if (!pending) {
     throw new Error("Invalid or expired OAuth state parameter.");
   }

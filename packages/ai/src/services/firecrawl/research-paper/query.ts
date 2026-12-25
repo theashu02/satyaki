@@ -5,6 +5,7 @@ import {
   stripResearchPaperMentions,
 } from "@satyaki/types";
 import type { ResearchPaperIds } from "@satyaki/types";
+import { normalizeHttpUrl } from "../shared.js";
 
 export {
   extractResearchPaperQuery,
@@ -58,12 +59,9 @@ export function resolveResearchPaperUrl(input: {
   readonly title?: string;
   readonly paperId?: string;
 }): string {
-  const explicitUrl = input.url?.trim();
-  if (explicitUrl && URL.canParse(explicitUrl)) {
-    const parsed = new URL(explicitUrl);
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.href;
-    }
+  const normalizedExplicit = normalizeHttpUrl(input.url);
+  if (normalizedExplicit) {
+    return normalizedExplicit.href;
   }
 
   const primary = input.primaryId?.trim() ?? "";

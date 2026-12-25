@@ -12,8 +12,9 @@
     "./server": "./src/index.ts"
   },
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "cd ../.. && bun --watch --no-clear-screen --env-file=apps/api/.env apps/api/src/index.ts",
     "build": "bun build src/index.ts --target=bun --outdir=dist",
+    "start": "bun dist/index.js",
     "lint": "eslint src --max-warnings 0",
     "test": "bun test",
     "check-types": "tsc --noEmit"
@@ -21,6 +22,7 @@
   "dependencies": {
     "@elysiajs/cors": "^1.4.3",
     "@satyaki/ai": "workspace:*",
+    "@satyaki/cache": "workspace:*",
     "@satyaki/db": "workspace:*",
     "@satyaki/knowledge-base": "workspace:*",
     "@satyaki/mcp": "workspace:*",

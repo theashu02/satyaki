@@ -4,10 +4,7 @@ import {
   createDocumentStorageFromEnv,
   type DocumentStorageAdapter,
 } from "@satyaki/db/documents";
-import {
-  createPageIndexClient,
-  createScopedPageIndexClient,
-} from "./client.js";
+import { createPageIndexClient } from "./client.js";
 
 const SUPPORTED_EXTENSIONS = new Set([".pdf", ".txt"]);
 
@@ -46,43 +43,52 @@ export async function processDocument(
 
   const storage = options?.storage ?? createDocumentStorageFromEnv();
   const bytes = await storage.getBytes(data.storageKey);
-  const buffer = bytes.buffer.slice(
-    bytes.byteOffset,
-    bytes.byteOffset + bytes.byteLength,
-  ) as ArrayBuffer;
+  // Zero-copy view when backed by a standard ArrayBuffer so PageIndex SDK takes its Blob fast-path.
+  const view: Uint8Array<ArrayBuffer> =
+    bytes.buffer instanceof ArrayBuffer
+      ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      : new Uint8Array(bytes);
+  const payload = new Blob([view], { type: "application/octet-stream" });
 
+  const ownsClient = !options?.client;
   const client =
     options?.client ??
-    (data.folderId
-      ? createScopedPageIndexClient(data.folderId)
-      : createPageIndexClient());
+    createPageIndexClient(
+      data.folderId ? { folderScope: data.folderId } : undefined,
+    );
 
-  const submitted = await client.api.submitDocument(buffer, data.fileName, {
-    folderId: data.folderId,
-    collectionId: data.collectionId,
-    metadata: data.metadata,
-    signal: options?.signal,
-  });
+  try {
+    const submitted = await client.api.submitDocument(payload, data.fileName, {
+      folderId: data.folderId,
+      collectionId: data.collectionId,
+      metadata: data.metadata,
+      signal: options?.signal,
+    });
 
-  if (data.wait === false) {
+    if (data.wait === false) {
+      return {
+        docId: submitted.doc_id,
+        name: submitted.name ?? data.fileName,
+        status: submitted.status ?? "queued",
+        duplicate: submitted.duplicate,
+      };
+    }
+
+    const processed = await client.api.waitDocument(submitted.doc_id, {
+      timeout: data.waitTimeoutMs,
+      signal: options?.signal,
+    });
+
     return {
-      docId: submitted.doc_id,
-      name: submitted.name ?? data.fileName,
-      status: submitted.status ?? "queued",
+      docId: processed.id,
+      name: processed.name,
+      status: processed.status,
       duplicate: submitted.duplicate,
+      pageNum: processed.pageNum,
     };
+  } finally {
+    if (ownsClient) {
+      await client.close().catch(() => {});
+    }
   }
-
-  const processed = await client.api.waitDocument(submitted.doc_id, {
-    timeout: data.waitTimeoutMs,
-    signal: options?.signal,
-  });
-
-  return {
-    docId: processed.id,
-    name: processed.name,
-    status: processed.status,
-    duplicate: submitted.duplicate,
-    pageNum: processed.pageNum,
-  };
 }

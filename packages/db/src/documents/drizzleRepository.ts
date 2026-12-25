@@ -286,8 +286,23 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     documentId: string,
     options?: DocumentQueryOptions,
   ): Promise<ArtifactRevision | null> {
-    if (!(await this.hasDocumentAccess(documentId, options))) {
-      return null;
+    if (options?.userId) {
+      const rows = await this.db
+        .select({ revision: artifactRevisions })
+        .from(artifactRevisions)
+        .innerJoin(
+          artifactDocuments,
+          eq(artifactRevisions.documentId, artifactDocuments.id),
+        )
+        .where(
+          and(
+            eq(artifactRevisions.documentId, documentId),
+            eq(artifactDocuments.userId, options.userId),
+          ),
+        )
+        .orderBy(desc(artifactRevisions.version))
+        .limit(1);
+      return rows[0] ? this.mapRevisionRow(rows[0].revision) : null;
     }
     const rows = await this.db
       .select()
@@ -302,9 +317,6 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     documentId: string,
     options?: ListRevisionsOptions,
   ): Promise<ArtifactRevision[]> {
-    if (!(await this.hasDocumentAccess(documentId, options))) {
-      return [];
-    }
     const conditions = [eq(artifactRevisions.documentId, documentId)];
     if (options?.beforeVersion !== undefined) {
       conditions.push(lt(artifactRevisions.version, options.beforeVersion));
@@ -313,6 +325,21 @@ export class DrizzleDocumentRepository implements DocumentRepository {
       options?.order === "asc"
         ? asc(artifactRevisions.version)
         : desc(artifactRevisions.version);
+
+    if (options?.userId) {
+      conditions.push(eq(artifactDocuments.userId, options.userId));
+      const rows = await this.db
+        .select({ revision: artifactRevisions })
+        .from(artifactRevisions)
+        .innerJoin(
+          artifactDocuments,
+          eq(artifactRevisions.documentId, artifactDocuments.id),
+        )
+        .where(and(...conditions))
+        .orderBy(orderBy)
+        .limit(clampListLimit(options?.limit));
+      return rows.map((row) => this.mapRevisionRow(row.revision));
+    }
 
     const rows = await this.db
       .select()
@@ -332,8 +359,23 @@ export class DrizzleDocumentRepository implements DocumentRepository {
     if (!Number.isInteger(version) || version < 1) {
       return null;
     }
-    if (!(await this.hasDocumentAccess(documentId, options))) {
-      return null;
+    if (options?.userId) {
+      const rows = await this.db
+        .select({ revision: artifactRevisions })
+        .from(artifactRevisions)
+        .innerJoin(
+          artifactDocuments,
+          eq(artifactRevisions.documentId, artifactDocuments.id),
+        )
+        .where(
+          and(
+            eq(artifactRevisions.documentId, documentId),
+            eq(artifactRevisions.version, version),
+            eq(artifactDocuments.userId, options.userId),
+          ),
+        )
+        .limit(1);
+      return rows[0] ? this.mapRevisionRow(rows[0].revision) : null;
     }
     const rows = await this.db
       .select()

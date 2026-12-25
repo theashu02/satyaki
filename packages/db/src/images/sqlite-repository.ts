@@ -1,16 +1,13 @@
-import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
-import path from "node:path";
+import type { Database } from "bun:sqlite";
 import type { GeneratedImageRecord } from "@satyaki/types";
+import { openSqliteDatabase } from "../shared/sqlite.js";
 import { imageListPage, type ImageCatalogStore } from "./repository.js";
 
 export class SqliteImageCatalog implements ImageCatalogStore {
   private readonly db: Database;
 
   constructor(filename: string) {
-    mkdirSync(path.dirname(path.resolve(filename)), { recursive: true });
-    this.db = new Database(filename, { create: true });
-    this.db.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
+    this.db = openSqliteDatabase(filename);
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS generated_images (
         id TEXT PRIMARY KEY,

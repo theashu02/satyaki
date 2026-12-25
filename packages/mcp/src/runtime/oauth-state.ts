@@ -4,10 +4,92 @@ import type { PendingOAuthState } from "../core/types.js";
 const DEFAULT_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_PENDING_OAUTH_STATES = 128;
 
+export interface OAuthPendingStateStore {
+  create(
+    connectorId: string,
+    redirectUri: string,
+  ): PendingOAuthState | Promise<PendingOAuthState>;
+  consume(
+    state: string,
+  ): PendingOAuthState | null | Promise<PendingOAuthState | null>;
+  dispose(): void | Promise<void>;
+}
+
+export interface OAuthStateKvClient {
+  set(key: string, value: string, ttlMs: number): Promise<void>;
+  getAndDelete(key: string): Promise<string | null>;
+  close?(): Promise<void>;
+}
+
 /**
- * Bounded, TTL-cleaned store for in-flight OAuth PKCE authorization states.
+ * Distributed single-use OAuth PKCE state store backed by a TTL KV store (e.g. Valkey).
+ * Enables OAuth callbacks to land on any stateless API replica.
  */
-export class OAuthPendingStateRegistry {
+export class KvOAuthStateStore implements OAuthPendingStateStore {
+  private readonly kv: OAuthStateKvClient;
+  private readonly ttlMs: number;
+  private readonly keyPrefix: string;
+
+  constructor(
+    kv: OAuthStateKvClient,
+    options?: { ttlMs?: number; keyPrefix?: string },
+  ) {
+    this.kv = kv;
+    this.ttlMs = options?.ttlMs ?? DEFAULT_OAUTH_STATE_TTL_MS;
+    this.keyPrefix = options?.keyPrefix ?? "satyaki:mcp:oauth-state:";
+  }
+
+  async create(
+    connectorId: string,
+    redirectUri: string,
+  ): Promise<PendingOAuthState> {
+    const state = randomBytesWeb(24).toString("base64url");
+    const entry: PendingOAuthState = {
+      state,
+      connectorId,
+      redirectUri,
+      createdAt: Date.now(),
+    };
+    await this.kv.set(
+      `${this.keyPrefix}${state}`,
+      JSON.stringify(entry),
+      this.ttlMs,
+    );
+    return entry;
+  }
+
+  async consume(state: string): Promise<PendingOAuthState | null> {
+    const raw = await this.kv.getAndDelete(`${this.keyPrefix}${state}`);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw) as PendingOAuthState;
+      if (
+        !parsed ||
+        typeof parsed.state !== "string" ||
+        typeof parsed.connectorId !== "string" ||
+        typeof parsed.redirectUri !== "string" ||
+        typeof parsed.createdAt !== "number"
+      ) {
+        return null;
+      }
+      if (Date.now() - parsed.createdAt > this.ttlMs) {
+        return null;
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  async dispose(): Promise<void> {
+    await this.kv.close?.();
+  }
+}
+
+/**
+ * Bounded, TTL-cleaned in-memory store for in-flight OAuth PKCE authorization states.
+ */
+export class OAuthPendingStateRegistry implements OAuthPendingStateStore {
   private readonly states = new Map<string, PendingOAuthState>();
   private readonly ttlMs: number;
   private readonly maxEntries: number;
@@ -22,7 +104,7 @@ export class OAuthPendingStateRegistry {
     if (this.sweepTimer || this.states.size === 0) return;
     this.sweepTimer = setInterval(() => {
       this.sweepExpired();
-    }, Math.min(this.ttlMs, 60_000));
+    }, Math.max(50, Math.min(this.ttlMs, 60_000)));
     this.sweepTimer.unref?.();
   }
 

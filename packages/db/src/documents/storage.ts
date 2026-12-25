@@ -1,7 +1,9 @@
-import { createHash, randomBytes } from "node:crypto";
-import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { S3Client } from "bun";
+
+const TEXT_ENCODER = new TextEncoder();
 
 export interface DocumentStorageObjectStat {
   size: number;
@@ -41,14 +43,30 @@ export function assertSafeStorageKey(key: string): string {
 }
 
 export function sha256Hex(bytes: Uint8Array | string): string {
-  return createHash("sha256").update(bytes).digest("hex");
+  return new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
 }
 
 function makeOpaqueKey(prefix: string, ext: string): string {
-  const safePrefix = prefix.replace(/[^a-zA-Z0-9/_-]/g, "").replace(/^\/+|\/+$/g, "");
+  const safePrefix = prefix
+    .replace(/[^a-zA-Z0-9/_-]/g, "")
+    .replace(/^\/+|\/+$/g, "");
   const safeExt = ext.replace(/[^a-zA-Z0-9]/g, "").toLowerCase() || "bin";
   const token = randomBytes(18).toString("hex");
   return `${safePrefix}/${token}.${safeExt}`;
+}
+
+function clampByteRange(
+  totalSize: number,
+  start: number,
+  endInclusive: number,
+): { start: number; endExclusive: number; empty: boolean } {
+  if (totalSize <= 0) {
+    return { start: 0, endExclusive: 0, empty: true };
+  }
+  const maxIndex = totalSize - 1;
+  const clampedStart = Math.max(0, Math.min(start, maxIndex));
+  const clampedEnd = Math.max(clampedStart, Math.min(endInclusive, maxIndex));
+  return { start: clampedStart, endExclusive: clampedEnd + 1, empty: false };
 }
 
 export class LocalDocumentStorageAdapter implements DocumentStorageAdapter {
@@ -80,16 +98,18 @@ export class LocalDocumentStorageAdapter implements DocumentStorageAdapter {
   ): Promise<void> {
     void _contentType;
     const targetPath = this.resolvePath(key);
-    await mkdir(path.dirname(targetPath), { recursive: true });
     const tmpPath = `${targetPath}.${randomBytes(6).toString("hex")}.tmp`;
-    await writeFile(tmpPath, bytes);
-    await rename(tmpPath, targetPath);
+    try {
+      await Bun.write(tmpPath, bytes);
+      await rename(tmpPath, targetPath);
+    } catch (error) {
+      await rm(tmpPath, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 
   async getBytes(key: string): Promise<Uint8Array> {
-    const targetPath = this.resolvePath(key);
-    const buf = await readFile(targetPath);
-    return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    return Bun.file(this.resolvePath(key)).bytes();
   }
 
   async getByteRange(
@@ -99,26 +119,14 @@ export class LocalDocumentStorageAdapter implements DocumentStorageAdapter {
   ): Promise<{ bytes: Uint8Array; totalSize: number }> {
     const targetPath = this.resolvePath(key);
     const info = await stat(targetPath);
-    const totalSize = info.size;
-    const clampedStart = Math.max(0, Math.min(start, Math.max(0, totalSize - 1)));
-    const clampedEnd = Math.max(
-      clampedStart,
-      Math.min(endInclusive, Math.max(0, totalSize - 1)),
-    );
-    const length = totalSize === 0 ? 0 : clampedEnd - clampedStart + 1;
-    const buffer = Buffer.alloc(length);
-    if (length > 0) {
-      const handle = await open(targetPath, "r");
-      try {
-        await handle.read(buffer, 0, length, clampedStart);
-      } finally {
-        await handle.close();
-      }
+    const range = clampByteRange(info.size, start, endInclusive);
+    if (range.empty) {
+      return { bytes: new Uint8Array(0), totalSize: info.size };
     }
-    return {
-      bytes: new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength),
-      totalSize,
-    };
+    const bytes = await Bun.file(targetPath)
+      .slice(range.start, range.endExclusive)
+      .bytes();
+    return { bytes, totalSize: info.size };
   }
 
   async stat(key: string): Promise<DocumentStorageObjectStat> {
@@ -132,18 +140,15 @@ export class LocalDocumentStorageAdapter implements DocumentStorageAdapter {
   }
 
   async delete(key: string): Promise<void> {
-    const targetPath = this.resolvePath(key);
-    await rm(targetPath, { force: true });
+    await rm(this.resolvePath(key), { force: true });
   }
 
   async putJson(key: string, value: unknown): Promise<void> {
-    const encoded = new TextEncoder().encode(JSON.stringify(value));
-    await this.putBytes(key, encoded);
+    await this.putBytes(key, TEXT_ENCODER.encode(JSON.stringify(value)));
   }
 
   async getJson<T>(key: string): Promise<T> {
-    const bytes = await this.getBytes(key);
-    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+    return (await Bun.file(this.resolvePath(key)).json()) as T;
   }
 }
 
@@ -180,8 +185,7 @@ export class S3DocumentStorageAdapter implements DocumentStorageAdapter {
 
   async getBytes(key: string): Promise<Uint8Array> {
     const safeKey = assertSafeStorageKey(key);
-    const file = this.client.file(safeKey);
-    return new Uint8Array(await file.arrayBuffer());
+    return this.client.file(safeKey).bytes();
   }
 
   async getByteRange(
@@ -192,17 +196,12 @@ export class S3DocumentStorageAdapter implements DocumentStorageAdapter {
     const safeKey = assertSafeStorageKey(key);
     const file = this.client.file(safeKey);
     const info = await file.stat();
-    const totalSize = info.size;
-    const clampedStart = Math.max(0, Math.min(start, Math.max(0, totalSize - 1)));
-    const clampedEnd = Math.max(
-      clampedStart,
-      Math.min(endInclusive, Math.max(0, totalSize - 1)),
-    );
-    const slice = file.slice(clampedStart, clampedEnd + 1);
-    return {
-      bytes: new Uint8Array(await slice.arrayBuffer()),
-      totalSize,
-    };
+    const range = clampByteRange(info.size, start, endInclusive);
+    if (range.empty) {
+      return { bytes: new Uint8Array(0), totalSize: info.size };
+    }
+    const bytes = await file.slice(range.start, range.endExclusive).bytes();
+    return { bytes, totalSize: info.size };
   }
 
   async stat(key: string): Promise<DocumentStorageObjectStat> {
@@ -225,13 +224,16 @@ export class S3DocumentStorageAdapter implements DocumentStorageAdapter {
   }
 
   async putJson(key: string, value: unknown): Promise<void> {
-    const encoded = new TextEncoder().encode(JSON.stringify(value));
-    await this.putBytes(key, encoded, "application/json");
+    await this.putBytes(
+      key,
+      TEXT_ENCODER.encode(JSON.stringify(value)),
+      "application/json",
+    );
   }
 
   async getJson<T>(key: string): Promise<T> {
-    const bytes = await this.getBytes(key);
-    return JSON.parse(new TextDecoder().decode(bytes)) as T;
+    const safeKey = assertSafeStorageKey(key);
+    return (await this.client.file(safeKey).json()) as T;
   }
 }
 

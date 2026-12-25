@@ -41,6 +41,7 @@ export const ALL_INTEGRATIONS: readonly McpIntegration[] = [
 
 export interface RegisteredIntegrationsSnapshot {
   catalog: readonly McpConnectorCatalogItem[];
+  catalogByProvider?: ReadonlyMap<McpProviderId, McpConnectorCatalogItem>;
   oauthFetchAdapters: ReadonlyMap<McpProviderId, OAuthFetchAdapter>;
   stdioEnvHooks: ReadonlyMap<McpProviderId, readonly StdioEnvPrepareHook[]>;
   outputCompactors: ReadonlyMap<McpProviderId, OutputCompactorHook>;
@@ -89,6 +90,7 @@ export function buildIntegrationRegistry(
 
   return {
     catalog: Array.from(catalogByProvider.values()),
+    catalogByProvider,
     oauthFetchAdapters,
     stdioEnvHooks,
     outputCompactors,
@@ -104,9 +106,9 @@ export function getCatalogItem(
   providerId: McpProviderId,
   registry: RegisteredIntegrationsSnapshot = DEFAULT_REGISTRY,
 ): McpConnectorCatalogItem {
-  const item = registry.catalog.find(
-    (entry) => entry.providerId === providerId,
-  );
+  const item =
+    registry.catalogByProvider?.get(providerId) ??
+    registry.catalog.find((entry) => entry.providerId === providerId);
   if (!item) {
     throw new Error(`Unknown MCP provider: ${providerId}`);
   }

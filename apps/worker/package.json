@@ -1,0 +1,28 @@
+{
+  "name": "@satyaki/worker",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "cd ../.. && bun --watch --no-clear-screen --env-file=apps/api/.env --env-file=apps/worker/.env apps/worker/src/index.ts",
+    "build": "bun build src/index.ts --target=bun --outdir=dist",
+    "start": "bun dist/index.js",
+    "lint": "eslint src --max-warnings 0",
+    "test": "bun test",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@satyaki/db": "workspace:*",
+    "@satyaki/knowledge-base": "workspace:*"
+  },
+  "devDependencies": {
+    "@babel/eslint-parser": "8.0.1",
+    "@babel/preset-typescript": "8.0.1",
+    "@repo/eslint-config": "*",
+    "@repo/typescript-config": "*",
+    "@types/bun": "1.4.5",
+    "@types/node": "26.4.1",
+    "eslint": "10.9.1",
+    "typescript": "7.0.2"
+  }
+}

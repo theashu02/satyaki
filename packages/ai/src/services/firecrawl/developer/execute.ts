@@ -10,6 +10,7 @@ import { WebSearchError } from "../../web-search/errors.js";
 import { FIRECRAWL_DEFAULT_TIMEOUT_MS } from "../config.js";
 import {
   dedupeAndCap,
+  normalizeBudget,
   truncateCleanText,
   truncatePreservingMarkdown,
 } from "../shared.js";
@@ -24,12 +25,6 @@ import {
   type FirecrawlDeveloperProvider,
   type FirecrawlDeveloperSearchResult,
 } from "./types.js";
-
-function normalizeBudget(value: number | undefined, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value)
-    ? Math.max(0, Math.trunc(value))
-    : fallback;
-}
 
 function buildDeveloperSourceSnippet(
   item: DeveloperSearchItem,

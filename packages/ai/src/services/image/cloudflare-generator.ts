@@ -1,6 +1,11 @@
-import { createLinkedTimeoutSignal } from "../../common/async/linked-timeout.js";
+import {
+  createLinkedTimeoutSignal,
+  sleepAbortable,
+} from "../../common/async/linked-timeout.js";
 import type { AbortOptions } from "../../common/types/abort-options.js";
 import { FLUX_MODEL_ID } from "./prompts.js";
+
+const DATA_IMAGE_PREFIX_RE = /^data:image\/[a-zA-Z0-9.+-]+;base64,/;
 
 const CLOUDFLARE_IMAGE_TIMEOUT_MS = 60_000;
 const MAX_TRANSIENT_RETRIES = 1;
@@ -43,8 +48,14 @@ export function detectImageContentType(buffer: Buffer): DetectedImageFormat {
 
   if (
     buffer.byteLength >= 12 &&
-    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
-    buffer.subarray(8, 12).toString("ascii") === "WEBP"
+    buffer[0] === 0x52 &&
+    buffer[1] === 0x49 &&
+    buffer[2] === 0x46 &&
+    buffer[3] === 0x46 &&
+    buffer[8] === 0x57 &&
+    buffer[9] === 0x45 &&
+    buffer[10] === 0x42 &&
+    buffer[11] === 0x50
   ) {
     return { contentType: "image/webp", ext: "webp" };
   }
@@ -54,25 +65,6 @@ export function detectImageContentType(buffer: Buffer): DetectedImageFormat {
 
 function isRetryableStatus(status: number): boolean {
   return status === 502 || status === 503 || status === 504;
-}
-
-function waitAbortableMs(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) {
-    return Promise.reject(
-      signal.reason ?? new DOMException("Aborted", "AbortError"),
-    );
-  }
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
-    };
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 export async function generateImageWithCloudflare(
@@ -157,10 +149,7 @@ export async function generateImageWithCloudflare(
       if (isRetryableStatus(response.status) && attempt < MAX_TRANSIENT_RETRIES) {
         await response.body?.cancel();
         cleanup();
-        await waitAbortableMs(
-          RETRY_BASE_DELAY_MS * 2 ** attempt,
-          parentSignal ?? new AbortController().signal,
-        );
+        await sleepAbortable(RETRY_BASE_DELAY_MS * 2 ** attempt, parentSignal);
         continue;
       }
 
@@ -191,10 +180,9 @@ export async function generateImageWithCloudflare(
         );
       }
 
-      const base64Data = rawImage.replace(
-        /^data:image\/[a-zA-Z0-9.+-]+;base64,/,
-        "",
-      );
+      const base64Data = rawImage.startsWith("data:")
+        ? rawImage.replace(DATA_IMAGE_PREFIX_RE, "")
+        : rawImage;
       const buffer = Buffer.from(base64Data, "base64");
       if (buffer.byteLength === 0) {
         throw new Error(
@@ -221,10 +209,8 @@ export async function generateImageWithCloudflare(
         }
         throw error;
       }
-      await waitAbortableMs(
-        RETRY_BASE_DELAY_MS * 2 ** attempt,
-        parentSignal ?? new AbortController().signal,
-      );
+      cleanup();
+      await sleepAbortable(RETRY_BASE_DELAY_MS * 2 ** attempt, parentSignal);
     } finally {
       cleanup();
     }

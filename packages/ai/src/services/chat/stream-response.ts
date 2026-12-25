@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import {
   isStepCount,
   streamText,
@@ -6,6 +5,7 @@ import {
   type TextStreamPart,
   type ToolSet,
 } from "ai";
+import { sleepAbortable } from "../../common/async/linked-timeout.js";
 
 function isRetryableStreamError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
@@ -20,8 +20,11 @@ function isRetryableStreamError(error: unknown): boolean {
     err.statusCode === 429 ||
     err.statusCode === 502 ||
     err.statusCode === 503 ||
+    err.statusCode === 504 ||
     err.code === 429 ||
-    err.code === 502
+    err.code === 502 ||
+    err.code === 503 ||
+    err.code === 504
   ) {
     return true;
   }
@@ -108,7 +111,7 @@ export async function* streamChatResponse(params: {
         !isRetryableStreamError(error)
       )
         throw error;
-      await delay(350, undefined, { signal });
+      await sleepAbortable(350, signal);
     }
   }
 }

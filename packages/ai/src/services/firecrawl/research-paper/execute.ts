@@ -6,7 +6,12 @@ import {
 import { createLinkedTimeoutSignal } from "../../../common/async/linked-timeout.js";
 import { WebSearchError } from "../../web-search/errors.js";
 import { FIRECRAWL_DEFAULT_TIMEOUT_MS } from "../config.js";
-import { clampIndexResultCount, dedupeAndCap, truncateCleanText } from "../shared.js";
+import {
+  clampIndexResultCount,
+  dedupeAndCap,
+  normalizeBudget,
+  truncateCleanText,
+} from "../shared.js";
 import { createAbortedResearchError } from "./provider.js";
 import { extractResearchPaperQuery } from "./query.js";
 import {
@@ -55,8 +60,8 @@ function boundPapersContextBudget(
 
     const budget = Math.max(0, Math.min(maxAbstractChars, remaining));
     if (budget === 0) {
-      const paperWithoutAbstract = { ...paper };
-      delete paperWithoutAbstract.abstract;
+      const { abstract: _dropped, ...paperWithoutAbstract } = paper;
+      void _dropped;
       bounded.push(paperWithoutAbstract);
       continue;
     }
@@ -94,10 +99,14 @@ export async function executeFirecrawlResearchPaperSearch(params: {
     FIRECRAWL_RESEARCH_DEFAULT_K,
     FIRECRAWL_RESEARCH_MAX_K,
   );
-  const maxAbstractChars =
-    params.maxAbstractChars ?? FIRECRAWL_RESEARCH_MAX_ABSTRACT_CHARS;
-  const maxTotalChars =
-    params.maxTotalChars ?? FIRECRAWL_RESEARCH_MAX_TOTAL_CHARS;
+  const maxAbstractChars = normalizeBudget(
+    params.maxAbstractChars,
+    FIRECRAWL_RESEARCH_MAX_ABSTRACT_CHARS,
+  );
+  const maxTotalChars = normalizeBudget(
+    params.maxTotalChars,
+    FIRECRAWL_RESEARCH_MAX_TOTAL_CHARS,
+  );
   const timeoutMs = params.timeoutMs ?? FIRECRAWL_DEFAULT_TIMEOUT_MS;
 
   const { signal, cleanup } = createLinkedTimeoutSignal(

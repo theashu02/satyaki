@@ -27,6 +27,7 @@ export class McpConnectionPool {
     string,
     Promise<ActiveConnection>
   >();
+  private readonly pendingCloses = new Set<Promise<void>>();
   private readonly epochs = new Map<string, number>();
   private readonly maxConnections: number;
   private readonly idleTtlMs: number;
@@ -42,9 +43,12 @@ export class McpConnectionPool {
       throw new Error("MCP connector manager has been shut down.");
   }
 
-  async invalidate(id: string): Promise<void> {
+  async invalidate(id: string, prune = false): Promise<void> {
     this.nextEpoch(id);
     await this.closeActiveConnection(id);
+    if (prune && !this.inFlightConnects.has(id)) {
+      this.epochs.delete(id);
+    }
   }
 
   private nextEpoch(id: string): number {
@@ -90,7 +94,13 @@ export class McpConnectionPool {
       clearTimeout(conn.idleTimer);
       conn.idleTimer = null;
     }
-    await conn.close().catch(() => {});
+    const closing = conn.close().catch(() => {});
+    this.pendingCloses.add(closing);
+    try {
+      await closing;
+    } finally {
+      this.pendingCloses.delete(closing);
+    }
   }
 
   private evictLruIfNeeded(excludeId?: string): void {
@@ -140,32 +150,36 @@ export class McpConnectionPool {
     connectEpoch: number,
     signal?: AbortSignal,
   ): Promise<ActiveConnection> {
+    let opened: OpenMcpClientResult;
     try {
-      const opened = await this.options.openConnection(id, signal, () => {
+      opened = await this.options.openConnection(id, signal, () => {
         void this.closeActiveConnection(id);
       });
-      if (this.disposed || this.getEpoch(id) !== connectEpoch) {
-        await opened.close().catch(() => {});
-        throw new Error(
-          "Connector was modified or shut down while connecting.",
-        );
-      }
-
-      this.evictLruIfNeeded(id);
-      const activeConn: ActiveConnection = {
-        connectorId: id,
-        client: opened.client,
-        close: opened.close,
-        idleTimer: null,
-        inFlightCalls: 0,
-      };
-      this.active.set(id, activeConn);
-      this.scheduleIdleTimer(activeConn);
-      return activeConn;
     } catch (error) {
-      await this.options.onConnectionError(id, error).catch(() => {});
+      if (!this.disposed && this.getEpoch(id) === connectEpoch) {
+        await this.options.onConnectionError(id, error).catch(() => {});
+      }
       throw error;
     }
+
+    if (this.disposed || this.getEpoch(id) !== connectEpoch) {
+      await opened.close().catch(() => {});
+      throw new Error(
+        "Connector was modified or shut down while connecting.",
+      );
+    }
+
+    this.evictLruIfNeeded(id);
+    const activeConn: ActiveConnection = {
+      connectorId: id,
+      client: opened.client,
+      close: opened.close,
+      idleTimer: null,
+      inFlightCalls: 0,
+    };
+    this.active.set(id, activeConn);
+    this.scheduleIdleTimer(activeConn);
+    return activeConn;
   }
 
   async useConnection<T>(
@@ -196,5 +210,9 @@ export class McpConnectionPool {
         this.closeActiveConnection(id),
       ),
     );
+    if (this.pendingCloses.size > 0) {
+      await Promise.allSettled(Array.from(this.pendingCloses));
+    }
+    this.epochs.clear();
   }
 }

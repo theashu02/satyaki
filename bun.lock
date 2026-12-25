@@ -17,6 +17,7 @@
       "dependencies": {
         "@elysiajs/cors": "^1.4.3",
         "@satyaki/ai": "workspace:*",
+        "@satyaki/cache": "workspace:*",
         "@satyaki/db": "workspace:*",
         "@satyaki/knowledge-base": "workspace:*",
         "@satyaki/mcp": "workspace:*",
@@ -71,6 +72,24 @@
         "typescript": "7.0.2",
       },
     },
+    "apps/worker": {
+      "name": "@satyaki/worker",
+      "version": "0.1.0",
+      "dependencies": {
+        "@satyaki/db": "workspace:*",
+        "@satyaki/knowledge-base": "workspace:*",
+      },
+      "devDependencies": {
+        "@babel/eslint-parser": "8.0.1",
+        "@babel/preset-typescript": "8.0.1",
+        "@repo/eslint-config": "*",
+        "@repo/typescript-config": "*",
+        "@types/bun": "1.4.5",
+        "@types/node": "26.4.1",
+        "eslint": "10.9.1",
+        "typescript": "7.0.2",
+      },
+    },
     "packages/ai": {
       "name": "@satyaki/ai",
       "version": "0.1.0",
@@ -97,6 +116,7 @@
       },
       "devDependencies": {
         "@repo/typescript-config": "*",
+        "@types/bun": "1.4.5",
         "@types/node": "26.4.1",
         "typescript": "7.0.2",
       },
@@ -565,6 +585,8 @@
     "@satyaki/mcp": ["@satyaki/mcp@workspace:packages/mcp"],
 
     "@satyaki/types": ["@satyaki/types@workspace:packages/types"],
+
+    "@satyaki/worker": ["@satyaki/worker@workspace:apps/worker"],
 
     "@sec-ant/readable-stream": ["@sec-ant/readable-stream@0.4.1", "", {}, "sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg=="],
 

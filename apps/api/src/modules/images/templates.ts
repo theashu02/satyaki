@@ -6,19 +6,20 @@ import {
 } from "@satyaki/types/image-templates";
 import { getImageTemplatesCdnUrl } from "../../config/env.js";
 
+const TEMPLATE_PREFIX_RE = /^\/?images\/templates\//;
+const HTTP_URL_RE = /^https?:\/\//i;
+const LEADING_SLASHES_RE = /^\/+/;
+const TRAILING_SLASHES_RE = /\/+$/;
+
 function resolveTemplateAssetUrl(
   imageSrc: string,
-  cdnBaseUrl: string | undefined,
+  normalizedBase: string,
 ): string {
-  const normalizedBase = cdnBaseUrl?.trim().replace(/\/+$/, "");
-  if (!normalizedBase) {
-    return imageSrc;
-  }
-  const filename = imageSrc.replace(/^\/?images\/templates\//, "");
-  if (/^https?:\/\//i.test(filename)) {
+  const filename = imageSrc.replace(TEMPLATE_PREFIX_RE, "");
+  if (HTTP_URL_RE.test(filename)) {
     return filename;
   }
-  return `${normalizedBase}/${filename.replace(/^\/+/, "")}`;
+  return `${normalizedBase}/${filename.replace(LEADING_SLASHES_RE, "")}`;
 }
 
 export function buildImageTemplatesResponse(params?: {
@@ -26,15 +27,17 @@ export function buildImageTemplatesResponse(params?: {
   cdnBaseUrl?: string;
 }): ImageTemplatesResponse {
   const base = buildImageTemplatesSeedResponse(params?.category);
-  const cdnBaseUrl = params?.cdnBaseUrl ?? getImageTemplatesCdnUrl();
+  const normalizedBase = (params?.cdnBaseUrl ?? getImageTemplatesCdnUrl())
+    ?.trim()
+    .replace(TRAILING_SLASHES_RE, "");
 
-  if (!cdnBaseUrl) {
+  if (!normalizedBase) {
     return base;
   }
 
   const items: ImageInspirationCard[] = base.items.map((item) => ({
     ...item,
-    imageSrc: resolveTemplateAssetUrl(item.imageSrc, cdnBaseUrl),
+    imageSrc: resolveTemplateAssetUrl(item.imageSrc, normalizedBase),
   }));
 
   return {

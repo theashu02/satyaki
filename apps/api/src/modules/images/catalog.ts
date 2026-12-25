@@ -3,7 +3,7 @@ import type { GeneratedImageRecord } from "@satyaki/types";
 
 export type { ImageCatalogStore } from "@satyaki/db/images";
 
-export function createMemoryImageCatalog(): ImageCatalogStore {
+export function createMemoryImageCatalog(maxPerOwner = 500): ImageCatalogStore {
   const records = new Map<string, Map<string, GeneratedImageRecord>>();
 
   return {
@@ -15,7 +15,8 @@ export function createMemoryImageCatalog(): ImageCatalogStore {
         return { items: [], total: 0, limit, offset };
       }
       const ordered = [...owned.values()].sort(
-        (a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id),
+        (a, b) =>
+          b.createdAt - a.createdAt || (b.id < a.id ? -1 : b.id > a.id ? 1 : 0),
       );
       return {
         items: ordered.slice(offset, offset + limit),
@@ -32,6 +33,12 @@ export function createMemoryImageCatalog(): ImageCatalogStore {
       if (!owned) {
         owned = new Map();
         records.set(ownerId, owned);
+      }
+      if (owned.has(record.id)) {
+        owned.delete(record.id);
+      } else if (owned.size >= maxPerOwner) {
+        const oldestId = owned.keys().next().value;
+        if (oldestId !== undefined) owned.delete(oldestId);
       }
       owned.set(record.id, record);
     },

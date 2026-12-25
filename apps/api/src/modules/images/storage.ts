@@ -1,4 +1,4 @@
-import { mkdir, rm } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { S3Client } from "bun";
 import { assertSafeStorageKey } from "@satyaki/db";
@@ -19,18 +19,20 @@ const IMAGE_CONTENT_TYPE_BY_EXT: Record<string, string> = {
 };
 
 let cachedClient: S3Client | null = null;
-let cachedConfigSignature: string | null = null;
+let cachedConfigHash: number | bigint | null = null;
 
 function getS3Client(config: S3StorageConfig): S3Client {
-  const signature = `${config.endpoint}|${config.bucket}|${config.accessKeyId}|${config.secretAccessKey}`;
-  if (!cachedClient || cachedConfigSignature !== signature) {
+  const hash = Bun.hash(
+    `${config.endpoint}\0${config.bucket}\0${config.accessKeyId}\0${config.secretAccessKey}`,
+  );
+  if (!cachedClient || cachedConfigHash !== hash) {
     cachedClient = new S3Client({
       endpoint: config.endpoint,
       accessKeyId: config.accessKeyId,
       secretAccessKey: config.secretAccessKey,
       bucket: config.bucket,
     });
-    cachedConfigSignature = signature;
+    cachedConfigHash = hash;
   }
   return cachedClient;
 }
@@ -42,10 +44,6 @@ function resolveSafeLocalFilePath(normalizedKey: string): string {
     throw new Error("Resolved image storage path escapes storage root.");
   }
   return resolved;
-}
-
-export function isS3ImageStorageConfigured(): boolean {
-  return readOptionalS3Config() !== null;
 }
 
 export function inferContentTypeFromKey(key: string): string {
@@ -82,7 +80,7 @@ export async function uploadGeneratedImage(
   }
 
   const filePath = resolveSafeLocalFilePath(normalizedKey);
-  await mkdir(path.dirname(filePath), { recursive: true });
+  // Bun.write creates parent directories automatically.
   await Bun.write(filePath, buffer);
   const imageId = path.basename(normalizedKey, path.extname(normalizedKey));
   return `${getLocalImageBaseUrl()}/api/images/${encodeURIComponent(imageId)}/file`;
@@ -97,11 +95,9 @@ export async function readGeneratedImage(
   if (config) {
     const s3 = getS3Client(config);
     const file = s3.file(normalizedKey);
-    const exists = await file.exists();
-    if (!exists) return null;
-    const arrayBuffer = await file.arrayBuffer();
+    if (!(await file.exists())) return null;
     return {
-      bytes: new Uint8Array(arrayBuffer),
+      bytes: await file.bytes(),
       contentType: file.type || inferContentTypeFromKey(normalizedKey),
     };
   }
@@ -109,9 +105,8 @@ export async function readGeneratedImage(
   const filePath = resolveSafeLocalFilePath(normalizedKey);
   const file = Bun.file(filePath);
   if (!(await file.exists())) return null;
-  const bytes = new Uint8Array(await file.arrayBuffer());
   return {
-    bytes,
+    bytes: await file.bytes(),
     contentType: inferContentTypeFromKey(normalizedKey),
   };
 }

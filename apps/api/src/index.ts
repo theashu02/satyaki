@@ -7,7 +7,8 @@ import { createApiServices } from "./services.js";
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 const services = createApiServices();
-export const { eventHub, mcpManager, documentServices } = services;
+export const { eventHub, mcpManager, documentServices, documentQueue } =
+  services;
 export const app = createApp(services);
 
 export type App = typeof app;
@@ -36,9 +37,12 @@ if (import.meta.main) {
       await drained;
     } finally {
       const results = await Promise.allSettled([
+        eventHub.close(),
         mcpManager.disposeAll(),
         documentServices.repository.close(),
+        documentQueue.close(),
         services.imageCatalog?.close?.() ?? closeDefaultImageCatalog(),
+        services.valkeyClient ? services.valkeyClient.quit() : Promise.resolve(),
       ]);
       clearTimeout(forceExitTimer);
       for (const result of results) {

@@ -69,7 +69,12 @@ export {
   createPersistedOAuthProvider,
   type PersistedOAuthProviderOptions,
 } from "./runtime/oauth-provider.js";
-export { OAuthPendingStateRegistry } from "./runtime/oauth-state.js";
+export {
+  KvOAuthStateStore,
+  OAuthPendingStateRegistry,
+  type OAuthPendingStateStore,
+  type OAuthStateKvClient,
+} from "./runtime/oauth-state.js";
 export {
   beginOAuthAuthorization,
   createConnectorOAuthRuntime,

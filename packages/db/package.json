@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
     "./documents": "./src/documents/index.ts",
-    "./images": "./src/images/index.ts"
+    "./images": "./src/images/index.ts",
+    "./mcp": "./src/mcp/index.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

@@ -5,7 +5,12 @@ export async function getPromptCache<T>(
   key: string,
 ): Promise<T | undefined> {
   const value = await client.get(key);
-  return value === null ? undefined : (JSON.parse(value) as T);
+  if (value === null) return undefined;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function setPromptCache(

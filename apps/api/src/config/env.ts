@@ -14,7 +14,7 @@ export interface S3StorageConfig {
 }
 
 function readEnv(key: string): string | undefined {
-  return process.env[key] ?? Bun.env[key];
+  return process.env[key];
 }
 
 function parseOptionalHttpUrl(name: string, raw?: string): string | undefined {
@@ -36,6 +36,73 @@ export function isProductionEnv(): boolean {
   return readEnv("NODE_ENV") === "production";
 }
 
+export function isTestEnv(): boolean {
+  return readEnv("NODE_ENV") === "test";
+}
+
+export function getValkeyUrl(): string | undefined {
+  return readEnv("VALKEY_URL")?.trim() || undefined;
+}
+
+function parseBoundedInt(
+  name: string,
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const trimmed = raw?.trim();
+  if (!trimmed) return fallback;
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new RangeError(`${name} must be an integer between ${min} and ${max}`);
+  }
+  return parsed;
+}
+
+export function getSseMaxSubscribers(): number {
+  return parseBoundedInt(
+    "SSE_MAX_SUBSCRIBERS",
+    readEnv("SSE_MAX_SUBSCRIBERS"),
+    1_000,
+    1,
+    100_000,
+  );
+}
+
+export interface RateLimitEnvConfig {
+  enabled: boolean;
+  maxRequests: number;
+  windowSeconds: number;
+}
+
+export function getRateLimitConfig(): RateLimitEnvConfig {
+  const explicit = readEnv("RATE_LIMIT_ENABLED")?.trim().toLowerCase();
+  const enabled =
+    explicit === "true"
+      ? true
+      : explicit === "false"
+        ? false
+        : !isTestEnv();
+  return {
+    enabled,
+    maxRequests: parseBoundedInt(
+      "RATE_LIMIT_MAX_REQUESTS",
+      readEnv("RATE_LIMIT_MAX_REQUESTS"),
+      120,
+      1,
+      100_000,
+    ),
+    windowSeconds: parseBoundedInt(
+      "RATE_LIMIT_WINDOW_SECONDS",
+      readEnv("RATE_LIMIT_WINDOW_SECONDS"),
+      60,
+      1,
+      3_600,
+    ),
+  };
+}
+
 export function getCorsOrigins(): string[] {
   const raw = readEnv("CORS_ORIGIN");
   if (!raw?.trim()) {
@@ -51,11 +118,7 @@ export function getCorsOrigins(): string[] {
 }
 
 export function getServerPort(): number {
-  const port = Number(readEnv("PORT") ?? "4000");
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new RangeError("PORT must be an integer between 1 and 65535");
-  }
-  return port;
+  return parseBoundedInt("PORT", readEnv("PORT"), 4000, 1, 65535);
 }
 
 export function isMockStreamEnabled(): boolean {
@@ -98,23 +161,36 @@ export function isLocalImageStorageAllowed(): boolean {
   return readEnv("ALLOW_LOCAL_IMAGE_STORAGE") !== "false";
 }
 
-export function readOptionalS3Config(): S3StorageConfig | null {
-  const endpoint = readEnv("S3_ENDPOINT")?.trim();
-  const accessKeyId = readEnv("S3_ACCESS_KEY_ID")?.trim();
-  const secretAccessKey = readEnv("S3_SECRET_ACCESS_KEY")?.trim();
-  const bucket = readEnv("S3_BUCKET")?.trim();
-  const publicUrl = readEnv("S3_PUBLIC_URL")?.trim();
+const S3_ENV_KEYS = [
+  "S3_ENDPOINT",
+  "S3_ACCESS_KEY_ID",
+  "S3_SECRET_ACCESS_KEY",
+  "S3_BUCKET",
+  "S3_PUBLIC_URL",
+] as const;
 
-  if (!endpoint || !accessKeyId || !secretAccessKey || !bucket || !publicUrl) {
+function readS3EnvEntries(): readonly (readonly [
+  (typeof S3_ENV_KEYS)[number],
+  string | undefined,
+])[] {
+  return S3_ENV_KEYS.map((key) => [key, readEnv(key)?.trim()] as const);
+}
+
+export function readOptionalS3Config(): S3StorageConfig | null {
+  const entries = readS3EnvEntries();
+  if (entries.some(([, value]) => !value)) {
     return null;
   }
-
+  const values = Object.fromEntries(entries) as Record<
+    (typeof S3_ENV_KEYS)[number],
+    string
+  >;
   return {
-    endpoint: endpoint.replace(/\/+$/, ""),
-    accessKeyId,
-    secretAccessKey,
-    bucket,
-    publicUrl: publicUrl.replace(/\/+$/, ""),
+    endpoint: values.S3_ENDPOINT.replace(/\/+$/, ""),
+    accessKeyId: values.S3_ACCESS_KEY_ID,
+    secretAccessKey: values.S3_SECRET_ACCESS_KEY,
+    bucket: values.S3_BUCKET,
+    publicUrl: values.S3_PUBLIC_URL.replace(/\/+$/, ""),
   };
 }
 
@@ -124,19 +200,15 @@ export function readOptionalS3Config(): S3StorageConfig | null {
  */
 export function validateStartupEnv(): void {
   getServerPort();
+  getSseMaxSubscribers();
+  getRateLimitConfig();
   parseOptionalHttpUrl("API_PUBLIC_URL", readEnv("API_PUBLIC_URL"));
   parseOptionalHttpUrl(
     "IMAGE_TEMPLATES_CDN_URL",
     readEnv("IMAGE_TEMPLATES_CDN_URL"),
   );
 
-  const s3Vars = [
-    ["S3_ENDPOINT", readEnv("S3_ENDPOINT")?.trim()],
-    ["S3_ACCESS_KEY_ID", readEnv("S3_ACCESS_KEY_ID")?.trim()],
-    ["S3_SECRET_ACCESS_KEY", readEnv("S3_SECRET_ACCESS_KEY")?.trim()],
-    ["S3_BUCKET", readEnv("S3_BUCKET")?.trim()],
-    ["S3_PUBLIC_URL", readEnv("S3_PUBLIC_URL")?.trim()],
-  ] as const;
+  const s3Vars = readS3EnvEntries();
   const setS3Count = s3Vars.filter(([, value]) => Boolean(value)).length;
   if (setS3Count > 0 && setS3Count < s3Vars.length) {
     const missing = s3Vars

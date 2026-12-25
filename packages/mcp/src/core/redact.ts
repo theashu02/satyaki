@@ -25,7 +25,7 @@ export function scrubMcpSecret(
   for (const secret of extraSecrets) {
     const trimmed = secret?.trim();
     if (trimmed && trimmed.length >= 6) {
-      result = result.split(trimmed).join("[REDACTED]");
+      result = result.replaceAll(trimmed, "[REDACTED]");
     }
   }
   return result;

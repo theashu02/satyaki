@@ -1,0 +1,16 @@
+.git
+.github
+.turbo
+.next
+.data
+.satyaki
+.venv
+node_modules
+dist
+out
+coverage
+*.log
+.env
+.env.*
+!.env.example
+docker/isolated-browser
