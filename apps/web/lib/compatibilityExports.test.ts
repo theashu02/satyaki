@@ -32,9 +32,24 @@ const barrelPairs: Array<[string, string[]]> = [
     "../components/gemini/composer",
     [
       "../components/gemini/composer/promptComposer",
+      "../components/gemini/composer/composerChipsBar",
+      "../components/gemini/composer/composerToolChip",
+      "../components/gemini/composer/composerToolControls",
       "../components/gemini/composer/modelPickerMenu",
+      "../components/gemini/composer/pickerOptionItem",
       "../components/gemini/composer/uploadToolsMenu",
       "../components/gemini/composer/mentionsPopover",
+    ],
+  ],
+  [
+    "../components/gemini/knowledge-base",
+    [
+      "../components/gemini/knowledge-base/constants",
+      "../components/gemini/knowledge-base/knowledgeBaseModeCard",
+      "../components/gemini/knowledge-base/knowledgeBaseNameForm",
+      "../components/gemini/knowledge-base/knowledgeBaseCreateView",
+      "../components/gemini/knowledge-base/knowledgeBaseListView",
+      "../components/gemini/knowledge-base/storage",
     ],
   ],
   [

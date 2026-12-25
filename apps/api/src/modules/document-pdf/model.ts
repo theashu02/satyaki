@@ -2,6 +2,7 @@ import type {
   DocumentRepository,
   DocumentStorageAdapter,
 } from "@satyaki/db/documents";
+import type { DocumentJobData } from "@satyaki/knowledge-base";
 import { t } from "elysia";
 
 export interface DocumentPdfServices {
@@ -12,9 +13,10 @@ export interface DocumentPdfServices {
 export interface DocumentPdfRoutesDeps {
   services: DocumentPdfServices;
   sessionSecret?: string | null;
+  enqueueDocument?: (data: DocumentJobData) => Promise<unknown>;
 }
 
-export type UploadedAttachmentKind = "pdf" | "csv" | "json";
+export type UploadedAttachmentKind = "pdf" | "txt";
 
 export interface UploadedAttachmentMeta {
   attachmentId: string;

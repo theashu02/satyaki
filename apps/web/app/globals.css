@@ -78,6 +78,13 @@
   --color-gemini-brand-green: var(--gemini-brand-green);
   --color-gemini-brand-yellow: var(--gemini-brand-yellow);
   --color-gemini-brand-red: var(--gemini-brand-red);
+  --color-gemini-kb-surface: var(--gemini-kb-surface);
+  --color-gemini-kb-card: var(--gemini-kb-card);
+  --color-gemini-kb-card-hover: var(--gemini-kb-card-hover);
+  --color-gemini-kb-card-selected: var(--gemini-kb-card-selected);
+  --color-gemini-kb-muted: var(--gemini-kb-muted);
+  --color-gemini-kb-accent-btn: var(--gemini-kb-accent-btn);
+  --color-gemini-kb-accent-btn-fg: var(--gemini-kb-accent-btn-fg);
 
   --shadow-gemini-composer: var(--gemini-composer-shadow);
   --shadow-gemini-elevated: var(--gemini-elevated-shadow);
@@ -177,6 +184,13 @@
   --gemini-dictation-container: #d3e3fd;
   --gemini-dictation-on-container: #041e49;
   --gemini-butterfly-wave-color: #1f1f1f;
+  --gemini-kb-surface: #faf9f9;
+  --gemini-kb-card: #f2f0f0;
+  --gemini-kb-card-hover: rgba(0, 0, 0, 0.08);
+  --gemini-kb-card-selected: #dcf1ff;
+  --gemini-kb-muted: rgba(0, 0, 0, 0.55);
+  --gemini-kb-accent-btn: #9dd2ff;
+  --gemini-kb-accent-btn-fg: #000000;
 }
 
 /* Dark theme tokens (.gb_K / .gb_2b / lr26 dark-theme) */
@@ -264,6 +278,13 @@
   --gemini-dictation-container: #1f3760;
   --gemini-dictation-on-container: #d3e3fd;
   --gemini-butterfly-wave-color: #e6e6e6;
+  --gemini-kb-surface: #0f0f0f;
+  --gemini-kb-card: #171717;
+  --gemini-kb-card-hover: rgba(230, 230, 230, 0.08);
+  --gemini-kb-card-selected: #192967;
+  --gemini-kb-muted: rgba(255, 255, 255, 0.55);
+  --gemini-kb-accent-btn: #1f3b9b;
+  --gemini-kb-accent-btn-fg: #e6e6e6;
 }
 
 @layer base {

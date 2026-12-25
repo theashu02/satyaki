@@ -6,6 +6,8 @@ export const APP_ROUTES = {
   scheduled: "/app/scheduled",
   students: "/app/students",
   notebooks: "/app/notebooks",
+  knowledgeBase: "/app/knowledge-base",
+  knowledgeBaseCreate: "/app/knowledge-base/create",
   gems: "/app/gems",
   plugins: "/app/plugins",
 } as const;
@@ -16,6 +18,7 @@ export const NON_CHAT_WORKSPACE_SEGMENTS = new Set<string>([
   "scheduled",
   "students",
   "notebooks",
+  "knowledge-base",
   "gems",
   "plugins",
 ]);

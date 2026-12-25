@@ -4,49 +4,41 @@ import { memo, useState, type ReactNode } from "react";
 import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   BookOpen,
-  Check,
   Code2,
-  Compass,
+  Globe,
   GraduationCap,
   Image as ImageIcon,
   Plus,
   Terminal,
   Upload,
   Video,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuTrigger } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { APP_ROUTES, GEMINI_TOOLS, type GeminiToolId } from "@/common";
 import { setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { PickerMenuContent, PickerOptionItem } from "./pickerOptionItem";
+
+const ICON_CLASS = "size-4";
+const ICON_STROKE_WIDTH = 2;
+
+const TOOL_ICONS: Record<GeminiToolId, LucideIcon> = {
+  "create-images": ImageIcon,
+  "web-search": Globe,
+  "research-paper": GraduationCap,
+  "developer-search": Terminal,
+  canvas: Code2,
+  "guided-learning": BookOpen,
+  "create-videos": Video,
+};
 
 export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
-  switch (toolId) {
-    case "create-images":
-      return <ImageIcon className="size-4" />;
-    case "web-search":
-      return <Compass className="size-4" />;
-    case "research-paper":
-      return <GraduationCap className="size-4" />;
-    case "developer-search":
-      return <Terminal className="size-4" />;
-    case "canvas":
-      return <Code2 className="size-4" />;
-    case "guided-learning":
-      return <BookOpen className="size-4" />;
-    case "create-videos":
-      return <Video className="size-4" />;
-  }
+  const Icon = TOOL_ICONS[toolId];
+  return <Icon className={ICON_CLASS} strokeWidth={ICON_STROKE_WIDTH} />;
 }
 
 interface UploadToolsMenuProps {
@@ -69,44 +61,32 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
   const router = useRouter();
   const segment = useSelectedLayoutSegment();
   const activeTool = useAppSelector((state) => state.composer.activeTool);
-  const activeConversationId = useAppSelector(
-    (state) => state.workspaceUi.activeConversationId,
-  );
-  const isTemporaryMode = useAppSelector(
-    (state) => state.workspaceUi.isTemporaryMode,
-  );
+  const activeConversationId = useAppSelector((state) => state.workspaceUi.activeConversationId);
+  const isTemporaryMode = useAppSelector((state) => state.workspaceUi.isTemporaryMode);
   const effectiveActiveTool = imageMode ? "create-images" : activeTool;
 
   const handleSelectTool = (toolId: GeminiToolId, selected: boolean) => {
-    if (toolId === "create-images") {
-      if (selected) {
-        dispatch(setActiveTool(null));
-        if (segment === "image") {
-          router.push(APP_ROUTES.chat);
-        }
-      } else {
-        dispatch(setActiveTool("create-images"));
-        if (
-          segment === null &&
-          activeConversationId === null &&
-          !isTemporaryMode
-        ) {
-          router.push(APP_ROUTES.image);
-        }
+    if (selected) {
+      dispatch(setActiveTool(null));
+      if (segment === "image") router.push(APP_ROUTES.chat);
+    } else {
+      dispatch(setActiveTool(toolId));
+      if (
+        toolId === "create-images" &&
+        segment === null &&
+        activeConversationId === null &&
+        !isTemporaryMode
+      ) {
+        router.push(APP_ROUTES.image);
+      } else if (toolId !== "create-images" && segment === "image") {
+        router.push(APP_ROUTES.chat);
       }
-      onAfterSelectTool?.();
-      return;
-    }
-
-    dispatch(setActiveTool(selected ? null : toolId));
-    if (segment === "image") {
-      router.push(APP_ROUTES.chat);
     }
     onAfterSelectTool?.();
   };
 
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+    <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -119,7 +99,7 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                     "size-9 shrink-0 rounded-full",
                     !imageMode && effectiveActiveTool
                       ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-                      : "text-gemini-text-muted hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10",
+                      : "text-gemini-text-muted hover:text-gemini-text hover:bg-black/8 dark:hover:bg-white/10",
                   )}
                 >
                   <Plus
@@ -138,72 +118,35 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
         </TooltipContent>
       </Tooltip>
 
-      <DropdownMenuContent
-        side={menuPlacement === "up" ? "top" : "bottom"}
-        align="start"
-        sideOffset={8}
-        className="no-scrollbar w-64 max-w-[calc(100vw-2rem)] rounded-3xl border border-gemini-border/80 bg-gemini-surface-elevated/95 p-2 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.45)] backdrop-blur-xl ring-1 ring-foreground/4"
-      >
+      <PickerMenuContent menuPlacement={menuPlacement} align="start">
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-            Add context
-          </DropdownMenuLabel>
-          <DropdownMenuItem
-            onClick={onTriggerUpload}
-            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-          >
-            <Upload className="size-4 text-gemini-text-muted" />
-            <span>Upload files</span>
-          </DropdownMenuItem>
+          <PickerOptionItem
+            label="Upload files"
+            icon={<Upload className={ICON_CLASS} strokeWidth={2} />}
+            onSelect={onTriggerUpload}
+          />
         </DropdownMenuGroup>
 
-        <DropdownMenuSeparator className="my-1.5 bg-gemini-border/70" />
-
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-            Tools
-          </DropdownMenuLabel>
           {GEMINI_TOOLS.map((tool) => {
-            const isBlockedByConnectors =
-              tool.id === "web-search" && connectorsActive;
-            const selected =
-              !isBlockedByConnectors && effectiveActiveTool === tool.id;
+            const isBlockedByConnectors = tool.id === "web-search" && connectorsActive;
+            const selected = !isBlockedByConnectors && effectiveActiveTool === tool.id;
             return (
-              <DropdownMenuItem
+              <PickerOptionItem
                 key={tool.id}
+                label={tool.label}
+                meta={
+                  isBlockedByConnectors ? "Disabled while MCP connectors are active" : undefined
+                }
+                icon={renderGeminiToolIcon(tool.id)}
+                selected={selected}
                 disabled={isBlockedByConnectors}
-                onClick={() => {
-                  if (isBlockedByConnectors) return;
-                  handleSelectTool(tool.id, selected);
-                }}
-                className={cn(
-                  "justify-between gap-3 rounded-xl px-3 py-2",
-                  selected
-                    ? "bg-gemini-surface-active text-gemini-surface-active-fg focus:bg-gemini-surface-active"
-                    : "text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text",
-                )}
-              >
-                <span className="flex items-center gap-3">
-                  <span className="text-gemini-text-muted">
-                    {renderGeminiToolIcon(tool.id)}
-                  </span>
-                  <span>
-                    <span className="block text-[13.5px] font-medium">
-                      {tool.label}
-                    </span>
-                    <span className="block text-[11px] text-gemini-text-subtle">
-                      {isBlockedByConnectors
-                        ? "Disabled while MCP connectors are active"
-                        : tool.description}
-                    </span>
-                  </span>
-                </span>
-                {selected ? <Check className="size-4 shrink-0" /> : null}
-              </DropdownMenuItem>
+                onSelect={() => handleSelectTool(tool.id, selected)}
+              />
             );
           })}
         </DropdownMenuGroup>
-      </DropdownMenuContent>
+      </PickerMenuContent>
     </DropdownMenu>
   );
 });

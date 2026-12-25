@@ -1,25 +1,53 @@
 "use client";
 
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import Image from "next/image";
 import { Paperclip, Sparkles, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
+import { cn } from "@repo/ui/utils";
 import type { McpConnectionPublic } from "@satyaki/types";
 import type {
   GeminiAttachment,
   GeminiGem,
   GeminiGeneratedImage,
-  GeminiToolOption,
 } from "@/common";
 import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 import { DocumentAttachmentChip } from "../pdf/documentAttachmentChip";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
-import { renderGeminiToolIcon } from "./uploadToolsMenu";
+import { Button } from "@repo/ui/button";
+
+function RemovableBadge({
+  variant,
+  className,
+  closeLabel,
+  onRemove,
+  children,
+}: {
+  variant: "secondary" | "outline";
+  className?: string;
+  closeLabel: string;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <Badge
+      variant={variant}
+      className={cn("h-7 bg-gemini-surface text-xs text-gemini-text", className)}
+    >
+      {children}
+      <Button
+        onClick={onRemove}
+        variant="ghost"
+        className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+      >
+        <X className="size-3" />
+      </Button>
+    </Badge>
+  );
+}
 
 interface ComposerChipsBarProps {
   activeGem: GeminiGem | null;
-  showTopToolChip: boolean;
-  activeToolMeta: GeminiToolOption | null;
   isImageMode: boolean;
   activeConnectors: readonly McpConnectionPublic[];
   showEditTargetChip: boolean;
@@ -27,7 +55,6 @@ interface ComposerChipsBarProps {
   activeConversationId: string | null;
   attachments: readonly GeminiAttachment[];
   onClearGem: () => void;
-  onClearTool: () => void;
   onDisableConnector: (connectorId: string) => void;
   onUnlinkEditImage: (conversationId: string | null) => void;
   onRemoveAttachment: (attachmentId: string) => void;
@@ -35,8 +62,6 @@ interface ComposerChipsBarProps {
 
 export const ComposerChipsBar = memo(function ComposerChipsBar({
   activeGem,
-  showTopToolChip,
-  activeToolMeta,
   isImageMode,
   activeConnectors,
   showEditTargetChip,
@@ -44,7 +69,6 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
   activeConversationId,
   attachments,
   onClearGem,
-  onClearTool,
   onDisableConnector,
   onUnlinkEditImage,
   onRemoveAttachment,
@@ -52,68 +76,43 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
   return (
     <div className="satyaki-composer-chips no-scrollbar flex w-full flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-1">
       {activeGem ? (
-        <Badge
+        <RemovableBadge
           variant="secondary"
-          className="h-7 gap-1.5 bg-gemini-surface px-3 text-xs font-medium text-gemini-text"
+          className="gap-1.5 px-3 font-medium"
+          closeLabel="Clear active Gem"
+          onRemove={onClearGem}
         >
           <Sparkles
             className="size-3.5"
             style={{ color: activeGem.accentColor }}
           />
           <span>Gem: {activeGem.name}</span>
-          <button
-            type="button"
-            onClick={onClearGem}
-            aria-label="Clear active Gem"
-            className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
-          >
-            <X className="size-3" />
-          </button>
-        </Badge>
-      ) : null}
-
-      {showTopToolChip && activeToolMeta ? (
-        <Badge className="h-7 gap-1.5 bg-gemini-surface-active px-3 text-xs font-medium text-gemini-surface-active-fg">
-          {renderGeminiToolIcon(activeToolMeta.id)}
-          <span>{activeToolMeta.label}</span>
-          <button
-            type="button"
-            onClick={onClearTool}
-            aria-label={`Remove ${activeToolMeta.label}`}
-            className="rounded-full p-0.5 hover:bg-foreground/10"
-          >
-            <X className="size-3" />
-          </button>
-        </Badge>
+        </RemovableBadge>
       ) : null}
 
       {!isImageMode
         ? activeConnectors.map((connector) => (
-            <Badge
+            <RemovableBadge
               key={connector.id}
               variant="secondary"
-              className="h-7 shrink-0 gap-1.5 border border-gemini-accent/30 bg-gemini-surface px-2.5 text-xs font-medium text-gemini-text"
+              className="shrink-0 gap-1.5 border border-gemini-accent/30 px-2.5 font-medium"
+              closeLabel={`Disable ${connector.name} connector`}
+              onRemove={() => onDisableConnector(connector.id)}
             >
               <span className="text-gemini-accent">
                 {renderProviderIcon(connector.providerId, "size-3.5")}
               </span>
               <span className="max-w-36 truncate">{connector.name}</span>
-              <button
-                type="button"
-                onClick={() => onDisableConnector(connector.id)}
-                aria-label={`Disable ${connector.name} connector`}
-                className="rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
-              >
-                <X className="size-3" />
-              </button>
-            </Badge>
+            </RemovableBadge>
           ))
         : null}
 
       {showEditTargetChip && activeEditTargetImage?.imageUrl ? (
-        <Badge
+        <RemovableBadge
           variant="outline"
-          className="h-7 max-w-60 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
+          className="max-w-60 gap-2 border-gemini-border px-2.5 font-normal"
+          closeLabel="Unlink latest image edit context"
+          onRemove={() => onUnlinkEditImage(activeConversationId)}
         >
           <Image
             src={activeEditTargetImage.imageUrl}
@@ -126,15 +125,7 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
             className="size-4 rounded object-cover"
           />
           <span className="truncate">Editing latest result</span>
-          <button
-            type="button"
-            onClick={() => onUnlinkEditImage(activeConversationId)}
-            aria-label="Unlink latest image edit context"
-            className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
-          >
-            <X className="size-3" />
-          </button>
-        </Badge>
+        </RemovableBadge>
       ) : null}
 
       {attachments.map((file) =>
@@ -145,10 +136,12 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
             onRemove={onRemoveAttachment}
           />
         ) : (
-          <Badge
+          <RemovableBadge
             key={file.id}
             variant="outline"
-            className="h-7 max-w-50 gap-2 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text"
+            className="max-w-50 gap-2 border-gemini-border px-2.5 font-normal"
+            closeLabel={`Remove ${file.name}`}
+            onRemove={() => onRemoveAttachment(file.id)}
           >
             {file.previewUrl ? (
               <Image
@@ -163,15 +156,7 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
               <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
             )}
             <span className="truncate">{file.name}</span>
-            <button
-              type="button"
-              onClick={() => onRemoveAttachment(file.id)}
-              aria-label={`Remove ${file.name}`}
-              className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
-            >
-              <X className="size-3" />
-            </button>
-          </Badge>
+          </RemovableBadge>
         ),
       )}
     </div>

@@ -1,14 +1,15 @@
 "use client";
 
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { Globe, X } from "lucide-react";
-import { Button } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { APP_ROUTES, type GeminiToolOption } from "@/common";
-import { setActiveTool } from "@/store/slices/composerSlice";
-import { useAppDispatch } from "@/store/hooks";
+import {
+  APP_ROUTES,
+  type GeminiToolId,
+  type GeminiToolOption,
+} from "@/common";
+import { ComposerToolChip } from "./composerToolChip";
 import { renderGeminiToolIcon, UploadToolsMenu } from "./uploadToolsMenu";
 
 const ImageComposerControls = dynamic(
@@ -16,41 +17,96 @@ const ImageComposerControls = dynamic(
   { ssr: false, loading: () => null },
 );
 
+export interface ToolChipDisplaySpec {
+  id: GeminiToolId;
+  label: string;
+  leadingIcon: ReactNode;
+  tooltip: string;
+  ariaLabel: string;
+  disabled: boolean;
+  showImageControls?: boolean;
+}
+
+const TOOL_CHIP_CONFIG: Partial<
+  Record<
+    GeminiToolId,
+    {
+      label: string;
+      tooltip: string;
+      ariaLabel: string;
+      showImageControls?: boolean;
+      disableWhileStreaming?: boolean;
+    }
+  >
+> = {
+  "create-images": {
+    label: "Images",
+    tooltip: "Create images",
+    ariaLabel: "Exit create images",
+    showImageControls: true,
+    disableWhileStreaming: false,
+  },
+  "web-search": {
+    label: "Search",
+    tooltip: "Web search enabled",
+    ariaLabel: "Disable web search",
+  },
+};
+
+export function resolveToolChipSpec(
+  activeToolMeta: GeminiToolOption | null,
+  isStreaming: boolean,
+): ToolChipDisplaySpec | null {
+  if (!activeToolMeta) return null;
+
+  const config = TOOL_CHIP_CONFIG[activeToolMeta.id];
+  return {
+    id: activeToolMeta.id,
+    label: config?.label ?? activeToolMeta.label,
+    leadingIcon: renderGeminiToolIcon(activeToolMeta.id),
+    tooltip: config?.tooltip ?? `${activeToolMeta.label} enabled (click to exit)`,
+    ariaLabel: config?.ariaLabel ?? `Remove ${activeToolMeta.label}`,
+    disabled: config?.disableWhileStreaming === false ? false : isStreaming,
+    showImageControls: config?.showImageControls,
+  };
+}
+
 export const ComposerToolControls = memo(function ComposerToolControls({
   menuPlacement,
   isImageMode,
-  isWebSearchEnabled,
   hasActiveConnectors,
   isStreaming,
   activeToolMeta,
   onTriggerUpload,
   onAfterSelectTool,
+  onClearTool,
 }: {
   menuPlacement: "up" | "down";
   isImageMode: boolean;
-  isWebSearchEnabled: boolean;
   hasActiveConnectors: boolean;
   isStreaming: boolean;
   activeToolMeta: GeminiToolOption | null;
   onTriggerUpload: () => void;
   onAfterSelectTool: () => void;
+  onClearTool: (toolId: GeminiToolId) => void;
 }) {
-  const dispatch = useAppDispatch();
   const router = useRouter();
   const pathname = usePathname();
+  const chipSpec = resolveToolChipSpec(activeToolMeta, isStreaming);
 
-  const clearImageTool = () => {
-    dispatch(setActiveTool(null));
-    if (pathname === APP_ROUTES.image) router.push(APP_ROUTES.chat);
-  };
-  const clearWebSearch = () => {
-    if (isStreaming || isImageMode) return;
-    dispatch(setActiveTool(null));
-    onAfterSelectTool();
+  const handleChipClick = () => {
+    if (!chipSpec || chipSpec.disabled) return;
+    onClearTool(chipSpec.id);
+
+    if (chipSpec.id === "create-images") {
+      if (pathname === APP_ROUTES.image) router.push(APP_ROUTES.chat);
+    } else {
+      onAfterSelectTool();
+    }
   };
 
   return (
-    <div className="satyaki-composer-leading flex shrink-0 items-center gap-1.5">
+    <div className="satyaki-composer-leading flex min-w-0 items-center gap-1.5">
       <UploadToolsMenu
         menuPlacement={menuPlacement}
         imageMode={isImageMode}
@@ -58,51 +114,32 @@ export const ComposerToolControls = memo(function ComposerToolControls({
         onTriggerUpload={onTriggerUpload}
         onAfterSelectTool={onAfterSelectTool}
       />
-      {isImageMode && activeToolMeta ? (
+      {chipSpec ? (
         <>
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant="ghost"
-                  onClick={clearImageTool}
-                  className="group/chip text-gemini-text hover:text-gemini-text inline-flex h-9 items-center gap-1.5 rounded-full border-0 bg-black/8 px-3 py-0 text-[14px] font-medium transition-colors duration-150 hover:bg-black/14 active:translate-y-0 dark:bg-white/12 dark:text-[#e6e6e6] dark:hover:bg-white/18"
-                >
-                  {renderGeminiToolIcon(activeToolMeta.id)}
-                  <span>Images</span>
-                  <span className="bg-gemini-text text-gemini-bg inline-flex size-4 items-center justify-center rounded-full transition-all duration-150 sm:hidden sm:bg-transparent sm:text-current sm:group-hover/chip:inline-flex">
-                    <X className="size-3" />
-                  </span>
-                </Button>
+                <ComposerToolChip
+                  label={chipSpec.label}
+                  leadingIcon={chipSpec.leadingIcon}
+                  removable
+                  disabled={chipSpec.disabled}
+                  aria-label={chipSpec.ariaLabel}
+                  onClick={handleChipClick}
+                />
               }
             />
             <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
-              Create images · FLUX.1 schnell (click to exit)
+              {chipSpec.tooltip}
             </TooltipContent>
           </Tooltip>
-          <ImageComposerControls menuPlacement={menuPlacement} isStreaming={isStreaming} />
+          {chipSpec.showImageControls ? (
+            <ImageComposerControls
+              menuPlacement={menuPlacement}
+              isStreaming={isStreaming}
+            />
+          ) : null}
         </>
-      ) : isWebSearchEnabled ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="xs"
-                disabled={isStreaming}
-                onClick={clearWebSearch}
-                className="border-gemini-accent/40 bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active h-8 gap-1.5 rounded-full border px-2.5 text-xs font-medium shadow-xs disabled:opacity-50"
-              >
-                <Globe className="size-3.5 shrink-0" />
-                <span>Search</span>
-                <X className="size-3 opacity-80" />
-              </Button>
-            }
-          />
-          <TooltipContent side={menuPlacement === "up" ? "top" : "bottom"}>
-            Web search enabled (click to disable)
-          </TooltipContent>
-        </Tooltip>
       ) : null}
     </div>
   );

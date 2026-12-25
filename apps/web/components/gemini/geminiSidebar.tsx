@@ -1,12 +1,13 @@
 "use client";
 
 import { memo, useCallback } from "react";
-import { useSelectedLayoutSegment } from "next/navigation";
+import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import {
   Clock,
   GraduationCap,
   ImagePlus,
   LayoutGrid,
+  Notebook,
   Plug,
   Search,
   SquarePen,
@@ -17,11 +18,11 @@ import { APP_ROUTES } from "@/common";
 import {
   setMobileSidebarOpen,
   setSearchOpen,
-  setSettingsTab,
   startNewChatThunk,
   toggleDesktopSidebar,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { readKnowledgeBases } from "./knowledge-base/storage";
 import { SidebarChatsList } from "./sidebar/sidebarChatsList";
 import { SidebarFooter } from "./sidebar/sidebarFooter";
 import { SidebarHeader } from "./sidebar/sidebarHeader";
@@ -74,12 +75,13 @@ const SidebarContent = memo(function SidebarContent({
   isMobile: boolean;
 }) {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const segment = useSelectedLayoutSegment();
   const isZeroStateActive = useAppSelector(
     (state) =>
       segment === null && state.workspaceUi.activeConversationId === null,
   );
-  const iconClass = expanded ? "size-4.5 shrink-0" : "size-4 shrink-0";
+  const iconClass = expanded ? "size-4.5 shrink-0" : "size-4.5 shrink-0";
 
   const closeMobileIfNeeded = useCallback(() => {
     if (isMobile) {
@@ -105,10 +107,14 @@ const SidebarContent = memo(function SidebarContent({
     }
   }, [dispatch, isMobile]);
 
-  const handleOpenConnectedApps = useCallback(() => {
-    dispatch(setSettingsTab("apps"));
+  const handleOpenKnowledgeBase = useCallback(() => {
+    const target =
+      readKnowledgeBases().length > 0
+        ? APP_ROUTES.knowledgeBase
+        : APP_ROUTES.knowledgeBaseCreate;
+    router.push(target);
     closeMobileIfNeeded();
-  }, [closeMobileIfNeeded, dispatch]);
+  }, [closeMobileIfNeeded, router]);
 
   return (
     <div
@@ -135,20 +141,11 @@ const SidebarContent = memo(function SidebarContent({
         <SidebarRailButton
           label="New chat"
           href={APP_ROUTES.chat}
+          active={isZeroStateActive}
           expanded={expanded}
           onClick={handleNewChat}
-          icon={<SquarePen className={iconClass} />}
-          className={
-            expanded
-              ? cn(
-                  "mb-1 h-10 px-3 font-medium",
-                  isZeroStateActive &&
-                    "bg-gemini-bg/75 text-gemini-text hover:bg-gemini-bg/75 dark:bg-gemini-bg/85",
-                )
-              : isZeroStateActive
-                ? "bg-gemini-surface-hover text-gemini-text"
-                : undefined
-          }
+          icon={<SquarePen className={iconClass} strokeWidth={2.5} />}
+          className={expanded ? "mb-1 h-10 px-3 font-medium" : undefined}
         />
 
         {!expanded ? (
@@ -156,7 +153,7 @@ const SidebarContent = memo(function SidebarContent({
             label="Search chats"
             expanded={false}
             onClick={handleOpenSearch}
-            icon={<Search className={iconClass} />}
+            icon={<Search className={iconClass} strokeWidth={2.5} />}
           />
         ) : null}
 
@@ -168,16 +165,23 @@ const SidebarContent = memo(function SidebarContent({
             active={segment === itemSegment}
             expanded={expanded}
             onClick={closeMobileIfNeeded}
-            icon={<Icon className={iconClass} />}
+            icon={<Icon className={iconClass} strokeWidth={2.5} />}
           />
         ))}
+
+        <SidebarRailButton
+          label="Knowledge Base"
+          active={segment === "knowledge-base"}
+          expanded={expanded}
+          onClick={handleOpenKnowledgeBase}
+          icon={<Notebook className={iconClass} strokeWidth={2.5} />}
+        />
 
         {expanded ? (
           <>
             <SidebarMoreSection
               segment={segment}
               onNavigate={closeMobileIfNeeded}
-              onOpenConnectedApps={handleOpenConnectedApps}
             />
             <SidebarChatsList isMobile={isMobile} />
           </>

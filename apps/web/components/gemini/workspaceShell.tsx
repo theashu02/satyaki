@@ -20,15 +20,8 @@ const SearchChatsDialog = dynamic(
     import("./modals/searchChatsDialog").then((mod) => mod.SearchChatsDialog),
   { ssr: false, loading: () => null },
 );
-const SettingsDialog = dynamic(
-  () => import("./modals/settingsDialog").then((mod) => mod.SettingsDialog),
-  { ssr: false, loading: () => null },
-);
 
-/*
- * Persistent /app layout chrome. Next.js App Router renders each route page inside
- * `children`, while sidebar, header, canvas, and modals stay mounted seamlessly.
- */
+
 export function WorkspaceShell({ children }: { children: ReactNode }) {
   const segment = useSelectedLayoutSegment();
   const isCanvasOpen = useAppSelector(
@@ -39,9 +32,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   );
   const isSearchOpen = useAppSelector(
     (state) => state.workspaceUi.isSearchOpen,
-  );
-  const hasSettingsOpen = useAppSelector(
-    (state) => state.workspaceUi.settingsTab !== null,
   );
 
   const isImageRoute = segment === "image";
@@ -62,7 +52,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       </div>
 
       {isSearchOpen ? <SearchChatsDialog /> : null}
-      {hasSettingsOpen ? <SettingsDialog /> : null}
     </div>
   );
 }

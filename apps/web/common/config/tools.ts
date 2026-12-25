@@ -1,15 +1,10 @@
 import { RESEARCH_PAPER_TOKEN } from "@satyaki/types/research-paper";
 import { DEVELOPER_SEARCH_TOKEN } from "@satyaki/types/developer-search";
-import type {
-  GeminiMentionOption,
-  GeminiToolId,
-  ZeroStateSuggestion,
-} from "@/common/types";
+import type { GeminiMentionOption, GeminiToolId, ZeroStateSuggestion } from "@/common/types";
 
 export interface GeminiToolOption {
   id: GeminiToolId;
   label: string;
-  description: string;
   placeholder: string;
 }
 
@@ -17,43 +12,36 @@ export const GEMINI_TOOLS: readonly GeminiToolOption[] = [
   {
     id: "web-search",
     label: "Web Search",
-    description: "Find real time news and info",
     placeholder: "What would you like to research?",
   },
   {
     id: "research-paper",
     label: "Research Paper",
-    description: "Search Research papers",
     placeholder: "Search academic papers, topics, or authors...",
   },
   {
     id: "developer-search",
     label: "Developer Search",
-    description: "Search developer documentation and code",
     placeholder: "Search documentation, libraries, or developer topics...",
   },
   {
     id: "create-images",
     label: "Create images",
-    description: "Powered by FLUX.1 schnell",
     placeholder: "Describe your image",
   },
   {
     id: "canvas",
     label: "Canvas",
-    description: "Create docs and code",
     placeholder: "What should we build or edit in Canvas?",
   },
   {
     id: "guided-learning",
     label: "Guided Learning",
-    description: "Learn step by step",
     placeholder: "What topic would you like to learn?",
   },
   {
     id: "create-videos",
     label: "Create videos",
-    description: "Powered by Veo",
     placeholder: "Describe the scene or video concept...",
   },
 ];

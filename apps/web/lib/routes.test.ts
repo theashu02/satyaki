@@ -33,6 +33,8 @@ describe("workspace routes & cleanup", () => {
       scheduled: "/app/scheduled",
       students: "/app/students",
       notebooks: "/app/notebooks",
+      knowledgeBase: "/app/knowledge-base",
+      knowledgeBaseCreate: "/app/knowledge-base/create",
       gems: "/app/gems",
       plugins: "/app/plugins",
     });
@@ -46,6 +48,7 @@ describe("workspace routes & cleanup", () => {
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("image")).toBe(true);
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("library")).toBe(true);
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("gems")).toBe(true);
+    expect(NON_CHAT_WORKSPACE_SEGMENTS.has("knowledge-base")).toBe(true);
     expect(NON_CHAT_WORKSPACE_SEGMENTS.has("plugins")).toBe(true);
   });
 

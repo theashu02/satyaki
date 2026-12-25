@@ -240,22 +240,17 @@ function resolveDefaultLocalStorageDir(): string {
   if (configured) {
     return path.resolve(configured);
   }
-  const cwd = process.cwd();
-  if (cwd.endsWith(path.join("apps", "api"))) {
-    return path.resolve(cwd, "..", "..", ".data", "pdf-artifacts");
-  }
-  return path.resolve(cwd, ".data", "pdf-artifacts");
+  return path.resolve(import.meta.dir, "../../../..", ".data", "pdf-artifacts");
 }
 
 export function createDocumentStorageFromEnv(): DocumentStorageAdapter {
   const backend = process.env.PDF_STORAGE_BACKEND?.trim().toLowerCase();
-  const isProd = process.env.NODE_ENV === "production";
 
-  if (backend === "s3" || (isProd && backend !== "local")) {
+  if (backend !== "local") {
     const endpoint = process.env.S3_ENDPOINT?.trim();
     const accessKeyId = process.env.S3_ACCESS_KEY_ID?.trim();
     const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY?.trim();
-    const bucket = process.env.PDF_S3_BUCKET?.trim();
+    const bucket = (process.env.PDF_S3_BUCKET ?? process.env.S3_BUCKET)?.trim();
 
     if (endpoint && accessKeyId && secretAccessKey && bucket) {
       return new S3DocumentStorageAdapter({
@@ -267,7 +262,7 @@ export function createDocumentStorageFromEnv(): DocumentStorageAdapter {
     }
     if (backend === "s3") {
       throw new Error(
-        "PDF_STORAGE_BACKEND=s3 requires S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, and private PDF_S3_BUCKET.",
+        "PDF_STORAGE_BACKEND=s3 requires S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, and PDF_S3_BUCKET or S3_BUCKET.",
       );
     }
   }

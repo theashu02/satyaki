@@ -8,7 +8,7 @@ import { Button } from "./button";
 import { cn } from "./utils";
 
 const toastVariants = cva(
-  "animate-gemini-enter shadow-gemini-elevated flex w-max max-w-[min(92vw,440px)] items-center gap-2.5 rounded-2xl border px-4 py-2.5 text-sm font-medium",
+  "animate-gemini-enter shadow-gemini-elevated flex w-max max-w-[min(92vw,440px)] items-center gap-2.5 rounded-xl border px-4 py-2.5 text-sm font-normal",
   {
     variants: {
       variant: {
@@ -155,7 +155,7 @@ export function Toast({
           size="icon-xs"
           onClick={onDismiss}
           aria-label={dismissLabel}
-          className="text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text ml-1 rounded-full"
+          className="text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text ml-1 rounded"
         >
           <X aria-hidden="true" className="size-3.5" />
         </Button>

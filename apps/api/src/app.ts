@@ -12,6 +12,7 @@ import { createDocumentPdfRoutes } from "./modules/document-pdf/index.js";
 import { createEventsRoutes } from "./modules/events/index.js";
 import { healthRoutes } from "./modules/health/index.js";
 import { createImagesRoutes } from "./modules/images/index.js";
+import { createKnowledgeBaseRoutes } from "./modules/knowledge-base/index.js";
 
 export function createApp(
   options?: Partial<ApiServices> & {
@@ -59,6 +60,11 @@ export function createApp(
     .use(
       createDocumentPdfRoutes({
         services: documentServices,
+        sessionSecret: options?.sessionSecret,
+      }),
+    )
+    .use(
+      createKnowledgeBaseRoutes({
         sessionSecret: options?.sessionSecret,
       }),
     )

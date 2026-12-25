@@ -1,4 +1,3 @@
-import type { createDataAttachmentReader } from "./validate-data.js";
 import path from "node:path";
 import { hasPdfMagicHeader, PDF_LIMITS } from "@satyaki/types";
 import { DocumentPdfApiError } from "../../errors/document-pdf-api-error.js";
@@ -17,7 +16,7 @@ function generateAttachmentId(): string {
   return `att_${hex}`;
 }
 
-const MAX_DATA_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_TXT_UPLOAD_BYTES = 5 * 1024 * 1024;
 const ATTACHMENT_ID_RE = /^att_[a-f0-9]{20}$/;
 
 function classifyUploadedAttachment(
@@ -27,14 +26,11 @@ function classifyUploadedAttachment(
   const ext = path.extname(filename).toLowerCase();
   const mime = mimeType.split(";")[0]?.trim().toLowerCase();
   if (ext === ".pdf" || (!ext && mime === "application/pdf")) return "pdf";
-  if (ext === ".csv" || mime === "text/csv" || mime === "application/csv")
-    return "csv";
-  if (ext === ".json" || mime === "application/json" || mime === "text/json")
-    return "json";
+  if (ext === ".txt" || (!ext && mime === "text/plain")) return "txt";
   throw new DocumentPdfApiError(
     400,
     "UNSUPPORTED_FILE_TYPE",
-    "Only PDF (.pdf), CSV (.csv), and JSON (.json) files are supported.",
+    "Only PDF (.pdf) and TXT (.txt) files are supported.",
   );
 }
 
@@ -44,8 +40,6 @@ export async function storeUploadedPdfAttachment(
     ownerId: string;
     chatId?: string;
     file: File;
-    signal?: AbortSignal;
-    readData: ReturnType<typeof createDataAttachmentReader>;
   },
 ): Promise<UploadedAttachmentMeta> {
   if (params.file.size <= 0) {
@@ -63,21 +57,15 @@ export async function storeUploadedPdfAttachment(
     .replace(/[/\\]/g, "_")
     .slice(0, 180);
   const kind = classifyUploadedAttachment(filename, params.file.type);
-  if (kind !== "pdf" && params.file.size > MAX_DATA_UPLOAD_BYTES) {
+  if (kind === "txt" && params.file.size > MAX_TXT_UPLOAD_BYTES) {
     throw new DocumentPdfApiError(
       413,
       "FILE_TOO_LARGE",
-      "Uploaded " +
-        kind.toUpperCase() +
-        " exceeds maximum size (" +
-        MAX_DATA_UPLOAD_BYTES +
-        " bytes).",
+      `Uploaded TXT exceeds maximum size (${MAX_TXT_UPLOAD_BYTES} bytes).`,
     );
   }
-  const bytes =
-    kind === "pdf"
-      ? new Uint8Array(await params.file.arrayBuffer())
-      : await params.readData(params.file, kind, params.signal);
+
+  const bytes = new Uint8Array(await params.file.arrayBuffer());
   if (kind === "pdf" && !hasPdfMagicHeader(bytes)) {
     throw new DocumentPdfApiError(
       400,
@@ -85,7 +73,17 @@ export async function storeUploadedPdfAttachment(
       "Uploaded PDF is missing a valid %PDF- signature.",
     );
   }
-  const mimeType = kind === "csv" ? "text/csv" : "application/" + kind;
+  if (
+    kind === "txt" &&
+    (bytes.includes(0) || new TextDecoder().decode(bytes).trim().length === 0)
+  ) {
+    throw new DocumentPdfApiError(
+      400,
+      "INVALID_TXT",
+      "Uploaded TXT file is empty or contains binary bytes.",
+    );
+  }
+  const mimeType = kind === "txt" ? "text/plain" : "application/pdf";
 
   const attachmentId = generateAttachmentId();
   const storageKey = `attachments/${attachmentId}.${kind}`;
@@ -124,7 +122,7 @@ export async function getAuthorizedAttachmentMeta(
   const normalized = attachmentRef
     .trim()
     .replace(/^attachments\//, "")
-    .replace(/\.(pdf|csv|json)$/i, "");
+    .replace(/\.(pdf|txt)$/i, "");
   if (!ATTACHMENT_ID_RE.test(normalized)) {
     throw new DocumentPdfApiError(
       400,

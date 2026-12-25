@@ -140,36 +140,38 @@ describe("Document PDF API routes", () => {
       "\\documentclass{article}\\begin{document}V1\\end{document}",
     );
 
-    // 5. POST /api/artifacts/pdf/upload (PDF, CSV, JSON, and unsupported rejection)
-    const csvForm = new FormData();
-    csvForm.append("chatId", "chat_1");
-    csvForm.append(
+    // 5. POST /api/artifacts/pdf/upload (PDF, TXT, and unsupported rejection)
+    const txtForm = new FormData();
+    txtForm.append("chatId", "chat_1");
+    txtForm.append(
       "file",
-      new Blob(["Quarter,Revenue\nQ1,100\nQ2,140\n"], { type: "text/csv" }),
-      "metrics.csv",
+      new Blob(["Quarter: Q1 Revenue 100\nQuarter: Q2 Revenue 140\n"], {
+        type: "text/plain",
+      }),
+      "notes.txt",
     );
-    const csvUploadRes = await app.handle(
+    const txtUploadRes = await app.handle(
       new Request("http://localhost/api/artifacts/pdf/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenAlice}` },
-        body: csvForm,
+        body: txtForm,
       }),
     );
-    expect(csvUploadRes.status).toBe(201);
-    const csvUploadJson = (await csvUploadRes.json()) as {
+    expect(txtUploadRes.status).toBe(201);
+    const txtUploadJson = (await txtUploadRes.json()) as {
       ok: boolean;
       attachmentId: string;
       kind: string;
     };
-    expect(csvUploadJson.ok).toBe(true);
-    expect(csvUploadJson.attachmentId).toMatch(/^att_/);
-    expect(csvUploadJson.kind).toBe("csv");
+    expect(txtUploadJson.ok).toBe(true);
+    expect(txtUploadJson.attachmentId).toMatch(/^att_/);
+    expect(txtUploadJson.kind).toBe("txt");
 
     const badUploadForm = new FormData();
     badUploadForm.append(
       "file",
-      new Blob(["#!/bin/sh\nid"], { type: "application/x-sh" }),
-      "evil.sh",
+      new Blob(["Quarter,Revenue\nQ1,100\n"], { type: "text/csv" }),
+      "metrics.csv",
     );
     const badUploadRes = await app.handle(
       new Request("http://localhost/api/artifacts/pdf/upload", {
@@ -208,18 +210,18 @@ describe("Document PDF API routes", () => {
     });
     const tokenAlice = createSignedSessionToken("user_alice", TEST_SECRET);
 
-    const csvForm = new FormData();
-    csvForm.append("chatId", "chat_upload_1");
-    csvForm.append(
+    const txtForm = new FormData();
+    txtForm.append("chatId", "chat_upload_1");
+    txtForm.append(
       "file",
-      new Blob(["Region,ARR\nUS,4.2M\n"], { type: "text/csv" }),
-      "arr.csv",
+      new Blob(["Region: US ARR 4.2M\n"], { type: "text/plain" }),
+      "arr.txt",
     );
     const uploadRes = await app.handle(
       new Request("http://localhost/api/artifacts/pdf/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenAlice}` },
-        body: csvForm,
+        body: txtForm,
       }),
     );
     expect(uploadRes.status).toBe(201);
@@ -236,7 +238,7 @@ describe("Document PDF API routes", () => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            prompt: "Summarize this CSV as a PDF report",
+            prompt: "Summarize this TXT note",
             chatId: "chat_upload_1",
             attachmentIds: [uploadData.attachmentId],
           }),
