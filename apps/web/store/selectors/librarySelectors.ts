@@ -77,30 +77,26 @@ export const selectSearchMatches = createSelector(
     selectMessagesById,
     (_state: RootState, query: string) => query,
   ],
-  (order, byId, messagesById, query): GeminiConversation[] => {
+  (order, byId, messagesById, query) => {
     const normalized = query.trim().toLowerCase();
-    const matches: GeminiConversation[] = [];
+    const matches: NonNullable<(typeof byId)[string]>[] = [];
     for (const id of order) {
       const conv = byId[id];
       if (!conv || conv.isTemporary) continue;
       if (!normalized || conv.title.toLowerCase().includes(normalized)) {
-        matches.push(materializeConversation(conv, messagesById));
+        matches.push(conv);
         continue;
       }
       const matchedMessage = conv.messageIds.some((msgId) => {
         const msg = messagesById[msgId];
         if (!msg) return false;
-        if (msg.content.toLowerCase().includes(normalized)) return true;
-        if (msg.generatedImage?.originalPrompt.toLowerCase().includes(normalized)) {
-          return true;
-        }
-        return Boolean(
-          msg.generatedImage?.refinedPrompt?.toLowerCase().includes(normalized),
+        return (
+          msg.content.toLowerCase().includes(normalized) ||
+          Boolean(msg.generatedImage?.originalPrompt.toLowerCase().includes(normalized)) ||
+          Boolean(msg.generatedImage?.refinedPrompt?.toLowerCase().includes(normalized))
         );
       });
-      if (matchedMessage) {
-        matches.push(materializeConversation(conv, messagesById));
-      }
+      if (matchedMessage) matches.push(conv);
     }
     return matches;
   },

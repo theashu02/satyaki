@@ -13,6 +13,7 @@ import {
 import { cn } from "@repo/ui/utils";
 import type { GeminiAttachment } from "@/common";
 import type { ImageInspirationCard } from "@/components/images/imageTemplates";
+import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
 
 interface ImageTemplateChipPromptProps {
   selectedTemplate: ImageInspirationCard;
@@ -120,8 +121,9 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
                 <span className="relative size-7 shrink-0 overflow-hidden rounded-[8px] bg-gemini-surface">
                   <Image
                     src={item.imageSrc}
-                    alt="logo tamplate"
+                    alt={item.title}
                     fill
+                    unoptimized={shouldBypassNextImageOptimization(item.imageSrc)}
                     sizes="28px"
                     className="object-cover"
                   />

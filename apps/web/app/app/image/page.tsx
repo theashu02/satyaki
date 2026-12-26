@@ -7,6 +7,8 @@ export const metadata: Metadata = {
   description: "Create images in the Satyaki chat workspace.",
 };
 
+export const revalidate = 300;
+
 export default async function AppImagePage() {
   const initialTemplates = await fetchInitialImageTemplates();
   return <ImageStudioRoute initialTemplates={initialTemplates} />;

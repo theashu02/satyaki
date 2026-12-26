@@ -23,7 +23,9 @@ export function useImageTemplatesQuery(options?: {
   return useQuery<ImageTemplatesResponse, Error>({
     queryKey: queryKeys.images.templates(category),
     queryFn: ({ signal }) => getImageTemplates({ category, signal }),
-    initialData: options?.initialData,
+    initialData: options?.initialData?.items.length
+      ? options.initialData
+      : undefined,
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     enabled: options?.enabled ?? true,

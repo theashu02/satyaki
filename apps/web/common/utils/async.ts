@@ -1,16 +1,12 @@
-/*
- * Pure asynchronous scheduling helpers.
- * All idle/timeout callbacks detach cleanly to avoid leaks.
- */
-
 export function createEntityId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/*
- * Defers non-urgent work to browser idle time so user input stays responsive.
- * Returns a cancellation function suitable for `useEffect` cleanup.
- */
+export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
 export function scheduleIdleTask(
   task: () => void,
   fallbackDelayMs = 180,

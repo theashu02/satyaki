@@ -22,7 +22,6 @@ import {
 } from "../store";
 import { getDocumentPdfFileUrl } from "../lib/api";
 import { classifyDocumentUploadFile } from ".";
-import { parseChatEvent } from "./queries";
 
 function renderWithProviders(
   store: ReturnType<typeof makeStore>,
@@ -119,31 +118,6 @@ describe("PDF Workspace state, parsing & UI components", () => {
       openPdfDocument({ documentId: "doc_123", version: 1 }),
     );
     expect(uiAfterDocOpen.isCanvasOpen).toBe(false);
-  });
-
-  test("parseChatEvent rejects legacy PDF agent events document_status and document_artifact", () => {
-    expect(() =>
-      parseChatEvent({
-        event: "document_status",
-        data: JSON.stringify({
-          documentId: "doc_1",
-          artifactType: "pdf",
-          status: "compiling_pdf",
-        }),
-      }),
-    ).toThrow();
-
-    expect(() =>
-      parseChatEvent({
-        event: "document_artifact",
-        data: {
-          documentId: "doc_1",
-          version: 2,
-          title: "Q3 Report",
-          type: "pdf",
-        },
-      }),
-    ).toThrow();
   });
 
   test("upload file classification and document file URLs work independently of the PDF agent", () => {

@@ -1,641 +1,431 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import type {
-  ImageAspectRatio,
-  McpConnectionPublic,
-  WebSearchMode,
-} from "@satyaki/types";
+import { useChat } from "@ai-sdk/react";
+import type { McpConnectionPublic } from "@satyaki/types";
 import {
-  cleanDeveloperQuery,
-  cleanResearchPaperQuery,
   createEntityId,
   deriveConversationTitle,
   getConversationPath,
-  type GeminiAttachment,
-  type GeminiConversation,
-  type GeminiGem,
-  type GeminiGeneratedImage,
   type GeminiMessage,
   type GeminiToolId,
 } from "@/common";
-import { queryKeys } from "@/hooks/queries";
+import { createEdenChatTransport } from "@/lib/api/chat";
+import { queryKeys } from "@/hooks/queries/keys";
 import {
-  appendConversationTurn,
-  finishStream,
+  clearAttachments,
   prependConversation,
+  registerStoreAbortHandler,
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   revokeMessageAttachmentsThunk,
   selectActiveConversationRecord,
   selectActiveEditTargetImage,
-  selectActiveGem,
-  selectIsAnyStreaming,
   setActiveConversationId,
   setDraft,
   setIsStreaming as setComposerStreaming,
-  clearAttachments,
+  setSourcesPanelCollapsed,
+  setUnlinkedEditConversationId,
+  syncConversationUIMessages,
 } from "@/store";
-import { useAppDispatch, useAppStore } from "@/store/hooks";
+import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { isImageAttachment } from "./attachments";
 import {
   buildImageGenerationPrompt,
-  buildPendingAssistantMessage,
-  buildPromptWithContext,
-  cleanSearchQueryText,
   createPendingImageState,
   createPendingSearchStateForTurn,
   isImageMessageOrThread,
-  resolveActiveConnectorIds,
-  resolveTurnMode,
-  resolveTurnModelId,
   sanitizeToolId,
-  type ResolvedTurnMode,
 } from "./helpers";
-import { useChatRunner } from "./useChatRunner";
-import { useImageRunner } from "./useImageRunner";
-
-interface TurnDispatchInput {
-  prompt: string;
-  conversationId: string;
-  assistantMessageId: string;
-  mode: ResolvedTurnMode;
-  modelId: string;
-  imageSteps: number;
-  imageAspectRatio?: ImageAspectRatio;
-  imageSeed?: number;
-  sourceImageName?: string;
-  webSearchMode: WebSearchMode;
-  attachments?: readonly GeminiAttachment[];
-  previousImage?: GeminiGeneratedImage | null;
-  activeGem: GeminiGem | null | undefined;
-  customInstructions: string;
-  enabledConnectors?: readonly string[];
-}
-
-function hasValidPromptForTurn(
-  promptText: string,
-  mode: ResolvedTurnMode,
-  attachmentCount: number,
-): boolean {
-  if (mode.isImageTurn) return promptText.length > 0;
-  if (mode.isResearchPaperTurn) return cleanResearchPaperQuery(promptText).length > 0;
-  if (mode.isDeveloperSearchTurn) return cleanDeveloperQuery(promptText).length > 0;
-  return promptText.length > 0 || attachmentCount > 0;
-}
+import { LiveMessagesStore } from "./liveMessagesStore";
+import {
+  findPrecedingUserMessage,
+  mapUIMessagesToGeminiMessages,
+  prepareTurnSubmission,
+  type ActiveTurnTransportConfig,
+} from "./turnConfig";
+import {
+  isImageToolPart,
+  toWorkspaceUIMessage,
+  type WorkspaceUIMessage,
+  type WorkspaceUIMessagePart,
+} from "./uiMessageParts";
 
 export function useChatStream() {
   const dispatch = useAppDispatch();
   const store = useAppStore();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const controllerRef = useRef<AbortController | null>(null);
+
+  const activeConversationId = useAppSelector((s) => s.workspaceUi.activeConversationId);
+  const pendingPdfChatId = useAppSelector((s) => s.composer.pendingPdfChatId);
+  const [draftChatId, setDraftChatId] = useState(() => createEntityId("conv"));
+  const effectiveChatId = activeConversationId ?? pendingPdfChatId ?? draftChatId;
+
+  const liveStore = useMemo(() => new LiveMessagesStore(), []);
+  const turnConfigRef = useRef<ActiveTurnTransportConfig | null>(null);
+  const hydratedConvIdRef = useRef<string | null>(null);
+  const lastPartsByIdRef = useRef(new Map<string, readonly WorkspaceUIMessagePart[]>());
+  const latestMessagesRef = useRef<readonly WorkspaceUIMessage[]>([]);
+  const lastCommittedCountRef = useRef(0);
+  const dirtySearchSyncRef = useRef(false);
   const submittingRef = useRef(false);
-  const mountedRef = useRef(true);
 
-  const {
-    streamIntoMessage,
-    isChatPending,
-    chatError,
-    resetChatMutation,
-  } = useChatRunner({ controllerRef, mountedRef });
-  const {
-    streamImageIntoMessage,
-    isImagePending,
-    imageError,
-    resetImageMutation,
-  } = useImageRunner({ controllerRef, mountedRef });
-
-  const getActiveConnectorIds = useCallback(() => {
-    const { enabledConnectorIds, excludedConnectorIds } =
-      store.getState().composer;
-    const configured =
-      queryClient.getQueryData<McpConnectionPublic[]>(
-        queryKeys.connectors.list(),
-      ) ?? [];
-    return resolveActiveConnectorIds(
-      configured,
-      excludedConnectorIds,
-      enabledConnectorIds,
-    );
-  }, [queryClient, store]);
-
-  const stop = useCallback(() => {
-    controllerRef.current?.abort();
-    dispatch(setComposerStreaming(false));
-    dispatch(finishStream());
-  }, [dispatch]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      controllerRef.current?.abort();
-      controllerRef.current = null;
-    };
-  }, []);
-
-  const dispatchTurnStream = useCallback(
-    async (input: TurnDispatchInput) => {
-      if (input.mode.isImageTurn) {
-        const apiPrompt = buildImageGenerationPrompt({
-          prompt: input.prompt,
-          attachments: input.attachments,
-          previousImage: input.previousImage,
-        });
-        await streamImageIntoMessage({
-          prompt: input.prompt,
-          apiPrompt,
-          steps: input.imageSteps,
-          aspectRatio: input.imageAspectRatio,
-          seed: input.imageSeed,
-          sourceImageName: input.sourceImageName,
-          conversationId: input.conversationId,
-          assistantMessageId: input.assistantMessageId,
-        });
+  const commitMessagesToRedux = useCallback(
+    (params: {
+      messages: readonly WorkspaceUIMessage[];
+      isBusy: boolean;
+      error?: Error;
+      markUpdated?: boolean;
+    }) => {
+      const state = store.getState();
+      const cfg = turnConfigRef.current;
+      const targetConvId = state.workspaceUi.activeConversationId ?? cfg?.conversationId ?? null;
+      if (!targetConvId || params.messages.length === 0 || !state.conversations.byId[targetConvId]) {
         return;
       }
 
-      const fullPromptForLlm = buildPromptWithContext({
-        userContent: input.prompt,
-        activeGem: input.activeGem,
-        customInstructions: input.customInstructions,
-        toolUsed: input.mode.toolUsed,
+      const baseNow = Date.now();
+      const { mapped, consumedPendingAttachments } = mapUIMessagesToGeminiMessages({
+        messages: params.messages,
+        existingById: state.conversations.messagesById,
+        lastPartsById: lastPartsByIdRef.current,
+        cfg,
+        isBusy: params.isBusy,
+        error: params.error,
+        baseNow,
       });
 
-      const attachmentIds = (input.attachments ?? [])
-        .map((att) => att.documentAttachmentId)
-        .filter((id): id is string => Boolean(id));
-
-      await streamIntoMessage({
-        prompt: input.prompt,
-        conversationId: input.conversationId,
-        assistantMessageId: input.assistantMessageId,
-        fullPromptForLlm,
-        modelId: input.modelId,
-        webSearch: input.mode.isWebSearchTurn,
-        searchQuery: input.mode.isWebSearchTurn
-          ? cleanSearchQueryText(input.prompt) || input.prompt
-          : undefined,
-        searchMode: input.mode.isWebSearchTurn ? input.webSearchMode : undefined,
-        researchPaper: input.mode.isResearchPaperTurn,
-        researchQuery: input.mode.isResearchPaperTurn
-          ? cleanResearchPaperQuery(input.prompt) || input.prompt
-          : undefined,
-        developerSearch: input.mode.isDeveloperSearchTurn,
-        developerQuery: input.mode.isDeveloperSearchTurn
-          ? cleanDeveloperQuery(input.prompt) || input.prompt
-          : undefined,
-        enabledConnectors: input.mode.isIndexTurn
-          ? undefined
-          : input.enabledConnectors,
-        attachmentIds,
-        requestId: createEntityId("req"),
-      });
+      if (consumedPendingAttachments && cfg) cfg.pendingAttachments = undefined;
+      dispatch(
+        syncConversationUIMessages({
+          conversationId: targetConvId,
+          messages: mapped,
+          ...(params.markUpdated ? { updatedAt: baseNow } : {}),
+        }),
+      );
     },
-    [streamImageIntoMessage, streamIntoMessage],
+    [dispatch, store],
   );
 
-  const sendPrompt = useCallback(
-    async (overridePrompt?: string, overrideTool?: GeminiToolId | null) => {
-      const state = store.getState();
-      if (submittingRef.current || selectIsAnyStreaming(state)) {
-        return;
-      }
+  const transport = useMemo(
+    () =>
+      createEdenChatTransport<WorkspaceUIMessage>(({ chatId, messages }) => {
+        const cfg = turnConfigRef.current;
+        if (cfg?.isImageTurn) {
+          const aspectRatio = cfg.turnMeta.aspectRatio;
+          return {
+            kind: "image",
+            body: { id: chatId, sessionId: chatId, messages, ...(aspectRatio ? { aspectRatio } : {}) },
+          };
+        }
+        return {
+          kind: "chat",
+          headers: cfg?.requestId ? { "Idempotency-Key": cfg.requestId } : undefined,
+          body: { id: chatId, chatId, messages, ...(cfg?.chatBody ?? {}) },
+        };
+      }),
+    [],
+  );
 
-      const {
-        selectedModel,
-        chatModelId,
-        composerMode,
-        activeTool,
-        draft,
-        attachments,
-        imageAspectRatio,
-        imageSteps,
-        webSearchMode,
-      } = state.composer;
-      const enabledConnectorIds = getActiveConnectorIds();
-      const { activeConversationId, isTemporaryMode, activeGemId } =
-        state.workspaceUi;
-      const activeGem = selectActiveGem(state);
-      const editTargetImage = selectActiveEditTargetImage(state);
+  const { messages, setMessages, sendMessage, regenerate, stop: stopChat, status, error, clearError } =
+    useChat<WorkspaceUIMessage>({
+      id: effectiveChatId,
+      transport,
+      throttle: 24,
+      onData: (dataPart) => {
+        if (dataPart.type === "data-search-results") {
+          dirtySearchSyncRef.current = true;
+          dispatch(setSourcesPanelCollapsed(false));
+        }
+      },
+      onFinish: ({ message, isAbort, isError }) => {
+        if (isAbort || isError) return;
+        const hasCompletedImage = message.parts.some(
+          (part) => isImageToolPart(part) && part.state === "output-available",
+        );
+        if (hasCompletedImage) {
+          dispatch(setUnlinkedEditConversationId(null));
+          void queryClient.invalidateQueries({ queryKey: [...queryKeys.images.all, "list"] });
+        }
+      },
+    });
 
-      const promptText = (overridePrompt ?? draft).trim();
-      const baseToolUsed =
-        overrideTool !== undefined ? overrideTool : activeTool;
-      const mode = resolveTurnMode({
-        prompt: promptText,
-        baseTool: baseToolUsed,
-        hasActiveConnectors: enabledConnectorIds.length > 0,
+  const isBusy = status === "submitted" || status === "streaming";
+
+  useEffect(() => {
+    latestMessagesRef.current = messages;
+    liveStore.publish(messages);
+
+    if (messages.length === 0) {
+      lastCommittedCountRef.current = 0;
+      return;
+    }
+
+    const countChanged = messages.length !== lastCommittedCountRef.current;
+    if (!isBusy || countChanged || dirtySearchSyncRef.current) {
+      dirtySearchSyncRef.current = false;
+      lastCommittedCountRef.current = messages.length;
+      commitMessagesToRedux({
+        messages,
+        isBusy,
+        error: status === "error" ? error : undefined,
+        markUpdated: status === "ready" || status === "error",
       });
+    }
+  }, [commitMessagesToRedux, error, isBusy, liveStore, messages, status]);
 
-      if (!hasValidPromptForTurn(promptText, mode, attachments.length)) {
-        return;
+  useEffect(() => {
+    dispatch(setComposerStreaming(isBusy));
+  }, [dispatch, isBusy]);
+
+  useEffect(() => registerStoreAbortHandler(store, () => void stopChat()), [stopChat, store]);
+
+  useEffect(() => {
+    if (!activeConversationId) {
+      if (hydratedConvIdRef.current !== null) {
+        hydratedConvIdRef.current = null;
+        turnConfigRef.current = null;
+        lastPartsByIdRef.current.clear();
+        lastCommittedCountRef.current = 0;
+        setDraftChatId(createEntityId("conv"));
+        setMessages([]);
       }
+      return;
+    }
 
+    if (hydratedConvIdRef.current === activeConversationId) return;
+    hydratedConvIdRef.current = activeConversationId;
+    lastPartsByIdRef.current.clear();
+
+    const { byId, messagesById } = store.getState().conversations;
+    const record = byId[activeConversationId];
+    const storedMessages: WorkspaceUIMessage[] = [];
+    if (record) {
+      for (const id of record.messageIds) {
+        const msg = messagesById[id];
+        if (msg) storedMessages.push(toWorkspaceUIMessage(msg));
+      }
+    }
+
+    lastCommittedCountRef.current = storedMessages.length;
+    setMessages(storedMessages);
+  }, [activeConversationId, setMessages, store]);
+
+  const getCachedConnectors = useCallback(
+    () => queryClient.getQueryData<McpConnectionPublic[]>(queryKeys.connectors.list()) ?? [],
+    [queryClient],
+  );
+
+  const runExclusiveTurn = useCallback(
+    async (task: () => Promise<void>) => {
+      if (submittingRef.current || isBusy) return;
       submittingRef.current = true;
       try {
-        const modelId = resolveTurnModelId({
-          isImageTurn: mode.isImageTurn,
-          isWebSearchTurn: mode.isWebSearchTurn,
-          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
-          chatModelId,
-        });
-        const userContent =
-          promptText || `Attached ${attachments.length} file(s)`;
-        const firstImageAttachment = attachments.find(isImageAttachment);
-        const isFollowUpEdit =
-          mode.isImageTurn &&
-          !firstImageAttachment &&
-          Boolean(editTargetImage);
-        const now = Date.now();
-        const userMessage: GeminiMessage = {
-          id: createEntityId("msg"),
-          role: "user",
-          content: userContent,
-          createdAt: now,
-          modelId: selectedModel,
-          composerMode,
-          toolId: mode.toolUsed,
-          attachments: attachments.length > 0 ? [...attachments] : undefined,
-        };
-
-        const assistantMessage = buildPendingAssistantMessage({
-          id: createEntityId("msg"),
-          prompt: userContent,
-          createdAt: now + 1,
-          selectedModel,
-          composerMode,
-          toolId: mode.toolUsed,
-          isImageTurn: mode.isImageTurn,
-          isWebSearchTurn: mode.isWebSearchTurn,
-          isResearchPaperTurn: mode.isResearchPaperTurn,
-          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
-          webSearchMode: mode.isWebSearchTurn ? webSearchMode : undefined,
-          singleModelId: modelId,
-          aspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
-          imageSteps: mode.isImageTurn ? imageSteps : undefined,
-          parentImageId: isFollowUpEdit ? editTargetImage?.id : undefined,
-          sourceAttachmentName: mode.isImageTurn
-            ? firstImageAttachment?.name
-            : undefined,
-        });
-
-        let targetConversationId = activeConversationId;
-        const createdNewConversation = !targetConversationId;
-
-        if (!targetConversationId) {
-          targetConversationId =
-            state.composer.pendingPdfChatId ?? createEntityId("conv");
-          const newConversation: GeminiConversation = {
-            id: targetConversationId,
-            title: isTemporaryMode
-              ? "Temporary chat"
-              : deriveConversationTitle(userContent),
-            updatedAt: now,
-            pinned: false,
-            isTemporary: isTemporaryMode,
-            isTask: composerMode === "task",
-            gemId: activeGemId,
-            messages: [userMessage, assistantMessage],
-          };
-          dispatch(prependConversation(newConversation));
-          dispatch(setActiveConversationId(targetConversationId));
-        } else {
-          dispatch(
-            appendConversationTurn({
-              conversationId: targetConversationId,
-              messages: [userMessage, assistantMessage],
-              updatedAt: now,
-            }),
-          );
-        }
-
-        if (overridePrompt === undefined) {
-          dispatch(setDraft(""));
-        }
-        dispatch(clearAttachments());
-
-        if (createdNewConversation && !isTemporaryMode && mountedRef.current) {
-          router.push(getConversationPath(targetConversationId));
-        }
-
-        await dispatchTurnStream({
-          prompt: userContent,
-          conversationId: targetConversationId,
-          assistantMessageId: assistantMessage.id,
-          mode,
-          modelId,
-          imageSteps,
-          imageAspectRatio: mode.isImageTurn ? imageAspectRatio : undefined,
-          sourceImageName: mode.isImageTurn
-            ? firstImageAttachment?.name
-            : undefined,
-          webSearchMode,
-          attachments,
-          previousImage: isFollowUpEdit ? editTargetImage : null,
-          activeGem,
-          customInstructions: state.conversations.settings.customInstructions,
-          enabledConnectors: enabledConnectorIds,
-        });
+        await task();
       } finally {
         submittingRef.current = false;
       }
     },
-    [dispatch, dispatchTurnStream, getActiveConnectorIds, router, store],
+    [isBusy],
+  );
+
+  const stop = useCallback(() => {
+    void stopChat();
+    commitMessagesToRedux({ messages: latestMessagesRef.current, isBusy: false, markUpdated: true });
+    dispatch(setComposerStreaming(false));
+  }, [commitMessagesToRedux, dispatch, stopChat]);
+
+  const sendPrompt = useCallback(
+    (overridePrompt?: string, overrideTool?: GeminiToolId | null) =>
+      runExclusiveTurn(async () => {
+        const state = store.getState();
+        const { activeTool, draft, attachments, composerMode } = state.composer;
+        const { activeConversationId: currentConvId, isTemporaryMode, activeGemId } = state.workspaceUi;
+        const promptText = (overridePrompt ?? draft).trim();
+        const userContent = promptText || `Attached ${attachments.length} file(s)`;
+        const targetConversationId = currentConvId ?? effectiveChatId;
+
+        const prepared = prepareTurnSubmission(state, {
+          conversationId: targetConversationId,
+          prompt: promptText,
+          fallbackPrompt: userContent,
+          baseTool: overrideTool !== undefined ? overrideTool : activeTool,
+          configuredConnectors: getCachedConnectors(),
+          attachmentCount: attachments.length,
+          attachments,
+          pendingAttachments: attachments.length > 0 ? [...attachments] : undefined,
+          editTargetImageId: selectActiveEditTargetImage(state)?.id,
+          sourceAttachmentName: attachments.find(isImageAttachment)?.name,
+        });
+        if (!prepared) return;
+
+        if (!currentConvId) {
+          hydratedConvIdRef.current = targetConversationId;
+          dispatch(
+            prependConversation({
+              id: targetConversationId,
+              title: isTemporaryMode ? "Temporary chat" : deriveConversationTitle(userContent),
+              updatedAt: Date.now(),
+              pinned: false,
+              isTemporary: isTemporaryMode,
+              isTask: composerMode === "task",
+              gemId: activeGemId,
+              messages: [],
+            }),
+          );
+          dispatch(setActiveConversationId(targetConversationId));
+        }
+
+        if (overridePrompt === undefined) dispatch(setDraft(""));
+        dispatch(clearAttachments());
+        if (!currentConvId && !isTemporaryMode) {
+          router.push(getConversationPath(targetConversationId));
+        }
+
+        turnConfigRef.current = prepared.transportConfig;
+        const outgoingText = prepared.mode.isImageTurn
+          ? buildImageGenerationPrompt({ prompt: userContent, attachments, previousImage: null })
+          : userContent;
+        await sendMessage({ text: outgoingText });
+      }),
+    [dispatch, effectiveChatId, getCachedConnectors, router, runExclusiveTurn, sendMessage, store],
   );
 
   const editUserMessage = useCallback(
-    async (messageId: string, newContent: string) => {
-      const state = store.getState();
-      if (submittingRef.current || selectIsAnyStreaming(state)) return;
+    (messageId: string, newContent: string) =>
+      runExclusiveTurn(async () => {
+        const state = store.getState();
+        const activeRecord = selectActiveConversationRecord(state);
+        if (!activeRecord) return;
+        const msgIndex = activeRecord.messageIds.indexOf(messageId);
+        const originalMsg = state.conversations.messagesById[messageId];
+        if (msgIndex === -1 || !originalMsg) return;
 
-      const activeRecord = selectActiveConversationRecord(state);
-      if (!activeRecord) return;
-
-      const msgIndex = activeRecord.messageIds.indexOf(messageId);
-      if (msgIndex === -1) return;
-
-      const messagesById = state.conversations.messagesById;
-      const originalMsg = messagesById[messageId];
-      if (!originalMsg) return;
-
-      submittingRef.current = true;
-      try {
-        const {
-          selectedModel,
-          chatModelId,
-          composerMode,
-          activeTool,
-          imageAspectRatio,
-          imageSteps,
-          webSearchMode,
-        } = state.composer;
-        const enabledConnectorIds = getActiveConnectorIds();
-        const activeGem = selectActiveGem(state);
-        const baseEffectiveTool =
-          sanitizeToolId(originalMsg.toolId) ?? activeTool;
-        const mode = resolveTurnMode({
-          prompt: newContent,
-          baseTool: baseEffectiveTool,
-          hasActiveConnectors: enabledConnectorIds.length > 0,
+        const trimmed = newContent.trim();
+        const prepared = prepareTurnSubmission(state, {
+          conversationId: activeRecord.id,
+          prompt: trimmed,
+          baseTool: sanitizeToolId(originalMsg.toolId) ?? state.composer.activeTool,
+          configuredConnectors: getCachedConnectors(),
+          attachmentCount: originalMsg.attachments?.length ?? 0,
+          attachments: originalMsg.attachments,
         });
-        if (
-          !hasValidPromptForTurn(
-            newContent.trim(),
-            mode,
-            originalMsg.attachments?.length ?? 0,
-          )
-        ) {
-          return;
-        }
-        const modelId = resolveTurnModelId({
-          isImageTurn: mode.isImageTurn,
-          isWebSearchTurn: mode.isWebSearchTurn,
-          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
-          chatModelId,
-        });
-        const now = Date.now();
-        const updatedUserMsg: GeminiMessage = {
-          ...originalMsg,
-          content: newContent,
-          toolId: mode.toolUsed,
-          createdAt: now,
-        };
-        const nextMsgId = activeRecord.messageIds[msgIndex + 1];
-        const nextMsg = nextMsgId ? messagesById[nextMsgId] : undefined;
-        const prevAssistantAfterUser =
-          nextMsg?.role === "assistant" ? nextMsg : undefined;
-        const firstOriginalImageAttachment =
-          originalMsg.attachments?.find(isImageAttachment);
-        const preservedParentImageId =
-          prevAssistantAfterUser?.generatedImage?.parentImageId;
-        let previousCompletedForEdit: GeminiGeneratedImage | null = null;
-        if (preservedParentImageId) {
-          for (let i = 0; i < msgIndex; i += 1) {
-            const candidateId = activeRecord.messageIds[i];
-            const candidateImage = candidateId
-              ? messagesById[candidateId]?.generatedImage
-              : undefined;
-            if (candidateImage?.id === preservedParentImageId) {
-              previousCompletedForEdit = candidateImage;
-              break;
-            }
-          }
-        }
-        const preservedSourceName =
-          prevAssistantAfterUser?.generatedImage?.sourceAttachmentName ??
-          firstOriginalImageAttachment?.name;
-        const preservedEditAspectRatio =
-          prevAssistantAfterUser?.generatedImage?.aspectRatio ??
-          imageAspectRatio;
-        const preservedEditSteps =
-          prevAssistantAfterUser?.generatedImage?.steps ?? imageSteps;
+        if (!prepared) return;
 
-        const assistantMsg = buildPendingAssistantMessage({
-          id: createEntityId("msg"),
-          prompt: newContent,
-          createdAt: now + 1,
-          selectedModel,
-          composerMode,
-          toolId: mode.toolUsed,
-          isImageTurn: mode.isImageTurn,
-          isWebSearchTurn: mode.isWebSearchTurn,
-          isResearchPaperTurn: mode.isResearchPaperTurn,
-          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
-          webSearchMode: mode.isWebSearchTurn ? webSearchMode : undefined,
-          singleModelId: modelId,
-          aspectRatio: mode.isImageTurn ? preservedEditAspectRatio : undefined,
-          imageSteps: mode.isImageTurn ? preservedEditSteps : undefined,
-          parentImageId: mode.isImageTurn ? preservedParentImageId : undefined,
-          sourceAttachmentName: mode.isImageTurn
-            ? preservedSourceName
-            : undefined,
-        });
-
-        const truncatedMessages: GeminiMessage[] = [];
+        const truncated: GeminiMessage[] = [];
         for (let i = msgIndex + 1; i < activeRecord.messageIds.length; i += 1) {
-          const removedId = activeRecord.messageIds[i];
-          const removedMsg = removedId ? messagesById[removedId] : undefined;
-          if (removedMsg) truncatedMessages.push(removedMsg);
+          const id = activeRecord.messageIds[i];
+          const msg = id ? state.conversations.messagesById[id] : undefined;
+          if (msg) truncated.push(msg);
         }
-        if (truncatedMessages.length > 0) {
-          dispatch(revokeMessageAttachmentsThunk(truncatedMessages));
-        }
+        if (truncated.length > 0) dispatch(revokeMessageAttachmentsThunk(truncated));
+
+        const now = Date.now();
+        lastPartsByIdRef.current.clear();
         dispatch(
           replaceHistoryFromIndex({
             conversationId: activeRecord.id,
             truncateFromIndex: msgIndex,
-            replacementMessages: [updatedUserMsg, assistantMsg],
+            replacementMessages: [
+              {
+                ...originalMsg,
+                content: trimmed,
+                parts: [{ type: "text", text: trimmed }],
+                toolId: prepared.mode.toolUsed,
+                createdAt: now,
+              },
+            ],
             updatedAt: now,
           }),
         );
 
-        await dispatchTurnStream({
-          prompt: newContent,
-          conversationId: activeRecord.id,
-          assistantMessageId: assistantMsg.id,
-          mode,
-          modelId,
-          imageSteps: preservedEditSteps,
-          imageAspectRatio: mode.isImageTurn
-            ? preservedEditAspectRatio
-            : undefined,
-          sourceImageName: mode.isImageTurn ? preservedSourceName : undefined,
-          webSearchMode,
-          attachments: originalMsg.attachments,
-          previousImage: previousCompletedForEdit,
-          activeGem,
-          customInstructions: state.conversations.settings.customInstructions,
-          enabledConnectors: enabledConnectorIds,
-        });
-      } finally {
-        submittingRef.current = false;
-      }
-    },
-    [dispatch, dispatchTurnStream, getActiveConnectorIds, store],
+        turnConfigRef.current = prepared.transportConfig;
+        await sendMessage({ text: trimmed, messageId });
+      }),
+    [dispatch, getCachedConnectors, runExclusiveTurn, sendMessage, store],
   );
 
   const regenerateAssistantMessage = useCallback(
-    async (assistantMessageId: string) => {
-      const state = store.getState();
-      if (submittingRef.current || selectIsAnyStreaming(state)) return;
+    (assistantMessageId: string) =>
+      runExclusiveTurn(async () => {
+        const state = store.getState();
+        const activeRecord = selectActiveConversationRecord(state);
+        if (!activeRecord) return;
+        const idx = activeRecord.messageIds.indexOf(assistantMessageId);
+        if (idx <= 0) return;
 
-      const activeRecord = selectActiveConversationRecord(state);
-      if (!activeRecord) return;
+        const targetMsg = state.conversations.messagesById[assistantMessageId];
+        const userPromptMsg = findPrecedingUserMessage(
+          activeRecord.messageIds,
+          state.conversations.messagesById,
+          idx,
+        );
+        if (!userPromptMsg) return;
 
-      const idx = activeRecord.messageIds.indexOf(assistantMessageId);
-      if (idx <= 0) return;
+        const isImage = isImageMessageOrThread(targetMsg) || isImageMessageOrThread(userPromptMsg);
+        const webSearchMode = targetMsg?.webSearch?.mode ?? state.composer.webSearchMode;
 
-      const messagesById = state.conversations.messagesById;
-      const targetAssistantMsg = messagesById[assistantMessageId];
-      let userPromptMsg: GeminiMessage | undefined;
-      for (let i = idx - 1; i >= 0; i -= 1) {
-        const candidateId = activeRecord.messageIds[i];
-        const candidate = candidateId ? messagesById[candidateId] : undefined;
-        if (candidate?.role === "user") {
-          userPromptMsg = candidate;
-          break;
-        }
-      }
-      if (!userPromptMsg) return;
-
-      submittingRef.current = true;
-      try {
-        const { chatModelId } = state.composer;
-        const activeGem = selectActiveGem(state);
-        const isImage =
-          isImageMessageOrThread(targetAssistantMsg) ||
-          isImageMessageOrThread(userPromptMsg);
-        const baseTool = isImage
-          ? "create-images"
-          : sanitizeToolId(
-              targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null,
-            );
-        const mode = resolveTurnMode({
+        const prepared = prepareTurnSubmission(state, {
+          conversationId: activeRecord.id,
           prompt: userPromptMsg.content,
-          baseTool,
-          existingProvider: targetAssistantMsg?.webSearch?.provider,
-          fallbackToolId:
-            targetAssistantMsg?.toolId ?? userPromptMsg.toolId ?? null,
+          baseTool: isImage
+            ? "create-images"
+            : sanitizeToolId(targetMsg?.toolId ?? userPromptMsg.toolId ?? null),
+          existingProvider: targetMsg?.webSearch?.provider,
+          fallbackToolId: targetMsg?.toolId ?? userPromptMsg.toolId ?? null,
+          checkConnectors: false,
+          configuredConnectors: getCachedConnectors(),
+          attachmentCount: userPromptMsg.attachments?.length ?? 0,
+          attachments: userPromptMsg.attachments,
+          existingImage: targetMsg?.generatedImage,
+          webSearchMode,
         });
-        const resolvedSearchMode =
-          targetAssistantMsg?.webSearch?.mode ?? state.composer.webSearchMode;
-        const enabledConnectorIds = getActiveConnectorIds();
-        const modelId = resolveTurnModelId({
-          isImageTurn: mode.isImageTurn,
-          isWebSearchTurn: mode.isWebSearchTurn,
-          isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
-          chatModelId,
-        });
+        if (!prepared) return;
 
-        const preservedAspectRatio =
-          targetAssistantMsg?.generatedImage?.aspectRatio ??
-          state.composer.imageAspectRatio;
-        const preservedSteps =
-          targetAssistantMsg?.generatedImage?.steps ??
-          state.composer.imageSteps;
-        const preservedSourceName =
-          targetAssistantMsg?.generatedImage?.sourceAttachmentName;
-        const parentImageId = targetAssistantMsg?.generatedImage?.parentImageId;
-        let previousCompletedImage: GeminiGeneratedImage | null = null;
-        if (parentImageId) {
-          for (let i = 0; i < idx; i += 1) {
-            const candidateId = activeRecord.messageIds[i];
-            const candidateImage = candidateId
-              ? messagesById[candidateId]?.generatedImage
-              : undefined;
-            if (candidateImage?.id === parentImageId) {
-              previousCompletedImage = candidateImage;
-              break;
-            }
-          }
-        }
-
+        const meta = prepared.transportConfig.turnMeta;
+        lastPartsByIdRef.current.delete(assistantMessageId);
         dispatch(
           resetAssistantMessageForRegenerate({
             conversationId: activeRecord.id,
             messageId: assistantMessageId,
-            singleModelId: modelId,
-            generatedImage: mode.isImageTurn
-              ? createPendingImageState(
-                  assistantMessageId,
-                  userPromptMsg.content,
-                  {
-                    aspectRatio: preservedAspectRatio,
-                    steps: preservedSteps,
-                    parentImageId,
-                    sourceAttachmentName: preservedSourceName,
-                  },
-                )
+            singleModelId: prepared.modelId,
+            generatedImage: prepared.mode.isImageTurn
+              ? createPendingImageState(assistantMessageId, userPromptMsg.content, {
+                  aspectRatio: meta.aspectRatio,
+                  steps: meta.imageSteps,
+                  parentImageId: meta.parentImageId,
+                  sourceAttachmentName: meta.sourceAttachmentName,
+                })
               : undefined,
             webSearch: createPendingSearchStateForTurn({
-              isResearchPaperTurn: mode.isResearchPaperTurn,
-              isDeveloperSearchTurn: mode.isDeveloperSearchTurn,
-              isWebSearchTurn: mode.isWebSearchTurn,
+              isResearchPaperTurn: prepared.mode.isResearchPaperTurn,
+              isDeveloperSearchTurn: prepared.mode.isDeveloperSearchTurn,
+              isWebSearchTurn: prepared.mode.isWebSearchTurn,
               prompt: userPromptMsg.content,
-              webSearchMode: resolvedSearchMode,
+              webSearchMode,
             }),
           }),
         );
 
-        await dispatchTurnStream({
-          prompt: userPromptMsg.content,
-          conversationId: activeRecord.id,
-          assistantMessageId,
-          mode,
-          modelId,
-          imageSteps: preservedSteps,
-          imageAspectRatio: mode.isImageTurn ? preservedAspectRatio : undefined,
-          sourceImageName: mode.isImageTurn ? preservedSourceName : undefined,
-          webSearchMode: resolvedSearchMode,
-          attachments: userPromptMsg.attachments,
-          previousImage: previousCompletedImage,
-          activeGem,
-          customInstructions: state.conversations.settings.customInstructions,
-          enabledConnectors: enabledConnectorIds,
-        });
-      } finally {
-        submittingRef.current = false;
-      }
-    },
-    [dispatch, dispatchTurnStream, getActiveConnectorIds, store],
+        turnConfigRef.current = prepared.transportConfig;
+        await regenerate({ messageId: assistantMessageId });
+      }),
+    [dispatch, getCachedConnectors, regenerate, runExclusiveTurn, store],
   );
 
-  const reset = useCallback(() => {
-    resetChatMutation();
-    resetImageMutation();
-  }, [resetChatMutation, resetImageMutation]);
-
   return {
+    liveStore,
+    status,
+    error,
+    sendMessage,
     sendPrompt,
     stop,
     editUserMessage,
     regenerateAssistantMessage,
-    isPending: isChatPending || isImagePending,
-    error: chatError ?? imageError,
-    reset,
+    isPending: isBusy,
+    reset: clearError,
   };
 }

@@ -106,7 +106,6 @@ export function ChatHomeWelcome() {
                   className="group flex h-12 w-full items-center justify-between gap-2 rounded-full pl-4 pr-2 transition-colors duration-200 hover:bg-gemini-surface-hover"
                 >
                   <button
-                    type="button"
                     onClick={() =>
                       void sendPrompt(
                         suggestion.text,

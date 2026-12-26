@@ -1,15 +1,13 @@
 "use client";
 
-import { memo, useCallback } from "react";
-import dynamic from "next/dynamic";
-import { shallowEqual } from "react-redux";
+import { memo, useCallback, useMemo } from "react";
 import { Badge } from "@repo/ui/badge";
-import { Skeleton } from "@repo/ui/skeleton";
-import type {
-  DocumentArtifactRefEvent,
-  McpToolCallEvent,
-} from "@satyaki/types";
-import { getChatModelLabel, type GeminiWebSearchState } from "@/common";
+import { getChatModelLabel } from "@/common";
+import {
+  deriveMessageViewFromParts,
+  getMessageParts,
+  isImageToolPart,
+} from "@/hooks/chat/uiMessageParts";
 import { resolveLiveAssistantStatus } from "@/lib/gemini/liveStatus";
 import { isDisplayableWebSearchState } from "@/lib/gemini/webSearchPresentation";
 import {
@@ -22,130 +20,21 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { GeminiSparkleIcon } from "../geminiIcons";
 import { AssistantCanvasCard } from "./assistantCanvasCard";
 import { AssistantMessageActions } from "./assistantMessageActions";
+import {
+  AssistantMessageParts,
+  DocumentArtifactMessageCard,
+  MarkdownContent,
+  McpToolCard,
+} from "./assistantMessageParts";
 import { AssistantThinkingSection } from "./assistantThinkingSection";
-import { useChatStreamActions } from "./chatStreamContext";
+import {
+  useChatStreamActions,
+  useChatStreamStatus,
+  useIsLatestLiveMessage,
+  useLiveMessage,
+} from "./chatStreamContext";
 import { LiveStatusIndicator } from "./liveStatusIndicator";
 import { WebSearchSourcesTriggerChip } from "./webSearchSourcesPanel";
-
-const EMPTY_MCP_TOOL_CALLS: readonly McpToolCallEvent[] = [];
-const EMPTY_DOCUMENT_ARTIFACTS: readonly DocumentArtifactRefEvent[] = [];
-
-const MarkdownContent = dynamic(
-  () => import("./markdownContent").then((mod) => mod.MarkdownContent),
-  {
-    loading: () => (
-      <div className="space-y-2 py-1">
-        <Skeleton className="h-4 w-3/4 rounded" />
-        <Skeleton className="h-4 w-1/2 rounded" />
-      </div>
-    ),
-  },
-);
-
-const ImageGenerationCard = dynamic(
-  () =>
-    import("@/components/images/imageGenerationCard").then(
-      (mod) => mod.ImageGenerationCard,
-    ),
-  {
-    loading: () => <Skeleton className="h-72 w-full max-w-md rounded-3xl" />,
-  },
-);
-
-const McpToolCard = dynamic(
-  () => import("./mcpToolCard").then((mod) => mod.McpToolCard),
-  {
-    loading: () => <Skeleton className="mb-3 h-14 w-full rounded-2xl" />,
-  },
-);
-
-const DocumentArtifactMessageCard = dynamic(
-  () =>
-    import("../pdf/documentArtifactMessageCard").then(
-      (mod) => mod.DocumentArtifactMessageCard,
-    ),
-  {
-    loading: () => (
-      <Skeleton className="mt-3 h-16 w-full max-w-md rounded-md" />
-    ),
-  },
-);
-
-/**
- * Isolated leaf that subscribes to live streaming text so token deltas never
- * re-render the surrounding AssistantMessageRow chrome, badges, or actions.
- */
-const AssistantMessageTextBody = memo(function AssistantMessageTextBody({
-  messageId,
-  isStreaming,
-  isImageMessage,
-  webSearch,
-  mcpToolCalls,
-  onOpenCodeInCanvas,
-}: {
-  messageId: string;
-  isStreaming: boolean;
-  isImageMessage: boolean;
-  webSearch?: GeminiWebSearchState | null;
-  mcpToolCalls?: readonly McpToolCallEvent[];
-  onOpenCodeInCanvas: (code: string, language: string) => void;
-}) {
-  const content = useAppSelector(
-    (state) => selectMessageById(state, messageId)?.content ?? "",
-  );
-
-  if (content) {
-    return (
-      <MarkdownContent
-        content={content}
-        onOpenCodeInCanvas={onOpenCodeInCanvas}
-      />
-    );
-  }
-
-  const liveStatus = resolveLiveAssistantStatus({
-    isStreaming,
-    hasContent: false,
-    isImageMessage,
-    webSearch,
-    mcpToolCalls,
-  });
-
-  if (liveStatus) {
-    return <LiveStatusIndicator status={liveStatus} />;
-  }
-
-  return null;
-});
-
-const AssistantFooterActions = memo(function AssistantFooterActions({
-  conversationId,
-  messageId,
-  feedback,
-  onRedo,
-  onOpenCanvas,
-}: {
-  conversationId: string | null;
-  messageId: string;
-  feedback?: "up" | "down" | null;
-  onRedo: () => void;
-  onOpenCanvas: (code: string, language: string) => void;
-}) {
-  const content = useAppSelector(
-    (state) => selectMessageById(state, messageId)?.content ?? "",
-  );
-
-  return (
-    <AssistantMessageActions
-      conversationId={conversationId}
-      messageId={messageId}
-      content={content}
-      feedback={feedback}
-      onRedo={onRedo}
-      onOpenCanvas={onOpenCanvas}
-    />
-  );
-});
 
 export const AssistantMessageRow = memo(function AssistantMessageRow({
   messageId,
@@ -154,38 +43,13 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
 }) {
   const dispatch = useAppDispatch();
   const { regenerateAssistantMessage } = useChatStreamActions();
+  const { status: chatStatus, error: chatError } = useChatStreamStatus();
+  const liveMessage = useLiveMessage(messageId);
+  const isLatestLiveMessage = useIsLatestLiveMessage(messageId);
+
+  const persisted = useAppSelector((state) => selectMessageById(state, messageId));
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
-  );
-  // Subscribe only to structural message fields (not live `content` string) so streaming tokens stay isolated in AssistantMessageTextBody.
-  const meta = useAppSelector((state) => {
-    const msg = selectMessageById(state, messageId);
-    if (!msg) return null;
-    return {
-      id: msg.id,
-      hasContent: msg.content.length > 0,
-      isStreaming: Boolean(msg.isStreaming),
-      singleModelId: msg.singleModelId,
-      thinkingSummary: msg.thinkingSummary,
-      thinkingDurationSec: msg.thinkingDurationSec,
-      generatedImage: msg.generatedImage,
-      webSearch: msg.webSearch,
-      mcpToolCalls: msg.mcpToolCalls,
-      documentArtifacts: msg.documentArtifacts,
-      canvasArtifact: msg.canvasArtifact,
-      feedback: msg.feedback,
-    };
-  }, shallowEqual);
-
-  const liveWebSearch = useAppSelector((state) =>
-    state.chatStream.activeMessageId === messageId
-      ? state.chatStream.webSearch
-      : null,
-  );
-  const liveMcpToolCalls = useAppSelector((state) =>
-    state.chatStream.activeMessageId === messageId
-      ? state.chatStream.mcpToolCalls
-      : null,
   );
   const activeCanvasId = useAppSelector((state) =>
     state.workspaceUi.isCanvasOpen
@@ -193,15 +57,44 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
       : null,
   );
 
+  const isStreaming =
+    (isLatestLiveMessage &&
+      (chatStatus === "submitted" || chatStatus === "streaming")) ||
+    Boolean(persisted?.isStreaming);
+
+  const parts = useMemo(
+    () => getMessageParts(liveMessage ?? persisted),
+    [liveMessage, persisted],
+  );
+
+  const derived = useMemo(
+    () =>
+      deriveMessageViewFromParts(parts, {
+        id: messageId,
+        existingImage: persisted?.generatedImage,
+        existingWebSearch: persisted?.webSearch,
+        existingMcpCalls: persisted?.mcpToolCalls,
+      }),
+    [
+      messageId,
+      parts,
+      persisted?.generatedImage,
+      persisted?.mcpToolCalls,
+      persisted?.webSearch,
+    ],
+  );
+
+  const originalImagePrompt =
+    derived.generatedImage?.originalPrompt ??
+    persisted?.generatedImage?.originalPrompt;
+  const canvasArtifact = persisted?.canvasArtifact;
+
   const handleOpenCodeInCanvas = useCallback(
     (code: string, language: string) => {
       dispatch(openCodeInCanvasThunk(code, language));
     },
     [dispatch],
   );
-
-  const originalImagePrompt = meta?.generatedImage?.originalPrompt;
-  const canvasArtifact = meta?.canvasArtifact;
 
   const handleRedo = useCallback(() => {
     void regenerateAssistantMessage(messageId);
@@ -219,94 +112,115 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     }
   }, [canvasArtifact, dispatch]);
 
-  if (!meta) return null;
+  if (!persisted && !liveMessage) return null;
 
-  const isImageMessage = Boolean(meta.generatedImage);
-  const isImageComplete = meta.generatedImage?.stage === "complete";
-  const webSearch = liveWebSearch ?? meta.webSearch;
+  const hasTextPart = derived.textContent.length > 0;
+  const hasImageToolPart = parts.some(isImageToolPart);
+  const isImageTurn =
+    persisted?.toolId === "create-images" || Boolean(derived.generatedImage);
+  const webSearch = derived.webSearch;
   const mcpToolCalls =
-    liveMcpToolCalls && liveMcpToolCalls.length > 0
-      ? liveMcpToolCalls
-      : (meta.mcpToolCalls ?? EMPTY_MCP_TOOL_CALLS);
-  const documentArtifacts =
-    meta.documentArtifacts ?? EMPTY_DOCUMENT_ARTIFACTS;
-  const showFooterActions =
-    !meta.isStreaming &&
-    (meta.hasContent ||
-      isImageComplete ||
-      Boolean(webSearch) ||
-      mcpToolCalls.length > 0 ||
-      documentArtifacts.length > 0);
+    derived.mcpToolCalls.length > 0
+      ? derived.mcpToolCalls
+      : persisted?.mcpToolCalls;
+  const documentArtifacts = persisted?.documentArtifacts;
+  const modelLabel = persisted?.singleModelId
+    ? getChatModelLabel(persisted.singleModelId)
+    : null;
 
-  const isCanvasSelected =
-    Boolean(meta.canvasArtifact) && activeCanvasId === meta.canvasArtifact?.id;
+  const showFooterActions =
+    !isStreaming &&
+    (hasTextPart ||
+      derived.generatedImage?.stage === "complete" ||
+      Boolean(webSearch) ||
+      Boolean(mcpToolCalls?.length) ||
+      Boolean(documentArtifacts?.length));
+
+  const liveStatus =
+    !hasTextPart && !hasImageToolPart
+      ? resolveLiveAssistantStatus({
+          isStreaming,
+          hasContent: false,
+          isImageMessage: isImageTurn,
+          webSearch,
+          mcpToolCalls,
+        })
+      : null;
+
+  const showRequestError =
+    isLatestLiveMessage &&
+    chatStatus === "error" &&
+    Boolean(chatError) &&
+    !hasTextPart &&
+    !hasImageToolPart;
 
   return (
     <article className="animate-gemini-enter mx-auto flex w-full max-w-177 min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3.5">
       <div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
         <GeminiSparkleIcon
           className="size-5.5 sm:size-6"
-          isStreaming={meta.isStreaming}
+          isStreaming={isStreaming}
         />
-        {meta.singleModelId ? (
+        {modelLabel ? (
           <Badge
             variant="secondary"
             className="h-6 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted sm:hidden"
           >
-            {getChatModelLabel(meta.singleModelId)}
+            {modelLabel}
           </Badge>
         ) : null}
       </div>
 
       <div className="min-w-0 flex-1">
-        {meta.singleModelId ? (
+        {modelLabel ? (
           <div className="mb-2 hidden items-center gap-2 sm:flex">
             <Badge
               variant="secondary"
               className="h-6 gap-1.5 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted"
             >
-              {getChatModelLabel(meta.singleModelId)}
+              {modelLabel}
             </Badge>
           </div>
         ) : null}
 
-        {meta.thinkingSummary ? (
+        {persisted?.thinkingSummary ? (
           <AssistantThinkingSection
-            summary={meta.thinkingSummary}
-            durationSec={meta.thinkingDurationSec}
-          />
-        ) : null}
-
-        {meta.generatedImage ? (
-          <ImageGenerationCard
-            item={meta.generatedImage}
-            aspectRatio={meta.generatedImage.aspectRatio}
-            onRetry={handleRedo}
-            onEdit={handleEditImagePrompt}
+            summary={persisted.thinkingSummary}
+            durationSec={persisted.thinkingDurationSec}
           />
         ) : null}
 
         {isDisplayableWebSearchState(webSearch) ? (
           <WebSearchSourcesTriggerChip
-            messageId={meta.id}
+            messageId={messageId}
             webSearch={webSearch}
           />
         ) : null}
 
-        {mcpToolCalls.length > 0 ? (
-          <McpToolCard calls={mcpToolCalls} />
-        ) : null}
+        {mcpToolCalls?.length ? <McpToolCard calls={mcpToolCalls} /> : null}
 
-        <AssistantMessageTextBody
-          messageId={meta.id}
-          isStreaming={meta.isStreaming}
-          isImageMessage={isImageMessage}
-          webSearch={webSearch}
-          mcpToolCalls={mcpToolCalls}
+        <AssistantMessageParts
+          messageId={messageId}
+          parts={parts}
+          isStreaming={isStreaming}
+          hasImageToolPart={hasImageToolPart}
+          persistedImage={persisted?.generatedImage}
+          derivedImage={derived.generatedImage}
+          onRetryImage={handleRedo}
+          onEditImage={handleEditImagePrompt}
           onOpenCodeInCanvas={handleOpenCodeInCanvas}
         />
 
-        {documentArtifacts.length > 0 && activeConversationId ? (
+        {liveStatus ? <LiveStatusIndicator status={liveStatus} /> : null}
+
+        {showRequestError && chatError ? (
+          <MarkdownContent
+            content={`**Request error:** ${chatError.message}`}
+            onOpenCodeInCanvas={handleOpenCodeInCanvas}
+          />
+        ) : null}
+
+        {documentArtifacts?.length && activeConversationId ? (
           <div className="mt-3 flex flex-col gap-2">
             {documentArtifacts.map((artifact) => (
               <DocumentArtifactMessageCard
@@ -318,19 +232,20 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
           </div>
         ) : null}
 
-        {meta.canvasArtifact ? (
+        {canvasArtifact ? (
           <AssistantCanvasCard
-            artifact={meta.canvasArtifact}
-            isSelected={isCanvasSelected}
+            artifact={canvasArtifact}
+            isSelected={activeCanvasId === canvasArtifact.id}
             onOpen={handleOpenCanvasArtifact}
           />
         ) : null}
 
         {showFooterActions ? (
-          <AssistantFooterActions
+          <AssistantMessageActions
             conversationId={activeConversationId}
-            messageId={meta.id}
-            feedback={meta.feedback}
+            messageId={messageId}
+            content={derived.textContent || persisted?.content || ""}
+            feedback={persisted?.feedback}
             onRedo={handleRedo}
             onOpenCanvas={handleOpenCodeInCanvas}
           />

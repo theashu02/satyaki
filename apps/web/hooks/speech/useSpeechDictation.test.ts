@@ -200,7 +200,7 @@ describe("speech recognition session", () => {
       staleResult?.({ resultIndex: 0, results: [makeResult("stale", true)] });
       expect(transcripts).toEqual(["hello", "hello final"]);
       recognition!.onerror?.({ error: "network" });
-      expect(messages.at(-1)).toBe(formatSpeechRecognitionError("network"));
+      expect(messages.at(-1) ?? null).toBe(formatSpeechRecognitionError("network"));
       expect(recognition!.onend).toBeNull();
 
       browser.SpeechRecognition = class {

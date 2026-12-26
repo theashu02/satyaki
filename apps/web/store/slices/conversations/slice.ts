@@ -1,12 +1,10 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
-  ImageStreamEvent,
   McpToolCallEvent,
   WebSearchMode,
   WebSearchResultData,
 } from "@satyaki/types";
 import { DEFAULT_CONNECTED_APPS } from "@/common/config/apps";
-import { INITIAL_DEMO_CONVERSATIONS } from "@/common/config/demoConversations";
 import { DEFAULT_GEMS } from "@/common/config/gems";
 import { createCompletedWebSearchState } from "@/common/utils/webSearch";
 import type {
@@ -36,16 +34,10 @@ import {
 } from "./adapters";
 import type { ConversationsState } from "./types";
 
-const DEMO_CONVERSATION_IDS = new Set(
-  INITIAL_DEMO_CONVERSATIONS.map((conv) => conv.id),
-);
-
-const initialNormalized = normalizeConversations(INITIAL_DEMO_CONVERSATIONS);
-
 export const initialConversationsState: ConversationsState = {
-  order: initialNormalized.order,
-  byId: initialNormalized.byId,
-  messagesById: initialNormalized.messagesById,
+  order: [],
+  byId: {},
+  messagesById: {},
   gems: [...DEFAULT_GEMS],
   settings: {
     customInstructions: "",
@@ -73,7 +65,7 @@ const conversationsSlice = createSlice({
         );
         const unsavedInMemory: GeminiConversation[] = [];
         for (const id of state.order) {
-          if (!persistedIds.has(id) && !DEMO_CONVERSATION_IDS.has(id)) {
+          if (!persistedIds.has(id)) {
             const record = state.byId[id];
             if (record) {
               unsavedInMemory.push(
@@ -149,27 +141,50 @@ const conversationsSlice = createSlice({
       if (!msg) return;
       msg.content += action.payload.delta;
     },
-    finalizeAssistantMessage(
+    syncConversationUIMessages(
       state,
       action: PayloadAction<{
         conversationId: string;
-        messageId: string;
-        finalContent?: string;
+        messages: GeminiMessage[];
+        updatedAt?: number;
       }>,
     ) {
       const conv = state.byId[action.payload.conversationId];
-      const msg = state.messagesById[action.payload.messageId];
-      if (!conv || !msg) return;
-      if (action.payload.finalContent !== undefined) {
-        msg.content = action.payload.finalContent;
+      if (!conv) return;
+      const incomingIds = new Set(action.payload.messages.map((m) => m.id));
+      for (const existingId of conv.messageIds) {
+        if (!incomingIds.has(existingId)) {
+          delete state.messagesById[existingId];
+        }
       }
-      cancelPendingWebSearch(msg.webSearch);
-      failPendingMcpToolCalls(
-        msg.mcpToolCalls,
-        "Cancelled before completion.",
-      );
-      msg.isStreaming = false;
-      conv.updatedAt = Date.now();
+      const nextIds: string[] = [];
+      for (const incoming of action.payload.messages) {
+        const prev = state.messagesById[incoming.id];
+        state.messagesById[incoming.id] = prev
+          ? {
+              ...prev,
+              ...incoming,
+              parts: incoming.parts ?? prev.parts,
+              createdAt: prev.createdAt,
+              modelId: incoming.modelId ?? prev.modelId,
+              composerMode: incoming.composerMode ?? prev.composerMode,
+              toolId: incoming.toolId !== undefined ? incoming.toolId : prev.toolId,
+              singleModelId: incoming.singleModelId ?? prev.singleModelId,
+              attachments: incoming.attachments ?? prev.attachments,
+              feedback: incoming.feedback !== undefined ? incoming.feedback : prev.feedback,
+              canvasArtifact: incoming.canvasArtifact ?? prev.canvasArtifact,
+              documentArtifacts: incoming.documentArtifacts ?? prev.documentArtifacts,
+              thinkingSummary: incoming.thinkingSummary ?? prev.thinkingSummary,
+              thinkingDurationSec:
+                incoming.thinkingDurationSec ?? prev.thinkingDurationSec,
+            }
+          : incoming;
+        nextIds.push(incoming.id);
+      }
+      conv.messageIds = nextIds;
+      if (action.payload.updatedAt !== undefined) {
+        conv.updatedAt = action.payload.updatedAt;
+      }
     },
     upsertAssistantMcpToolCall(
       state,
@@ -236,116 +251,6 @@ const conversationsSlice = createSlice({
         }
         failPendingMcpToolCalls(msg.mcpToolCalls, "Cancelled.");
       }
-    },
-    applyAssistantImageEvent(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        event: ImageStreamEvent;
-        updatedAt: number;
-      }>,
-    ) {
-      const conv = state.byId[action.payload.conversationId];
-      const msg = state.messagesById[action.payload.messageId];
-      if (!conv || !msg) return;
-
-      const { event, updatedAt } = action.payload;
-      const base: GeminiGeneratedImage = msg.generatedImage ?? {
-        id: msg.id,
-        originalPrompt: "",
-        refinedPrompt: null,
-        stage: "refining",
-        imageUrl: null,
-        key: null,
-        error: null,
-      };
-
-      switch (event.stage) {
-        case "refining":
-          msg.generatedImage = {
-            ...base,
-            id: event.id,
-            stage: "refining",
-            error: null,
-          };
-          msg.isStreaming = true;
-          break;
-        case "generating":
-          msg.generatedImage = {
-            ...base,
-            id: event.id,
-            stage: "generating",
-            refinedPrompt: event.refinedPrompt,
-            error: null,
-          };
-          msg.isStreaming = true;
-          break;
-        case "uploading":
-          msg.generatedImage = {
-            ...base,
-            id: event.id,
-            stage: "uploading",
-          };
-          msg.isStreaming = true;
-          break;
-        case "complete":
-          msg.generatedImage = {
-            ...base,
-            id: event.id,
-            originalPrompt: base.originalPrompt || event.originalPrompt,
-            refinedPrompt: event.refinedPrompt,
-            stage: "complete",
-            imageUrl: event.imageUrl,
-            key: event.key,
-            aspectRatio: event.aspectRatio ?? base.aspectRatio,
-            steps: event.steps ?? base.steps,
-            seed: event.seed ?? base.seed,
-            contentType: event.contentType ?? base.contentType,
-            createdAt: event.createdAt ?? updatedAt,
-            error: null,
-          };
-          msg.isStreaming = false;
-          break;
-        case "error":
-          msg.generatedImage = {
-            ...base,
-            id: event.id,
-            stage: "error",
-            error: event.message,
-          };
-          msg.isStreaming = false;
-          break;
-      }
-
-      if (event.stage === "complete" || event.stage === "error") {
-        conv.updatedAt = updatedAt;
-      }
-    },
-    setAssistantImageError(
-      state,
-      action: PayloadAction<{
-        conversationId: string;
-        messageId: string;
-        message: string;
-        onlyIfPending?: boolean;
-      }>,
-    ) {
-      const msg = state.messagesById[action.payload.messageId];
-      if (!msg?.generatedImage) return;
-      if (
-        action.payload.onlyIfPending &&
-        (msg.generatedImage.stage === "complete" ||
-          msg.generatedImage.stage === "error")
-      ) {
-        return;
-      }
-      msg.generatedImage = {
-        ...msg.generatedImage,
-        stage: "error",
-        error: action.payload.message,
-      };
-      msg.isStreaming = false;
     },
     replaceHistoryFromIndex(
       state,
@@ -499,10 +404,8 @@ export const {
   addGem,
   appendAssistantDelta,
   appendConversationTurn,
-  applyAssistantImageEvent,
   clearAllConversations,
   deleteConversation,
-  finalizeAssistantMessage,
   hydrateWorkspaceData,
   prependConversation,
   pruneTemporaryConversations,
@@ -510,12 +413,12 @@ export const {
   replaceHistoryFromIndex,
   resetAssistantMessageForRegenerate,
   rewriteAssistantMessageContent,
-  setAssistantImageError,
   setAssistantWebSearchResults,
   setAssistantWebSearchStatus,
   setCustomInstructions,
   stopAllStreamingMessages,
   syncCanvasArtifactContent,
+  syncConversationUIMessages,
   toggleConnectedApp,
   toggleMessageFeedback,
   togglePinConversation,

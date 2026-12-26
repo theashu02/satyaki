@@ -1,4 +1,3 @@
-import { INITIAL_DEMO_CONVERSATIONS } from "@/common/config/demoConversations";
 import { DEFAULT_GEMS } from "@/common/config/gems";
 import type {
   GeminiConversation,
@@ -24,7 +23,7 @@ export default function conversationsReducer(
       hydrated?: boolean;
     };
     const migrated = normalizeConversations(
-      Array.isArray(legacy.items) ? legacy.items : INITIAL_DEMO_CONVERSATIONS,
+      Array.isArray(legacy.items) ? legacy.items : [],
     );
     return conversationsSliceReducer(
       {

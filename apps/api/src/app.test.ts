@@ -2,7 +2,7 @@ import { describe, expect, it, spyOn } from "bun:test";
 import { app, eventHub } from "./index.js";
 import { createApp } from "./app.js";
 import { validateStartupEnv } from "./config/env.js";
-import { createCompareRoutes } from "./modules/compare/index.js";
+import { createChatRoutes } from "./modules/compare/index.js";
 
 describe("API routes", () => {
   it("reports health on /api/health", async () => {
@@ -91,17 +91,25 @@ describe("API routes", () => {
     }
   });
 
-  it("streams single-model SSE events by default when MOCK_STREAM=true", async () => {
+  it("streams single-model UIMessageStream chunks by default when MOCK_STREAM=true", async () => {
     const previousMock = process.env.MOCK_STREAM;
     process.env.MOCK_STREAM = "true";
 
     try {
       const response = await app.fetch(
-        new Request("http://localhost/api/compare", {
+        new Request("http://localhost/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            prompt: "Explain stateless SSE multiplexing",
+            messages: [
+              {
+                id: "u1",
+                role: "user",
+                parts: [
+                  { type: "text", text: "Explain stateless SSE multiplexing" },
+                ],
+              },
+            ],
           }),
         }),
       );
@@ -110,12 +118,12 @@ describe("API routes", () => {
       expect(response.headers.get("content-type")).toContain(
         "text/event-stream",
       );
+      expect(response.headers.get("x-model-id")).toBe("openrouter/free");
 
       const body = await response.text();
-      expect(body).toContain("event: model_delta");
-      expect(body.match(/event: model_done/g)).toHaveLength(1);
-      expect(body).toContain('"modelId":"openrouter/free"');
-      expect(body).toContain("event: done");
+      expect(body).toContain('"type":"text-delta"');
+      expect(body).toContain("[openrouter/free]");
+      expect(body).toContain('"type":"finish"');
     } finally {
       if (previousMock === undefined) {
         delete process.env.MOCK_STREAM;
@@ -125,28 +133,38 @@ describe("API routes", () => {
     }
   });
 
-  it("streams a specific requested model via /api/compare", async () => {
+  it("streams a specific requested model via /api/chat", async () => {
     const previousMock = process.env.MOCK_STREAM;
     process.env.MOCK_STREAM = "true";
 
     try {
       const response = await app.fetch(
-        new Request("http://localhost/api/compare", {
+        new Request("http://localhost/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            prompt: "Explain SSE in single chat mode",
+            messages: [
+              {
+                id: "u1",
+                role: "user",
+                parts: [
+                  { type: "text", text: "Explain UIMessageStream in chat mode" },
+                ],
+              },
+            ],
             model: "google/gemini-2.5-flash-lite",
           }),
         }),
       );
 
       expect(response.status).toBe(200);
+      expect(response.headers.get("x-model-id")).toBe(
+        "google/gemini-2.5-flash-lite",
+      );
       const body = await response.text();
-      expect(body).toContain("event: model_delta");
-      expect(body.match(/event: model_done/g)).toHaveLength(1);
-      expect(body).toContain('"modelId":"google/gemini-2.5-flash-lite"');
-      expect(body).toContain("event: done");
+      expect(body).toContain('"type":"text-delta"');
+      expect(body).toContain("[google/gemini-2.5-flash-lite]");
+      expect(body).toContain('"type":"finish"');
     } finally {
       if (previousMock === undefined) {
         delete process.env.MOCK_STREAM;
@@ -156,23 +174,29 @@ describe("API routes", () => {
     }
   });
 
-  it("rejects empty prompts and empty model ids on /api/compare", async () => {
+  it("rejects empty messages and empty model ids on /api/chat", async () => {
     const emptyPromptResp = await app.fetch(
-      new Request("http://localhost/api/compare", {
+      new Request("http://localhost/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: "" }),
+        body: JSON.stringify({ messages: [] }),
       }),
     );
 
     expect(emptyPromptResp.status).toBe(422);
 
     const emptyModelResp = await app.fetch(
-      new Request("http://localhost/api/compare", {
+      new Request("http://localhost/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          prompt: "Valid prompt",
+          messages: [
+            {
+              id: "u1",
+              role: "user",
+              parts: [{ type: "text", text: "Valid prompt" }],
+            },
+          ],
           model: "",
         }),
       }),
@@ -193,13 +217,13 @@ describe("API routes", () => {
     );
   });
 
-  it("streams search_status and search_results SSE events on /api/compare when webSearch is true", async () => {
+  it("streams search_status and search_results SSE events on /api/chat when webSearch is true", async () => {
     const previousMock = process.env.MOCK_STREAM;
     process.env.MOCK_STREAM = "true";
 
     try {
       const testApp = createApp({
-        compareRoutesPlugin: createCompareRoutes({
+        chatRoutesPlugin: createChatRoutes({
           searchProvider: {
             id: "route-stub",
             available: () => true,
@@ -221,11 +245,17 @@ describe("API routes", () => {
       });
 
       const response = await testApp.fetch(
-        new Request("http://localhost/api/compare", {
+        new Request("http://localhost/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            prompt: "Bun SSE streaming",
+            messages: [
+              {
+                id: "u1",
+                role: "user",
+                parts: [{ type: "text", text: "Bun SSE streaming" }],
+              },
+            ],
             webSearch: true,
             searchMode: "advanced",
           }),
@@ -233,14 +263,14 @@ describe("API routes", () => {
       );
 
       expect(response.status).toBe(200);
+      expect(response.headers.get("x-model-id")).toBe("openrouter/free");
       const body = await response.text();
-      expect(body).toContain("event: search_status");
-      expect(body).toContain("event: search_results");
+      expect(body).toContain('"type":"data-search-status"');
+      expect(body).toContain('"type":"data-search-results"');
       expect(body).toContain('"mode":"advanced"');
-      expect(body).toContain('"modelId":"openrouter/free"');
       expect(body).toContain("https://example.org/spec");
-      expect(body).toContain("event: model_delta");
-      expect(body).toContain("event: done");
+      expect(body).toContain('"type":"text-delta"');
+      expect(body).toContain('"type":"finish"');
     } finally {
       if (previousMock === undefined) {
         delete process.env.MOCK_STREAM;
@@ -273,13 +303,13 @@ describe("API routes", () => {
     });
 
     const invalidRes = await app.fetch(
-      new Request("http://localhost/api/compare", {
+      new Request("http://localhost/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-Request-Id": customId,
         },
-        body: JSON.stringify({ prompt: "" }),
+        body: JSON.stringify({ messages: [] }),
       }),
     );
     expect(invalidRes.status).toBe(422);

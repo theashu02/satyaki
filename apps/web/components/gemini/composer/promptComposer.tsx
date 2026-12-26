@@ -1,49 +1,38 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type DragEvent,
-} from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Input } from "@repo/ui/input";
 import { Toast } from "@repo/ui/toast";
 import { cn } from "@repo/ui/utils";
-import { getChatModelLabel, getWebSearchModeLabel } from "@/common/config/models";
-import {
-  GEMINI_TOOLS,
-  hasSendablePromptText,
-  stripDeveloperMentions,
-  stripResearchPaperMentions,
-  type GeminiToolId,
-} from "@/common";
+import { hasSendablePromptText } from "@/common";
+import type { ImageInspirationCard } from "@/components/images/imageTemplates";
 import { useComposerStatus, useTransientMessage } from "@/hooks";
 import {
-  disableConnectorId,
-  removeAttachmentThunk,
-  selectActiveEditTargetImage,
-  selectActiveGem,
-  selectIsAnyStreaming,
-  setActiveTool,
-  setDraft,
-  setUnlinkedEditConversationId,
-  startNewChatThunk,
-  stopStreamingThunk,
+  selectComposerPlaceholderFields,
+  selectHasActiveEditTargetImage,
+  selectHasActiveGem,
+  selectHasComposerAttachments,
+  selectHasNonImageComposerAttachments,
 } from "@/store";
-import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
-import { useChatStreamActions } from "../chat/chatStreamContext";
-import { ComposerChipsBar } from "./composerChipsBar";
+import { useAppSelector, useAppStore } from "@/store/hooks";
 import { ComposerActions } from "./composerActions";
-import type { ComposerTextInputHandle } from "./composerTextInput";
+import { ComposerChipsSlot } from "./composerChipsSlot";
 import { ComposerDictationInput } from "./composerDictationInput";
-import type { ImageInspirationCard } from "@/components/images/imageTemplates";
-import { ImageTemplateChipPrompt } from "./imageTemplateChipPrompt";
+import { ComposerTemplatePromptSlot } from "./composerTemplatePromptSlot";
+import type { ComposerTextInputHandle } from "./composerTextInput";
 import { ComposerToolControls } from "./composerToolControls";
+import {
+  COMPOSER_FILE_ACCEPT,
+  getComposerToolMeta,
+  resolveComposerPlaceholder,
+  resolveComposerToolId,
+} from "./composerUtils";
 import { useComposerDictation } from "./useComposerDictation";
+import { useComposerDropzone } from "./useComposerDropzone";
 import { useComposerFileUpload } from "./useComposerFileUpload";
-import { Input } from "@repo/ui/input";
+import { useComposerLayout } from "./useComposerLayout";
+import { useComposerStreaming } from "./useComposerStreaming";
+import { useComposerSubmit } from "./useComposerSubmit";
 
 const EMPTY_TEMPLATE_OPTIONS: readonly ImageInspirationCard[] = [];
 
@@ -68,49 +57,84 @@ export function PromptComposer({
   onSelectTemplate,
   onClearTemplate,
 }: PromptComposerProps) {
-  const dispatch = useAppDispatch();
   const store = useAppStore();
-  const { sendPrompt, stop } = useChatStreamActions();
-  const composerMode = useAppSelector((state) => state.composer.composerMode);
-  const chatModelId = useAppSelector((state) => state.composer.chatModelId);
-  const activeTool = useAppSelector((state) => state.composer.activeTool);
-  const webSearchMode = useAppSelector((state) => state.composer.webSearchMode);
-  const attachments = useAppSelector((state) => state.composer.attachments);
-  const activeConversationId = useAppSelector((state) => state.workspaceUi.activeConversationId);
+  const isStreaming = useComposerStreaming();
+  const activeConversationId = useAppSelector(
+    (state) => state.workspaceUi.activeConversationId,
+  );
   const {
+    activeTool,
     activeConnectors,
     hasActiveConnectors,
     isImageMode,
     isWebSearchMode: isWebSearchEnabled,
   } = useComposerStatus({ imageMode });
-  const isStreaming = useAppSelector(selectIsAnyStreaming);
-  const activeGem = useAppSelector(selectActiveGem);
-  const activeEditTargetImage = useAppSelector((state) =>
-    isImageMode ? selectActiveEditTargetImage(state) : null,
-  );
 
-  const [isDragging, setIsDragging] = useState(false);
+  const hasAttachments = useAppSelector(selectHasComposerAttachments);
+  const hasNonImageAttachments = useAppSelector(
+    selectHasNonImageComposerAttachments,
+  );
+  const hasActiveGem = useAppSelector(selectHasActiveGem);
+  const hasEditTargetImage = useAppSelector((state) =>
+    isImageMode ? selectHasActiveEditTargetImage(state) : false,
+  );
+  const placeholderFields = useAppSelector(selectComposerPlaceholderFields);
+
   const [hasDraft, setHasDraft] = useState(() =>
     hasSendablePromptText(store.getState().composer.draft),
   );
-  const [isTextMultiline, setIsTextMultiline] = useState(false);
-  const [isTallExpanded, setIsTallExpanded] = useState(false);
-  const [isTemplateChipMode, setIsTemplateChipMode] = useState(false);
-
-  const selectedTemplateId = selectedTemplate?.id ?? null;
-  useEffect(() => {
-    setIsTemplateChipMode(Boolean(selectedTemplateId));
-  }, [selectedTemplateId]);
-
   const { message: notice, show: showNotice } = useTransientMessage(2600);
+
   const composerRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputHandleRef = useRef<ComposerTextInputHandle | null>(null);
+
+  const resolvedToolId = resolveComposerToolId({
+    activeTool,
+    isImageMode,
+    isWebSearchEnabled,
+  });
+  const activeToolMeta = useMemo(
+    () => getComposerToolMeta(resolvedToolId),
+    [resolvedToolId],
+  );
+
+  const hasChips =
+    hasAttachments ||
+    hasActiveGem ||
+    hasEditTargetImage ||
+    hasActiveConnectors;
+
+  const {
+    isTallExpanded,
+    showTemplateChips,
+    isMultilineLayout,
+    handleLineStateChange,
+    handleToggleTallExpanded,
+    exitTemplateChipMode,
+    resetLayout,
+  } = useComposerLayout({
+    selectedTemplateId: selectedTemplate?.id ?? null,
+    hasTemplateHandler: Boolean(onSelectTemplate),
+    isImageMode,
+    hasChips,
+    hasActiveTool: Boolean(activeToolMeta),
+  });
+
   const handleFilesSelected = useComposerFileUpload({
     isImageMode,
     onNotice: showNotice,
   });
+  const {
+    isDragging,
+    fileInputRef,
+    triggerFileUpload,
+    handleFileInputChange,
+    handlePaste,
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+  } = useComposerDropzone(handleFilesSelected);
 
   const {
     phase: dictationPhase,
@@ -129,219 +153,54 @@ export function PromptComposer({
     activeConversationId,
     isImageMode,
     isStreaming,
-    onStart: useCallback(() => setIsTemplateChipMode(false), []),
+    onStart: exitTemplateChipMode,
   });
 
-  const resolvedToolId = isImageMode
-    ? "create-images"
-    : activeTool === "web-search" && !isWebSearchEnabled
-      ? null
-      : activeTool;
-  const activeToolMeta = useMemo(
-    () =>
-      resolvedToolId ? (GEMINI_TOOLS.find((tool) => tool.id === resolvedToolId) ?? null) : null,
-    [resolvedToolId],
-  );
-
-  const showTemplateChips =
-    isImageMode && isTemplateChipMode && Boolean(selectedTemplate) && Boolean(onSelectTemplate);
-  const showEditTargetChip = isImageMode && Boolean(activeEditTargetImage);
-  const hasAttachments = attachments.length > 0;
-  const hasUploadingAttachment = useMemo(
-    () => attachments.some((att) => att.documentUploadStage === "uploading"),
-    [attachments],
-  );
-  const visibleAttachments = useMemo(
-    () =>
-      showTemplateChips
-        ? attachments.filter((att) => !att.mimeType.startsWith("image/") || !att.previewUrl)
-        : attachments,
-    [attachments, showTemplateChips],
-  );
-  const hasChips =
-    visibleAttachments.length > 0 ||
-    Boolean(activeGem) ||
-    showEditTargetChip ||
-    hasActiveConnectors;
-
-  // Stay in Gemini's crisp 64px single-line pill until multiline input, chips, or tool mode activates.
-  const isMultilineLayout = isTextMultiline || hasChips || isImageMode || Boolean(activeToolMeta);
-
-  const handleLineStateChange = useCallback(
-    ({
-      wantsMultiline,
-      canCollapseToSingleLine,
-      showExpandToggle,
-    }: {
-      wantsMultiline: boolean;
-      canCollapseToSingleLine: boolean;
-      showExpandToggle: boolean;
-    }) => {
-      setIsTextMultiline((prev) => {
-        if (wantsMultiline) return true;
-        if (prev && canCollapseToSingleLine) return false;
-        return prev;
-      });
-      if (!showExpandToggle) {
-        setIsTallExpanded(false);
-      }
-    },
-    [],
-  );
-
-  const handleToggleTallExpanded = useCallback(() => {
-    setIsTallExpanded((prev) => !prev);
-  }, []);
-
-  const handleTriggerUpload = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
+  const { submitDraft, handleSendButton, handleStop, handleClearTool } =
+    useComposerSubmit({
+      inputHandleRef,
+      isImageMode,
+      isStreaming,
+      showTemplateChips,
+      getDictationTranscript,
+      cancelDictation,
+      resetLayout,
+      onNotice: showNotice,
+      onClearTemplate,
+    });
 
   const handleAfterSelectTool = useCallback(() => {
     textareaRef.current?.focus();
   }, []);
 
-  const submitDraft = useCallback(
-    (rawDraft: string) => {
-      if (isStreaming) return;
-      if (hasUploadingAttachment) {
-        showNotice("Waiting for file upload to finish...");
-        return;
-      }
-      const sendable = hasSendablePromptText(rawDraft);
-      if (isImageMode ? !sendable : !sendable && !hasAttachments) return;
-
-      cancelDictation();
-      inputHandleRef.current?.clear();
-      setIsTextMultiline(false);
-      setIsTallExpanded(false);
-      setIsTemplateChipMode(false);
-      if (store.getState().composer.draft) {
-        dispatch(setDraft(""));
-      }
-      onClearTemplate?.();
-      void sendPrompt(rawDraft, isImageMode ? "create-images" : undefined);
-    },
-    [
-      dispatch,
-      hasAttachments,
-      hasUploadingAttachment,
-      isImageMode,
-      isStreaming,
-      onClearTemplate,
-      sendPrompt,
-      showNotice,
-      cancelDictation,
-      store,
-    ],
-  );
-
-  const handleSendButton = useCallback(() => {
-    const bufferedDictation = getDictationTranscript();
-    const activePrompt = bufferedDictation
-      ? bufferedDictation
-      : showTemplateChips
-        ? store.getState().composer.draft
-        : (inputHandleRef.current?.getValue() ?? "");
-    submitDraft(activePrompt);
-  }, [getDictationTranscript, showTemplateChips, store, submitDraft]);
-
   const handleSwitchToFreeform = useCallback(() => {
-    setIsTemplateChipMode(false);
+    exitTemplateChipMode();
     focusInputNextFrame();
-  }, [focusInputNextFrame]);
+  }, [exitTemplateChipMode, focusInputNextFrame]);
 
-  const handleStop = useCallback(() => {
-    stop();
-    dispatch(stopStreamingThunk());
-  }, [dispatch, stop]);
+  const placeholderText = resolveComposerPlaceholder({
+    isImageMode,
+    hasAttachments,
+    hasEditTargetImage,
+    isWebSearchEnabled,
+    webSearchMode: placeholderFields.webSearchMode,
+    activeToolPlaceholder: activeToolMeta?.placeholder,
+    activeGemName: placeholderFields.activeGemName,
+    composerMode: placeholderFields.composerMode,
+    chatModelId: placeholderFields.chatModelId,
+  });
 
-  const handlePaste = useCallback(
-    (event: ClipboardEvent<HTMLTextAreaElement>) => {
-      const files = event.clipboardData?.files;
-      if (files && files.length > 0) {
-        handleFilesSelected(files);
-      }
-    },
-    [handleFilesSelected],
-  );
-
-  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setIsDragging(false);
-    if (event.dataTransfer.files?.length) {
-      handleFilesSelected(event.dataTransfer.files);
-    }
-  };
-
-  const handleClearGem = useCallback(() => {
-    dispatch(startNewChatThunk());
-  }, [dispatch]);
-
-  const handleClearTool = useCallback(
-    (toolId: GeminiToolId) => {
-      const stripMention =
-        toolId === "research-paper"
-          ? stripResearchPaperMentions
-          : toolId === "developer-search"
-            ? stripDeveloperMentions
-            : null;
-      if (stripMention) {
-        const current = inputHandleRef.current?.getValue() ?? "";
-        const stripped = stripMention(current);
-        if (stripped !== current) {
-          inputHandleRef.current?.setValue(stripped);
-        }
-      }
-      dispatch(setActiveTool(null));
-    },
-    [dispatch],
-  );
-
-  const handleDisableConnector = useCallback(
-    (connectorId: string) => {
-      dispatch(disableConnectorId(connectorId));
-    },
-    [dispatch],
-  );
-
-  const handleUnlinkEditImage = useCallback(
-    (conversationId: string | null) => {
-      dispatch(setUnlinkedEditConversationId(conversationId));
-    },
-    [dispatch],
-  );
-
-  const handleRemoveAttachment = useCallback(
-    (attachmentId: string) => {
-      dispatch(removeAttachmentThunk(attachmentId));
-    },
-    [dispatch],
-  );
-
-  const isEditingImageContext = isImageMode && (hasAttachments || Boolean(activeEditTargetImage));
-
-  const placeholderText = isEditingImageContext
-    ? "Describe how to edit or refine this image..."
-    : isImageMode
-      ? "Describe your image"
-      : isWebSearchEnabled
-        ? `Search live web (${getWebSearchModeLabel(webSearchMode)})`
-        : (activeToolMeta?.placeholder ??
-          (activeGem
-            ? `Ask ${activeGem.name}...`
-            : composerMode === "task"
-              ? "Describe a task or workflow..."
-              : `Ask ${getChatModelLabel(chatModelId)}`));
+  const showChipsBar =
+    hasActiveGem ||
+    hasEditTargetImage ||
+    hasActiveConnectors ||
+    (showTemplateChips ? hasNonImageAttachments : hasAttachments);
 
   return (
     <div
       ref={composerRef}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
         "relative w-full rounded-[32px] border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
@@ -358,34 +217,22 @@ export function PromptComposer({
         ref={fileInputRef}
         type="file"
         accept={
-          isImageMode
-            ? "image/*"
-            : "application/pdf,image/*,.pdf,.csv,.json,text/csv,application/json"
+          isImageMode ? COMPOSER_FILE_ACCEPT.image : COMPOSER_FILE_ACCEPT.chat
         }
         multiple
         className="hidden"
-        onChange={(event) => {
-          if (event.target.files?.length) {
-            handleFilesSelected(event.target.files);
-          }
-          event.target.value = "";
-        }}
+        onChange={handleFileInputChange}
       />
 
-      <div className="satyaki-composer-grid" data-multiline={isMultilineLayout ? "true" : "false"}>
-        {hasChips ? (
-          <ComposerChipsBar
-            activeGem={activeGem}
+      <div
+        className="satyaki-composer-grid"
+        data-multiline={isMultilineLayout ? "true" : "false"}
+      >
+        {showChipsBar ? (
+          <ComposerChipsSlot
             isImageMode={isImageMode}
+            showTemplateChips={showTemplateChips}
             activeConnectors={activeConnectors}
-            showEditTargetChip={showEditTargetChip}
-            activeEditTargetImage={activeEditTargetImage}
-            activeConversationId={activeConversationId}
-            attachments={visibleAttachments}
-            onClearGem={handleClearGem}
-            onDisableConnector={handleDisableConnector}
-            onUnlinkEditImage={handleUnlinkEditImage}
-            onRemoveAttachment={handleRemoveAttachment}
           />
         ) : null}
 
@@ -395,19 +242,17 @@ export function PromptComposer({
           hasActiveConnectors={hasActiveConnectors}
           isStreaming={isStreaming}
           activeToolMeta={activeToolMeta}
-          onTriggerUpload={handleTriggerUpload}
+          onTriggerUpload={triggerFileUpload}
           onAfterSelectTool={handleAfterSelectTool}
           onClearTool={handleClearTool}
         />
 
         {showTemplateChips && selectedTemplate && onSelectTemplate ? (
-          <ImageTemplateChipPrompt
+          <ComposerTemplatePromptSlot
             selectedTemplate={selectedTemplate}
             templateOptions={templateOptions}
-            attachments={attachments}
             menuPlacement={menuPlacement}
-            onTriggerUpload={handleTriggerUpload}
-            onRemoveAttachment={handleRemoveAttachment}
+            onTriggerUpload={triggerFileUpload}
             onSelectTemplate={onSelectTemplate}
             onSwitchToFreeform={handleSwitchToFreeform}
           />
@@ -439,12 +284,12 @@ export function PromptComposer({
           menuPlacement={menuPlacement}
           isWebSearchEnabled={isWebSearchEnabled}
           dictationPhase={dictationPhase}
-          onToggleDictation={toggleDictation}
-          hasDraft={hasDraft || showTemplateChips || (isListening && hasDictationDraft)}
+          hasDraft={
+            hasDraft || showTemplateChips || (isListening && hasDictationDraft)
+          }
           isImageMode={isImageMode}
-          hasAttachments={hasAttachments}
-          hasUploadingAttachment={hasUploadingAttachment}
           isStreaming={isStreaming}
+          onToggleDictation={toggleDictation}
           onSend={handleSendButton}
           onStop={handleStop}
         />
@@ -456,7 +301,11 @@ export function PromptComposer({
         </div>
       ) : null}
 
-      <Toast open={Boolean(speechToast)} variant="warning" onDismiss={clearSpeechToast}>
+      <Toast
+        open={Boolean(speechToast)}
+        variant="warning"
+        onDismiss={clearSpeechToast}
+      >
         {speechToast}
       </Toast>
     </div>

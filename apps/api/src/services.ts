@@ -33,10 +33,11 @@ import {
 import type { DocumentPdfServices } from "./modules/document-pdf/model.js";
 import { createSseHub, type SseHub } from "./modules/events/index.js";
 import type { CheckOutcome, HealthRoutesDeps } from "./modules/health/index.js";
+import type { ImageChatStore, ImageTemplateStore } from "@satyaki/db/images";
 import {
-  createLazyDefaultImageCatalog,
-  type ImageCatalogStore,
-} from "./modules/images/catalog.js";
+  createLazyDefaultImageChatStore,
+  createLazyDefaultImageTemplateStore,
+} from "./modules/images/index.js";
 
 const GET_AND_DELETE_SCRIPT = `
 local val = redis.call("GET", KEYS[1])
@@ -60,7 +61,8 @@ export interface ApiServices {
   documentQueue: DocumentQueueService;
   valkeyClient: ValkeyClientInstance | null;
   readinessChecks: HealthRoutesDeps;
-  imageCatalog?: ImageCatalogStore;
+  imageChatStore?: ImageChatStore;
+  imageTemplateStore?: ImageTemplateStore;
 }
 
 function resolveDefaultMcpStorePath(): string {
@@ -230,6 +232,9 @@ export function createApiServices(
     documentQueue: overrides?.documentQueue ?? createManagedDocumentQueue(),
     valkeyClient,
     readinessChecks,
-    imageCatalog: overrides?.imageCatalog ?? createLazyDefaultImageCatalog(),
+    imageChatStore:
+      overrides?.imageChatStore ?? createLazyDefaultImageChatStore(),
+    imageTemplateStore:
+      overrides?.imageTemplateStore ?? createLazyDefaultImageTemplateStore(),
   };
 }

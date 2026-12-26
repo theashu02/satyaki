@@ -1,6 +1,6 @@
 "use client";
 
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, memo, type ReactNode } from "react";
 import { Check, Code2, Copy } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { useClipboardCopy } from "@/hooks";
@@ -44,7 +44,7 @@ export function parseCodeBlockChild(children: ReactNode): {
   return { code: rawCode, language };
 }
 
-export function CodeBlockCard({
+export const CodeBlockCard = memo(function CodeBlockCard({
   language,
   code,
   onOpenInCanvas,
@@ -60,7 +60,6 @@ export function CodeBlockCard({
         <div className="flex items-center gap-1">
           {onOpenInCanvas ? (
             <Button
-              type="button"
               variant="ghost"
               size="xs"
               onClick={() => onOpenInCanvas(code, language)}
@@ -71,7 +70,6 @@ export function CodeBlockCard({
             </Button>
           ) : null}
           <Button
-            type="button"
             variant="ghost"
             size="xs"
             onClick={() => void copyText(code)}
@@ -98,4 +96,4 @@ export function CodeBlockCard({
       </pre>
     </div>
   );
-}
+});

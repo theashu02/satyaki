@@ -154,11 +154,7 @@ const workspaceUiSlice = createSlice({
       )
       .addMatcher(
         (action) =>
-          action.type === "chatStream/setWebSearchResults" ||
-          action.type === "conversations/setAssistantWebSearchResults" ||
-          (action.type === "chatStream/setWebSearchStatus" &&
-            (action as { payload?: { status?: string } }).payload?.status ===
-              "error"),
+          action.type === "conversations/setAssistantWebSearchResults",
         (state) => {
           state.activeSourcesMessageId = null;
           state.isSourcesPanelCollapsed = false;
