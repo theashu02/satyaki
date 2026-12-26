@@ -1,7 +1,6 @@
 import { isImageMessageOrThread } from "@/hooks/chat/helpers";
 import type { GeminiGem } from "@/common/types";
 import { createEntityId } from "@/common/utils/async";
-import { resetStream } from "../slices/chatStreamSlice";
 import {
   resetComposerInput,
   setActiveTool,
@@ -30,7 +29,6 @@ import {
 export const startNewChatThunk =
   (): AppThunk => (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
-    dispatch(resetStream());
     for (const attachment of getState().composer.attachments) {
       runtime.revokeObjectUrl(attachment.previewUrl);
     }
@@ -42,7 +40,6 @@ export const startNewChatThunk =
 export const toggleTemporaryModeThunk =
   (): AppThunk => (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
-    dispatch(resetStream());
     const nextTemporary = !getState().workspaceUi.isTemporaryMode;
     cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
@@ -53,7 +50,6 @@ export const selectConversationThunk =
   (id: string): AppThunk =>
   (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
-    dispatch(resetStream());
     cleanupInactiveTemporaryConversations(dispatch, getState, runtime, id);
     dispatch(setActiveConversationId(id));
     dispatch(setIsTemporaryMode(false));
@@ -87,7 +83,6 @@ export const selectConversationThunk =
 export const enterCreateImageModeThunk =
   (): AppThunk => (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
-    dispatch(resetStream());
     cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(resetForNewChat());
     dispatch(setIsTemporaryMode(false));
@@ -99,7 +94,6 @@ export const selectGemThunk =
   (gemId: string): AppThunk =>
   (dispatch, getState, runtime) => {
     dispatch(stopStreamingThunk());
-    dispatch(resetStream());
     cleanupInactiveTemporaryConversations(dispatch, getState, runtime, null);
     dispatch(setActiveConversationId(null));
     dispatch(setActiveGemId(gemId));
@@ -141,7 +135,6 @@ export const deleteConversationThunk =
 export const clearAllHistoryThunk =
   (): AppThunk => (dispatch, _getState, runtime) => {
     dispatch(stopStreamingThunk());
-    dispatch(resetStream());
     runtime.revokeAllObjectUrls();
     dispatch(clearAllConversations());
     dispatch(resetForNewChat());

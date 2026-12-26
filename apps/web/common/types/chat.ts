@@ -41,10 +41,31 @@ export interface GeminiWebSearchState {
   error?: string;
 }
 
+export type GeminiMessagePart =
+  | { type: "text"; text: string }
+  | {
+      type: `tool-${string}`;
+      toolCallId: string;
+      state: string;
+      input?: Record<string, unknown>;
+      output?: unknown;
+      errorText?: string;
+    }
+  | {
+      type: `data-${string}`;
+      id?: string;
+      data: unknown;
+    }
+  | {
+      type: string;
+      [key: string]: unknown;
+    };
+
 export interface GeminiMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  parts?: GeminiMessagePart[];
   createdAt: number;
   modelId?: GeminiModelId;
   composerMode?: GeminiComposerMode;

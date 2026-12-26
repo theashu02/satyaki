@@ -63,25 +63,35 @@ describe("MCP Connectors API routes & streaming compare integration", () => {
 
       const connectorId = createdJson.connector.id;
 
-      // 3. Stream /api/compare with enabledConnectors -> emits mcp_tool_call events
-      const compareRes = await testApp.fetch(
-        new Request("http://localhost/api/compare", {
+      // 3. Stream /api/chat with enabledConnectors -> emits UIMessageStream MCP tool events
+      const chatRes = await testApp.fetch(
+        new Request("http://localhost/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            prompt: "List available collections in my database",
+            messages: [
+              {
+                id: "u1",
+                role: "user",
+                parts: [
+                  {
+                    type: "text",
+                    text: "List available collections in my database",
+                  },
+                ],
+              },
+            ],
             enabledConnectors: [connectorId],
           }),
         }),
       );
-      expect(compareRes.status).toBe(200);
-      const sseText = await compareRes.text();
-      expect(sseText).toContain("event: mcp_tool_call");
+      expect(chatRes.status).toBe(200);
+      const sseText = await chatRes.text();
+      expect(sseText).toContain('"type":"data-mcp-tool-call"');
       expect(sseText).toContain('"status":"calling"');
       expect(sseText).toContain('"status":"done"');
       expect(sseText).toContain("list_collections");
-      expect(sseText.match(/event: model_done/g)).toHaveLength(1);
-      expect(sseText).toContain("event: done");
+      expect(sseText).toContain('"type":"finish"');
 
       // 4. Patch toggle disabled
       const patchRes = await testApp.fetch(

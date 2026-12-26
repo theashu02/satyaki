@@ -1,3 +1,21 @@
+function buildApiTemplatesRemotePattern() {
+  const raw =
+    globalThis.process?.env?.NEXT_PUBLIC_API_URL || "http://localhost:4000";
+  try {
+    const parsed = new URL(raw);
+    return {
+      protocol: parsed.protocol.replace(":", ""),
+      hostname: parsed.hostname,
+      ...(parsed.port ? { port: parsed.port } : {}),
+      pathname: "/api/images/templates/**",
+    };
+  } catch {
+    return null;
+  }
+}
+
+const apiTemplatesRemotePattern = buildApiTemplatesRemotePattern();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: "standalone",
@@ -8,7 +26,12 @@ const nextConfig = {
     "nonpresidential-lukas-postaxial.ngrok-free.dev",
   ],
   experimental: {
-    optimizePackageImports: ["@base-ui/react"],
+    optimizePackageImports: [
+      "@base-ui/react",
+      "lucide-react",
+      "ai",
+      "@ai-sdk/react",
+    ],
   },
   images: {
     dangerouslyAllowLocalIP: true,
@@ -20,6 +43,7 @@ const nextConfig = {
         port: "9000",
         pathname: "/generated-images/**",
       },
+      ...(apiTemplatesRemotePattern ? [apiTemplatesRemotePattern] : []),
     ],
   },
 };

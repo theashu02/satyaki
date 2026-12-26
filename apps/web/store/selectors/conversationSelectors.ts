@@ -141,15 +141,7 @@ export const selectHasCanvasInActiveConversation = createSelector(
 export const selectMessageEffectiveWebSearch = (
   state: RootState,
   messageId: string,
-) => {
-  if (
-    state.chatStream?.activeMessageId === messageId &&
-    state.chatStream.webSearch
-  ) {
-    return state.chatStream.webSearch;
-  }
-  return selectMessageById(state, messageId)?.webSearch ?? null;
-};
+) => selectMessageById(state, messageId)?.webSearch ?? null;
 
 export const selectIsWorkspaceSidePanelOpen = (state: RootState): boolean =>
   state.workspaceUi.isCanvasOpen || state.pdfWorkspace.isPanelOpen;
@@ -158,23 +150,17 @@ export const selectActiveSourcesMessageId = createSelector(
   [
     selectActiveConversationRecord,
     selectMessagesById,
-    (state: RootState) => state.chatStream?.activeMessageId ?? null,
-    (state: RootState) => state.chatStream?.webSearch ?? null,
     (state: RootState) => state.workspaceUi.activeSourcesMessageId,
   ],
   (
     record,
     messagesById,
-    streamingMessageId,
-    streamingWebSearch,
     selectedMessageId,
   ): string | null => {
     if (!record) return null;
 
     const getEffective = (msgId: string) =>
-      streamingMessageId === msgId && streamingWebSearch
-        ? streamingWebSearch
-        : (messagesById[msgId]?.webSearch ?? null);
+      messagesById[msgId]?.webSearch ?? null;
 
     if (selectedMessageId) {
       const selectedEffective = getEffective(selectedMessageId);
@@ -184,15 +170,6 @@ export const selectActiveSourcesMessageId = createSelector(
       ) {
         return selectedMessageId;
       }
-    }
-
-    const lastMessageId = record.messageIds[record.messageIds.length - 1];
-    if (
-      lastMessageId &&
-      lastMessageId === streamingMessageId &&
-      isDisplayableWebSearchState(streamingWebSearch)
-    ) {
-      return lastMessageId;
     }
 
     for (let i = record.messageIds.length - 1; i >= 0; i -= 1) {
@@ -208,7 +185,10 @@ export const selectActiveSourcesMessageId = createSelector(
 
 export const selectShowActiveChat = (state: RootState): boolean => {
   const record = selectActiveConversationRecord(state);
-  return record !== null && record.messageIds.length > 0;
+  return (
+    record !== null &&
+    (record.messageIds.length > 0 || state.composer.isStreaming)
+  );
 };
 
 export interface VisibleConversationSummary {

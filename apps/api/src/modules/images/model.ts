@@ -1,4 +1,10 @@
 import { t } from "elysia";
+import {
+  UIMessagePartSchema,
+  UIMessageSchema,
+} from "../../common/ai/ui-messages.js";
+
+export { UIMessagePartSchema, UIMessageSchema };
 
 export const ImageAspectRatioSchema = t.Union([
   t.Literal("1:1"),
@@ -8,16 +14,26 @@ export const ImageAspectRatioSchema = t.Union([
   t.Literal("3:4"),
 ]);
 
-export const GenerateImageBodySchema = t.Object({
-  prompt: t.String({ minLength: 1, maxLength: 2000 }),
-  steps: t.Optional(t.Integer({ minimum: 1, maximum: 8 })),
-  aspectRatio: t.Optional(ImageAspectRatioSchema),
-  seed: t.Optional(t.Integer({ minimum: 0, maximum: 2_147_483_647 })),
-  sourceImageName: t.Optional(t.String({ maxLength: 200 })),
+export const ImageAgentChatBodySchema = t.Object(
+  {
+    id: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+    sessionId: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+    messages: t.Array(UIMessageSchema, { minItems: 1, maxItems: 100 }),
+    aspectRatio: t.Optional(ImageAspectRatioSchema),
+  },
+  { additionalProperties: true },
+);
+
+export const ImageSessionParamsSchema = t.Object({
+  sessionId: t.String({ minLength: 1, maxLength: 128 }),
 });
 
 export const ImageIdParamsSchema = t.Object({
   id: t.String({ minLength: 1, maxLength: 100 }),
+});
+
+export const ImageChatsQuerySchema = t.Object({
+  limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
 });
 
 export const ImageListQuerySchema = t.Object({
@@ -35,4 +51,12 @@ export const ImageTemplateCategorySchema = t.Union([
 
 export const ImageTemplatesQuerySchema = t.Object({
   category: t.Optional(ImageTemplateCategorySchema),
+});
+
+export const ImageTemplateFilenameParamsSchema = t.Object({
+  filename: t.String({
+    minLength: 5,
+    maxLength: 100,
+    pattern: "^[a-z0-9-]+\\.(?:jpg|jpeg|png|webp)$",
+  }),
 });

@@ -1,5 +1,4 @@
 import { combineReducers, configureStore } from "@reduxjs/toolkit";
-import chatStreamReducer from "./slices/chatStreamSlice";
 import composerReducer from "./slices/composerSlice";
 import conversationsReducer from "./slices/conversations";
 import pdfWorkspaceReducer from "./slices/pdfWorkspaceSlice";
@@ -16,7 +15,6 @@ export const rootReducer = combineReducers({
   pdfWorkspace: pdfWorkspaceReducer,
   composer: composerReducer,
   conversations: conversationsReducer,
-  chatStream: chatStreamReducer,
 });
 
 export function makeStore() {
@@ -50,14 +48,12 @@ export function registerStoreAbortHandler(
 }
 
 export {
-  chatStreamReducer,
   composerReducer,
   conversationsReducer,
   pdfWorkspaceReducer,
   workspaceUiReducer,
 };
 
-export * from "./slices/chatStreamSlice";
 export * from "./slices/composerSlice";
 export * from "./slices/conversations";
 export * from "./slices/pdfWorkspaceSlice";

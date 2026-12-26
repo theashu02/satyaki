@@ -10,6 +10,24 @@ import { SqliteImageCatalog } from "./sqlite-repository.js";
 
 export type { ImageCatalogStore } from "./repository.js";
 export { DrizzleImageCatalog, MongoImageCatalog, SqliteImageCatalog };
+export {
+  createImageChatStoreFromEnv,
+  DUMMY_IMAGE_USER_ID,
+  MemoryImageChatStore,
+  MongoImageChatStore,
+  type AppendImageChatOptions,
+  type ImageChatImageRef,
+  type ImageChatMessage,
+  type ImageChatSession,
+  type ImageChatStore,
+  type ImageChatSummary,
+} from "./chat-store.js";
+export {
+  createImageTemplateStoreFromEnv,
+  MemoryImageTemplateStore,
+  MongoImageTemplateStore,
+  type ImageTemplateStore,
+} from "./template-store.js";
 
 export function createImageCatalogFromEnv() {
   const backend = resolveDatabaseBackendFromEnv();

@@ -1,12 +1,39 @@
-import type { EmitCompareEvent } from "./event-stream.js";
-import type { McpToolAccess } from "@satyaki/mcp";
-import { resolveConnectorTools } from "./connector-tools.js";
 import {
   FIRECRAWL_DEVELOPER_PROVIDER_ID,
   FIRECRAWL_RESEARCH_PROVIDER_ID,
+  type LanguageModel,
   type WebSearchResultData,
 } from "@satyaki/ai";
 import { waitAbortable } from "../../common/async/wait-abortable.js";
+
+function buildNoResultsSentence(provider: string | undefined, preview: string): string {
+  switch (provider) {
+    case FIRECRAWL_RESEARCH_PROVIDER_ID:
+      return `No matching research papers were found for "${preview}". `;
+    case FIRECRAWL_DEVELOPER_PROVIDER_ID:
+      return `No matching developer documentation was found for "${preview}". `;
+    case "firecrawl":
+      return `No readable content could be scraped for "${preview}". `;
+    default:
+      return `No web search results were found for "${preview}". `;
+  }
+}
+
+function buildCitationSummarySentence(
+  provider: string | undefined,
+  preview: string,
+): string {
+  switch (provider) {
+    case FIRECRAWL_RESEARCH_PROVIDER_ID:
+      return `recent research papers on "${preview}" highlight key architectural optimizations and empirical benchmarks.`;
+    case FIRECRAWL_DEVELOPER_PROVIDER_ID:
+      return `developer documentation for "${preview}" provides implementation guidance and examples.`;
+    case "firecrawl":
+      return `the scraped page content for "${preview}" provides live website details.`;
+    default:
+      return `verified sources for "${preview}" highlight up-to-date reference guidance.`;
+  }
+}
 
 function buildMockChunks(params: {
   modelId: string;
@@ -29,13 +56,7 @@ function buildMockChunks(params: {
   if (searchResult.sources.length === 0) {
     return [
       `[${modelId}] `,
-      searchResult.provider === FIRECRAWL_RESEARCH_PROVIDER_ID
-        ? `No matching research papers were found for "${preview}". `
-        : searchResult.provider === FIRECRAWL_DEVELOPER_PROVIDER_ID
-          ? `No matching developer documentation was found for "${preview}". `
-        : searchResult.provider === "firecrawl"
-          ? `No readable content could be scraped for "${preview}". `
-          : `No web search results were found for "${preview}". `,
+      buildNoResultsSentence(searchResult.provider, preview),
       "Try refining your request or broadening your search terms.",
     ];
   }
@@ -50,144 +71,100 @@ function buildMockChunks(params: {
   return [
     `[${modelId}] `,
     citationLine,
-    searchResult.provider === FIRECRAWL_RESEARCH_PROVIDER_ID
-      ? `recent research papers on "${preview}" highlight key architectural optimizations and empirical benchmarks.`
-      : searchResult.provider === FIRECRAWL_DEVELOPER_PROVIDER_ID
-        ? `developer documentation for "${preview}" provides implementation guidance and examples.`
-        : searchResult.provider === "firecrawl"
-          ? `the scraped page content for "${preview}" provides live website details.`
-          : `verified sources for "${preview}" highlight up-to-date reference guidance.`,
+    buildCitationSummarySentence(searchResult.provider, preview),
   ];
 }
 
-export async function streamMockCandidateOutput(params: {
+export function createMockChatModel(params: {
   modelId: string;
-  prompt: string;
-  displayPrompt?: string;
+  displayPrompt: string;
   searchResult?: WebSearchResultData;
-  enabledConnectors?: readonly string[];
-  mcpManager?: McpToolAccess;
+  firstMcpToolName?: string;
   signal: AbortSignal;
-  emit: EmitCompareEvent;
-}): Promise<void> {
-  const {
-    modelId,
-    prompt,
-    displayPrompt,
-    searchResult,
-    enabledConnectors,
-    mcpManager,
-    signal,
-    emit,
-  } = params;
-  const startedAt = performance.now();
+}): LanguageModel {
+  const { modelId, displayPrompt, searchResult, firstMcpToolName, signal } =
+    params;
+  const chunks = buildMockChunks({ modelId, displayPrompt, searchResult });
+  let step = 0;
 
-  if (!(await waitAbortable(40, signal))) {
-    return;
-  }
-
-  let mcpSummaryPrefix = "";
-  if (enabledConnectors && enabledConnectors.length > 0) {
-    if (mcpManager) {
-      const toolkit = await resolveConnectorTools({
-        manager: mcpManager,
-        connectorIds: enabledConnectors,
-        modelId,
-        signal,
-        emit,
-      });
-      const firstToolName = Object.keys(toolkit.tools)[0];
-      if (firstToolName) {
-        const execFn = toolkit.tools[firstToolName]?.execute;
-        if (execFn) {
-          try {
-            const output = await execFn(
-              { query: displayPrompt ?? prompt },
-              {
-                toolCallId: `mock_${firstToolName}`,
-                messages: [],
-                context: undefined,
-                abortSignal: signal,
-              },
-            );
-            mcpSummaryPrefix = `Connected MCP context (${firstToolName}): ${JSON.stringify(output).slice(0, 140)} `;
-          } catch {
-            // Error event already streamed via onToolEvent
-          }
-        }
-      }
-    } else {
-      const targetId = enabledConnectors[0]!;
-      await emit({
-        event: "mcp_tool_call",
-        data: {
-          modelId,
-          callId: "mock_call_0",
-          connectorId: targetId,
-          connectorName: targetId,
-          providerId: "custom",
-          toolName: "query_context",
-          publicToolName: `mcp__${targetId}__query_context`,
-          status: "calling",
-          args: { query: (displayPrompt ?? prompt).slice(0, 80) },
-        },
-      });
-      if (!(await waitAbortable(35, signal))) {
-        return;
-      }
-      await emit({
-        event: "mcp_tool_call",
-        data: {
-          modelId,
-          callId: "mock_call_0",
-          connectorId: targetId,
-          connectorName: targetId,
-          providerId: "custom",
-          toolName: "query_context",
-          publicToolName: `mcp__${targetId}__query_context`,
-          status: "done",
-          resultPreview: `Mock context retrieved from ${targetId}.`,
-          durationMs: 35,
-        },
-      });
-    }
-  }
-
-  const baseChunks = buildMockChunks({
-    modelId,
-    displayPrompt: displayPrompt ?? prompt,
-    searchResult,
-  });
-  const chunks = mcpSummaryPrefix
-    ? [mcpSummaryPrefix, ...baseChunks]
-    : baseChunks;
-
-  let ttftMs: number | null = null;
-
-  for (const delta of chunks) {
-    if (signal.aborted) {
-      return;
-    }
-    if (ttftMs === null) {
-      ttftMs = Math.max(1, Math.round(performance.now() - startedAt));
-    }
-    await emit({ event: "model_delta", data: { modelId, delta } });
-    if (!(await waitAbortable(30, signal))) {
-      return;
-    }
-  }
-
-  const totalMs = Math.max(1, Math.round(performance.now() - startedAt));
-  await emit({
-    event: "model_done",
-    data: {
-      modelId,
-      ttftMs: ttftMs ?? totalMs,
-      totalMs,
-      usage: {
-        inputTokens: Math.max(8, prompt.split(/\s+/).length * 2),
-        outputTokens: chunks.length * 6,
-      },
+  const usage = {
+    inputTokens: {
+      total: Math.max(8, displayPrompt.split(/\s+/).length * 2),
+      noCache: Math.max(8, displayPrompt.split(/\s+/).length * 2),
+      cacheRead: undefined,
+      cacheWrite: undefined,
     },
-  });
+    outputTokens: {
+      total: chunks.length * 6,
+      text: chunks.length * 6,
+      reasoning: undefined,
+    },
+  };
+
+  return {
+    specificationVersion: "v4",
+    provider: "mock",
+    modelId,
+    supportedUrls: {},
+    async doGenerate() {
+      return {
+        content: [{ type: "text" as const, text: chunks.join("") }],
+        finishReason: { unified: "stop" as const, raw: "stop" },
+        usage,
+        warnings: [],
+      };
+    },
+    async doStream() {
+      step += 1;
+      const shouldCallTool = step === 1 && Boolean(firstMcpToolName);
+
+      const stream = new ReadableStream({
+        async start(controller) {
+          if (!(await waitAbortable(15, signal))) {
+            controller.close();
+            return;
+          }
+
+          if (shouldCallTool && firstMcpToolName) {
+            controller.enqueue({
+              type: "tool-call",
+              toolCallId: `mock_${firstMcpToolName}`,
+              toolName: firstMcpToolName,
+              input: JSON.stringify({ query: displayPrompt }),
+            });
+            controller.enqueue({
+              type: "finish",
+              finishReason: {
+                unified: "tool-calls",
+                raw: "tool_calls",
+              },
+              usage,
+            });
+            controller.close();
+            return;
+          }
+
+          controller.enqueue({ type: "text-start", id: "mock-txt" });
+          for (const delta of chunks) {
+            if (signal.aborted) break;
+            controller.enqueue({
+              type: "text-delta",
+              id: "mock-txt",
+              delta,
+            });
+            if (!(await waitAbortable(10, signal))) break;
+          }
+          controller.enqueue({ type: "text-end", id: "mock-txt" });
+          controller.enqueue({
+            type: "finish",
+            finishReason: { unified: "stop", raw: "stop" },
+            usage,
+          });
+          controller.close();
+        },
+      });
+
+      return { stream };
+    },
+  } as unknown as LanguageModel;
 }

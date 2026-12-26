@@ -1,7 +1,10 @@
 import { createApp } from "./app.js";
 import { logger } from "./common/logging/logger.js";
 import { getServerPort, validateStartupEnv } from "./config/env.js";
-import { closeDefaultImageCatalog } from "./modules/images/index.js";
+import {
+  closeDefaultImageChatStore,
+  closeDefaultImageTemplateStore,
+} from "./modules/images/index.js";
 import { createApiServices } from "./services.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -41,7 +44,9 @@ if (import.meta.main) {
         mcpManager.disposeAll(),
         documentServices.repository.close(),
         documentQueue.close(),
-        services.imageCatalog?.close?.() ?? closeDefaultImageCatalog(),
+        services.imageChatStore?.close?.() ?? closeDefaultImageChatStore(),
+        services.imageTemplateStore?.close?.() ??
+          closeDefaultImageTemplateStore(),
         services.valkeyClient ? services.valkeyClient.quit() : Promise.resolve(),
       ]);
       clearTimeout(forceExitTimer);

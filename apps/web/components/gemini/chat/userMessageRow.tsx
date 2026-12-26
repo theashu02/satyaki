@@ -2,38 +2,53 @@
 
 import { memo, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { isTextUIPart } from "ai";
 import { Check, Copy, Paperclip, Pencil } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
 import { useClipboardCopy } from "@/hooks";
-import { selectIsAnyStreaming, selectMessageById } from "@/store";
-import { useAppSelector, useAppStore } from "@/store/hooks";
-import { useChatStreamActions } from "./chatStreamContext";
+import { getMessageParts } from "@/hooks/chat/uiMessageParts";
+import { selectMessageById } from "@/store";
+import { useAppSelector } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
+import {
+  useChatStreamActions,
+  useChatStreamMessages,
+  useChatStreamStatus,
+} from "./chatStreamContext";
 
 export const UserMessageRow = memo(function UserMessageRow({
   messageId,
 }: {
   messageId: string;
 }) {
-  const store = useAppStore();
   const { editUserMessage } = useChatStreamActions();
+  const { status: chatStatus } = useChatStreamStatus();
+  const { messagesById } = useChatStreamMessages();
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
+  const liveMessage = messagesById.get(messageId);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const { copied, copyText } = useClipboardCopy(1600);
 
-  if (!message) return null;
+  if (!message && !liveMessage) return null;
+
+  const parts = getMessageParts(liveMessage ?? message);
+  const renderedText = parts
+    .filter(isTextUIPart)
+    .map((part) => part.text)
+    .join("\n");
+  const isBusy = chatStatus === "submitted" || chatStatus === "streaming";
 
   if (editing) {
     const handleSubmit = (event: FormEvent) => {
       event.preventDefault();
       if (draft.trim()) {
-        void editUserMessage(message.id, draft.trim());
+        void editUserMessage(messageId, draft.trim());
       }
       setEditing(false);
     };
@@ -57,7 +72,7 @@ export const UserMessageRow = memo(function UserMessageRow({
               variant="ghost"
               size="sm"
               onClick={() => {
-                setDraft(message.content);
+                setDraft(renderedText);
                 setEditing(false);
               }}
               className="rounded-full px-3.5 text-xs"
@@ -79,7 +94,7 @@ export const UserMessageRow = memo(function UserMessageRow({
 
   return (
     <div className="group mx-auto flex w-full max-w-177 flex-col items-end gap-1.5">
-      {message.attachments?.length ? (
+      {message?.attachments?.length ? (
         <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[72%]">
           {message.attachments.map((file) => (
             <Badge
@@ -111,15 +126,20 @@ export const UserMessageRow = memo(function UserMessageRow({
       ) : null}
 
       <div className="max-w-[86vw] rounded-[28px] bg-gemini-user-bubble px-5 py-3 text-[15.5px] leading-[1.55] text-gemini-text sm:max-w-115 sm:text-[16px]">
-        <p className="whitespace-pre-wrap wrap-break-word">{message.content}</p>
+        {parts.map((part, idx) =>
+          isTextUIPart(part) ? (
+            <p key={idx} className="whitespace-pre-wrap wrap-break-word">
+              {part.text}
+            </p>
+          ) : null,
+        )}
       </div>
 
-      {/* Gemini-aligned right action row tucked neatly beneath the prompt bubble */}
       <div className="flex items-center gap-0.5 pr-1 opacity-65 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
         <TooltipIconButton
           tooltip={copied ? "Copied" : "Copy prompt"}
           size="icon-xs"
-          onClick={() => void copyText(message.content)}
+          onClick={() => void copyText(renderedText)}
           aria-label="Copy prompt"
           className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
         >
@@ -134,8 +154,8 @@ export const UserMessageRow = memo(function UserMessageRow({
           tooltip="Edit prompt"
           size="icon-xs"
           onClick={() => {
-            if (selectIsAnyStreaming(store.getState())) return;
-            setDraft(message.content);
+            if (isBusy) return;
+            setDraft(renderedText);
             setEditing(true);
           }}
           aria-label="Edit prompt"

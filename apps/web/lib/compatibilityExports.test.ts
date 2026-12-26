@@ -21,11 +21,10 @@ const barrelPairs: Array<[string, string[]]> = [
     "../hooks/queries",
     [
       "../hooks/queries/keys",
-      "../hooks/queries/chat",
       "../hooks/queries/connectors",
       "../hooks/queries/documents",
       "../hooks/queries/health",
-      "../hooks/queries/images",
+      "../hooks/queries/images/queries",
     ],
   ],
   [
@@ -71,7 +70,6 @@ const barrelPairs: Array<[string, string[]]> = [
 ];
 
 const storeCanonicalModules = [
-  "../store/slices/chatStreamSlice",
   "../store/slices/composerSlice",
   "../store/slices/conversations",
   "../store/slices/pdfWorkspaceSlice",
@@ -111,15 +109,13 @@ describe("centralized domain barrels", () => {
       expect((storeBarrel as Record<string, unknown>)[name]).toBe(value);
     }
 
-    const [chatMod, composerMod, convMod, pdfMod, uiMod] = await Promise.all([
-      import("../store/slices/chatStreamSlice"),
+    const [composerMod, convMod, pdfMod, uiMod] = await Promise.all([
       import("../store/slices/composerSlice"),
       import("../store/slices/conversations"),
       import("../store/slices/pdfWorkspaceSlice"),
       import("../store/slices/workspaceUiSlice"),
     ]);
 
-    expect(storeBarrel.chatStreamReducer).toBe(chatMod.default);
     expect(storeBarrel.composerReducer).toBe(composerMod.default);
     expect(storeBarrel.conversationsReducer).toBe(convMod.default);
     expect(storeBarrel.pdfWorkspaceReducer).toBe(pdfMod.default);

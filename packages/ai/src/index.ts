@@ -1,25 +1,25 @@
-export { streamChatResponse } from "./services/chat/stream-response.js";
 export {
-  isStepCount,
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  isTextUIPart,
   stepCountIs,
   streamText,
   tool,
   type LanguageModel,
+  type ModelMessage,
   type ToolSet,
-  type TextStreamPart,
+  type UIMessage,
+  type UIMessageStreamWriter,
 } from "ai";
+export { z } from "zod";
 export type {
-  CompareEvent,
-  CompareRequest,
   DeveloperPassageItem,
   DeveloperResultKind,
   DeveloperSearchItem,
   GeneratedImageRecord,
-  GenerateImageRequest,
   ImageAspectRatio,
-  ImageGenerationStage,
   ImageListResponse,
-  ImageStreamEvent,
   ModelUsage,
   ResearchPaperIds,
   ResearchPaperItem,
@@ -31,13 +31,24 @@ export type {
 } from "@satyaki/types";
 export {
   detectImageContentType,
-  generateImageWithCloudflare,
-  refineImagePrompt,
+  FLUX_2_MODEL_ID,
+  getCloudflareAI,
+  runFlux2,
+  runImageAgentStream,
   sanitizeProviderError,
-  type CloudflareGenerateImageOptions,
   type DetectedImageFormat,
-  type RefineImagePromptOptions,
+  type Flux2Result,
+  type RunFlux2Options,
+  type RunImageAgentStreamInput,
+  type SavedImageAsset,
+  type StoredImageHandle,
 } from "./services/image/index.js";
+export {
+  PROMPT_REFINER_PRESETS,
+  refinePrompt,
+  type PromptRefinerPreset,
+  type RefinePromptInput,
+} from "./services/prompt-refiner/index.js";
 export * from "./services/firecrawl/index.js";
 export * from "./services/openrouter/index.js";
 export * from "./services/web-search/index.js";

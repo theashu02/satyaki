@@ -180,63 +180,7 @@ export interface DocumentArtifactRefEvent {
   warnings?: string[];
 }
 
-export interface CompareRequest {
-  prompt: string;
-  userPrompt?: string;
-  chatId?: string;
-  requestId?: string;
-  attachmentIds?: string[];
-  model?: string;
-  webSearch?: boolean;
-  searchQuery?: string;
-  searchMode?: WebSearchMode;
-  researchPaper?: boolean;
-  researchQuery?: string;
-  developerSearch?: boolean;
-  developerQuery?: string;
-  enabledConnectors?: string[];
-}
-
-export type CompareEvent =
-  | SseEvent<
-      "search_status",
-      {
-        status: "preparing" | "searching" | "done" | "empty" | "error";
-        queries: string[];
-        provider?: string;
-        mode?: WebSearchMode;
-        error?: string;
-      }
-    >
-  | SseEvent<"search_results", WebSearchResultData>
-  | SseEvent<
-      "mcp_tool_call",
-      {
-        modelId: string;
-      } & McpToolCallEvent
-    >
-  | SseEvent<"model_delta", { modelId: string; delta: string }>
-  | SseEvent<
-      "model_done",
-      {
-        modelId: string;
-        ttftMs: number;
-        totalMs: number;
-        usage: ModelUsage;
-      }
-    >
-  | SseEvent<"model_error", { modelId: string; error: string }>
-  | SseEvent<"done", Record<string, never>>;
-
 export type ImageAspectRatio = "1:1" | "16:9" | "9:16" | "4:3" | "3:4";
-
-export interface GenerateImageRequest {
-  prompt: string;
-  steps?: number;
-  aspectRatio?: ImageAspectRatio;
-  seed?: number;
-  sourceImageName?: string;
-}
 
 export interface GeneratedImageRecord {
   id: string;
@@ -258,52 +202,9 @@ export interface ImageListResponse {
   offset: number;
 }
 
-export interface ImageEditHistoryTurn {
-  role: "user" | "model";
-  prompt?: string;
-  imageUrl?: string | null;
-}
-
-export interface ImageEditRequest {
-  prompt: string;
-  aspectRatio?: ImageAspectRatio;
-  sourceImage?: {
-    base64: string;
-    mimeType: string;
-  };
-  sourceImageUrl?: string;
-  previousInteractionId?: string;
-  history?: ImageEditHistoryTurn[];
-}
-
-export interface ImageEditResponse {
-  id: string;
-  imageUrl?: string;
-  base64?: string;
-  mimeType: string;
-  interactionId?: string;
-  model: string;
-  refinedPrompt?: string;
-}
-
 export type ImageGenerationStage =
-  "refining" | "generating" | "uploading" | "complete" | "error";
-
-export type ImageStreamEvent =
-  | { stage: "refining"; id: string }
-  | { stage: "generating"; id: string; refinedPrompt: string }
-  | { stage: "uploading"; id: string }
-  | {
-      stage: "complete";
-      id: string;
-      imageUrl: string;
-      key: string;
-      originalPrompt: string;
-      refinedPrompt: string;
-      aspectRatio?: ImageAspectRatio;
-      steps?: number;
-      seed?: number;
-      contentType?: string;
-      createdAt?: number;
-    }
-  | { stage: "error"; id: string; message: string };
+  | "refining"
+  | "generating"
+  | "uploading"
+  | "complete"
+  | "error";

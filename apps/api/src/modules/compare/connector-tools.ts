@@ -1,5 +1,5 @@
 import { buildAiSdkMcpTools, type McpToolAccess } from "@satyaki/mcp";
-import type { CompareEvent } from "@satyaki/types";
+import type { McpToolCallEvent } from "@satyaki/types";
 
 export async function resolveConnectorTools({
   manager,
@@ -7,39 +7,36 @@ export async function resolveConnectorTools({
   prompt,
   modelId,
   signal,
-  emit,
+  onToolCallEvent,
 }: {
   manager: McpToolAccess;
   connectorIds: readonly string[];
   prompt?: string;
   modelId: string;
   signal: AbortSignal;
-  emit: (event: CompareEvent) => void;
+  onToolCallEvent?: (event: McpToolCallEvent & { modelId: string }) => void;
 }) {
   const toolkit = await buildAiSdkMcpTools({
     manager,
     connectorIds,
     prompt,
     signal,
-    onToolEvent: (ev) =>
-      emit({ event: "mcp_tool_call", data: { modelId, ...ev } }),
+    onToolEvent: (ev) => onToolCallEvent?.({ modelId, ...ev }),
   });
 
   for (const connErr of toolkit.connectionErrors) {
-    emit({
-      event: "mcp_tool_call",
-      data: {
-        modelId,
-        callId: `conn_err_${connErr.connectorId}`,
-        connectorId: connErr.connectorId,
-        connectorName: connErr.connectorName,
-        providerId: connErr.providerId,
-        toolName: "connect",
-        publicToolName: "connect",
-        status: "error",
-        error: connErr.error,
-      },
+    onToolCallEvent?.({
+      modelId,
+      callId: `conn_err_${connErr.connectorId}`,
+      connectorId: connErr.connectorId,
+      connectorName: connErr.connectorName,
+      providerId: connErr.providerId,
+      toolName: "connect",
+      publicToolName: "connect",
+      status: "error",
+      error: connErr.error,
     });
   }
+
   return toolkit;
 }

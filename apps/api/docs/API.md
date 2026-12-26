@@ -17,7 +17,7 @@ flowchart TD
 
     Health["Health Module (/api/health)"]
     Events["Events Module (/api/events SSE Hub)"]
-    Compare["Compare & Chat Module (/api/compare, /api/chat)"]
+    Compare["Chat Module (/api/chat)"]
     Connectors["Connectors Module (/api/connectors/*)"]
     DocPdf["Document PDF Module (/api/artifacts/pdf/*)"]
     Images["Images Module (/api/images/*)"]
@@ -54,7 +54,7 @@ flowchart TD
 File: `apps/api/src/common/auth/pdf-session.ts`
 Wired via Elysia plugins in `apps/api/src/plugins/auth.ts`:
 - **`createAuthPlugin`** (`{ requireAuth: true }` macro): enforces authentication and injects a guaranteed non-null `principal: { ownerId, isDevSession }`. Used by `/api/artifacts/pdf/*` and protected `/api/images/*` routes.
-- **`createOptionalAuthPlugin`** (`derive`): resolves `principal: PdfPrincipal | null` without blocking unauthenticated requests. Used by `/api/compare` and `/api/chat` (only needed when reading private uploaded `attachmentIds`).
+- **`createOptionalAuthPlugin`** (`derive`): resolves `principal: PdfPrincipal | null` without blocking unauthenticated requests. Used by `/api/chat` (only needed when reading private uploaded `attachmentIds`).
 
 ### Why `pdf-session.ts` Exists
 Despite its legacy filename (`pdf-session.ts`), it is the **shared server-side user isolation & session verification layer** for all private user-owned resources (PDF documents, uploaded CSV/JSON/PDF attachments, and generated images). It guarantees that `ownerId` is **never trusted from request bodies or query strings**—it is derived strictly from a cryptographically signed token or an isolated non-production dev session.
@@ -93,7 +93,7 @@ flowchart TD
 
 ## 3. Core Request Flows
 
-### 3.1 Chat / Compare Streaming Flow (`POST /api/compare` & `POST /api/chat`)
+### 3.1 Chat Streaming Flow (`POST /api/chat`)
 
 ```mermaid
 sequenceDiagram
@@ -104,7 +104,7 @@ sequenceDiagram
     participant M as MCP Toolkit (@satyaki/mcp)
     participant L as LLM (@satyaki/ai)
 
-    C->>R: POST /api/compare (prompt, model, webSearch, enabledConnectors, attachmentIds)
+    C->>R: POST /api/chat (messages, model, webSearch, enabledConnectors, attachmentIds)
     Note over R: Resolve optional principal + X-Request-Id
     opt attachmentIds provided and ownerId present
         R->>A: Fetch & authorize attachment metadata + inline CSV/JSON bytes (<= 64 KB)
@@ -242,8 +242,8 @@ data: {"runId":"run-1"}
 
 ### 5.3 Compare & Chat Streaming
 
-#### `POST /api/compare` and `POST /api/chat`
-Both routes invoke the exact same streaming chat/compare pipeline.
+#### `POST /api/chat`
+Streams chat responses using the AI SDK `UIMessageStream` pipeline.
 - **Auth:** Optional (`plugin:optional-auth`; required only if resolving user-owned `attachmentIds`)
 - **Headers:** `Content-Type: application/json`, optional `Idempotency-Key` (used as fallback `requestId`)
 - **Request Body (`CompareBodySchema`):**

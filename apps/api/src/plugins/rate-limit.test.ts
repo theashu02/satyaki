@@ -15,20 +15,20 @@ describe("rate-limit plugin", () => {
 
     const headers = { "X-Forwarded-For": "203.0.113.10" };
     const r1 = await app.handle(
-      new Request("http://localhost/api/images/templates", { headers }),
+      new Request("http://localhost/api/connectors/catalog", { headers }),
     );
     expect(r1.status).toBe(200);
     expect(r1.headers.get("x-ratelimit-limit")).toBe("2");
     expect(r1.headers.get("x-ratelimit-remaining")).toBe("1");
 
     const r2 = await app.handle(
-      new Request("http://localhost/api/images/templates", { headers }),
+      new Request("http://localhost/api/connectors/catalog", { headers }),
     );
     expect(r2.status).toBe(200);
     expect(r2.headers.get("x-ratelimit-remaining")).toBe("0");
 
     const r3 = await app.handle(
-      new Request("http://localhost/api/images/templates", { headers }),
+      new Request("http://localhost/api/connectors/catalog", { headers }),
     );
     expect(r3.status).toBe(429);
     expect(r3.headers.get("retry-after")).toBe("60");
@@ -66,7 +66,7 @@ describe("rate-limit plugin", () => {
       });
 
       const res = await app.handle(
-        new Request("http://localhost/api/images/templates", {
+        new Request("http://localhost/api/connectors/catalog", {
           headers: { "X-Forwarded-For": "198.51.100.7" },
         }),
       );

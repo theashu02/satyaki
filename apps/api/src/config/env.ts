@@ -1,5 +1,3 @@
-import path from "node:path";
-
 const DEFAULT_CORS_ORIGINS = [
   "http://localhost:3000",
   "http://127.0.0.1:3000",
@@ -148,17 +146,6 @@ export function getDefaultDevUserId(): string {
 
 export function getImageTemplatesCdnUrl(): string | undefined {
   return readEnv("IMAGE_TEMPLATES_CDN_URL")?.trim() || undefined;
-}
-
-export function getLocalImageStorageDir(): string {
-  return path.resolve(
-    readEnv("LOCAL_IMAGE_STORAGE_DIR")?.trim() ||
-      path.join(process.cwd(), ".data", "generated-images"),
-  );
-}
-
-export function isLocalImageStorageAllowed(): boolean {
-  return readEnv("ALLOW_LOCAL_IMAGE_STORAGE") !== "false";
 }
 
 const S3_ENV_KEYS = [

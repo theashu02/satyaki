@@ -3,13 +3,12 @@ import { STORAGE_KEYS, type GeminiConversation } from "@/common";
 import {
   addGem,
   appendAssistantDelta,
-  finishStream,
   hydrateWorkspaceData,
   makeStore,
   prependConversation,
   setCustomInstructions,
   setDraft,
-  startStream,
+  setIsStreaming,
 } from "@/store";
 import { subscribeWorkspacePersistence } from "./workspacePersistence";
 
@@ -151,14 +150,7 @@ describe("workspace persistence", () => {
 
   test("flushes the latest streaming text even when no write was scheduled", () => {
     start();
-    store.dispatch(
-      startStream({
-        prompt: "Test",
-        modelId: "test-model",
-        conversationId: conversation.id,
-        messageId: "answer",
-      }),
-    );
+    store.dispatch(setIsStreaming(true));
     store.dispatch(
       appendAssistantDelta({
         conversationId: conversation.id,
@@ -182,19 +174,12 @@ describe("workspace persistence", () => {
       prependConversation({ ...conversation, id: "queued-chat", messages: [] }),
     );
     expect(timers.size).toBe(1);
-    store.dispatch(
-      startStream({
-        prompt: "Test",
-        modelId: "test-model",
-        conversationId: conversation.id,
-        messageId: "answer",
-      }),
-    );
+    store.dispatch(setIsStreaming(true));
     expect(timers.size + idleTasks.size).toBe(0);
     expect(writes).toHaveLength(0);
 
     // The stream can end without a token; the original queued write must survive.
-    store.dispatch(finishStream());
+    store.dispatch(setIsStreaming(false));
     expect(timers.size).toBe(1);
     runTasks(timers);
     runTasks(idleTasks);

@@ -1,34 +1,53 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import {
   selectActiveConversationMessageIds,
   selectIsAnyStreaming,
+  selectIsImageMode,
   selectMessageById,
 } from "@/store";
 import { useAppSelector } from "@/store/hooks";
+import { GeminiSparkleIcon } from "./geminiIcons";
 import { AssistantMessageRow } from "./chat/assistantMessageRow";
+import {
+  useChatStreamMessages,
+  useChatStreamStatus,
+} from "./chat/chatStreamContext";
+import { LiveStatusIndicator } from "./chat/liveStatusIndicator";
 import { UserMessageRow } from "./chat/userMessageRow";
+
+function getMessageEntranceClassName(
+  totalCount: number,
+  index: number,
+): string | undefined {
+  if (totalCount > 2) return undefined;
+  return index === 0
+    ? "animate-gemini-first-turn"
+    : "animate-gemini-assistant-enter";
+}
 
 const ChatMessageRow = memo(function ChatMessageRow({
   messageId,
+  fallbackRole,
   entranceClassName,
 }: {
   messageId: string;
+  fallbackRole?: "user" | "assistant";
   entranceClassName?: string;
 }) {
-  const role = useAppSelector(
+  const storedRole = useAppSelector(
     (state) => selectMessageById(state, messageId)?.role,
   );
-  if (!role) return null;
-  const content =
-    role === "user" ? (
-      <UserMessageRow messageId={messageId} />
-    ) : role === "assistant" ? (
-      <AssistantMessageRow messageId={messageId} />
-    ) : null;
+  const role = storedRole ?? fallbackRole;
+  let content = null;
+  if (role === "user") {
+    content = <UserMessageRow messageId={messageId} />;
+  } else if (role === "assistant") {
+    content = <AssistantMessageRow messageId={messageId} />;
+  }
   if (!content) return null;
   return entranceClassName ? (
     <div className={entranceClassName}>{content}</div>
@@ -38,12 +57,44 @@ const ChatMessageRow = memo(function ChatMessageRow({
 });
 
 export function ChatThread() {
+  const { messages: liveMessages } = useChatStreamMessages();
+  const { status: chatStatus } = useChatStreamStatus();
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
   );
-  // Keyed normalized store keeps messageIds reference-stable across token deltas.
-  const messageIds = useAppSelector(selectActiveConversationMessageIds);
-  const isStreaming = useAppSelector(selectIsAnyStreaming);
+  const storedMessageIds = useAppSelector(selectActiveConversationMessageIds);
+  const storeIsStreaming = useAppSelector(selectIsAnyStreaming);
+  const isImageMode = useAppSelector(selectIsImageMode);
+  const isStreaming =
+    chatStatus === "submitted" || chatStatus === "streaming" || storeIsStreaming;
+
+  const liveRolesById = useMemo(() => {
+    const map = new Map<string, "user" | "assistant">();
+    for (const m of liveMessages) {
+      if (m.role === "user" || m.role === "assistant") {
+        map.set(m.id, m.role);
+      }
+    }
+    return map;
+  }, [liveMessages]);
+
+  const messageIds = useMemo(() => {
+    if (liveMessages.length === 0) return storedMessageIds;
+    const seen = new Set(storedMessageIds);
+    const merged = [...storedMessageIds];
+    for (const m of liveMessages) {
+      if ((m.role === "user" || m.role === "assistant") && !seen.has(m.id)) {
+        seen.add(m.id);
+        merged.push(m.id);
+      }
+    }
+    return merged;
+  }, [liveMessages, storedMessageIds]);
+
+  const showSubmittedIndicator =
+    chatStatus === "submitted" &&
+    liveMessages.length > 0 &&
+    liveMessages[liveMessages.length - 1]?.role === "user";
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -211,21 +262,33 @@ export function ChatThread() {
         className="no-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 py-4 [overflow-anchor:none] sm:px-6 sm:pb-0 sm:pt-4"
       >
         <div ref={contentRef} className="w-full space-y-7">
-          {messageIds.map((messageId, index) => {
-            const entranceClassName =
-              messageIds.length <= 2
-                ? index === 0
-                  ? "animate-gemini-first-turn"
-                  : "animate-gemini-assistant-enter"
-                : undefined;
-            return (
-              <ChatMessageRow
-                key={messageId}
-                messageId={messageId}
-                entranceClassName={entranceClassName}
-              />
-            );
-          })}
+          {messageIds.map((messageId, index) => (
+            <ChatMessageRow
+              key={messageId}
+              messageId={messageId}
+              fallbackRole={liveRolesById.get(messageId)}
+              entranceClassName={getMessageEntranceClassName(
+                messageIds.length,
+                index,
+              )}
+            />
+          ))}
+          {showSubmittedIndicator ? (
+            <article className="animate-gemini-assistant-enter mx-auto flex w-full max-w-177 min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3.5">
+              <div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
+                <GeminiSparkleIcon className="size-5.5 sm:size-6" isStreaming />
+              </div>
+              <div className="min-w-0 flex-1">
+                <LiveStatusIndicator
+                  status={{
+                    key: isImageMode ? "image-submitted" : "chat-submitted",
+                    phase: "thinking",
+                    label: isImageMode ? "Preparing image..." : "Thinking...",
+                  }}
+                />
+              </div>
+            </article>
+          ) : null}
           <div ref={bottomAnchorRef} className="h-4" />
         </div>
       </div>

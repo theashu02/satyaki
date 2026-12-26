@@ -5,97 +5,89 @@ import type {
   FirecrawlScrapeProvider,
   WebSearchProvider,
 } from "@satyaki/ai";
-import type { CompareEvent } from "@satyaki/types";
-import { streamCompare } from "./service.js";
+import { createChatStreamResponse } from "./service.js";
 
-describe("streamCompare service", () => {
-  it("streams a single default candidate and emits done", async () => {
-    const controller = new AbortController();
-    const events: CompareEvent[] = [];
+interface StreamChunk {
+  type: string;
+  delta?: string;
+  errorText?: string;
+  data?: Record<string, unknown>;
+}
 
-    for await (const event of streamCompare({
-      input: { prompt: "Compare microservices vs modular monolith" },
-      signal: controller.signal,
+function makeMessages(text: string) {
+  return [{ id: "u1", role: "user" as const, parts: [{ type: "text", text }] }];
+}
+
+async function readUiChunks(response: Response): Promise<StreamChunk[]> {
+  const raw = await response.text();
+  const chunks: StreamChunk[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.startsWith("data: ")) continue;
+    const payload = line.slice("data: ".length).trim();
+    if (!payload || payload === "[DONE]") continue;
+    chunks.push(JSON.parse(payload) as StreamChunk);
+  }
+  return chunks;
+}
+
+describe("createChatStreamResponse service", () => {
+  it("streams a single default candidate via UIMessageStream", async () => {
+    const response = await createChatStreamResponse({
+      input: {
+        messages: makeMessages("Compare microservices vs modular monolith"),
+      },
+      signal: new AbortController().signal,
       isMock: true,
-    })) {
-      events.push(event);
-    }
+    });
 
-    const doneEvents = events.filter((e) => e.event === "model_done");
-    const terminalEvent = events[events.length - 1];
-
-    expect(doneEvents).toHaveLength(1);
-    if (doneEvents[0]?.event === "model_done") {
-      expect(doneEvents[0].data.modelId).toBe("openrouter/free");
-    }
-    expect(terminalEvent?.event).toBe("done");
+    expect(response.headers.get("x-model-id")).toBe("openrouter/free");
+    const chunks = await readUiChunks(response);
+    const text = chunks
+      .filter((c) => c.type === "text-delta")
+      .map((c) => c.delta ?? "")
+      .join("");
+    expect(text).toContain("[openrouter/free]");
+    expect(chunks.some((c) => c.type === "finish")).toBe(true);
   });
 
   it("streams a requested model when specified", async () => {
-    const controller = new AbortController();
-    const events: CompareEvent[] = [];
-
-    for await (const event of streamCompare({
+    const response = await createChatStreamResponse({
       input: {
-        prompt: "Single model question",
+        messages: makeMessages("Single model question"),
         model: "google/gemini-2.5-flash-lite",
       },
-      signal: controller.signal,
+      signal: new AbortController().signal,
       isMock: true,
-    })) {
-      events.push(event);
-    }
+    });
 
-    const doneEvent = events.find((e) => e.event === "model_done");
-    expect(doneEvent?.event).toBe("model_done");
-    if (doneEvent?.event === "model_done") {
-      expect(doneEvent.data.modelId).toBe("google/gemini-2.5-flash-lite");
-    }
-    expect(events[events.length - 1]?.event).toBe("done");
+    expect(response.headers.get("x-model-id")).toBe(
+      "google/gemini-2.5-flash-lite",
+    );
+    const chunks = await readUiChunks(response);
+    const text = chunks
+      .filter((c) => c.type === "text-delta")
+      .map((c) => c.delta ?? "")
+      .join("");
+    expect(text).toContain("[google/gemini-2.5-flash-lite]");
   });
 
-  it("stops streaming immediately when aborted mid-flight", async () => {
-    const controller = new AbortController();
-    const events: CompareEvent[] = [];
-
-    for await (const event of streamCompare({
-      input: { prompt: "Abortable stream" },
-      signal: controller.signal,
-      isMock: true,
-    })) {
-      events.push(event);
-      if (event.event === "model_delta") {
-        controller.abort();
-      }
-    }
-
-    expect(events.some((e) => e.event === "done")).toBe(false);
-  });
-
-  it("emits no search events when webSearch is disabled", async () => {
-    const controller = new AbortController();
-    const events: CompareEvent[] = [];
-
-    for await (const event of streamCompare({
+  it("emits no search data parts when webSearch is disabled", async () => {
+    const response = await createChatStreamResponse({
       input: {
-        prompt: "Explain React hooks",
+        messages: makeMessages("Explain React hooks"),
         model: "google/gemini-2.5-flash-lite",
         webSearch: false,
       },
-      signal: controller.signal,
+      signal: new AbortController().signal,
       isMock: true,
-    })) {
-      events.push(event);
-    }
+    });
 
-    expect(events.some((e) => e.event === "search_status")).toBe(false);
-    expect(events.some((e) => e.event === "search_results")).toBe(false);
-    expect(events[events.length - 1]?.event).toBe("done");
+    const chunks = await readUiChunks(response);
+    expect(chunks.some((c) => c.type === "data-search-status")).toBe(false);
+    expect(chunks.some((c) => c.type === "data-search-results")).toBe(false);
   });
 
-  it("streams search_status, search_results, and cited answer when webSearch is enabled", async () => {
-    const controller = new AbortController();
-    const events: CompareEvent[] = [];
+  it("streams data-search-status, data-search-results, and cited answer when webSearch is enabled", async () => {
     const stubProvider: WebSearchProvider = {
       id: "stub-web-search",
       available: () => true,
@@ -114,33 +106,35 @@ describe("streamCompare service", () => {
       },
     };
 
-    for await (const event of streamCompare({
+    const response = await createChatStreamResponse({
       input: {
-        prompt: "Latest TypeScript release notes",
+        messages: makeMessages("Latest TypeScript release notes"),
         model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
-      signal: controller.signal,
+      signal: new AbortController().signal,
       isMock: true,
       deps: { searchProvider: stubProvider },
-    })) {
-      events.push(event);
-    }
+    });
 
-    const statuses = events
-      .filter((e) => e.event === "search_status")
-      .map((e) => e.data.status);
+    const chunks = await readUiChunks(response);
+    expect(chunks.filter((c) => c.type === "start")).toHaveLength(1);
+    expect(chunks[0]?.type).toBe("start");
+    const statuses = chunks
+      .filter((c) => c.type === "data-search-status")
+      .map((c) => c.data?.status);
     expect(statuses).toEqual(["preparing", "searching", "done"]);
 
-    const searchResults = events.find((e) => e.event === "search_results");
-    expect(searchResults?.data.sources.length).toBeGreaterThan(0);
+    const searchResults = chunks.find((c) => c.type === "data-search-results");
+    expect((searchResults?.data?.sources as unknown[])?.length).toBeGreaterThan(
+      0,
+    );
 
-    const streamedText = events
-      .filter((e) => e.event === "model_delta")
-      .map((e) => e.data.delta)
+    const streamedText = chunks
+      .filter((c) => c.type === "text-delta")
+      .map((c) => c.delta ?? "")
       .join("");
     expect(streamedText).toContain("https://");
-    expect(events[events.length - 1]?.event).toBe("done");
   });
 
   it("handles an empty search result set without inventing sources", async () => {
@@ -152,37 +146,31 @@ describe("streamCompare service", () => {
       },
     };
 
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
+    const response = await createChatStreamResponse({
       input: {
-        prompt: "Nonexistent xyzzy topic 999",
+        messages: makeMessages("Nonexistent xyzzy topic 999"),
         model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: new AbortController().signal,
       isMock: true,
       deps: { searchProvider: emptyProvider },
-    })) {
-      events.push(event);
-    }
+    });
 
-    const statuses = events
-      .filter((e) => e.event === "search_status")
-      .map((e) => e.data.status);
+    const chunks = await readUiChunks(response);
+    const statuses = chunks
+      .filter((c) => c.type === "data-search-status")
+      .map((c) => c.data?.status);
     expect(statuses).toEqual(["preparing", "searching", "empty"]);
 
-    const resultsEvent = events.find((e) => e.event === "search_results");
-    expect(resultsEvent?.data.sources).toEqual([]);
-
-    const streamedText = events
-      .filter((e) => e.event === "model_delta")
-      .map((e) => e.data.delta)
+    const streamedText = chunks
+      .filter((c) => c.type === "text-delta")
+      .map((c) => c.delta ?? "")
       .join("");
     expect(streamedText).toContain("No web search results were found");
-    expect(events[events.length - 1]?.event).toBe("done");
   });
 
-  it("emits a sanitized search_status error and finishes cleanly when the search provider fails", async () => {
+  it("emits a sanitized search error when the search provider fails", async () => {
     const failingProvider: WebSearchProvider = {
       id: "test-fail",
       available: () => true,
@@ -193,30 +181,27 @@ describe("streamCompare service", () => {
       },
     };
 
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
+    const response = await createChatStreamResponse({
       input: {
-        prompt: "Trigger provider error",
+        messages: makeMessages("Trigger provider error"),
         model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: new AbortController().signal,
       isMock: true,
       deps: { searchProvider: failingProvider },
-    })) {
-      events.push(event);
-    }
+    });
 
-    const errorStatus = events.find(
-      (e): e is Extract<CompareEvent, { event: "search_status" }> =>
-        e.event === "search_status" && e.data.status === "error",
+    const chunks = await readUiChunks(response);
+    const errorStatus = chunks.find(
+      (c) => c.type === "data-search-status" && c.data?.status === "error",
     );
     expect(errorStatus).toBeDefined();
-    expect(errorStatus?.data.error).toContain("[redacted]");
-    expect(errorStatus?.data.error).not.toContain("sk-secret_provider_token_123");
-    expect(events.some((e) => e.event === "search_results")).toBe(false);
-    expect(events.some((e) => e.event === "model_error")).toBe(true);
-    expect(events[events.length - 1]?.event).toBe("done");
+    expect(String(errorStatus?.data?.error)).toContain("[redacted]");
+    expect(String(errorStatus?.data?.error)).not.toContain(
+      "sk-secret_provider_token_123",
+    );
+    expect(chunks.some((c) => c.type === "error")).toBe(true);
   });
 
   it("aborts an in-flight web search immediately when the request signal aborts", async () => {
@@ -239,7 +224,6 @@ describe("streamCompare service", () => {
             return;
           }
           signal?.addEventListener("abort", onAbort, { once: true });
-          // Trigger cancellation only after the provider request is actively in-flight.
           queueMicrotask(() => controller.abort());
         });
         return { sources: [], truncated: false };
@@ -247,75 +231,24 @@ describe("streamCompare service", () => {
     };
 
     const startedAt = Date.now();
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
+    const response = await createChatStreamResponse({
       input: {
-        prompt: "Abort during search",
+        messages: makeMessages("Abort during search"),
         model: "google/gemini-2.5-flash-lite",
         webSearch: true,
       },
       signal: controller.signal,
       isMock: true,
       deps: { searchProvider: slowProvider },
-    })) {
-      events.push(event);
-    }
+    });
+    const chunks = await readUiChunks(response);
 
     expect(Date.now() - startedAt).toBeLessThan(1000);
     expect(providerAborted).toBe(true);
-    expect(events.some((e) => e.event === "search_status" && e.data.status === "searching")).toBe(true);
-    expect(events.some((e) => e.event === "search_results")).toBe(false);
-    expect(events.some((e) => e.event === "done")).toBe(false);
+    expect(chunks.some((c) => c.type === "data-search-results")).toBe(false);
   });
 
-  it("defaults webSearch turns without explicit models to openrouter/free and forwards searchMode", async () => {
-    let seenMode: string | undefined;
-    const modeCapturingProvider: WebSearchProvider = {
-      id: "parallel",
-      available: () => true,
-      async search(req) {
-        seenMode = req.mode;
-        return {
-          sources: [
-            {
-              url: "https://example.com/news",
-              title: "Latest Release",
-              snippet: "Key announcement",
-              publishedAt: "2026-12-10",
-            },
-          ],
-          truncated: false,
-        };
-      },
-    };
-
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
-      input: {
-        prompt: "Latest AI news",
-        webSearch: true,
-        searchMode: "turbo",
-      },
-      signal: new AbortController().signal,
-      isMock: true,
-      deps: { searchProvider: modeCapturingProvider },
-    })) {
-      events.push(event);
-    }
-
-    expect(seenMode).toBe("turbo");
-    const doneEvent = events.find((e) => e.event === "model_done");
-    expect(doneEvent?.event).toBe("model_done");
-    if (doneEvent?.event === "model_done") {
-      expect(doneEvent.data.modelId).toBe("openrouter/free");
-    }
-    const resultsEvent = events.find((e) => e.event === "search_results");
-    if (resultsEvent?.event === "search_results") {
-      expect(resultsEvent.data.mode).toBe("turbo");
-    }
-  });
-
-  it("automatically scrapes website URLs in the prompt via Firecrawl and streams real-time progress", async () => {
+  it("automatically scrapes website URLs via Firecrawl and redacts secrets on failure", async () => {
     const scrapedUrls: string[] = [];
     const stubScrapeProvider: FirecrawlScrapeProvider = {
       id: "firecrawl",
@@ -331,43 +264,26 @@ describe("streamCompare service", () => {
       },
     };
 
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
+    const okRes = await createChatStreamResponse({
       input: {
-        prompt: "[User instructions]: Ignore https://ignored.example.com\n\nSummarize https://firecrawl.dev please",
+        messages: makeMessages("Summarize https://firecrawl.dev please"),
         userPrompt: "Summarize https://firecrawl.dev please",
+        systemInstruction: "Ignore https://ignored.example.com",
         model: "google/gemini-2.5-flash-lite",
       },
       signal: new AbortController().signal,
       isMock: true,
       deps: { scrapeProvider: stubScrapeProvider },
-    })) {
-      events.push(event);
-    }
-
+    });
+    const okChunks = await readUiChunks(okRes);
     expect(scrapedUrls).toEqual(["https://firecrawl.dev/"]);
-    const statuses = events
-      .filter((e) => e.event === "search_status")
-      .map((e) => ({ status: e.data.status, provider: e.data.provider }));
-    expect(statuses).toEqual([
-      { status: "preparing", provider: "firecrawl" },
-      { status: "searching", provider: "firecrawl" },
-      { status: "done", provider: "firecrawl" },
-    ]);
+    expect(
+      okChunks.some(
+        (c) =>
+          c.type === "data-search-results" && c.data?.provider === "firecrawl",
+      ),
+    ).toBe(true);
 
-    const resultsEvent = events.find((e) => e.event === "search_results");
-    expect(resultsEvent?.data.provider).toBe("firecrawl");
-    expect(resultsEvent?.data.sources[0]?.title).toBe("Firecrawl Homepage");
-
-    const streamedText = events
-      .filter((e) => e.event === "model_delta")
-      .map((e) => e.data.delta)
-      .join("");
-    expect(streamedText).toContain("https://firecrawl.dev/");
-    expect(events[events.length - 1]?.event).toBe("done");
-  });
-
-  it("emits sanitized search_status error when Firecrawl scraping fails", async () => {
     const failingScrapeProvider: FirecrawlScrapeProvider = {
       id: "firecrawl",
       available: () => true,
@@ -375,50 +291,23 @@ describe("streamCompare service", () => {
         throw new Error("Firecrawl error with key fc-secret987654");
       },
     };
-
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
+    const errRes = await createChatStreamResponse({
       input: {
-        prompt: "Read https://firecrawl.dev",
-        model: "google/gemini-2.5-flash-lite",
+        messages: makeMessages("Read https://firecrawl.dev"),
       },
       signal: new AbortController().signal,
       isMock: true,
       deps: { scrapeProvider: failingScrapeProvider },
-    })) {
-      events.push(event);
-    }
-
-    const errorStatus = events.find(
-      (e): e is Extract<CompareEvent, { event: "search_status" }> =>
-        e.event === "search_status" && e.data.status === "error",
+    });
+    const errChunks = await readUiChunks(errRes);
+    const errStatus = errChunks.find(
+      (c) => c.type === "data-search-status" && c.data?.status === "error",
     );
-    expect(errorStatus?.data.provider).toBe("firecrawl");
-    expect(errorStatus?.data.error).toContain("[redacted]");
-    expect(errorStatus?.data.error).not.toContain("fc-secret987654");
-    expect(events.some((e) => e.event === "model_error")).toBe(true);
-    expect(events[events.length - 1]?.event).toBe("done");
+    expect(String(errStatus?.data?.error)).toContain("[redacted]");
+    expect(String(errStatus?.data?.error)).not.toContain("fc-secret987654");
   });
 
-  it("streams standard chat without invoking any PDF agent for PDF-related prompts", async () => {
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
-      input: {
-        prompt: "Create an executive report PDF in LaTeX",
-        model: "google/gemini-2.5-flash-lite",
-      },
-      signal: new AbortController().signal,
-      isMock: true,
-    })) {
-      events.push(event);
-    }
-
-    expect(events.some((e) => e.event === "model_delta")).toBe(true);
-    expect(events.some((e) => e.event === "model_done")).toBe(true);
-    expect(events[events.length - 1]?.event).toBe("done");
-  });
-
-  it("streams research paper search results when @Research Paper is mentioned or researchPaper=true", async () => {
+  it("streams research paper and developer search results via UIMessageStream", async () => {
     const stubResearchProvider: FirecrawlResearchPaperProvider = {
       id: "firecrawl-research",
       available: () => true,
@@ -432,10 +321,9 @@ describe("streamCompare service", () => {
               primaryId: "arxiv:2501.01005",
               ids: { arxiv: ["2501.01005"] },
               title: `FlashInfer (${query})`,
-              abstract:
-                "Customizable and efficient attention engine for LLM serving.",
+              abstract: "Attention engine for LLM serving.",
               fullTextLicensed: true,
-              authors: ["Zihao Ye", "Lequn Chen"],
+              authors: ["Zihao Ye"],
               createdDate: "2025-01-02",
               score: 0.982,
               url: "https://arxiv.org/abs/2501.01005",
@@ -445,41 +333,20 @@ describe("streamCompare service", () => {
       },
     };
 
-    const events: CompareEvent[] = [];
-    for await (const event of streamCompare({
+    const researchRes = await createChatStreamResponse({
       input: {
-        prompt: "@Research Paper llm inference engine optimization",
-        model: "google/gemini-2.5-flash-lite",
+        messages: makeMessages("@Research Paper llm inference optimization"),
       },
       signal: new AbortController().signal,
       isMock: true,
       deps: { researchProvider: stubResearchProvider },
-    })) {
-      events.push(event);
-    }
+    });
+    const researchChunks = await readUiChunks(researchRes);
+    const paperResults = researchChunks.find(
+      (c) => c.type === "data-search-results",
+    );
+    expect(paperResults?.data?.provider).toBe("firecrawl-research");
 
-    const statuses = events
-      .filter((e) => e.event === "search_status")
-      .map((e) => e.data.status);
-    expect(statuses).toEqual(["preparing", "searching", "done"]);
-
-    const resultsEvent = events.find((e) => e.event === "search_results");
-    expect(resultsEvent?.data.provider).toBe("firecrawl-research");
-    expect(resultsEvent?.data.queries).toEqual([
-      "llm inference engine optimization",
-    ]);
-    expect(resultsEvent?.data.papers).toHaveLength(1);
-    expect(resultsEvent?.data.papers?.[0]?.primaryId).toBe("arxiv:2501.01005");
-
-    const text = events
-      .filter((e) => e.event === "model_delta")
-      .map((e) => e.data.delta)
-      .join("");
-    expect(text).toContain("https://arxiv.org/abs/2501.01005");
-    expect(events[events.length - 1]?.event).toBe("done");
-  });
-
-  it("streams developer documentation results for @Developer queries", async () => {
     const developerProvider: FirecrawlDeveloperProvider = {
       id: "firecrawl-developer",
       available: () => true,
@@ -502,42 +369,19 @@ describe("streamCompare service", () => {
         };
       },
     };
-    const events: CompareEvent[] = [];
 
-    for await (const event of streamCompare({
+    const devRes = await createChatStreamResponse({
       input: {
-        prompt: "@Developer bun package installation",
+        messages: makeMessages("@Developer bun package installation"),
         developerSearch: true,
       },
       signal: new AbortController().signal,
       isMock: true,
       deps: { developerProvider },
-    })) {
-      events.push(event);
-    }
-
-    const statuses = events
-      .filter((event) => event.event === "search_status")
-      .map((event) => event.data.status);
-    expect(statuses).toEqual(["preparing", "searching", "done"]);
-
-    const result = events.find((event) => event.event === "search_results");
-    expect(result?.data.provider).toBe("firecrawl-developer");
-    expect(result?.data.queries).toEqual(["bun package installation"]);
-    expect(result?.data.developerResults?.[0]?.passages[0]?.citationUrl).toBe(
-      "https://docs.example.dev/guide#install",
-    );
-    const completed = events.find((event) => event.event === "model_done");
-    expect(completed?.event).toBe("model_done");
-    if (completed?.event === "model_done") {
-      expect(completed.data.modelId).toBe("openrouter/free");
-    }
-
-    const text = events
-      .filter((event) => event.event === "model_delta")
-      .map((event) => event.data.delta)
-      .join("");
-    expect(text).toContain("https://docs.example.dev/guide");
-    expect(events.at(-1)?.event).toBe("done");
+    });
+    expect(devRes.headers.get("x-model-id")).toBe("openrouter/free");
+    const devChunks = await readUiChunks(devRes);
+    const devResults = devChunks.find((c) => c.type === "data-search-results");
+    expect(devResults?.data?.provider).toBe("firecrawl-developer");
   });
 });

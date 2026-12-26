@@ -14,7 +14,7 @@ import { WebSearchCard } from "../components/gemini/chat/webSearchCard";
 import { WebSearchSourcesTriggerChip } from "../components/gemini/chat/webSearchSourcesPanel";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
 import { buildPromptWithContext, resolveTurnMode } from "./chat/helpers";
-import { parseChatEvent } from "./queries/chat/parseEvent";
+import { deriveMessageViewFromParts } from "./chat/uiMessageParts";
 import { makeStore } from "../store";
 import { Provider } from "react-redux";
 
@@ -69,45 +69,49 @@ describe("developer search composer, routing, and UI", () => {
     expect(prompt).not.toContain("Preferred tool focus");
   });
 
-  test("parses developer results and renders DeveloperSearchResultList, trigger chip, and live status", () => {
-    const event = parseChatEvent({
-      event: "search_results",
-      data: {
-        queries: ["Bun filesystem"],
-        sources: [
-          {
-            url: "https://docs.example.dev/fs",
-            title: "Bun filesystem",
-            snippet: "Read files asynchronously.",
-          },
-        ],
-        developerResults: [
-          {
-            id: "doc:https://docs.example.dev/fs",
-            kind: "doc",
-            url: "https://docs.example.dev/fs",
-            title: "Bun filesystem",
-            license: "MIT",
-            passages: [
+  test("derives developer results from UIMessage parts and renders DeveloperSearchResultList, trigger chip, and live status", () => {
+    const derived = deriveMessageViewFromParts(
+      [
+        {
+          type: "data-search-results",
+          data: {
+            queries: ["Bun filesystem"],
+            sources: [
               {
-                text: "Use Bun.file for asynchronous file access.",
-                citationUrl: "https://docs.example.dev/fs#read",
-              },
-              {
-                text: "Use Bun.write to persist buffers.",
-                citationUrl: "https://docs.example.dev/fs#write",
+                url: "https://docs.example.dev/fs",
+                title: "Bun filesystem",
+                snippet: "Read files asynchronously.",
               },
             ],
+            developerResults: [
+              {
+                id: "doc:https://docs.example.dev/fs",
+                kind: "doc",
+                url: "https://docs.example.dev/fs",
+                title: "Bun filesystem",
+                license: "MIT",
+                passages: [
+                  {
+                    text: "Use Bun.file for asynchronous file access.",
+                    citationUrl: "https://docs.example.dev/fs#read",
+                  },
+                  {
+                    text: "Use Bun.write to persist buffers.",
+                    citationUrl: "https://docs.example.dev/fs#write",
+                  },
+                ],
+              },
+            ],
+            truncated: true,
+            provider: "firecrawl-developer",
           },
-        ],
-        truncated: true,
-        provider: "firecrawl-developer",
-      },
-    });
+        },
+      ],
+      { id: "msg_dev_1" },
+    );
 
-    expect(event.event).toBe("search_results");
-    if (event.event !== "search_results") return;
-    expect(event.data.developerResults?.[0]?.passages[0]?.citationUrl).toBe(
+    const searchData = derived.webSearch!;
+    expect(searchData.developerResults?.[0]?.passages[0]?.citationUrl).toBe(
       "https://docs.example.dev/fs#read",
     );
 
@@ -134,9 +138,9 @@ describe("developer search composer, routing, and UI", () => {
       createElement(WebSearchCard, {
         webSearch: {
           status: "done",
-          queries: event.data.queries,
-          sources: event.data.sources,
-          developerResults: event.data.developerResults,
+          queries: searchData.queries,
+          sources: searchData.sources,
+          developerResults: searchData.developerResults,
           provider: "firecrawl-developer",
           truncated: true,
         },
@@ -161,9 +165,9 @@ describe("developer search composer, routing, and UI", () => {
           messageId: "msg_dev_1",
           webSearch: {
             status: "done",
-            queries: event.data.queries,
-            sources: event.data.sources,
-            developerResults: event.data.developerResults,
+            queries: searchData.queries,
+            sources: searchData.sources,
+            developerResults: searchData.developerResults,
             provider: "firecrawl-developer",
             truncated: false,
           },

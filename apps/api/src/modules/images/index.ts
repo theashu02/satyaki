@@ -1,15 +1,23 @@
 export {
-  closeDefaultImageCatalog,
-  createMemoryImageCatalog,
-  getDefaultImageCatalog,
-  type ImageCatalogStore,
-} from "./catalog.js";
+  closeDefaultImageChatStore,
+  closeDefaultImageTemplateStore,
+  createLazyDefaultImageChatStore,
+  createLazyDefaultImageTemplateStore,
+  resolveImageAgentDeps,
+  runImageAgent,
+  type ImageAgentDeps,
+} from "./agent.js";
 export {
-  createImagesRoutes,
-  GenerateImageBodySchema,
+  ImageAgentChatBodySchema,
+  ImageAspectRatioSchema,
+  ImageChatsQuerySchema,
   ImageIdParamsSchema,
   ImageListQuerySchema,
+  ImageSessionParamsSchema,
   ImageTemplatesQuerySchema,
-} from "./routes.js";
+  UIMessagePartSchema,
+  UIMessageSchema,
+} from "./model.js";
+export { createImagesRoutes, type ImagesRouteDeps } from "./routes.js";
+export { createS3ImageStorage, type ImageObjectStore } from "./storage.js";
 export { buildImageTemplatesResponse } from "./templates.js";
-export type { ImagesRouteDeps } from "./routes.js";

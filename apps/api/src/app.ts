@@ -7,10 +7,7 @@ import {
   type RateLimitPluginOptions,
 } from "./plugins/rate-limit.js";
 import { createApiServices, type ApiServices } from "./services.js";
-import {
-  createChatRoutes,
-  createCompareRoutes,
-} from "./modules/compare/index.js";
+import { createChatRoutes } from "./modules/compare/index.js";
 import { createConnectorsRoutes } from "./modules/connectors/index.js";
 import { createDocumentPdfRoutes } from "./modules/document-pdf/index.js";
 import { createEventsRoutes } from "./modules/events/index.js";
@@ -22,7 +19,6 @@ export function createApp(
   options?: Partial<ApiServices> & {
     sessionSecret?: string | null;
     rateLimit?: RateLimitPluginOptions;
-    compareRoutesPlugin?: ReturnType<typeof createCompareRoutes>;
     chatRoutesPlugin?: ReturnType<typeof createChatRoutes>;
     imagesRoutesPlugin?: ReturnType<typeof createImagesRoutes>;
   },
@@ -34,7 +30,8 @@ export function createApp(
     documentQueue,
     valkeyClient,
     readinessChecks,
-    imageCatalog,
+    imageChatStore,
+    imageTemplateStore,
   } = createApiServices(options);
 
   const streamDeps = {
@@ -62,6 +59,8 @@ export function createApp(
           "Content-Disposition",
           "ETag",
           "X-Request-Id",
+          "X-Session-Id",
+          "X-Model-Id",
           "X-RateLimit-Limit",
           "X-RateLimit-Remaining",
           "Retry-After",
@@ -90,12 +89,12 @@ export function createApp(
         sessionSecret: options?.sessionSecret,
       }),
     )
-    .use(options?.compareRoutesPlugin ?? createCompareRoutes(streamDeps))
     .use(options?.chatRoutesPlugin ?? createChatRoutes(streamDeps))
     .use(
       options?.imagesRoutesPlugin ??
         createImagesRoutes({
-          catalog: imageCatalog,
+          chatStore: imageChatStore,
+          templateStore: imageTemplateStore,
           sessionSecret: options?.sessionSecret,
         }),
     );

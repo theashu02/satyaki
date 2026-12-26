@@ -238,7 +238,13 @@ describe("Document PDF API routes", () => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            prompt: "Summarize this TXT note",
+            messages: [
+              {
+                id: "u1",
+                role: "user",
+                parts: [{ type: "text", text: "Summarize this TXT note" }],
+              },
+            ],
             chatId: "chat_upload_1",
             attachmentIds: [uploadData.attachmentId],
           }),
@@ -246,10 +252,10 @@ describe("Document PDF API routes", () => {
       );
       expect(sseRes.status).toBe(200);
       const sseBody = await sseRes.text();
-      expect(sseBody).not.toContain("event: document_status");
-      expect(sseBody).not.toContain("event: document_artifact");
-      expect(sseBody).toContain("event: model_delta");
-      expect(sseBody).toContain("event: done");
+      expect(sseBody).not.toContain("document_status");
+      expect(sseBody).not.toContain("document_artifact");
+      expect(sseBody).toContain('"type":"text-delta"');
+      expect(sseBody).toContain('"type":"finish"');
     } finally {
       if (prevMock === undefined) {
         delete process.env.MOCK_STREAM;

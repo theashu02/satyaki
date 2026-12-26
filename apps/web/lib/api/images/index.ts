@@ -1,28 +1,10 @@
 import type {
   GeneratedImageRecord,
-  GenerateImageRequest,
   ImageListResponse,
   ImageTemplateCategory,
   ImageTemplatesResponse,
 } from "@satyaki/types";
 import { api, API_URL, unwrapApiError } from "../client";
-
-export async function postImageGenerateStream(params: {
-  body: GenerateImageRequest;
-  signal?: AbortSignal;
-}) {
-  try {
-    const response = await api.api.images.generate.post(params.body, {
-      fetch: { signal: params.signal },
-    });
-    if (!response.data || !(Symbol.asyncIterator in response.data)) {
-      throw new Error("Image generation stream returned no data.");
-    }
-    return response.data;
-  } catch (error) {
-    throw unwrapApiError(error, "Image generation failed.");
-  }
-}
 
 export async function getImagesList(params?: {
   limit?: number;
@@ -57,7 +39,9 @@ export async function getImageRecord(
   }
 }
 
-export async function deleteGeneratedImage(id: string): Promise<{ deleted: boolean; id: string }> {
+export async function deleteGeneratedImage(
+  id: string,
+): Promise<{ deleted: boolean; id: string }> {
   try {
     const response = await api.api.images({ id }).delete();
     return response.data as { deleted: boolean; id: string };

@@ -334,6 +334,27 @@ export function sanitizeToolId(
   return VALID_TOOL_IDS.has(toolId) ? (toolId as GeminiToolId) : null;
 }
 
+export function buildSystemInstruction(params: {
+  activeGem: GeminiGem | null | undefined;
+  customInstructions: string;
+  toolUsed: GeminiToolId | null;
+}): string | undefined {
+  const instructions = params.customInstructions.trim();
+  const normalizedTool = sanitizeToolId(params.toolUsed);
+  const includeToolHint =
+    normalizedTool !== null && !NON_HINT_TOOL_IDS.has(normalizedTool);
+  const combined = [
+    params.activeGem
+      ? `[Persona: ${params.activeGem.name}] ${params.activeGem.instruction}`
+      : "",
+    instructions ? `[User instructions]: ${instructions}` : "",
+    includeToolHint ? `[Preferred tool focus: ${normalizedTool}]` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return combined || undefined;
+}
+
 export function buildPromptWithContext(params: {
   userContent: string;
   activeGem: GeminiGem | null | undefined;

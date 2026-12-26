@@ -123,8 +123,7 @@ export function subscribeWorkspacePersistence(store: AppStore): () => void {
       state.conversations;
     if (!hydrated || !Array.isArray(order) || !byId || !messagesById) return;
 
-    const isStreaming =
-      state.composer.isStreaming || state.chatStream.isStreaming;
+    const isStreaming = state.composer.isStreaming;
     if (isStreaming) {
       // A turn is added before its stream starts. Do not serialize that queued
       // snapshot mid-stream; resume the pending write when the stream settles.

@@ -20,13 +20,11 @@ import { getDocumentPdfFileUrl, PDF_VIEWER_DOCUMENT_OPTIONS } from "../lib/api";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
 import {
   appendConversationTurn,
-  chatStreamReducer,
   clearPendingConnectorProvider,
   composerReducer,
   conversationsReducer,
   disableConnectorId,
   enableConnectorId,
-  finishStream,
   makeStore,
   openCanvasArtifact,
   openConnectorSetup,
@@ -43,13 +41,9 @@ import {
   setSettingsTab,
   setSourcesPanelCollapsed,
   setWebSearchMode,
-  setWebSearchResults,
-  setWebSearchStatus,
-  startStream,
   stopAllStreamingMessages,
   toggleEnabledConnectorId,
   upsertAssistantMcpToolCall,
-  upsertMcpToolCall,
   workspaceUiReducer,
 } from "../store";
 import { sourceFaviconUrl } from "../common";
@@ -78,16 +72,17 @@ import {
   detectManualMentionTool,
   filterComposerMentions,
 } from "../components/gemini/composer/composerMentionUtils";
-import { parseChatEvent } from "./queries";
 import {
   buildImageGenerationPrompt,
   buildPendingAssistantMessage,
   buildPromptWithContext,
   cleanSearchQueryText,
   createPendingWebSearchState,
+  deriveMessageViewFromParts,
   resolveActiveConnectorIds,
   resolveTurnModelId,
   sanitizeToolId,
+  type WorkspaceUIMessagePart,
 } from ".";
 
 function renderWithProviders(
@@ -270,113 +265,67 @@ describe("chatStreamHelpers", () => {
     expect(withoutSearch.webSearch).toBeUndefined();
   });
 
-  test("parseChatEvent parses search_status and search_results SSE payloads", () => {
-    const statusEvt = parseChatEvent({
-      event: "search_status",
-      data: JSON.stringify({
-        status: "searching",
-        queries: ["bun sse"],
-        provider: "parallel",
-        mode: "turbo",
-      }),
-    });
-    expect(statusEvt).toEqual({
-      event: "search_status",
-      data: {
-        status: "searching",
-        queries: ["bun sse"],
-        provider: "parallel",
-        mode: "turbo",
-      },
-    });
-
-    const resultsEvt = parseChatEvent({
-      event: "search_results",
-      data: JSON.stringify({
-        queries: ["bun sse"],
-        sources: [
-          {
-            url: "https://bun.sh/docs",
-            title: "Bun Docs",
-            snippet: "Fast JS runtime",
+  test("deriveMessageViewFromParts handles text, tool-generateImage/tool-editImage output-available, and data-search parts", () => {
+    const view = deriveMessageViewFromParts(
+      [
+        {
+          type: "data-search-status",
+          data: {
+            status: "searching",
+            queries: ["bun sse"],
+            provider: "parallel",
+            mode: "turbo",
           },
-        ],
-        truncated: false,
-        provider: "parallel",
-        mode: "turbo",
-      }),
-    });
-    expect(resultsEvt.event).toBe("search_results");
-    if (resultsEvt.event === "search_results") {
-      expect(resultsEvt.data.mode).toBe("turbo");
-      expect(resultsEvt.data.sources[0]?.url).toBe("https://bun.sh/docs");
-    }
-
-    const edenDateConvertedEvt = parseChatEvent({
-      event: "search_results",
-      data: {
-        queries: ["spacex news"],
-        sources: [
-          {
-            url: "https://example.com/spacex",
-            title: "SpaceX Update",
-            publishedAt: new Date("2026-12-10T00:00:00.000Z"),
+        },
+        {
+          type: "data-search-results",
+          data: {
+            queries: ["bun sse"],
+            sources: [
+              {
+                url: "https://bun.sh/docs",
+                title: "Bun Docs",
+                snippet: "Fast JS runtime",
+              },
+            ],
+            truncated: false,
+            provider: "parallel",
+            mode: "turbo",
           },
-        ],
-        truncated: false,
-        provider: "parallel",
-        mode: "turbo",
-      },
-    });
-    expect(edenDateConvertedEvt.event).toBe("search_results");
-    if (edenDateConvertedEvt.event === "search_results") {
-      expect(edenDateConvertedEvt.data.sources[0]?.publishedAt).toBe(
-        "2026-12-10",
-      );
-    }
+        },
+        {
+          type: "tool-generateImage",
+          toolCallId: "call_img_1",
+          state: "output-available",
+          input: { prompt: "a sunlit cabin" },
+          output: {
+            status: "generated",
+            imageId: "img-99",
+            imageKey: "images/dummy-user-1/sess-1/img-99.png",
+            imageUrl: "https://cdn.example.com/img-99.png",
+            promptUsed: "Sunlit alpine cabin at golden hour",
+            aspectRatio: "16:9",
+          },
+        } as unknown as WorkspaceUIMessagePart,
+        { type: "text", text: "Here is your cabin." },
+      ],
+      { id: "msg-1", originalPrompt: "draw a cabin" },
+    );
 
-    expect(() =>
-      parseChatEvent({
-        event: "judge_result",
-        data: JSON.stringify({ winnerModel: "m1" }),
-      }),
-    ).toThrow();
+    expect(view.textContent).toBe("Here is your cabin.");
+    expect(view.webSearch?.status).toBe("done");
+    expect(view.webSearch?.mode).toBe("turbo");
+    expect(view.webSearch?.sources[0]?.url).toBe("https://bun.sh/docs");
+    expect(view.generatedImage).toMatchObject({
+      id: "img-99",
+      stage: "complete",
+      imageUrl: "https://cdn.example.com/img-99.png",
+      refinedPrompt: "Sunlit alpine cabin at golden hour",
+      aspectRatio: "16:9",
+    });
   });
 
-  test("Redux slices update webSearch state and clear loading status on cancellation", () => {
-    let streamState = chatStreamReducer(
-      undefined,
-      startStream({
-        prompt: "search query",
-        modelId: "openai/gpt-4o-mini",
-        conversationId: "conv-1",
-        messageId: "msg-a1",
-        webSearch: createPendingWebSearchState(),
-      }),
-    );
-    expect(streamState.webSearch?.status).toBe("preparing");
-
-    streamState = chatStreamReducer(
-      streamState,
-      setWebSearchStatus({ status: "searching", queries: ["search query"] }),
-    );
-    expect(streamState.webSearch?.status).toBe("searching");
-
-    const cancelledStream = chatStreamReducer(streamState, finishStream());
-    expect(cancelledStream.isStreaming).toBe(false);
-    expect(cancelledStream.webSearch?.status).toBe("cancelled");
-
-    const settledStream = chatStreamReducer(
-      streamState,
-      setWebSearchResults({
-        queries: ["search query"],
-        sources: [{ url: "https://example.com", title: "Example" }],
-        truncated: true,
-      }),
-    );
-    expect(settledStream.webSearch?.status).toBe("done");
-    expect(settledStream.webSearch?.truncated).toBe(true);
-
+  test("Redux conversations slice updates webSearch state and clears loading status on cancellation", () => {
     let convState = conversationsReducer(
       undefined,
       appendConversationTurn({
@@ -766,26 +715,28 @@ describe("chatStreamHelpers", () => {
     });
   });
 
-  test("parses mcp_tool_call events, manages MCP connector state & stop cleanup, and renders McpToolCard", () => {
-    const parsedCalling = parseChatEvent({
-      event: "mcp_tool_call",
-      data: JSON.stringify({
-        modelId: "google/gemini-2.5-flash-lite",
-        callId: "call_notion_1",
-        connectorId: "mcp_notion",
-        connectorName: "Notion Workspace",
-        providerId: "notion",
-        toolName: "search_pages",
-        publicToolName: "mcp__notion__search_pages",
-        status: "calling",
-        args: { query: "Q4 roadmap" },
-      }),
-    });
-    expect(parsedCalling.event).toBe("mcp_tool_call");
-    if (parsedCalling.event === "mcp_tool_call") {
-      expect(parsedCalling.data.toolName).toBe("search_pages");
-      expect(parsedCalling.data.status).toBe("calling");
-    }
+  test("derives mcp_tool_call parts, manages MCP connector state & stop cleanup, and renders McpToolCard", () => {
+    const derivedMcp = deriveMessageViewFromParts(
+      [
+        {
+          type: "data-mcp-tool-call",
+          data: {
+            modelId: "google/gemini-2.5-flash-lite",
+            callId: "call_notion_1",
+            connectorId: "mcp_notion",
+            connectorName: "Notion Workspace",
+            providerId: "notion",
+            toolName: "search_pages",
+            publicToolName: "mcp__notion__search_pages",
+            status: "calling",
+            args: { query: "Q4 roadmap" },
+          },
+        },
+      ],
+      { id: "msg-mcp-0" },
+    );
+    expect(derivedMcp.mcpToolCalls[0]?.toolName).toBe("search_pages");
+    expect(derivedMcp.mcpToolCalls[0]?.status).toBe("calling");
 
     let composerState = composerReducer(undefined, enableConnectorId("mcp_1"));
     expect(composerState.enabledConnectorIds).toEqual(["mcp_1"]);
@@ -836,32 +787,6 @@ describe("chatStreamHelpers", () => {
         composerState.enabledConnectorIds,
       ),
     ).toEqual(["mcp_gh", "mcp_2"]);
-
-    let streamState = chatStreamReducer(
-      undefined,
-      startStream({
-        prompt: "Check Notion",
-        modelId: "m1",
-        conversationId: "c1",
-        messageId: "m_asst",
-      }),
-    );
-    streamState = chatStreamReducer(
-      streamState,
-      upsertMcpToolCall({
-        modelId: "m1",
-        callId: "call_1",
-        connectorId: "mcp_1",
-        connectorName: "Notion",
-        providerId: "notion",
-        toolName: "search",
-        publicToolName: "mcp__notion__search",
-        status: "calling",
-      }),
-    );
-    expect(streamState.mcpToolCalls[0]?.status).toBe("calling");
-    streamState = chatStreamReducer(streamState, finishStream());
-    expect(streamState.mcpToolCalls[0]?.status).toBe("error");
 
     let convState = conversationsReducer(
       undefined,
@@ -1188,12 +1113,10 @@ describe("chatStreamHelpers", () => {
     // Selecting the conversation automatically points to latest displayable sources (a_1)
     // while a_2 is still preparing with zero sources.
     store.dispatch(
-      startStream({
-        prompt: "check https://firecrawl.dev",
-        modelId: "openrouter/free",
+      setAssistantWebSearchStatus({
         conversationId: "conv_sources",
         messageId: "a_2",
-        webSearch: createPendingWebSearchState(),
+        status: "preparing",
       }),
     );
     expect(selectActiveSourcesMessageId(store.getState())).toBe("a_1");
@@ -1204,17 +1127,21 @@ describe("chatStreamHelpers", () => {
 
     // Once live streaming receives sources for a_2, right panel switches and expands automatically.
     store.dispatch(
-      setWebSearchResults({
-        queries: ["https://firecrawl.dev"],
-        provider: "firecrawl",
-        truncated: false,
-        sources: [
-          {
-            url: "https://firecrawl.dev",
-            title: "Firecrawl Docs",
-            snippet: "Web scraping API",
-          },
-        ],
+      setAssistantWebSearchResults({
+        conversationId: "conv_sources",
+        messageId: "a_2",
+        data: {
+          queries: ["https://firecrawl.dev"],
+          provider: "firecrawl",
+          truncated: false,
+          sources: [
+            {
+              url: "https://firecrawl.dev",
+              title: "Firecrawl Docs",
+              snippet: "Web scraping API",
+            },
+          ],
+        },
       }),
     );
     expect(selectActiveSourcesMessageId(store.getState())).toBe("a_2");
@@ -1234,7 +1161,7 @@ describe("chatStreamHelpers", () => {
       store,
       createElement(WebSearchSourcesTriggerChip, {
         messageId: "a_2",
-        webSearch: store.getState().chatStream.webSearch!,
+        webSearch: store.getState().conversations.messagesById["a_2"]!.webSearch!,
       }),
     );
     expect(focusedChipHtml).toContain("lg:hidden");
@@ -1331,66 +1258,70 @@ describe("chatStreamHelpers", () => {
       ),
     ).toBe("Compare, then explain the result");
 
-    const parsed = parseChatEvent({
-      event: "search_results",
-      data: JSON.stringify({
-        queries: ["llm inference engine optimization"],
-        provider: FIRECRAWL_RESEARCH_PROVIDER,
-        truncated: false,
-        partial: true,
-        sources: [
-          {
-            url: "https://arxiv.org/abs/2505.01658",
-            title:
-              "A Survey on Inference Engines for Large Language Models: Perspectives on Optimization and Efficiency",
-            publishedAt: "2025-05-03",
-          },
-        ],
-        papers: [
-          {
-            paperId: "199451131439767123",
-            primaryId: "arxiv:2505.01658",
-            ids: { arxiv: ["2505.01658"] },
-            title:
-              "A Survey on Inference Engines for Large Language Models: Perspectives on Optimization and Efficiency",
-            abstract:
-              "Large language models (LLMs) are widely applied in chatbots, code generators, and search engines.",
-            fullTextLicensed: true,
-            authors: [
-              "Sihyeong Park",
-              "Sungryeol Jeon",
-              "Chaelyn Lee",
-              "Seokhun Jeon",
+    const derivedPapers = deriveMessageViewFromParts(
+      [
+        {
+          type: "data-search-results",
+          data: {
+            queries: ["llm inference engine optimization"],
+            provider: FIRECRAWL_RESEARCH_PROVIDER,
+            truncated: false,
+            partial: true,
+            sources: [
+              {
+                url: "https://arxiv.org/abs/2505.01658",
+                title:
+                  "A Survey on Inference Engines for Large Language Models: Perspectives on Optimization and Efficiency",
+                publishedAt: "2025-05-03",
+              },
             ],
-            createdDate: "2025-05-03",
-            updateDate: "2025-11-27",
-            score: 0.9915,
-            url: "https://arxiv.org/abs/2505.01658",
+            papers: [
+              {
+                paperId: "199451131439767123",
+                primaryId: "arxiv:2505.01658",
+                ids: { arxiv: ["2505.01658"] },
+                title:
+                  "A Survey on Inference Engines for Large Language Models: Perspectives on Optimization and Efficiency",
+                abstract:
+                  "Large language models (LLMs) are widely applied in chatbots, code generators, and search engines.",
+                fullTextLicensed: true,
+                authors: [
+                  "Sihyeong Park",
+                  "Sungryeol Jeon",
+                  "Chaelyn Lee",
+                  "Seokhun Jeon",
+                ],
+                createdDate: "2025-05-03",
+                updateDate: "2025-11-27",
+                score: 0.9915,
+                url: "https://arxiv.org/abs/2505.01658",
+              },
+              {
+                paperId: "8766921709131227451",
+                primaryId: "pmid:41237023",
+                ids: {
+                  doi: ["10.1109/TNNLS.2025.3628671"],
+                  pmid: ["41237023"],
+                },
+                title:
+                  "Survey on Efficient Large Language Models: Principles, Algorithms, Applications, and Open Issues.",
+                abstract: "Core concepts underlying inference optimization.",
+                fullTextLicensed: false,
+                authors: ["Jian Cheng"],
+                createdDate: "2026-05-01",
+                score: 0.9829,
+                url: "https://pubmed.ncbi.nlm.nih.gov/41237023/",
+              },
+            ],
           },
-          {
-            paperId: "8766921709131227451",
-            primaryId: "pmid:41237023",
-            ids: {
-              doi: ["10.1109/TNNLS.2025.3628671"],
-              pmid: ["41237023"],
-            },
-            title:
-              "Survey on Efficient Large Language Models: Principles, Algorithms, Applications, and Open Issues.",
-            abstract: "Core concepts underlying inference optimization.",
-            fullTextLicensed: false,
-            authors: ["Jian Cheng"],
-            createdDate: "2026-05-01",
-            score: 0.9829,
-            url: "https://pubmed.ncbi.nlm.nih.gov/41237023/",
-          },
-        ],
-      }),
-    });
-    expect(parsed.event).toBe("search_results");
-    if (parsed.event === "search_results") {
-      expect(parsed.data.papers).toHaveLength(2);
-      expect(parsed.data.partial).toBe(true);
-    }
+        },
+      ],
+      { id: "msg-papers-1" },
+    );
+
+    const researchWebSearch = derivedPapers.webSearch!;
+    expect(researchWebSearch.papers).toHaveLength(2);
+    expect(researchWebSearch.partial).toBe(true);
 
     expect(
       resolveLiveAssistantStatus({
@@ -1411,13 +1342,6 @@ describe("chatStreamHelpers", () => {
       label: "Searching research papers...",
       detail: 'for "llm inference engine optimization"',
     });
-
-    const store = makeStore();
-    if (parsed.event === "search_results") {
-      store.dispatch(setWebSearchResults(parsed.data));
-    }
-    const researchWebSearch = store.getState().chatStream.webSearch!;
-    expect(researchWebSearch.papers).toHaveLength(2);
 
     const cardHtml = renderToStaticMarkup(
       createElement(WebSearchCard, {
