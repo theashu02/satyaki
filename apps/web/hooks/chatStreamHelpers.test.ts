@@ -328,8 +328,20 @@ describe("chatStreamHelpers", () => {
   test("Redux conversations slice updates webSearch state and clears loading status on cancellation", () => {
     let convState = conversationsReducer(
       undefined,
+      prependConversation({
+        id: "conv-test-ws",
+        title: "Web search test",
+        updatedAt: 1000,
+        pinned: false,
+        isTemporary: false,
+        gemId: null,
+        messages: [],
+      }),
+    );
+    convState = conversationsReducer(
+      convState,
       appendConversationTurn({
-        conversationId: "conv-sse-architecture",
+        conversationId: "conv-test-ws",
         updatedAt: 2000,
         messages: [
           {
@@ -346,7 +358,7 @@ describe("chatStreamHelpers", () => {
     convState = conversationsReducer(
       convState,
       setAssistantWebSearchStatus({
-        conversationId: "conv-sse-architecture",
+        conversationId: "conv-test-ws",
         messageId: "msg-ws-test",
         status: "searching",
         queries: ["q1"],
@@ -360,7 +372,7 @@ describe("chatStreamHelpers", () => {
     convState = conversationsReducer(
       convState,
       setAssistantWebSearchResults({
-        conversationId: "conv-sse-architecture",
+        conversationId: "conv-test-ws",
         messageId: "msg-ws-test",
         data: {
           queries: ["q1"],
@@ -790,8 +802,20 @@ describe("chatStreamHelpers", () => {
 
     let convState = conversationsReducer(
       undefined,
+      prependConversation({
+        id: "conv-test-mcp",
+        title: "MCP test",
+        updatedAt: Date.now(),
+        pinned: false,
+        isTemporary: false,
+        gemId: null,
+        messages: [],
+      }),
+    );
+    convState = conversationsReducer(
+      convState,
       appendConversationTurn({
-        conversationId: "conv-sse-architecture",
+        conversationId: "conv-test-mcp",
         updatedAt: Date.now(),
         messages: [
           {
@@ -807,7 +831,7 @@ describe("chatStreamHelpers", () => {
     convState = conversationsReducer(
       convState,
       upsertAssistantMcpToolCall({
-        conversationId: "conv-sse-architecture",
+        conversationId: "conv-test-mcp",
         messageId: "msg-mcp-1",
         event: {
           callId: "call_db",

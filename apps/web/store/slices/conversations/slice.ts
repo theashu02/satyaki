@@ -5,7 +5,6 @@ import type {
   WebSearchResultData,
 } from "@satyaki/types";
 import { DEFAULT_CONNECTED_APPS } from "@/common/config/apps";
-import { INITIAL_DEMO_CONVERSATIONS } from "@/common/config/demoConversations";
 import { DEFAULT_GEMS } from "@/common/config/gems";
 import { createCompletedWebSearchState } from "@/common/utils/webSearch";
 import type {
@@ -35,16 +34,10 @@ import {
 } from "./adapters";
 import type { ConversationsState } from "./types";
 
-const DEMO_CONVERSATION_IDS = new Set(
-  INITIAL_DEMO_CONVERSATIONS.map((conv) => conv.id),
-);
-
-const initialNormalized = normalizeConversations(INITIAL_DEMO_CONVERSATIONS);
-
 export const initialConversationsState: ConversationsState = {
-  order: initialNormalized.order,
-  byId: initialNormalized.byId,
-  messagesById: initialNormalized.messagesById,
+  order: [],
+  byId: {},
+  messagesById: {},
   gems: [...DEFAULT_GEMS],
   settings: {
     customInstructions: "",
@@ -72,7 +65,7 @@ const conversationsSlice = createSlice({
         );
         const unsavedInMemory: GeminiConversation[] = [];
         for (const id of state.order) {
-          if (!persistedIds.has(id) && !DEMO_CONVERSATION_IDS.has(id)) {
+          if (!persistedIds.has(id)) {
             const record = state.byId[id];
             if (record) {
               unsavedInMemory.push(
