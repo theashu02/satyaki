@@ -1,8 +1,19 @@
 "use client";
 
-import { createContext, use, useMemo, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import type { ChatStatus } from "ai";
 import type { GeminiToolId } from "@/common";
+import type {
+  LiveMessagesStore,
+  LiveThreadMeta,
+} from "@/hooks/chat/liveMessagesStore";
 import { useChatStream } from "@/hooks/chat/useChatStream";
 import type { WorkspaceUIMessage } from "@/hooks/chat/uiMessageParts";
 
@@ -22,25 +33,17 @@ interface ChatStreamStatusValue {
   error: Error | undefined;
 }
 
-interface ChatStreamMessagesValue {
-  messages: WorkspaceUIMessage[];
-  messagesById: ReadonlyMap<string, WorkspaceUIMessage>;
-  latestMessageId: string | null;
-}
-
 const ChatStreamActionsContext = createContext<ChatStreamActionsValue | null>(
   null,
 );
 const ChatStreamStatusContext = createContext<ChatStreamStatusValue | null>(
   null,
 );
-const ChatStreamMessagesContext = createContext<ChatStreamMessagesValue | null>(
-  null,
-);
+const LiveMessagesStoreContext = createContext<LiveMessagesStore | null>(null);
 
 export function ChatStreamProvider({ children }: { children: ReactNode }) {
   const {
-    messages,
+    liveStore,
     status,
     error,
     sendMessage,
@@ -72,24 +75,12 @@ export function ChatStreamProvider({ children }: { children: ReactNode }) {
     [error, status],
   );
 
-  const messagesValue = useMemo<ChatStreamMessagesValue>(() => {
-    const messagesById = new Map<string, WorkspaceUIMessage>();
-    for (const msg of messages) {
-      messagesById.set(msg.id, msg);
-    }
-    return {
-      messages,
-      messagesById,
-      latestMessageId: messages[messages.length - 1]?.id ?? null,
-    };
-  }, [messages]);
-
   return (
     <ChatStreamActionsContext value={actionsValue}>
       <ChatStreamStatusContext value={statusValue}>
-        <ChatStreamMessagesContext value={messagesValue}>
+        <LiveMessagesStoreContext value={liveStore}>
           {children}
-        </ChatStreamMessagesContext>
+        </LiveMessagesStoreContext>
       </ChatStreamStatusContext>
     </ChatStreamActionsContext>
   );
@@ -115,12 +106,49 @@ export function useChatStreamStatus(): ChatStreamStatusValue {
   return ctx;
 }
 
-export function useChatStreamMessages(): ChatStreamMessagesValue {
-  const ctx = use(ChatStreamMessagesContext);
-  if (!ctx) {
+function useLiveMessagesStore(): LiveMessagesStore {
+  const store = use(LiveMessagesStoreContext);
+  if (!store) {
     throw new Error(
-      "useChatStreamMessages must be used inside ChatStreamProvider",
+      "Live message hooks must be used inside ChatStreamProvider",
     );
   }
-  return ctx;
+  return store;
+}
+
+export function useLiveMessage(
+  messageId: string,
+): WorkspaceUIMessage | undefined {
+  const liveStore = useLiveMessagesStore();
+  const subscribe = useCallback(
+    (listener: () => void) => liveStore.subscribeMessage(messageId, listener),
+    [liveStore, messageId],
+  );
+  const getSnapshot = useCallback(
+    () => liveStore.getMessage(messageId),
+    [liveStore, messageId],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, () => undefined);
+}
+
+export function useLiveThreadMeta(): LiveThreadMeta {
+  const liveStore = useLiveMessagesStore();
+  return useSyncExternalStore(
+    liveStore.subscribeMeta,
+    liveStore.getMeta,
+    liveStore.getMeta,
+  );
+}
+
+export function useIsLatestLiveMessage(messageId: string): boolean {
+  const liveStore = useLiveMessagesStore();
+  const getSnapshot = useCallback(
+    () => liveStore.getMeta().lastMessageId === messageId,
+    [liveStore, messageId],
+  );
+  return useSyncExternalStore(
+    liveStore.subscribeMeta,
+    getSnapshot,
+    () => false,
+  );
 }

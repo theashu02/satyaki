@@ -14,8 +14,8 @@ import { useAppSelector } from "@/store/hooks";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import {
   useChatStreamActions,
-  useChatStreamMessages,
   useChatStreamStatus,
+  useLiveMessage,
 } from "./chatStreamContext";
 
 export const UserMessageRow = memo(function UserMessageRow({
@@ -25,11 +25,10 @@ export const UserMessageRow = memo(function UserMessageRow({
 }) {
   const { editUserMessage } = useChatStreamActions();
   const { status: chatStatus } = useChatStreamStatus();
-  const { messagesById } = useChatStreamMessages();
+  const liveMessage = useLiveMessage(messageId);
   const message = useAppSelector((state) =>
     selectMessageById(state, messageId),
   );
-  const liveMessage = messagesById.get(messageId);
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -68,7 +67,6 @@ export const UserMessageRow = memo(function UserMessageRow({
           />
           <div className="flex justify-end gap-2">
             <Button
-              type="button"
               variant="ghost"
               size="sm"
               onClick={() => {

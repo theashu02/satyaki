@@ -13,11 +13,14 @@ import { useAppSelector } from "@/store/hooks";
 import { GeminiSparkleIcon } from "./geminiIcons";
 import { AssistantMessageRow } from "./chat/assistantMessageRow";
 import {
-  useChatStreamMessages,
   useChatStreamStatus,
+  useLiveThreadMeta,
 } from "./chat/chatStreamContext";
 import { LiveStatusIndicator } from "./chat/liveStatusIndicator";
 import { UserMessageRow } from "./chat/userMessageRow";
+
+const SCROLL_PIN_THRESHOLD_PX = 40;
+const SCROLL_BUTTON_THRESHOLD_PX = 140;
 
 function getMessageEntranceClassName(
   totalCount: number,
@@ -27,6 +30,10 @@ function getMessageEntranceClassName(
   return index === 0
     ? "animate-gemini-first-turn"
     : "animate-gemini-assistant-enter";
+}
+
+function getDistanceFromBottom(el: HTMLDivElement): number {
+  return el.scrollHeight - el.scrollTop - el.clientHeight;
 }
 
 const ChatMessageRow = memo(function ChatMessageRow({
@@ -42,12 +49,13 @@ const ChatMessageRow = memo(function ChatMessageRow({
     (state) => selectMessageById(state, messageId)?.role,
   );
   const role = storedRole ?? fallbackRole;
-  let content = null;
-  if (role === "user") {
-    content = <UserMessageRow messageId={messageId} />;
-  } else if (role === "assistant") {
-    content = <AssistantMessageRow messageId={messageId} />;
-  }
+  const content =
+    role === "user" ? (
+      <UserMessageRow messageId={messageId} />
+    ) : role === "assistant" ? (
+      <AssistantMessageRow messageId={messageId} />
+    ) : null;
+
   if (!content) return null;
   return entranceClassName ? (
     <div className={entranceClassName}>{content}</div>
@@ -57,7 +65,7 @@ const ChatMessageRow = memo(function ChatMessageRow({
 });
 
 export function ChatThread() {
-  const { messages: liveMessages } = useChatStreamMessages();
+  const liveMeta = useLiveThreadMeta();
   const { status: chatStatus } = useChatStreamStatus();
   const activeConversationId = useAppSelector(
     (state) => state.workspaceUi.activeConversationId,
@@ -68,47 +76,27 @@ export function ChatThread() {
   const isStreaming =
     chatStatus === "submitted" || chatStatus === "streaming" || storeIsStreaming;
 
-  const liveRolesById = useMemo(() => {
-    const map = new Map<string, "user" | "assistant">();
-    for (const m of liveMessages) {
-      if (m.role === "user" || m.role === "assistant") {
-        map.set(m.id, m.role);
-      }
-    }
-    return map;
-  }, [liveMessages]);
-
   const messageIds = useMemo(() => {
-    if (liveMessages.length === 0) return storedMessageIds;
+    if (liveMeta.ids.length === 0) return storedMessageIds;
     const seen = new Set(storedMessageIds);
-    const merged = [...storedMessageIds];
-    for (const m of liveMessages) {
-      if ((m.role === "user" || m.role === "assistant") && !seen.has(m.id)) {
-        seen.add(m.id);
-        merged.push(m.id);
-      }
-    }
-    return merged;
-  }, [liveMessages, storedMessageIds]);
+    const extra = liveMeta.ids.filter((id) => !seen.has(id));
+    return extra.length > 0 ? [...storedMessageIds, ...extra] : storedMessageIds;
+  }, [liveMeta.ids, storedMessageIds]);
 
   const showSubmittedIndicator =
-    chatStatus === "submitted" &&
-    liveMessages.length > 0 &&
-    liveMessages[liveMessages.length - 1]?.role === "user";
+    chatStatus === "submitted" && liveMeta.lastRole === "user";
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
-  const rafScrollRef = useRef<number | null>(null);
   const stickToBottomRef = useRef(true);
   const lastScrollTopRef = useRef(0);
-  const lastUserScrollIntentRef = useRef(0);
   const programmaticScrollRef = useRef(false);
   const prevMessageCountRef = useRef(messageIds.length);
-  const [scrollDownState, setScrollDownState] = useState<{
-    conversationId: string | null;
-    visible: boolean;
-  }>({ conversationId: activeConversationId, visible: false });
+  const [scrollDownState, setScrollDownState] = useState({
+    conversationId: activeConversationId,
+    visible: false,
+  });
 
   const showScrollDown =
     scrollDownState.conversationId === activeConversationId &&
@@ -125,10 +113,13 @@ export function ChatThread() {
     [activeConversationId],
   );
 
-  const pinScrollToBottom = useCallback(
+  const pinToBottom = useCallback(
     (el: HTMLDivElement) => {
-      programmaticScrollRef.current = true;
+      const prevTop = el.scrollTop;
       el.scrollTop = el.scrollHeight;
+      if (el.scrollTop !== prevTop) {
+        programmaticScrollRef.current = true;
+      }
       lastScrollTopRef.current = el.scrollTop;
       setShowScrollDown(false);
     },
@@ -144,106 +135,51 @@ export function ChatThread() {
     const el = scrollRef.current;
     const addedMessages = messageIds.length > prevMessageCountRef.current;
     prevMessageCountRef.current = messageIds.length;
-    if (addedMessages) {
-      stickToBottomRef.current = true;
-    }
-
+    if (addedMessages) stickToBottomRef.current = true;
     if (!stickToBottomRef.current || !el) return;
 
-    const rafId = window.requestAnimationFrame(() => {
-      pinScrollToBottom(el);
-    });
+    const rafId = window.requestAnimationFrame(() => pinToBottom(el));
     return () => window.cancelAnimationFrame(rafId);
-  }, [activeConversationId, isStreaming, messageIds.length, pinScrollToBottom]);
+  }, [activeConversationId, isStreaming, messageIds.length, pinToBottom]);
 
   useEffect(() => {
     const el = scrollRef.current;
     const contentEl = contentRef.current;
-    if (!el) return;
+    if (!el || typeof ResizeObserver === "undefined") return;
 
-    let lastHeight = el.clientHeight;
-    let lastContentHeight = contentEl?.scrollHeight ?? 0;
-
-    const handleResize = () => {
+    const observer = new ResizeObserver(() => {
       if (stickToBottomRef.current) {
-        pinScrollToBottom(el);
-        return;
-      }
-      const distanceFromBottom =
-        el.scrollHeight - el.scrollTop - el.clientHeight;
-      setShowScrollDown(distanceFromBottom > 140);
-    };
-
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver((entries) => {
-            for (const entry of entries) {
-              if (entry.target === el) {
-                const nextHeight = entry.contentRect.height ?? el.clientHeight;
-                if (Math.abs(nextHeight - lastHeight) > 2) {
-                  lastHeight = nextHeight;
-                  handleResize();
-                }
-              } else if (contentEl && entry.target === contentEl) {
-                const nextContentHeight = contentEl.scrollHeight;
-                if (Math.abs(nextContentHeight - lastContentHeight) > 2) {
-                  lastContentHeight = nextContentHeight;
-                  handleResize();
-                }
-              }
-            }
-          });
-
-    observer?.observe(el);
-    if (contentEl) {
-      observer?.observe(contentEl);
-    }
-    return () => {
-      observer?.disconnect();
-      if (rafScrollRef.current !== null) {
-        window.cancelAnimationFrame(rafScrollRef.current);
-        rafScrollRef.current = null;
-      }
-    };
-  }, [pinScrollToBottom, setShowScrollDown]);
-
-  const markUserScrollIntent = () => {
-    lastUserScrollIntentRef.current = performance.now();
-  };
-
-  const handleScroll = () => {
-    if (rafScrollRef.current !== null) return;
-    rafScrollRef.current = window.requestAnimationFrame(() => {
-      rafScrollRef.current = null;
-      const el = scrollRef.current;
-      if (!el) return;
-      const prevTop = lastScrollTopRef.current;
-      const nextTop = el.scrollTop;
-      lastScrollTopRef.current = nextTop;
-
-      if (programmaticScrollRef.current) {
-        programmaticScrollRef.current = false;
-        return;
-      }
-
-      const distanceFromBottom = el.scrollHeight - nextTop - el.clientHeight;
-      const scrolledUp = nextTop < prevTop - 4;
-      const hasRecentUserIntent =
-        performance.now() - lastUserScrollIntentRef.current < 500;
-
-      if (scrolledUp && distanceFromBottom > 140) {
-        if (hasRecentUserIntent) {
-          stickToBottomRef.current = false;
-          setShowScrollDown(true);
-        } else if (stickToBottomRef.current) {
-          pinScrollToBottom(el);
-        }
-      } else if (distanceFromBottom <= 40) {
-        stickToBottomRef.current = true;
-        setShowScrollDown(false);
+        pinToBottom(el);
+      } else {
+        setShowScrollDown(getDistanceFromBottom(el) > SCROLL_BUTTON_THRESHOLD_PX);
       }
     });
+
+    observer.observe(el);
+    if (contentEl) observer.observe(contentEl);
+    return () => observer.disconnect();
+  }, [pinToBottom, setShowScrollDown]);
+
+  const handleScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nextTop = el.scrollTop;
+    const scrolledUp = nextTop < lastScrollTopRef.current - 2;
+    lastScrollTopRef.current = nextTop;
+
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      return;
+    }
+
+    const distance = getDistanceFromBottom(el);
+    if (scrolledUp && distance > SCROLL_PIN_THRESHOLD_PX) {
+      stickToBottomRef.current = false;
+      if (distance > SCROLL_BUTTON_THRESHOLD_PX) setShowScrollDown(true);
+    } else if (distance <= SCROLL_PIN_THRESHOLD_PX) {
+      stickToBottomRef.current = true;
+      setShowScrollDown(false);
+    }
   };
 
   return (
@@ -251,14 +187,6 @@ export function ChatThread() {
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        onWheel={markUserScrollIntent}
-        onTouchStart={markUserScrollIntent}
-        onPointerDown={markUserScrollIntent}
-        onLoadCapture={() => {
-          if (stickToBottomRef.current && scrollRef.current) {
-            pinScrollToBottom(scrollRef.current);
-          }
-        }}
         className="no-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 py-4 [overflow-anchor:none] sm:px-6 sm:pb-0 sm:pt-4"
       >
         <div ref={contentRef} className="w-full space-y-7">
@@ -266,7 +194,7 @@ export function ChatThread() {
             <ChatMessageRow
               key={messageId}
               messageId={messageId}
-              fallbackRole={liveRolesById.get(messageId)}
+              fallbackRole={liveMeta.rolesById.get(messageId)}
               entranceClassName={getMessageEntranceClassName(
                 messageIds.length,
                 index,
@@ -293,9 +221,7 @@ export function ChatThread() {
         </div>
       </div>
 
-      {/* Soft upward fade separating scrolling thread from docked composer */}
       <div
-        aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-gemini-bg to-transparent"
       />
 

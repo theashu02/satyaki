@@ -1,145 +1,129 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo } from "react";
 import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Plug } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@repo/ui/collapsible";
 import { cn } from "@repo/ui/utils";
 import type { McpToolCallEvent } from "@satyaki/types";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
 
-export { renderProviderIcon };
-
-interface McpToolCardProps {
+export interface McpToolCardProps {
   calls: readonly McpToolCallEvent[];
   className?: string;
 }
 
-export const McpToolCard = memo(function McpToolCard({
-  calls,
-  className,
-}: McpToolCardProps) {
-  const [expanded, setExpanded] = useState(true);
+const STATUS_META = {
+  calling: { Icon: Loader2, className: "text-gemini-accent", iconClass: "size-3 animate-spin" },
+  error: { Icon: AlertCircle, className: "text-destructive", iconClass: "size-3" },
+  done: { Icon: CheckCircle2, className: "text-emerald-500", iconClass: "size-3" },
+} as const;
 
+export const McpToolCard = memo(function McpToolCard({ calls, className }: McpToolCardProps) {
   if (calls.length === 0) return null;
 
-  let callingCount = 0;
-  let errorCount = 0;
-  let doneCount = 0;
-  const connectorNames = new Set<string>();
+  let calling = 0;
+  let errors = 0;
+  let done = 0;
+  const connectors = new Set<string>();
   for (const call of calls) {
-    if (call.status === "calling") callingCount += 1;
-    else if (call.status === "error") errorCount += 1;
-    else if (call.status === "done") doneCount += 1;
-    connectorNames.add(call.connectorName);
+    if (call.status === "calling") calling += 1;
+    else if (call.status === "error") errors += 1;
+    else done += 1;
+    connectors.add(call.connectorName);
   }
 
-  const summaryText =
-    callingCount > 0
-      ? `Running ${callingCount} MCP tool${callingCount === 1 ? "" : "s"}...`
-      : errorCount > 0 && doneCount === 0
-        ? `MCP tool call failed (${errorCount})`
+  const allFailed = calling === 0 && errors > 0 && done === 0;
+  const HeaderIcon = calling > 0 ? Loader2 : allFailed ? AlertCircle : Plug;
+  const summary =
+    calling > 0
+      ? `Running ${calling} MCP tool${calling === 1 ? "" : "s"}...`
+      : allFailed
+        ? `MCP tool call failed (${errors})`
         : `Used ${calls.length} MCP tool${calls.length === 1 ? "" : "s"}`;
 
   return (
-    <div
+    <Collapsible
+      defaultOpen
       className={cn(
-        "mb-3 overflow-hidden rounded-2xl border border-gemini-border bg-gemini-surface/75",
+        "border-gemini-border bg-gemini-surface/75 mb-3 overflow-hidden rounded-2xl border",
         className,
       )}
     >
-      <button
-        type="button"
-        onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-gemini-surface-hover/60"
-      >
+      <CollapsibleTrigger className="group hover:bg-gemini-surface-hover/60 flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-xl bg-gemini-surface-elevated text-gemini-accent">
-            {callingCount > 0 ? (
-              <Loader2 className="size-4 animate-spin" />
-            ) : errorCount > 0 && doneCount === 0 ? (
-              <AlertCircle className="size-4 text-destructive" />
-            ) : (
-              <Plug className="size-4" />
-            )}
+          <span className="bg-gemini-surface-elevated text-gemini-accent flex size-7 shrink-0 items-center justify-center rounded-xl">
+            <HeaderIcon
+              className={cn(
+                "size-4",
+                calling > 0 && "animate-spin",
+                allFailed && "text-destructive",
+              )}
+            />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-gemini-text">
-              {summaryText}
-            </p>
-            <p className="truncate text-[11px] text-gemini-text-muted">
-              {Array.from(connectorNames).join(" · ")}
+            <p className="text-gemini-text truncate text-xs font-medium">{summary}</p>
+            <p className="text-gemini-text-muted truncate text-[11px]">
+              {[...connectors].join(" · ")}
             </p>
           </div>
         </div>
-        <ChevronDown
-          className={cn(
-            "size-4 shrink-0 text-gemini-text-muted transition-transform",
-            expanded && "rotate-180",
-          )}
-        />
-      </button>
+        <ChevronDown className="text-gemini-text-muted size-4 shrink-0 transition-transform group-data-panel-open:rotate-180" />
+      </CollapsibleTrigger>
 
-      {expanded ? (
-        <div className="divide-y divide-gemini-border/70 border-t border-gemini-border/70 px-4 py-1.5">
-          {calls.map((call) => (
+      <CollapsibleContent className="divide-gemini-border/70 border-gemini-border/70 divide-y border-t px-4 py-1.5">
+        {calls.map((call) => {
+          const { Icon, className: statusClass, iconClass } = STATUS_META[call.status];
+          const statusLabel =
+            call.status === "calling"
+              ? "Running"
+              : call.status === "error"
+                ? "Error"
+                : call.durationMs !== undefined
+                  ? `${call.durationMs}ms`
+                  : "Done";
+          return (
             <div key={call.callId} className="space-y-1 py-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="text-gemini-text-muted">
                     {renderProviderIcon(call.providerId, "size-3.5")}
                   </span>
-                  <span className="truncate text-xs font-medium text-gemini-text">
+                  <span className="text-gemini-text truncate text-xs font-medium">
                     {call.connectorName}
                   </span>
                   <Badge
                     variant="secondary"
-                    className="h-5 px-2 font-mono text-[10.5px] font-normal text-gemini-text-muted"
+                    className="text-gemini-text-muted h-5 px-2 font-mono text-[10.5px] font-normal"
                   >
                     {call.toolName}
                   </Badge>
                 </div>
-
-                <div className="flex shrink-0 items-center gap-1.5 text-[11px]">
-                  {call.status === "calling" ? (
-                    <span className="inline-flex items-center gap-1 text-gemini-accent">
-                      <Loader2 className="size-3 animate-spin" />
-                      <span>Running</span>
-                    </span>
-                  ) : call.status === "error" ? (
-                    <span className="inline-flex items-center gap-1 text-destructive">
-                      <AlertCircle className="size-3" />
-                      <span>Error</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-emerald-500">
-                      <CheckCircle2 className="size-3" />
-                      <span>
-                        {call.durationMs !== undefined
-                          ? `${call.durationMs}ms`
-                          : "Done"}
-                      </span>
-                    </span>
-                  )}
-                </div>
+                <span
+                  className={cn("inline-flex shrink-0 items-center gap-1 text-[11px]", statusClass)}
+                >
+                  <Icon className={iconClass} />
+                  {statusLabel}
+                </span>
               </div>
 
               {call.args && Object.keys(call.args).length > 0 ? (
-                <p className="truncate font-mono text-[11px] text-gemini-text-subtle">
+                <p className="text-gemini-text-subtle truncate font-mono text-[11px]">
                   args: {JSON.stringify(call.args)}
                 </p>
               ) : null}
 
               {call.error ? (
-                <p className="text-xs text-destructive">{call.error}</p>
+                <p className="text-destructive text-xs">{call.error}</p>
               ) : call.resultPreview ? (
-                <p className="line-clamp-2 font-mono text-[11px] text-gemini-text-muted">
+                <p className="text-gemini-text-muted line-clamp-2 font-mono text-[11px]">
                   {call.resultPreview}
                 </p>
               ) : null}
             </div>
-          ))}
-        </div>
-      ) : null}
-    </div>
+          );
+        })}
+      </CollapsibleContent>
+    </Collapsible>
   );
 });
