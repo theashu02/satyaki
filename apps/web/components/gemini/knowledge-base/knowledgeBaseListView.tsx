@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback } from "react";
+import { memo } from "react";
 import Link from "next/link";
 import { Notebook, Plus, Trash2 } from "lucide-react";
 import { Button } from "@repo/ui/button";
@@ -8,7 +8,6 @@ import {
   Card,
   CardAction,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@repo/ui/card";
@@ -17,6 +16,8 @@ import { APP_ROUTES } from "@/common";
 import { KNOWLEDGE_BASE_LIST_STYLES } from "@/css/knowledgeBase.styles";
 import type { MockKnowledgeBase } from "./constants";
 import { removeKnowledgeBase, useKnowledgeBases } from "./storage";
+
+const s = KNOWLEDGE_BASE_LIST_STYLES;
 
 const CREATED_DATE_FORMATTER = new Intl.DateTimeFormat(undefined, {
   month: "short",
@@ -39,24 +40,30 @@ const KnowledgeBaseCard = memo(function KnowledgeBaseCard({
   const createdLabel = formatCreatedDate(item.createdAt);
 
   return (
-    <Card className={KNOWLEDGE_BASE_LIST_STYLES.card}>
-      <CardHeader className={KNOWLEDGE_BASE_LIST_STYLES.cardHeader}>
-        <span className={KNOWLEDGE_BASE_LIST_STYLES.cardIconWrap}>
-          <Notebook className={KNOWLEDGE_BASE_LIST_STYLES.cardIcon} strokeWidth={1.7} />
-        </span>
+    <Card className={s.card}>
+      <CardHeader className={s.cardHeader}>
+        {/* <span className={s.cardIconWrap}> */}
+          <Notebook className={s.cardIcon} strokeWidth={1.7} />
+        {/* </span> */}
 
-        <CardAction className={KNOWLEDGE_BASE_LIST_STYLES.cardAction}>
+        <div className={s.cardBody}>
+          <CardTitle className={s.cardTitle}>{item.name}</CardTitle>
+          <CardDescription className={s.cardMeta}>
+            {createdLabel || "Knowledge base"}
+          </CardDescription>
+        </div>
+
+        <CardAction className={s.cardAction}>
           <Tooltip>
             <TooltipTrigger
               render={
                 <Button
                   variant="ghost"
-                  size="icon-xs"
+                  size="icon-lg"
                   onClick={() => onDelete(item.id)}
-                  aria-label={`Delete ${item.name}`}
-                  className={KNOWLEDGE_BASE_LIST_STYLES.deleteBtn}
+                  className={s.deleteBtn}
                 >
-                  <Trash2 className={KNOWLEDGE_BASE_LIST_STYLES.deleteIcon} strokeWidth={1.8} />
+                  <Trash2 className={s.deleteIcon} strokeWidth={1.8} />
                 </Button>
               }
             />
@@ -65,65 +72,46 @@ const KnowledgeBaseCard = memo(function KnowledgeBaseCard({
             </TooltipContent>
           </Tooltip>
         </CardAction>
-
-        <CardTitle className={KNOWLEDGE_BASE_LIST_STYLES.cardTitle}>{item.name}</CardTitle>
       </CardHeader>
-
-      <CardFooter className={KNOWLEDGE_BASE_LIST_STYLES.cardFooter}>
-        <span className={KNOWLEDGE_BASE_LIST_STYLES.cardLabel}>Knowledge base</span>
-        {createdLabel ? (
-          <span className={KNOWLEDGE_BASE_LIST_STYLES.cardDate}>{createdLabel}</span>
-        ) : null}
-      </CardFooter>
     </Card>
   );
 });
 
 export function KnowledgeBaseListView() {
   const items = useKnowledgeBases();
-  const handleDelete = useCallback((id: string) => removeKnowledgeBase(id), []);
+  const countLabel = items.length === 1 ? "1 knowledge base" : `${items.length} knowledge bases`;
 
   return (
-    <div className={KNOWLEDGE_BASE_LIST_STYLES.root}>
-      <div className={KNOWLEDGE_BASE_LIST_STYLES.inner}>
-        <div className={KNOWLEDGE_BASE_LIST_STYLES.header}>
-          <div className={KNOWLEDGE_BASE_LIST_STYLES.headerLead}>
-            <span className={KNOWLEDGE_BASE_LIST_STYLES.headerIconWrap}>
-              <Notebook className={KNOWLEDGE_BASE_LIST_STYLES.headerIcon} strokeWidth={1.7} />
-            </span>
+    <section className={s.root}>
+      <header className={s.header}>
+        <Notebook className={s.headerIcon} strokeWidth={1.7} />
 
-            <div className={KNOWLEDGE_BASE_LIST_STYLES.titleWrap}>
-              <h1 className={KNOWLEDGE_BASE_LIST_STYLES.title}>Knowledge Base</h1>
-              <p className={KNOWLEDGE_BASE_LIST_STYLES.count}>
-                {items.length === 1 ? "1 knowledge base" : `${items.length} knowledge bases`}
-              </p>
-            </div>
-          </div>
-
-          <Link href={APP_ROUTES.knowledgeBaseCreate} className={KNOWLEDGE_BASE_LIST_STYLES.createLink}>
-            <Plus className={KNOWLEDGE_BASE_LIST_STYLES.plusIcon} strokeWidth={1.5} />
-            <span>New</span>
-          </Link>
+        <div className={s.titleWrap}>
+          <h1 className={s.title}>Knowledge Base</h1>
+          <p className={s.count}>{countLabel}</p>
         </div>
 
-        {items.length === 0 ? (
-          <Card className={KNOWLEDGE_BASE_LIST_STYLES.emptyCard}>
-            <Notebook className={KNOWLEDGE_BASE_LIST_STYLES.emptyIcon} strokeWidth={1.6} />
-            <CardTitle className={KNOWLEDGE_BASE_LIST_STYLES.emptyTitle}>
-              No knowledge bases yet
-            </CardTitle>
-            <CardDescription className={KNOWLEDGE_BASE_LIST_STYLES.emptyDesc}>
-              Create your first knowledge base to organize ideas or study from your sources.
-            </CardDescription>
-          </Card>
-        ) : (
-          <div className={KNOWLEDGE_BASE_LIST_STYLES.grid}>
-            {items.map((item) => (
-              <KnowledgeBaseCard key={item.id} item={item} onDelete={handleDelete} />
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+        <Link href={APP_ROUTES.knowledgeBaseCreate} className={s.createLink}>
+          <Plus className={s.plusIcon} strokeWidth={1.5} />
+          New
+        </Link>
+      </header>
+
+      {items.length === 0 ? (
+        <Card className={s.emptyCard}>
+          <Notebook className={s.emptyIcon} strokeWidth={1.6} />
+          <CardTitle className={s.emptyTitle}>No knowledge bases yet</CardTitle>
+          <CardDescription className={s.emptyDesc}>
+            Create your first knowledge base to organize ideas or study from your sources.
+          </CardDescription>
+        </Card>
+      ) : (
+        <div className={s.grid}>
+          {items.map((item) => (
+            <KnowledgeBaseCard key={item.id} item={item} onDelete={removeKnowledgeBase} />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
