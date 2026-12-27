@@ -13,14 +13,32 @@ export const api: Treaty.Create<App> = treaty<App>(API_URL, {
 
 export function unwrapApiError(error: unknown, fallback: string): Error {
   if (error instanceof Error) return error;
-  if (
-    typeof error === "object" &&
-    error !== null &&
-    "value" in error &&
-    typeof (error as { value?: unknown }).value === "object" &&
-    (error as { value?: { error?: string } }).value?.error
-  ) {
-    return new Error((error as { value: { error: string } }).value.error);
+  if (typeof error === "object" && error !== null && "value" in error) {
+    const value = error.value;
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "error" in value &&
+      typeof value.error === "string" &&
+      value.error
+    ) {
+      return new Error(value.error);
+    }
   }
   return new Error(fallback);
+}
+
+export async function requestApiData<T>(
+  run: () => Promise<{ data: T | null; error: unknown }>,
+  fallback: string,
+): Promise<T> {
+  try {
+    const response = await run();
+    if (response.error || response.data === null) {
+      throw unwrapApiError(response.error, fallback);
+    }
+    return response.data;
+  } catch (error) {
+    throw unwrapApiError(error, fallback);
+  }
 }

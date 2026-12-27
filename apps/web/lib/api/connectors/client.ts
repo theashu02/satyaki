@@ -1,26 +1,37 @@
-import type {
-  McpConnectionPublic,
-  McpConnectorCatalogItem,
-} from "@satyaki/types";
-import { API_URL, api, unwrapApiError } from "../client";
+import type { McpConnectionPublic, McpConnectorCatalogItem } from "@satyaki/types";
+import { API_URL, api, requestApiData, unwrapApiError } from "../client";
 import type {
   ConnectorsCatalogResponse,
   CreateConnectorPayload,
   UpdateConnectorPayload,
 } from "./types";
 
+async function requestConnector(
+  run: () => Promise<{ data: { connector?: McpConnectionPublic } | object | null; error: unknown }>,
+  fallback: string,
+): Promise<McpConnectionPublic> {
+  try {
+    const response = await run();
+    const data = response.data;
+    if (response.error || !data || !("connector" in data) || !data.connector) {
+      throw unwrapApiError(response.error, fallback);
+    }
+    return data.connector as McpConnectionPublic;
+  } catch (error) {
+    throw unwrapApiError(error, fallback);
+  }
+}
+
 export async function getConnectorsCatalogResponse(
   signal?: AbortSignal,
 ): Promise<ConnectorsCatalogResponse> {
-  const response = await api.api.connectors.catalog.get({ fetch: { signal } });
-  if (response.error) {
-    throw unwrapApiError(response.error, "Failed to load connector catalog");
-  }
-  const data = response.data;
+  const data = await requestApiData(
+    () => api.api.connectors.catalog.get({ fetch: { signal } }),
+    "Failed to load connector catalog",
+  );
   return {
     catalog: [...data.catalog],
-    oauthCallbackUrl:
-      data.oauthCallbackUrl ?? `${API_URL}/api/connectors/oauth/callback`,
+    oauthCallbackUrl: data.oauthCallbackUrl ?? `${API_URL}/api/connectors/oauth/callback`,
     preconfiguredOAuthProviders: [...(data.preconfiguredOAuthProviders ?? [])],
   };
 }
@@ -28,70 +39,42 @@ export async function getConnectorsCatalogResponse(
 export async function getConnectorsCatalog(
   signal?: AbortSignal,
 ): Promise<McpConnectorCatalogItem[]> {
-  const data = await getConnectorsCatalogResponse(signal);
-  return data.catalog;
+  return (await getConnectorsCatalogResponse(signal)).catalog;
 }
 
-export async function getConnectorsList(
-  signal?: AbortSignal,
-): Promise<McpConnectionPublic[]> {
-  const response = await api.api.connectors.get({ fetch: { signal } });
-  if (response.error) {
-    throw unwrapApiError(response.error, "Failed to list MCP connectors");
-  }
-  return response.data.connectors;
+export async function getConnectorsList(signal?: AbortSignal): Promise<McpConnectionPublic[]> {
+  const data = await requestApiData(
+    () => api.api.connectors.get({ fetch: { signal } }),
+    "Failed to list MCP connectors",
+  );
+  return data.connectors;
 }
 
-export async function createMcpConnector(
-  body: CreateConnectorPayload,
-): Promise<McpConnectionPublic> {
-  const response = await api.api.connectors.post(body);
-  if (
-    response.error ||
-    !("connector" in response.data) ||
-    !response.data.connector
-  ) {
-    throw unwrapApiError(response.error, "Failed to create MCP connector");
-  }
-  return response.data.connector;
+export function createMcpConnector(body: CreateConnectorPayload): Promise<McpConnectionPublic> {
+  return requestConnector(() => api.api.connectors.post(body), "Failed to create MCP connector");
 }
 
-export async function updateMcpConnector(
+export function updateMcpConnector(
   id: string,
   body: UpdateConnectorPayload,
 ): Promise<McpConnectionPublic> {
-  const response = await api.api.connectors({ id }).patch(body);
-  if (
-    response.error ||
-    !("connector" in response.data) ||
-    !response.data.connector
-  ) {
-    throw unwrapApiError(response.error, "Failed to update MCP connector");
-  }
-  return response.data.connector;
+  return requestConnector(
+    () => api.api.connectors({ id }).patch(body),
+    "Failed to update MCP connector",
+  );
 }
 
-export async function refreshMcpConnector(
-  id: string,
-): Promise<McpConnectionPublic> {
-  const response = await api.api.connectors({ id }).refresh.post();
-  if (
-    response.error ||
-    !("connector" in response.data) ||
-    !response.data.connector
-  ) {
-    throw unwrapApiError(
-      response.error,
-      "Failed to connect or refresh MCP server",
-    );
-  }
-  return response.data.connector;
+export function refreshMcpConnector(id: string): Promise<McpConnectionPublic> {
+  return requestConnector(
+    () => api.api.connectors({ id }).refresh.post(),
+    "Failed to connect or refresh MCP server",
+  );
 }
 
 export async function deleteMcpConnector(id: string): Promise<boolean> {
-  const response = await api.api.connectors({ id }).delete();
-  if (response.error) {
-    throw unwrapApiError(response.error, "Failed to delete MCP connector");
-  }
+  await requestApiData(
+    () => api.api.connectors({ id }).delete(),
+    "Failed to delete MCP connector",
+  );
   return true;
 }

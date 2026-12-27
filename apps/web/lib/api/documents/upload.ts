@@ -1,4 +1,4 @@
-import { api, unwrapApiError } from "../client";
+import { api, requestApiData } from "../client";
 import type { UploadDocumentAttachmentResponse } from "./types";
 
 export async function uploadDocumentAttachment(params: {
@@ -6,28 +6,16 @@ export async function uploadDocumentAttachment(params: {
   file: File;
   signal?: AbortSignal;
 }): Promise<UploadDocumentAttachmentResponse> {
-  try {
-    const response = await api.api.artifacts.pdf.upload.post(
-      {
-        file: params.file,
-        ...(params.chatId ? { chatId: params.chatId } : {}),
-      },
-      {
-        fetch: { signal: params.signal },
-      },
-    );
-
-    if (
-      response.error ||
-      !response.data ||
-      typeof response.data !== "object" ||
-      !("attachmentId" in response.data)
-    ) {
-      throw unwrapApiError(response.error, "File upload failed");
-    }
-
-    return response.data as UploadDocumentAttachmentResponse;
-  } catch (error) {
-    throw unwrapApiError(error, "File upload failed");
+  const data = await requestApiData(
+    () =>
+      api.api.artifacts.pdf.upload.post(
+        { file: params.file, ...(params.chatId ? { chatId: params.chatId } : {}) },
+        { fetch: { signal: params.signal } },
+      ),
+    "File upload failed",
+  );
+  if (typeof data !== "object" || !("attachmentId" in data)) {
+    throw new Error("File upload failed");
   }
+  return data as UploadDocumentAttachmentResponse;
 }

@@ -1,4 +1,4 @@
-import { API_URL, api, unwrapApiError } from "../client";
+import { API_URL, api, requestApiData } from "../client";
 import type { OAuthStartResult } from "./types";
 
 export async function startMcpConnectorOAuth(
@@ -6,14 +6,15 @@ export async function startMcpConnectorOAuth(
   callbackOrigin?: string,
   signal?: AbortSignal,
 ): Promise<OAuthStartResult> {
-  const response = await api.api
-    .connectors({ id })
-    .oauth.start.post(
-      { callbackOrigin: callbackOrigin ?? API_URL },
-      { fetch: { signal } },
-    );
-  if (response.error || !("status" in response.data)) {
-    throw unwrapApiError(response.error, "Failed to start MCP OAuth flow");
+  const data = await requestApiData(
+    () =>
+      api.api
+        .connectors({ id })
+        .oauth.start.post({ callbackOrigin: callbackOrigin ?? API_URL }, { fetch: { signal } }),
+    "Failed to start MCP OAuth flow",
+  );
+  if (!("status" in data)) {
+    throw new Error("Failed to start MCP OAuth flow");
   }
-  return response.data as OAuthStartResult;
+  return data as OAuthStartResult;
 }
