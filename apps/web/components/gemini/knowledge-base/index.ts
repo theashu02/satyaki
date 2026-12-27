@@ -1,16 +1,4 @@
-export {
-  KNOWLEDGE_BASE_MODES,
-  PLACEHOLDER_FADE_MS,
-  PLACEHOLDER_ROTATE_INTERVAL_MS,
-  type KnowledgeBaseMode,
-  type KnowledgeBaseModeConfig,
-  type MockKnowledgeBase,
-} from "./constants";
-export {
-  MODE_ICONS,
-  KnowledgeBaseModeCard,
-  type KnowledgeBaseModeCardProps,
-} from "./knowledgeBaseModeCard";
+export type { MockKnowledgeBase } from "./constants";
 export {
   KnowledgeBaseNameForm,
   type KnowledgeBaseNameFormProps,
