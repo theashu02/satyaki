@@ -10,7 +10,7 @@ import {
   setDictationTranscript,
 } from "@/store/slices/composerSlice";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
-import type { ComposerTextInputHandle } from "./composerTextInput";
+import type { ComposerTextInputHandle } from "@/components/gemini/composer/composerTextInput";
 
 export function useComposerDictation({
   inputHandleRef,

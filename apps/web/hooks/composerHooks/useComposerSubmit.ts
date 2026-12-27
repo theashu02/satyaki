@@ -10,9 +10,9 @@ import {
   stopStreamingThunk,
 } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
-import { useChatStreamActions } from "../chat/chatStreamContext";
-import type { ComposerTextInputHandle } from "./composerTextInput";
-import { stripMentionsForTool } from "./composerUtils";
+import { useChatStreamActions } from "@/components/gemini/chat/chatStreamContext";
+import type { ComposerTextInputHandle } from "@/components/gemini/composer/composerTextInput";
+import { stripMentionsForTool } from "@/common/utils/composerUtils";
 
 export function useComposerSubmit(params: {
   inputHandleRef: RefObject<ComposerTextInputHandle | null>;

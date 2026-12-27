@@ -19,6 +19,7 @@ import type { ImageAspectRatio } from "@satyaki/types";
 import { IMAGE_ASPECT_RATIOS } from "@/components/images/imageUtils";
 import { setImageAspectRatio, setImageSteps } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { IMAGE_CONTROLS_STYLES as s } from "@/css/composer.styles";
 
 const IMAGE_QUALITY_PRESETS: ReadonlyArray<{
   steps: number;
@@ -37,9 +38,7 @@ export const ImageComposerControls = memo(function ImageComposerControls({
   isStreaming: boolean;
 }) {
   const dispatch = useAppDispatch();
-  const imageAspectRatio = useAppSelector(
-    (state) => state.composer.imageAspectRatio,
-  );
+  const imageAspectRatio = useAppSelector((state) => state.composer.imageAspectRatio);
   const imageSteps = useAppSelector((state) => state.composer.imageSteps);
 
   const hasNonDefaultSetting = imageAspectRatio !== "1:1" || imageSteps !== 4;
@@ -60,14 +59,9 @@ export const ImageComposerControls = memo(function ImageComposerControls({
                 <Button
                   variant="ghost"
                   disabled={isStreaming}
-                  className={cn(
-                    "h-9 shrink-0 rounded-full text-gemini-text-muted transition-colors duration-150 hover:bg-black/8 hover:text-gemini-text dark:hover:bg-white/10",
-                    hasNonDefaultSetting
-                      ? "gap-1.5 bg-black/8 px-3 text-[12.5px] font-medium text-gemini-text dark:bg-white/12"
-                      : "size-9 p-0",
-                  )}
+                  className={cn(s.trigger, hasNonDefaultSetting ? s.triggerActive : s.triggerIdle)}
                 >
-                  <SlidersHorizontal className="size-4 shrink-0" />
+                  <SlidersHorizontal className={s.triggerIcon} />
                   {hasNonDefaultSetting ? <span>{badgeSummary}</span> : null}
                 </Button>
               }
@@ -83,36 +77,26 @@ export const ImageComposerControls = memo(function ImageComposerControls({
         side={menuPlacement === "up" ? "top" : "bottom"}
         align="start"
         sideOffset={8}
-        className="w-56 rounded-3xl border border-gemini-border/70 bg-gemini-surface-elevated p-2 shadow-gemini-elevated ring-0"
+        className={s.content}
       >
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-            Aspect ratio
-          </DropdownMenuLabel>
+          <DropdownMenuLabel className={s.label}>Aspect ratio</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={imageAspectRatio}
-            onValueChange={(val) =>
-              dispatch(setImageAspectRatio(val as ImageAspectRatio))
-            }
+            onValueChange={(val) => dispatch(setImageAspectRatio(val as ImageAspectRatio))}
           >
             {IMAGE_ASPECT_RATIOS.map((ratio) => (
-              <DropdownMenuRadioItem
-                key={ratio.id}
-                value={ratio.id}
-                className="rounded-xl py-1.5 pl-3 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-              >
+              <DropdownMenuRadioItem key={ratio.id} value={ratio.id} className={s.item}>
                 {ratio.label}
               </DropdownMenuRadioItem>
             ))}
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
 
-        <DropdownMenuSeparator className="my-1.5 bg-gemini-border/60" />
+        <DropdownMenuSeparator className={s.separator} />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
-            Quality
-          </DropdownMenuLabel>
+          <DropdownMenuLabel className={s.label}>Quality</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={String(imageSteps)}
             onValueChange={(val) => dispatch(setImageSteps(Number(val)))}
@@ -121,7 +105,7 @@ export const ImageComposerControls = memo(function ImageComposerControls({
               <DropdownMenuRadioItem
                 key={preset.steps}
                 value={String(preset.steps)}
-                className="rounded-xl py-1.5 pl-3 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
+                className={s.item}
               >
                 {preset.label}
               </DropdownMenuRadioItem>
@@ -129,13 +113,11 @@ export const ImageComposerControls = memo(function ImageComposerControls({
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
 
-        <DropdownMenuSeparator className="my-1.5 bg-gemini-border/60" />
+        <DropdownMenuSeparator className={s.separator} />
 
-        <div className="flex items-center justify-between px-3 py-1 text-[11px] text-gemini-text-subtle">
+        <div className={s.modelRow}>
           <span>Model</span>
-          <span className="font-medium text-gemini-text-muted">
-            FLUX.1 schnell
-          </span>
+          <span className={s.modelName}>FLUX.1 schnell</span>
         </div>
       </DropdownMenuContent>
     </DropdownMenu>

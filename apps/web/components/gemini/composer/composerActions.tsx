@@ -7,6 +7,7 @@ import {
   selectHasUploadingComposerAttachment,
 } from "@/store";
 import { useAppSelector } from "@/store/hooks";
+import { COMPOSER_ACTIONS_STYLES as s } from "@/css/composer.styles";
 import { ComposerSendAction } from "./composerSendAction";
 import { DictationMicButton } from "./dictationMicButton";
 import { ModelPickerMenu } from "./modelPickerMenu";
@@ -40,8 +41,8 @@ export const ComposerActions = memo(function ComposerActions({
   );
 
   return (
-    <div className="satyaki-composer-trailing flex shrink-0 items-center gap-1">
-      <div className="hidden sm:block">
+    <div className={s.root}>
+      <div className={s.modelPickerWrap}>
         <ModelPickerMenu
           menuPlacement={menuPlacement}
           imageMode={isImageMode}

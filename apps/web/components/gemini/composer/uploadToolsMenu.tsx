@@ -21,9 +21,9 @@ import { cn } from "@repo/ui/utils";
 import { APP_ROUTES, GEMINI_TOOLS, type GeminiToolId } from "@/common";
 import { setActiveTool } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { UPLOAD_TOOLS_STYLES as s } from "@/css/composer.styles";
 import { PickerMenuContent, PickerOptionItem } from "./pickerOptionItem";
 
-const ICON_CLASS = "size-4";
 const ICON_STROKE_WIDTH = 2;
 
 const TOOL_ICONS: Record<GeminiToolId, LucideIcon> = {
@@ -38,7 +38,7 @@ const TOOL_ICONS: Record<GeminiToolId, LucideIcon> = {
 
 export function renderGeminiToolIcon(toolId: GeminiToolId): ReactNode {
   const Icon = TOOL_ICONS[toolId];
-  return <Icon className={ICON_CLASS} strokeWidth={ICON_STROKE_WIDTH} />;
+  return <Icon className={s.icon} strokeWidth={ICON_STROKE_WIDTH} />;
 }
 
 interface UploadToolsMenuProps {
@@ -96,18 +96,11 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
                   variant="ghost"
                   size="icon"
                   className={cn(
-                    "size-9 shrink-0 rounded-full",
-                    !imageMode && effectiveActiveTool
-                      ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-                      : "text-gemini-text-muted hover:text-gemini-text hover:bg-black/8 dark:hover:bg-white/10",
+                    s.trigger,
+                    !imageMode && effectiveActiveTool ? s.triggerActive : s.triggerIdle,
                   )}
                 >
-                  <Plus
-                    className={cn(
-                      "size-5.5 transition-transform duration-200",
-                      menuOpen && "rotate-45",
-                    )}
-                  />
+                  <Plus className={cn(s.plusIcon, menuOpen && s.plusOpen)} />
                 </Button>
               }
             />
@@ -122,7 +115,7 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
         <DropdownMenuGroup>
           <PickerOptionItem
             label="Upload files"
-            icon={<Upload className={ICON_CLASS} strokeWidth={2} />}
+            icon={<Upload className={s.icon} strokeWidth={2} />}
             onSelect={onTriggerUpload}
           />
         </DropdownMenuGroup>

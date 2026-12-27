@@ -71,7 +71,7 @@ import {
   applyMentionInsertion,
   detectManualMentionTool,
   filterComposerMentions,
-} from "../components/gemini/composer/composerMentionUtils";
+} from "../common/utils/composerMentionUtils";
 import {
   buildImageGenerationPrompt,
   buildPendingAssistantMessage,

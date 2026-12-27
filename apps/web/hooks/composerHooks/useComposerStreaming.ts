@@ -2,7 +2,7 @@
 
 import { selectIsAnyStreaming } from "@/store";
 import { useAppSelector } from "@/store/hooks";
-import { useChatStreamStatus } from "../chat/chatStreamContext";
+import { useChatStreamStatus } from "@/components/gemini/chat/chatStreamContext";
 
 export function useComposerStreaming(): boolean {
   const { status } = useChatStreamStatus();

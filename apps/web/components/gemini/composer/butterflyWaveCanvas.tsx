@@ -6,6 +6,7 @@ import {
   computeButterflyBarHeight,
   type SpeechLevelListener,
 } from "@/hooks/speech/dictationAudioLevel";
+import { BUTTERFLY_WAVE_STYLES as s } from "@/css/composer.styles";
 
 export interface ButterflyWaveCanvasProps {
   subscribeSpeechLevel: (listener: SpeechLevelListener) => () => void;
@@ -207,17 +208,8 @@ export const ButterflyWaveCanvas = memo(function ButterflyWaveCanvas({
   }, [barSpacing, barWidth, horizontalInset, minBarHeight, subscribeSpeechLevel]);
 
   return (
-    <div
-      ref={containerRef}
-      className={cn(
-        "gemini-butterfly-wave flex h-6 w-full items-center justify-center overflow-hidden",
-        className,
-      )}
-    >
-      <canvas
-        ref={canvasRef}
-        className="block"
-      />
+    <div ref={containerRef} className={cn(s.container, className)}>
+      <canvas ref={canvasRef} className={s.canvas} />
     </div>
   );
 });

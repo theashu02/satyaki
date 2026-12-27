@@ -9,7 +9,7 @@ import {
 import {
   detectManualMentionTool,
   filterComposerMentions,
-} from "../components/gemini/composer/composerMentionUtils";
+} from "../common/utils/composerMentionUtils";
 import { WebSearchCard } from "../components/gemini/chat/webSearchCard";
 import { WebSearchSourcesTriggerChip } from "../components/gemini/chat/webSearchSourcesPanel";
 import { resolveLiveAssistantStatus } from "../lib/gemini/liveStatus";
