@@ -21,15 +21,9 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { Switch } from "@repo/ui/switch";
 import { cn } from "@repo/ui/utils";
-import type {
-  McpConnectionPublic,
-  McpConnectorCatalogItem,
-} from "@satyaki/types";
+import type { McpConnectionPublic, McpConnectorCatalogItem } from "@satyaki/types";
 import { CONNECTOR_LIST_ROW_STYLES } from "@/css/modals.styles";
-import {
-  formatConnectorSubtitle,
-  getConnectorStatusPresentation,
-} from "@/lib/mcp/connectorViews";
+import { formatConnectorSubtitle, getConnectorStatusPresentation } from "@/lib/mcp/connectorViews";
 import { McpProviderTile } from "../../shared/mcpProviderIcon";
 
 interface ConnectedMcpRowProps {
@@ -56,40 +50,36 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
   const [toolsOpen, setToolsOpen] = useState(false);
   const statusMeta = getConnectorStatusPresentation(connector.status);
   const subtitle = formatConnectorSubtitle(connector);
+  const isOAuth = connector.authMode === "oauth";
+  const isConnected = connector.status === "connected";
+  const AuthIcon = isOauthBusy ? Loader2 : ExternalLink;
 
   return (
     <div className={CONNECTOR_LIST_ROW_STYLES.connectedRoot}>
       <div className={CONNECTOR_LIST_ROW_STYLES.connectedMain}>
-        <McpProviderTile
-          providerId={connector.providerId}
-          statusDotClass={statusMeta.dotClass}
-        />
+        <McpProviderTile providerId={connector.providerId} statusDotClass={statusMeta.dotClass} />
 
         <div className={CONNECTOR_LIST_ROW_STYLES.textWrap}>
-          <p className={CONNECTOR_LIST_ROW_STYLES.title}>
-            {connector.name}
-          </p>
-          <p className={CONNECTOR_LIST_ROW_STYLES.subtitle}>
-            {subtitle}
-          </p>
+          <p className={CONNECTOR_LIST_ROW_STYLES.title}>{connector.name}</p>
+          <p className={CONNECTOR_LIST_ROW_STYLES.subtitle}>{subtitle}</p>
         </div>
 
         <div className={CONNECTOR_LIST_ROW_STYLES.actions}>
-          {connector.authMode === "oauth" &&
-          connector.status !== "connected" ? (
+          {isOAuth && !isConnected ? (
             <Button
-              type="button"
               variant="outline"
               size="xs"
               disabled={isOauthBusy || isBusy}
               onClick={() => onOAuth(connector.id)}
               className={CONNECTOR_LIST_ROW_STYLES.authBtn}
             >
-              {isOauthBusy ? (
-                <Loader2 className={CONNECTOR_LIST_ROW_STYLES.authSpinner} />
-              ) : (
-                <ExternalLink className={CONNECTOR_LIST_ROW_STYLES.authIcon} />
-              )}
+              <AuthIcon
+                className={
+                  isOauthBusy
+                    ? CONNECTOR_LIST_ROW_STYLES.authSpinner
+                    : CONNECTOR_LIST_ROW_STYLES.authIcon
+                }
+              />
               <span>Authorize</span>
             </Button>
           ) : null}
@@ -105,7 +95,6 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
             <DropdownMenuTrigger
               render={
                 <Button
-                  type="button"
                   variant="ghost"
                   size="icon-xs"
                   disabled={isBusy}
@@ -135,8 +124,7 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
                 <span>Refresh tools</span>
               </DropdownMenuItem>
 
-              {connector.authMode === "oauth" &&
-              connector.status === "connected" ? (
+              {isOAuth && isConnected ? (
                 <DropdownMenuItem
                   disabled={isOauthBusy || isBusy}
                   onClick={() => onOAuth(connector.id)}
@@ -153,11 +141,7 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
                   className={CONNECTOR_LIST_ROW_STYLES.menuItem}
                 >
                   <Wrench className={CONNECTOR_LIST_ROW_STYLES.menuIcon} />
-                  <span>
-                    {toolsOpen
-                      ? "Hide tools"
-                      : `View tools (${connector.toolCount})`}
-                  </span>
+                  <span>{toolsOpen ? "Hide tools" : `View tools (${connector.toolCount})`}</span>
                 </DropdownMenuItem>
               ) : null}
 
@@ -177,9 +161,7 @@ export const ConnectedMcpRow = memo(function ConnectedMcpRow({
       </div>
 
       {connector.lastError ? (
-        <p className={CONNECTOR_LIST_ROW_STYLES.errorText}>
-          {connector.lastError}
-        </p>
+        <p className={CONNECTOR_LIST_ROW_STYLES.errorText}>{connector.lastError}</p>
       ) : null}
 
       {toolsOpen && connector.tools.length > 0 ? (
@@ -211,7 +193,6 @@ export const UnconnectedMcpRow = memo(function UnconnectedMcpRow({
 }: UnconnectedMcpRowProps) {
   return (
     <Button
-      type="button"
       variant="ghost"
       onClick={() => onConnect(item)}
       className={CONNECTOR_LIST_ROW_STYLES.unconnectedBtn}
@@ -219,18 +200,11 @@ export const UnconnectedMcpRow = memo(function UnconnectedMcpRow({
       <McpProviderTile providerId={item.providerId} />
 
       <span className={CONNECTOR_LIST_ROW_STYLES.textWrap}>
-        <span className={CONNECTOR_LIST_ROW_STYLES.unconnectedTitle}>
-          {item.name}
-        </span>
-        <span className={CONNECTOR_LIST_ROW_STYLES.unconnectedDesc}>
-          {item.description}
-        </span>
+        <span className={CONNECTOR_LIST_ROW_STYLES.unconnectedTitle}>{item.name}</span>
+        <span className={CONNECTOR_LIST_ROW_STYLES.unconnectedDesc}>{item.description}</span>
       </span>
 
-      <Plus
-        aria-hidden="true"
-        className={CONNECTOR_LIST_ROW_STYLES.plusIcon}
-      />
+      <Plus aria-hidden="true" className={CONNECTOR_LIST_ROW_STYLES.plusIcon} />
     </Button>
   );
 });

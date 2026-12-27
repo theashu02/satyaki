@@ -8,7 +8,7 @@ import type { McpConnectorCatalogItem, McpConnectorPresetOption } from "@satyaki
 import { CONNECTOR_SETUP_FORM_STYLES } from "@/css/modals.styles";
 import { splitConnectorPresets } from "@/lib/mcp/connectorViews";
 import { McpProviderTile } from "../../shared/mcpProviderIcon";
-import { ConnectorAuthFields } from "./connectorAuthFields";
+import { ConnectorAuthFields, ENV_FIELD_PREFIX } from "./connectorAuthFields";
 import { ConnectorField } from "./connectorField";
 
 export interface ConnectorSetupSubmission {
@@ -37,41 +37,6 @@ interface ConnectorSetupFormProps {
   onSubmit: (payload: ConnectorSetupSubmission) => Promise<void>;
 }
 
-interface SetupFormDraft {
-  preset: McpConnectorPresetOption | null;
-  name: string;
-  url: string;
-  command: string;
-  args: string;
-  token: string;
-  oauthClientId: string;
-  oauthClientSecret: string;
-  oauthScopes: string;
-  headers: string;
-  env: Record<string, string>;
-  revealSecret: boolean;
-}
-
-function createPresetDraft(
-  catalogItem: McpConnectorCatalogItem,
-  preset: McpConnectorPresetOption | null,
-): SetupFormDraft {
-  return {
-    preset,
-    name: preset?.label ?? catalogItem.name,
-    url: preset?.url ?? catalogItem.defaultUrl ?? "",
-    command: preset?.command ?? "npx",
-    args: preset?.args?.join(" ") ?? "",
-    token: "",
-    oauthClientId: "",
-    oauthClientSecret: "",
-    oauthScopes: preset?.defaultOAuthScopes?.join(", ") ?? "",
-    headers: "",
-    env: {},
-    revealSecret: false,
-  };
-}
-
 export function ConnectorSetupForm({
   catalogItem,
   oauthCallbackUrl,
@@ -85,39 +50,37 @@ export function ConnectorSetupForm({
   const visiblePresets = excludeOAuthPresets
     ? splitConnectorPresets(catalogItem).nonOAuthPresets
     : catalogItem.presets;
-
-  const [draft, setDraft] = useState<SetupFormDraft>(() =>
-    createPresetDraft(catalogItem, visiblePresets[0] ?? null),
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(
+    visiblePresets[0]?.id ?? null,
   );
+  const selectedPreset =
+    visiblePresets.find((preset) => preset.id === selectedPresetId) ?? visiblePresets[0] ?? null;
 
-  const selectedPreset = draft.preset;
   if (!selectedPreset) return null;
-
-  const updateField = <K extends keyof SetupFormDraft>(key: K, value: SetupFormDraft[K]) => {
-    setDraft((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const selectPresetOption = (preset: McpConnectorPresetOption) => {
-    setDraft(createPresetDraft(catalogItem, preset));
-    onError(null);
-  };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSubmitting) return;
+    const formData = new FormData(event.currentTarget);
+    const read = (key: string) => String(formData.get(key) ?? "");
+    const env: Record<string, string> = {};
+    for (const spec of selectedPreset.envKeys ?? []) {
+      env[spec.key] = read(`${ENV_FIELD_PREFIX}${spec.key}`);
+    }
+
     void onSubmit({
       catalogItem,
       preset: selectedPreset,
-      name: draft.name,
-      url: draft.url,
-      command: draft.command,
-      args: draft.args,
-      token: draft.token,
-      oauthClientId: draft.oauthClientId,
-      oauthClientSecret: draft.oauthClientSecret,
-      oauthScopes: draft.oauthScopes,
-      headers: draft.headers,
-      env: draft.env,
+      name: read("name"),
+      url: read("url"),
+      command: read("command"),
+      args: read("args"),
+      token: read("token"),
+      oauthClientId: read("oauthClientId"),
+      oauthClientSecret: read("oauthClientSecret"),
+      oauthScopes: read("oauthScopes"),
+      headers: read("headers"),
+      env,
     });
   };
 
@@ -155,7 +118,10 @@ export function ConnectorSetupForm({
                 key={preset.id}
                 variant={selected ? "secondary" : "outline"}
                 size="xs"
-                onClick={() => selectPresetOption(preset)}
+                onClick={() => {
+                  setSelectedPresetId(preset.id);
+                  onError(null);
+                }}
                 className={cn(
                   CONNECTOR_SETUP_FORM_STYLES.presetBtn,
                   selected
@@ -170,19 +136,23 @@ export function ConnectorSetupForm({
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className={CONNECTOR_SETUP_FORM_STYLES.form}>
+      <form
+        key={selectedPreset.id}
+        onSubmit={handleSubmit}
+        className={CONNECTOR_SETUP_FORM_STYLES.form}
+      >
         <ConnectorField
           label="Display name"
-          value={draft.name}
-          onChange={(val) => updateField("name", val)}
+          name="name"
+          defaultValue={selectedPreset.label}
           placeholder={selectedPreset.label}
         />
 
         {selectedPreset.transport === "http" ? (
           <ConnectorField
             label="MCP Endpoint URL"
-            value={draft.url}
-            onChange={(val) => updateField("url", val)}
+            name="url"
+            defaultValue={selectedPreset.url ?? catalogItem.defaultUrl ?? ""}
             placeholder="https://..."
             mono
           />
@@ -190,15 +160,15 @@ export function ConnectorSetupForm({
           <div className={CONNECTOR_SETUP_FORM_STYLES.stdioGrid}>
             <ConnectorField
               label="Executable"
-              value={draft.command}
-              onChange={(val) => updateField("command", val)}
+              name="command"
+              defaultValue={selectedPreset.command ?? "npx"}
               placeholder="npx"
               mono
             />
             <ConnectorField
               label="Arguments"
-              value={draft.args}
-              onChange={(val) => updateField("args", val)}
+              name="args"
+              defaultValue={selectedPreset.args?.join(" ") ?? ""}
               placeholder="-y mongodb-mcp-server@latest --readOnly"
               mono
               className={CONNECTOR_SETUP_FORM_STYLES.argsField}
@@ -210,25 +180,6 @@ export function ConnectorSetupForm({
           selectedPreset={selectedPreset}
           oauthCallbackUrl={oauthCallbackUrl}
           isServerOAuthPreconfigured={isServerOAuthPreconfigured}
-          revealSecret={draft.revealSecret}
-          onToggleRevealSecret={() => updateField("revealSecret", !draft.revealSecret)}
-          oauthClientId={draft.oauthClientId}
-          onOAuthClientIdChange={(val) => updateField("oauthClientId", val)}
-          oauthClientSecret={draft.oauthClientSecret}
-          onOAuthClientSecretChange={(val) => updateField("oauthClientSecret", val)}
-          oauthScopes={draft.oauthScopes}
-          onOAuthScopesChange={(val) => updateField("oauthScopes", val)}
-          token={draft.token}
-          onTokenChange={(val) => updateField("token", val)}
-          headers={draft.headers}
-          onHeadersChange={(val) => updateField("headers", val)}
-          env={draft.env}
-          onEnvChange={(key, val) =>
-            setDraft((prev) => ({
-              ...prev,
-              env: { ...prev.env, [key]: val },
-            }))
-          }
         />
 
         <div className={CONNECTOR_SETUP_FORM_STYLES.footer}>

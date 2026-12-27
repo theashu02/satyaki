@@ -18,23 +18,30 @@ import {
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
-function formatShortRelativeTime(timestamp: number, now: number): string {
+const RELATIVE_UNITS = [
+  [365, "y"],
+  [30, "mo"],
+  [7, "w"],
+  [1, "d"],
+] as const;
+
+function formatShortRelativeTime(timestamp: number, todayStart: number): string {
   const diffDays = Math.max(
     0,
-    Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(timestamp).setHours(0, 0, 0, 0)) / 86_400_000),
+    Math.round((todayStart - new Date(timestamp).setHours(0, 0, 0, 0)) / 86_400_000),
   );
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d`;
-  if (diffDays < 30) return `${Math.floor(diffDays / 7)}w`;
-  if (diffDays < 365) return `${Math.floor(diffDays / 30)}mo`;
-  return `${Math.floor(diffDays / 365)}y`;
+  for (const [days, suffix] of RELATIVE_UNITS) {
+    if (diffDays >= days) return `${Math.floor(diffDays / days)}${suffix}`;
+  }
+  return "Today";
 }
 
 function SearchChatsDialogBody({ onClose }: { onClose: () => void }) {
   const dispatch = useAppDispatch();
   const [query, setQuery] = useState("");
-  const [now] = useState(() => Date.now());
+  const [todayStart] = useState(() => new Date().setHours(0, 0, 0, 0));
   const deferredQuery = useDeferredValue(query);
   const hydrated = useAppSelector(selectWorkspaceHydrated);
   const matches = useAppSelector((state) => selectSearchMatches(state, deferredQuery));
@@ -42,10 +49,7 @@ function SearchChatsDialogBody({ onClose }: { onClose: () => void }) {
   const trimmedQuery = query.trim();
 
   return (
-    <DialogContent
-      showCloseButton={false}
-      className={SEARCH_CHATS_DIALOG_STYLES.content}
-    >
+    <DialogContent showCloseButton={false} className={SEARCH_CHATS_DIALOG_STYLES.content}>
       <DialogHeader className={SEARCH_CHATS_DIALOG_STYLES.srHeader}>
         <DialogTitle>Search chats</DialogTitle>
       </DialogHeader>
@@ -79,7 +83,10 @@ function SearchChatsDialogBody({ onClose }: { onClose: () => void }) {
         </p>
 
         {isLoading ? (
-          <ul className={SEARCH_CHATS_DIALOG_STYLES.skeletonList} aria-label="Loading conversations">
+          <ul
+            className={SEARCH_CHATS_DIALOG_STYLES.skeletonList}
+            aria-label="Loading conversations"
+          >
             {SEARCH_CHATS_DIALOG_STYLES.skeletonWidths.map((width, index) => (
               <li key={index} className={SEARCH_CHATS_DIALOG_STYLES.skeletonRow}>
                 <div className={SEARCH_CHATS_DIALOG_STYLES.skeletonLead}>
@@ -92,7 +99,9 @@ function SearchChatsDialogBody({ onClose }: { onClose: () => void }) {
           </ul>
         ) : matches.length === 0 ? (
           <p className={SEARCH_CHATS_DIALOG_STYLES.emptyState}>
-            {trimmedQuery ? `No matching conversations for "${trimmedQuery}".` : "No conversations yet."}
+            {trimmedQuery
+              ? `No matching conversations for "${trimmedQuery}".`
+              : "No conversations yet."}
           </p>
         ) : (
           <ul className={SEARCH_CHATS_DIALOG_STYLES.matchList}>
@@ -100,6 +109,7 @@ function SearchChatsDialogBody({ onClose }: { onClose: () => void }) {
               <li key={conv.id}>
                 <Link
                   href={getConversationPath(conv.id)}
+                  prefetch={false}
                   onClick={() => {
                     dispatch(selectConversationThunk(conv.id));
                     onClose();
@@ -107,11 +117,14 @@ function SearchChatsDialogBody({ onClose }: { onClose: () => void }) {
                   className={SEARCH_CHATS_DIALOG_STYLES.matchLink}
                 >
                   <span className={SEARCH_CHATS_DIALOG_STYLES.matchLead}>
-                    <MessageSquare strokeWidth={1.75} className={SEARCH_CHATS_DIALOG_STYLES.matchIcon} />
+                    <MessageSquare
+                      strokeWidth={1.75}
+                      className={SEARCH_CHATS_DIALOG_STYLES.matchIcon}
+                    />
                     <span className={SEARCH_CHATS_DIALOG_STYLES.matchTitle}>{conv.title}</span>
                   </span>
                   <span className={SEARCH_CHATS_DIALOG_STYLES.matchTime}>
-                    {formatShortRelativeTime(conv.updatedAt, now)}
+                    {formatShortRelativeTime(conv.updatedAt, todayStart)}
                   </span>
                 </Link>
               </li>

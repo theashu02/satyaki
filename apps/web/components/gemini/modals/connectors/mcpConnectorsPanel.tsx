@@ -48,6 +48,8 @@ export function McpConnectorsPanel({ showAllItems = false }: { showAllItems?: bo
   const showConnected =
     connectors.length > 0 && (focusedSectionId === null || focusedSectionId === "connected");
   const hasVisibleResults = showConnected || visibleSections.length > 0;
+  const toggleSectionFocus = (sectionId: typeof focusedSectionId) =>
+    setFocusedSectionId((prev) => (prev === sectionId ? null : sectionId));
 
   return (
     <div className={MCP_CONNECTORS_PANEL_STYLES.root}>
@@ -110,9 +112,7 @@ export function McpConnectorsPanel({ showAllItems = false }: { showAllItems?: bo
             <ConnectorSection
               title="Connected"
               isFocused={focusedSectionId === "connected"}
-              onToggleFocus={() =>
-                setFocusedSectionId((prev) => (prev === "connected" ? null : "connected"))
-              }
+              onToggleFocus={() => toggleSectionFocus("connected")}
             >
               {connectors.map((connector) => (
                 <ConnectedMcpRow
@@ -142,9 +142,7 @@ export function McpConnectorsPanel({ showAllItems = false }: { showAllItems?: bo
                 key={section.id}
                 title={section.title}
                 isFocused={isFocused}
-                onToggleFocus={() =>
-                  setFocusedSectionId((prev) => (prev === section.id ? null : section.id))
-                }
+                onToggleFocus={() => toggleSectionFocus(section.id)}
               >
                 {items.map((item) => (
                   <UnconnectedMcpRow

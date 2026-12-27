@@ -10,8 +10,9 @@ import { CONNECTOR_FIELD_STYLES } from "@/css/modals.styles";
 
 interface ConnectorFieldProps {
   label: string;
-  value: string;
-  onChange?: (value: string) => void;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
   placeholder?: string;
   readOnly?: boolean;
   mono?: boolean;
@@ -26,8 +27,9 @@ interface ConnectorFieldProps {
 
 export function ConnectorField({
   label,
+  name,
   value,
-  onChange,
+  defaultValue,
   placeholder,
   readOnly = false,
   mono = false,
@@ -40,7 +42,7 @@ export function ConnectorField({
   className,
 }: ConnectorFieldProps) {
   const inputId = useId();
-  const inputType = secret && !revealed ? "password" : "text";
+  const RevealIcon = revealed ? EyeOff : Eye;
 
   return (
     <div className={cn(CONNECTOR_FIELD_STYLES.root, className)}>
@@ -50,24 +52,14 @@ export function ConnectorField({
         </Label>
         {secret && onToggleReveal ? (
           <Button
-            type="button"
             variant="ghost"
             size="xs"
             onClick={onToggleReveal}
             aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
             className={CONNECTOR_FIELD_STYLES.revealBtn}
           >
-            {revealed ? (
-              <>
-                <EyeOff className={CONNECTOR_FIELD_STYLES.revealIcon} />
-                <span>Hide</span>
-              </>
-            ) : (
-              <>
-                <Eye className={CONNECTOR_FIELD_STYLES.revealIcon} />
-                <span>Show</span>
-              </>
-            )}
+            <RevealIcon className={CONNECTOR_FIELD_STYLES.revealIcon} />
+            <span>{revealed ? "Hide" : "Show"}</span>
           </Button>
         ) : null}
       </div>
@@ -75,10 +67,11 @@ export function ConnectorField({
       <div className={CONNECTOR_FIELD_STYLES.inputRow}>
         <Input
           id={inputId}
-          type={inputType}
+          name={name}
+          type={secret && !revealed ? "password" : "text"}
           readOnly={readOnly}
           value={value}
-          onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+          defaultValue={defaultValue}
           placeholder={placeholder}
           aria-label={ariaLabel}
           className={cn(
@@ -90,11 +83,7 @@ export function ConnectorField({
         {trailing}
       </div>
 
-      {helpText ? (
-        <p className={CONNECTOR_FIELD_STYLES.helpText}>
-          {helpText}
-        </p>
-      ) : null}
+      {helpText ? <p className={CONNECTOR_FIELD_STYLES.helpText}>{helpText}</p> : null}
     </div>
   );
 }
