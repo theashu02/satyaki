@@ -6,6 +6,7 @@ import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Label } from "@repo/ui/label";
 import { cn } from "@repo/ui/utils";
+import { CONNECTOR_FIELD_STYLES } from "@/css/modals.styles";
 
 interface ConnectorFieldProps {
   label: string;
@@ -42,9 +43,9 @@ export function ConnectorField({
   const inputType = secret && !revealed ? "password" : "text";
 
   return (
-    <div className={cn("space-y-1.5", className)}>
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={inputId} className="text-gemini-text-muted">
+    <div className={cn(CONNECTOR_FIELD_STYLES.root, className)}>
+      <div className={CONNECTOR_FIELD_STYLES.header}>
+        <Label htmlFor={inputId} className={CONNECTOR_FIELD_STYLES.label}>
           {label}
         </Label>
         {secret && onToggleReveal ? (
@@ -54,16 +55,16 @@ export function ConnectorField({
             size="xs"
             onClick={onToggleReveal}
             aria-label={revealed ? `Hide ${label}` : `Show ${label}`}
-            className="h-5 gap-1 rounded-md px-1.5 text-[11px] text-gemini-text-subtle hover:text-gemini-text"
+            className={CONNECTOR_FIELD_STYLES.revealBtn}
           >
             {revealed ? (
               <>
-                <EyeOff className="size-3" />
+                <EyeOff className={CONNECTOR_FIELD_STYLES.revealIcon} />
                 <span>Hide</span>
               </>
             ) : (
               <>
-                <Eye className="size-3" />
+                <Eye className={CONNECTOR_FIELD_STYLES.revealIcon} />
                 <span>Show</span>
               </>
             )}
@@ -71,7 +72,7 @@ export function ConnectorField({
         ) : null}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className={CONNECTOR_FIELD_STYLES.inputRow}>
         <Input
           id={inputId}
           type={inputType}
@@ -81,16 +82,16 @@ export function ConnectorField({
           placeholder={placeholder}
           aria-label={ariaLabel}
           className={cn(
-            "h-9 rounded-xl border-gemini-border bg-gemini-bg text-gemini-text placeholder:text-gemini-text-subtle focus-visible:border-gemini-accent focus-visible:ring-0",
-            readOnly && "bg-gemini-bg/70 text-gemini-text-muted",
-            mono ? "font-mono text-xs" : "text-sm",
+            CONNECTOR_FIELD_STYLES.input,
+            readOnly && CONNECTOR_FIELD_STYLES.inputReadOnly,
+            mono ? CONNECTOR_FIELD_STYLES.inputMono : CONNECTOR_FIELD_STYLES.inputSans,
           )}
         />
         {trailing}
       </div>
 
       {helpText ? (
-        <p className="text-[11px] leading-relaxed text-gemini-text-subtle">
+        <p className={CONNECTOR_FIELD_STYLES.helpText}>
           {helpText}
         </p>
       ) : null}

@@ -13,7 +13,7 @@ import { enableConnectorId, setDraft, startNewChatThunk } from "@/store";
 import { useAppDispatch } from "@/store/hooks";
 import { PluginDetailSkeleton, PluginSetupSkeleton } from "../views/plugins/pluginsLoading";
 import { PluginsLoadError } from "../views/plugins/pluginsLoadError";
-import { useMcpConnectorsController } from "../modals/connectors/useMcpConnectorsController";
+import { useMcpConnectorsController } from "@/hooks/modalHooks/useMcpConnectorsController";
 import { PluginDetailView } from "../views/plugins/pluginDetailView";
 import { PluginsBreadcrumb, type BreadcrumbItem } from "../views/plugins/pluginsToolbar";
 

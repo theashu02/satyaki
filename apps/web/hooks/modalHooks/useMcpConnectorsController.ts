@@ -34,7 +34,7 @@ import {
   enableConnectorId,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import type { ConnectorSetupSubmission } from "./connectorSetupForm";
+import type { ConnectorSetupSubmission } from "@/components/gemini/modals/connectors/connectorSetupForm";
 
 function toErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;

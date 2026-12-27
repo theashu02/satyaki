@@ -86,7 +86,7 @@ mock.module("@/store/hooks", () => ({
 mock.module("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 const { useMcpConnectorsController } = await import("./useMcpConnectorsController");
-const { PluginDetailRoute } = await import("../../routes/pluginDetailRoute");
+const { PluginDetailRoute } = await import("@/components/gemini/routes/pluginDetailRoute");
 let controller!: ReturnType<typeof useMcpConnectorsController>;
 function Probe() {
   controller = useMcpConnectorsController();

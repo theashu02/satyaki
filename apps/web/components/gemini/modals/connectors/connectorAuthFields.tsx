@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@repo/ui/alert";
 import { Button } from "@repo/ui/button";
 import { Separator } from "@repo/ui/separator";
 import type { McpConnectorPresetOption } from "@satyaki/types";
+import { CONNECTOR_AUTH_FIELDS_STYLES } from "@/css/modals.styles";
 import { useClipboardCopy } from "@/hooks";
 import { ConnectorField } from "./connectorField";
 
@@ -56,11 +57,11 @@ export function ConnectorAuthFields({
   return (
     <>
       {needsOAuthCredentials ? (
-        <div className="space-y-3 pt-1">
-          <Separator className="bg-gemini-border/60" />
+        <div className={CONNECTOR_AUTH_FIELDS_STYLES.oauthSection}>
+          <Separator className={CONNECTOR_AUTH_FIELDS_STYLES.separator} />
 
           {selectedPreset.oauthSetupHelp ? (
-            <p className="text-[11.5px] leading-relaxed text-gemini-text-subtle">
+            <p className={CONNECTOR_AUTH_FIELDS_STYLES.helpText}>
               {selectedPreset.oauthSetupHelp}
             </p>
           ) : null}
@@ -78,12 +79,12 @@ export function ConnectorAuthFields({
                 size="icon-sm"
                 onClick={() => void copyText(oauthCallbackUrl)}
                 aria-label="Copy OAuth Redirect URL"
-                className="size-9 shrink-0 rounded-xl border-gemini-border bg-gemini-bg"
+                className={CONNECTOR_AUTH_FIELDS_STYLES.copyBtn}
               >
                 {copiedCallback ? (
-                  <Check className="size-3.5 text-emerald-500" />
+                  <Check className={CONNECTOR_AUTH_FIELDS_STYLES.copyIconDone} />
                 ) : (
-                  <Copy className="size-3.5 text-gemini-text-muted" />
+                  <Copy className={CONNECTOR_AUTH_FIELDS_STYLES.copyIcon} />
                 )}
               </Button>
             }
@@ -91,15 +92,15 @@ export function ConnectorAuthFields({
 
           {isServerOAuthPreconfigured ? (
             <Alert variant="success">
-              <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-emerald-500">
+              <CheckCircle2 className={CONNECTOR_AUTH_FIELDS_STYLES.alertIcon} />
+              <AlertDescription className={CONNECTOR_AUTH_FIELDS_STYLES.alertDesc}>
                 Server OAuth credentials are configured. Leave blank to use them
                 or enter app credentials to override.
               </AlertDescription>
             </Alert>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={CONNECTOR_AUTH_FIELDS_STYLES.credentialsGrid}>
             <ConnectorField
               label="OAuth Client ID"
               value={oauthClientId}

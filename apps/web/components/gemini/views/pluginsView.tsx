@@ -9,7 +9,7 @@ import { Button } from "@repo/ui/button";
 import type { McpConnectionPublic, McpConnectorCatalogItem, McpProviderId } from "@satyaki/types";
 import { getPluginPath } from "@/common/config/routes";
 import { getConnectorStatusPresentation } from "@/lib/mcp/connectorViews";
-import { useMcpConnectorsController } from "../modals/connectors/useMcpConnectorsController";
+import { useMcpConnectorsController } from "@/hooks/modalHooks/useMcpConnectorsController";
 import { PluginRowCard, PluginSquircleIcon } from "./plugins/pluginCard";
 import {
   PLUGIN_DIRECTORY_SECTIONS,

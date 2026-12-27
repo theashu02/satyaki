@@ -4,22 +4,16 @@ import { AlertCircle, Search, X } from "lucide-react";
 import { Alert, AlertDescription } from "@repo/ui/alert";
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
+import { MCP_CONNECTORS_PANEL_STYLES } from "@/css/modals.styles";
+import { useMcpConnectorsController } from "@/hooks/modalHooks/useMcpConnectorsController";
 import { ConnectedMcpRow, UnconnectedMcpRow } from "./connectorListRow";
-import {
-  ConnectorDirectorySkeleton,
-  ConnectorSection,
-} from "./connectorSection";
+import { ConnectorDirectorySkeleton, ConnectorSection } from "./connectorSection";
 import { ConnectorSetupForm } from "./connectorSetupForm";
-import { useMcpConnectorsController } from "./useMcpConnectorsController";
 
 const SECTION_OVERVIEW_LIMIT = 6;
 const SEARCH_THRESHOLD = 8;
 
-export function McpConnectorsPanel({
-  showAllItems = false,
-}: {
-  showAllItems?: boolean;
-}) {
+export function McpConnectorsPanel({ showAllItems = false }: { showAllItems?: boolean }) {
   const {
     catalogCount,
     connectors,
@@ -47,33 +41,28 @@ export function McpConnectorsPanel({
     handleRefresh,
   } = useMcpConnectorsController();
 
-  const showSearch =
-    showAllItems ||
-    catalogCount > SEARCH_THRESHOLD ||
-    focusedSectionId !== null;
+  const showSearch = showAllItems || catalogCount > SEARCH_THRESHOLD || focusedSectionId !== null;
   const visibleSections = focusedSectionId
     ? directorySections.filter((section) => section.id === focusedSectionId)
     : directorySections;
   const showConnected =
-    connectors.length > 0 &&
-    (focusedSectionId === null || focusedSectionId === "connected");
+    connectors.length > 0 && (focusedSectionId === null || focusedSectionId === "connected");
   const hasVisibleResults = showConnected || visibleSections.length > 0;
 
   return (
-    <div className="space-y-5">
+    <div className={MCP_CONNECTORS_PANEL_STYLES.root}>
       {error ? (
-        <Alert variant="destructive" className="pr-9">
-          <AlertCircle className="size-4" />
+        <Alert variant="destructive" className={MCP_CONNECTORS_PANEL_STYLES.errorAlert}>
+          <AlertCircle className={MCP_CONNECTORS_PANEL_STYLES.alertIcon} />
           <AlertDescription>{error}</AlertDescription>
           <Button
-            type="button"
             variant="ghost"
             size="icon-xs"
             onClick={() => setError(null)}
             aria-label="Dismiss error"
-            className="absolute right-2 top-2 rounded-full text-destructive hover:bg-destructive/15 hover:text-destructive"
+            className={MCP_CONNECTORS_PANEL_STYLES.dismissBtn}
           >
-            <X className="size-3.5" />
+            <X className={MCP_CONNECTORS_PANEL_STYLES.smallIcon} />
           </Button>
         </Alert>
       ) : null}
@@ -83,9 +72,7 @@ export function McpConnectorsPanel({
           key={activeSetupItem.providerId}
           catalogItem={activeSetupItem}
           oauthCallbackUrl={oauthCallbackUrl}
-          isServerOAuthPreconfigured={preconfiguredOAuthProviders.has(
-            activeSetupItem.providerId,
-          )}
+          isServerOAuthPreconfigured={preconfiguredOAuthProviders.has(activeSetupItem.providerId)}
           isSubmitting={isSubmitting}
           onCancel={closeSetupForm}
           onError={setError}
@@ -94,27 +81,26 @@ export function McpConnectorsPanel({
       ) : isLoading ? (
         <ConnectorDirectorySkeleton />
       ) : (
-        <div className="space-y-6">
+        <div className={MCP_CONNECTORS_PANEL_STYLES.content}>
           {showSearch ? (
-            <div className="relative px-2">
-              <Search className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-gemini-text-subtle" />
+            <div className={MCP_CONNECTORS_PANEL_STYLES.searchWrap}>
+              <Search className={MCP_CONNECTORS_PANEL_STYLES.searchIcon} />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search connectors..."
                 aria-label="Search connectors"
-                className="h-9 rounded-xl border-gemini-border/80 bg-gemini-bg/70 pl-9 pr-8 text-sm text-gemini-text placeholder:text-gemini-text-subtle focus-visible:border-gemini-accent focus-visible:ring-0"
+                className={MCP_CONNECTORS_PANEL_STYLES.searchInput}
               />
               {searchQuery ? (
                 <Button
-                  type="button"
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => setSearchQuery("")}
                   aria-label="Clear search"
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-full text-gemini-text-subtle hover:text-gemini-text"
+                  className={MCP_CONNECTORS_PANEL_STYLES.clearBtn}
                 >
-                  <X className="size-3.5" />
+                  <X className={MCP_CONNECTORS_PANEL_STYLES.smallIcon} />
                 </Button>
               ) : null}
             </div>
@@ -125,9 +111,7 @@ export function McpConnectorsPanel({
               title="Connected"
               isFocused={focusedSectionId === "connected"}
               onToggleFocus={() =>
-                setFocusedSectionId((prev) =>
-                  prev === "connected" ? null : "connected",
-                )
+                setFocusedSectionId((prev) => (prev === "connected" ? null : "connected"))
               }
             >
               {connectors.map((connector) => (
@@ -159,9 +143,7 @@ export function McpConnectorsPanel({
                 title={section.title}
                 isFocused={isFocused}
                 onToggleFocus={() =>
-                  setFocusedSectionId((prev) =>
-                    prev === section.id ? null : section.id,
-                  )
+                  setFocusedSectionId((prev) => (prev === section.id ? null : section.id))
                 }
               >
                 {items.map((item) => (
@@ -176,16 +158,14 @@ export function McpConnectorsPanel({
           })}
 
           {!hasVisibleResults ? (
-            <div className="space-y-2 py-6 text-center">
-              <p className="text-xs text-gemini-text-subtle">
-                No matching connectors found.
-              </p>
+            <div className={MCP_CONNECTORS_PANEL_STYLES.emptyState}>
+              <p className={MCP_CONNECTORS_PANEL_STYLES.emptyText}>No matching connectors found.</p>
               {focusedSectionId ? (
                 <Button
                   variant="ghost"
                   size="xs"
                   onClick={() => setFocusedSectionId(null)}
-                  className="rounded-full text-xs text-gemini-accent"
+                  className={MCP_CONNECTORS_PANEL_STYLES.resetBtn}
                 >
                   Show all sections
                 </Button>
