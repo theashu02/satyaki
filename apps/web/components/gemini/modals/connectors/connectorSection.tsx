@@ -23,21 +23,18 @@ export function ConnectorSection({
     <section className={CONNECTOR_SECTION_STYLES.root}>
       <div className={CONNECTOR_SECTION_STYLES.header}>
         <Button
-          type="button"
           variant="ghost"
           onClick={onToggleFocus}
           className={CONNECTOR_SECTION_STYLES.titleBtn}
         >
           {isFocused ? (
             <ChevronLeft
-              aria-hidden="true"
               className={CONNECTOR_SECTION_STYLES.chevronLeft}
             />
           ) : null}
           <span>{title}</span>
           {!isFocused ? (
             <ChevronRight
-              aria-hidden="true"
               className={CONNECTOR_SECTION_STYLES.chevronRight}
             />
           ) : null}

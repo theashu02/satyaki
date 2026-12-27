@@ -3,6 +3,7 @@
 import { memo, useCallback } from "react";
 import { Page } from "react-pdf";
 import { Skeleton } from "@repo/ui/skeleton";
+import { PDF_PAGE_SLOT_STYLES } from "@/css/pdf.styles";
 
 const ESTIMATED_PAGE_ASPECT = 1.414;
 
@@ -32,7 +33,7 @@ export const PdfPageSlot = memo(function PdfPageSlot({
     <div
       ref={handleRef}
       data-pdf-page={pageNumber}
-      className="relative mx-auto flex justify-center overflow-hidden rounded-lg border border-gemini-border bg-white shadow-sm"
+      className={PDF_PAGE_SLOT_STYLES.slot}
       style={{
         width,
         minHeight: shouldRender ? undefined : estimatedHeight,
@@ -46,16 +47,13 @@ export const PdfPageSlot = memo(function PdfPageSlot({
           renderAnnotationLayer
           loading={
             <Skeleton
-              className="w-full rounded-none"
+              className={PDF_PAGE_SLOT_STYLES.loadingSkeleton}
               style={{ height: estimatedHeight }}
             />
           }
         />
       ) : (
-        <div
-          className="flex w-full items-center justify-center text-xs text-gemini-text-subtle"
-          style={{ height: estimatedHeight }}
-        >
+        <div className={PDF_PAGE_SLOT_STYLES.placeholder} style={{ height: estimatedHeight }}>
           Page {pageNumber}
         </div>
       )}
