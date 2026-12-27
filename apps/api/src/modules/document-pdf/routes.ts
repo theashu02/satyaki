@@ -39,11 +39,11 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
 
   return new Elysia({
     name: "module:document-pdf",
-    prefix: "/artifacts/pdf",
+    prefix: "/artifacts",
   })
     .use(createAuthPlugin(sessionSecret))
     .post(
-      "/upload",
+      "/doc/upload",
       async ({ request, principal }) => {
         let formData: FormData;
         try {
@@ -108,7 +108,7 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
       { requireAuth: true },
     )
     .get(
-      "/:documentId",
+      "/pdf/:documentId",
       async ({ params, query, principal, set }) => {
         const data = await getDocumentWithRevisions(
           services,
@@ -130,7 +130,7 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
       },
     )
     .get(
-      "/:documentId/versions/:version/file",
+      "/pdf/:documentId/versions/:version/file",
       async ({ params, query, request, principal }) => {
         const versionNumber = parsePositiveVersion(params.version);
         const { document, revision } = await getAuthorizedRevision(
@@ -218,7 +218,7 @@ export function createDocumentPdfRoutes(deps: DocumentPdfRoutesDeps) {
       },
     )
     .get(
-      "/:documentId/versions/:version/source",
+      "/pdf/:documentId/versions/:version/source",
       async ({ params, query, principal, set }) => {
         const versionNumber = parsePositiveVersion(params.version);
         const { document, revision } = await getAuthorizedRevision(

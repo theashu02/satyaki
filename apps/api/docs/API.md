@@ -408,7 +408,7 @@ Supported `providerId` values:
 
 All endpoints require authentication (`requireAuth: true`) and enforce strict `ownerId` isolation.
 
-#### `POST /api/artifacts/pdf/upload`
+#### `POST /api/artifacts/doc/upload`
 - **Auth:** Required (`401` if unauthenticated)
 - **Request Body (`multipart/form-data`):**
   - `file` (required `File`): `.pdf` (validated via `%PDF-` magic bytes, max `PDF_LIMITS.maxUploadBytes`), `.csv`, or `.json` (validated off-thread in `validate-data-worker.ts`, max `5 MB`)

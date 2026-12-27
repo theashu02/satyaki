@@ -1,28 +1,13 @@
 import { RedisClient } from "bun";
-import {
-  createBunRedisClient,
-  Queue,
-  Worker,
-  type ConnectionOptions,
-  type Job,
-} from "bullmq";
+import { createBunRedisClient, Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 import type { PageIndexClient } from "@pageindex/sdk";
-import {
-  createDocumentStorageFromEnv,
-  type DocumentStorageAdapter,
-} from "@satyaki/db/documents";
+import { createDocumentStorageFromEnv, type DocumentStorageAdapter } from "@satyaki/db/documents";
 import { createPageIndexClient } from "./client.js";
-import {
-  processDocument,
-  type DocumentJobData,
-  type DocumentProcessResult,
-} from "./pipeline.js";
+import { processDocument, type DocumentJobData, type DocumentProcessResult } from "./pipeline.js";
 
 export const KNOWLEDGE_BASE_QUEUE_NAME = "knowledge-base-documents";
 
-export function createValkeyConnection(
-  url = Bun.env.VALKEY_URL,
-): ConnectionOptions {
+export function createValkeyConnection(url = Bun.env.VALKEY_URL): ConnectionOptions {
   if (!url) {
     throw new Error("Missing VALKEY_URL in environment.");
   }
@@ -32,18 +17,15 @@ export function createValkeyConnection(
 export function createDocumentQueue(
   connection: ConnectionOptions = createValkeyConnection(),
 ): Queue<DocumentJobData, DocumentProcessResult> {
-  return new Queue<DocumentJobData, DocumentProcessResult>(
-    KNOWLEDGE_BASE_QUEUE_NAME,
-    {
-      connection,
-      defaultJobOptions: {
-        attempts: 3,
-        backoff: { type: "exponential", delay: 2_000 },
-        removeOnComplete: 100,
-        removeOnFail: 200,
-      },
+  return new Queue<DocumentJobData, DocumentProcessResult>(KNOWLEDGE_BASE_QUEUE_NAME, {
+    connection,
+    defaultJobOptions: {
+      attempts: 3,
+      backoff: { type: "exponential", delay: 2_000 },
+      removeOnComplete: 100,
+      removeOnFail: 200,
     },
-  );
+  });
 }
 
 export function enqueueDocument(

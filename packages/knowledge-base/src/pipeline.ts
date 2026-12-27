@@ -1,9 +1,6 @@
 import path from "node:path";
 import type { DocumentTags, PageIndexClient } from "@pageindex/sdk";
-import {
-  createDocumentStorageFromEnv,
-  type DocumentStorageAdapter,
-} from "@satyaki/db/documents";
+import { createDocumentStorageFromEnv, type DocumentStorageAdapter } from "@satyaki/db/documents";
 import { createPageIndexClient } from "./client.js";
 
 const SUPPORTED_EXTENSIONS = new Set([".pdf", ".txt"]);
@@ -53,9 +50,7 @@ export async function processDocument(
   const ownsClient = !options?.client;
   const client =
     options?.client ??
-    createPageIndexClient(
-      data.folderId ? { folderScope: data.folderId } : undefined,
-    );
+    createPageIndexClient(data.folderId ? { folderScope: data.folderId } : undefined);
 
   try {
     const submitted = await client.api.submitDocument(payload, data.fileName, {

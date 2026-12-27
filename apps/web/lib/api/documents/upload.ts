@@ -8,7 +8,7 @@ export async function uploadDocumentAttachment(params: {
 }): Promise<UploadDocumentAttachmentResponse> {
   const data = await requestApiData(
     () =>
-      api.api.artifacts.pdf.upload.post(
+      api.api.artifacts.doc.upload.post(
         { file: params.file, ...(params.chatId ? { chatId: params.chatId } : {}) },
         { fetch: { signal: params.signal } },
       ),

@@ -34,8 +34,7 @@ export function queryKnowledgeBase(params: QueryKnowledgeBaseParams) {
 
   const ownsClient = !params.client;
   const client =
-    params.client ??
-    createPageIndexClient(folderId ? { folderScope: folderId } : undefined);
+    params.client ?? createPageIndexClient(folderId ? { folderScope: folderId } : undefined);
 
   let closed = false;
   const closeOwnedClient = () => {
