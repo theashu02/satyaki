@@ -6,6 +6,7 @@ import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
 import type { DeveloperResultKind, DeveloperSearchItem } from "@satyaki/types";
 import { cleanReadableText, parseSourceUrlMeta, safeWebHref } from "@/common";
+import { DEV_RESULT_CARD_STYLES as s } from "@/css/chat.styles";
 import { SourceFaviconAvatar } from "./webSearchSourceCard";
 
 const EXCERPT_COLLAPSE_THRESHOLD = 210;
@@ -43,65 +44,39 @@ export const DeveloperSearchItemCard = memo(function DeveloperSearchItemCard({
     Boolean(primaryCitationHref) && primaryCitationHref !== href;
 
   return (
-    <li
-      value={index + 1}
-      className="rounded-xl border border-gemini-border/55 bg-gemini-surface/35 px-3 py-2.5 transition-colors duration-150 hover:border-gemini-border hover:bg-gemini-surface-hover/45 motion-reduce:transition-none"
-    >
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gemini-text-muted">
+    <li value={index + 1} className={s.card}>
+      <div className={s.metaRow}>
         <SourceFaviconAvatar
           faviconUrl={faviconUrl}
-          className="size-4"
-          iconClassName="size-2.5"
+          className={s.favicon}
+          iconClassName={s.faviconIcon}
         />
 
-        <span className="max-w-36 truncate font-medium">{host}</span>
+        <span className={s.host}>{host}</span>
 
-        <Badge
-          variant="secondary"
-          className="h-4.5 rounded-md border-0 bg-gemini-surface px-1.5 font-mono text-[10.5px] font-medium text-gemini-text"
-        >
+        <Badge variant="secondary" className={s.kindBadge}>
           {KIND_LABELS[item.kind]}
         </Badge>
 
         {item.license ? (
-          <Badge
-            variant="secondary"
-            className="h-4.5 rounded-md border-0 bg-gemini-accent/12 px-1.5 text-[10px] font-medium text-gemini-accent"
-          >
+          <Badge variant="secondary" className={s.licenseBadge}>
             {item.license}
           </Badge>
         ) : null}
       </div>
 
       {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group mt-1.5 flex items-start justify-between gap-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="line-clamp-2 text-[13.5px] leading-snug font-medium text-gemini-text transition-colors duration-150 group-hover:text-gemini-accent motion-reduce:transition-none">
-            {title}
-          </span>
-          <ExternalLink
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0 text-gemini-text-subtle opacity-70 transition-opacity duration-150 group-hover:text-gemini-accent group-hover:opacity-100 motion-reduce:transition-none"
-          />
+        <a href={href} target="_blank" rel="noopener noreferrer" className={s.titleLink}>
+          <span className={s.titleLinkText}>{title}</span>
+          <ExternalLink aria-hidden="true" className={s.externalIcon} />
         </a>
       ) : (
-        <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-snug font-medium text-gemini-text">
-          {title}
-        </p>
+        <p className={s.titleText}>{title}</p>
       )}
 
       {cleanedPreview ? (
-        <div className="mt-1.5 space-y-1.5">
-          <p
-            className={cn(
-              "text-xs leading-relaxed text-gemini-text-muted",
-              !expanded && "line-clamp-3",
-            )}
-          >
+        <div className={s.previewWrap}>
+          <p className={cn(s.previewText, !expanded && s.previewClamp)}>
             {cleanedPreview}
           </p>
 
@@ -113,21 +88,16 @@ export const DeveloperSearchItemCard = memo(function DeveloperSearchItemCard({
                   : undefined;
                 if (!text) return null;
                 return (
-                  <div
-                    key={passageIdx}
-                    className="border-t border-gemini-border/45 pt-1.5"
-                  >
-                    <p className="text-xs leading-relaxed text-gemini-text-muted">
-                      {text}
-                    </p>
+                  <div key={passageIdx} className={s.extraPassage}>
+                    <p className={s.previewText}>{text}</p>
                     {citationHref && citationHref !== href ? (
                       <a
                         href={citationHref}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-gemini-text-subtle transition-colors hover:text-gemini-text"
+                        className={s.passageLink}
                       >
-                        <Link2 className="size-3 shrink-0" aria-hidden="true" />
+                        <Link2 className={s.linkIcon} aria-hidden="true" />
                         <span>Passage link</span>
                       </a>
                     ) : null}
@@ -137,13 +107,13 @@ export const DeveloperSearchItemCard = memo(function DeveloperSearchItemCard({
             : null}
 
           {canToggle || showCitationLink ? (
-            <div className="flex flex-wrap items-center gap-2.5 text-[11px]">
+            <div className={s.citationRow}>
               {canToggle ? (
                 <button
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setExpanded((prev) => !prev)}
-                  className="cursor-pointer font-medium text-gemini-accent hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className={s.toggleBtn}
                 >
                   {expanded
                     ? "Show less"
@@ -158,9 +128,9 @@ export const DeveloperSearchItemCard = memo(function DeveloperSearchItemCard({
                   href={primaryCitationHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-gemini-text-subtle transition-colors hover:text-gemini-text"
+                  className={s.citationLink}
                 >
-                  <Link2 className="size-3 shrink-0" aria-hidden="true" />
+                  <Link2 className={s.linkIcon} aria-hidden="true" />
                   <span>Citation</span>
                 </a>
               ) : null}
@@ -181,7 +151,7 @@ export const DeveloperSearchResultList = memo(
     if (items.length === 0) return null;
 
     return (
-      <ol className="flex flex-col gap-2 px-1">
+      <ol className={s.list}>
         {items.map((item, index) => (
           <DeveloperSearchItemCard
             key={`${item.id}-${index}`}

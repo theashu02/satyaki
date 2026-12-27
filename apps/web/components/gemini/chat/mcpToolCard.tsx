@@ -6,6 +6,7 @@ import { Badge } from "@repo/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@repo/ui/collapsible";
 import { cn } from "@repo/ui/utils";
 import type { McpToolCallEvent } from "@satyaki/types";
+import { MCP_TOOL_CARD_STYLES as s } from "@/css/chat.styles";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
 
 export interface McpToolCardProps {
@@ -14,9 +15,9 @@ export interface McpToolCardProps {
 }
 
 const STATUS_META = {
-  calling: { Icon: Loader2, className: "text-gemini-accent", iconClass: "size-3 animate-spin" },
-  error: { Icon: AlertCircle, className: "text-destructive", iconClass: "size-3" },
-  done: { Icon: CheckCircle2, className: "text-emerald-500", iconClass: "size-3" },
+  calling: { Icon: Loader2, className: s.statusCalling, iconClass: s.statusCallingIcon },
+  error: { Icon: AlertCircle, className: s.statusError, iconClass: s.statusIcon },
+  done: { Icon: CheckCircle2, className: s.statusDone, iconClass: s.statusIcon },
 } as const;
 
 export const McpToolCard = memo(function McpToolCard({ calls, className }: McpToolCardProps) {
@@ -43,35 +44,27 @@ export const McpToolCard = memo(function McpToolCard({ calls, className }: McpTo
         : `Used ${calls.length} MCP tool${calls.length === 1 ? "" : "s"}`;
 
   return (
-    <Collapsible
-      defaultOpen
-      className={cn(
-        "border-gemini-border bg-gemini-surface/75 mb-3 overflow-hidden rounded-2xl border",
-        className,
-      )}
-    >
-      <CollapsibleTrigger className="group hover:bg-gemini-surface-hover/60 flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="bg-gemini-surface-elevated text-gemini-accent flex size-7 shrink-0 items-center justify-center rounded-xl">
+    <Collapsible defaultOpen className={cn(s.root, className)}>
+      <CollapsibleTrigger className={s.trigger}>
+        <div className={s.headerLead}>
+          <span className={s.headerIconWrap}>
             <HeaderIcon
               className={cn(
-                "size-4",
-                calling > 0 && "animate-spin",
-                allFailed && "text-destructive",
+                s.headerIcon,
+                calling > 0 && s.headerIconSpin,
+                allFailed && s.headerIconError,
               )}
             />
           </span>
-          <div className="min-w-0">
-            <p className="text-gemini-text truncate text-xs font-medium">{summary}</p>
-            <p className="text-gemini-text-muted truncate text-[11px]">
-              {[...connectors].join(" · ")}
-            </p>
+          <div className={s.headerTextWrap}>
+            <p className={s.summary}>{summary}</p>
+            <p className={s.connectors}>{[...connectors].join(" · ")}</p>
           </div>
         </div>
-        <ChevronDown className="text-gemini-text-muted size-4 shrink-0 transition-transform group-data-panel-open:rotate-180" />
+        <ChevronDown className={s.chevron} />
       </CollapsibleTrigger>
 
-      <CollapsibleContent className="divide-gemini-border/70 border-gemini-border/70 divide-y border-t px-4 py-1.5">
+      <CollapsibleContent className={s.content}>
         {calls.map((call) => {
           const { Icon, className: statusClass, iconClass } = STATUS_META[call.status];
           const statusLabel =
@@ -83,42 +76,31 @@ export const McpToolCard = memo(function McpToolCard({ calls, className }: McpTo
                   ? `${call.durationMs}ms`
                   : "Done";
           return (
-            <div key={call.callId} className="space-y-1 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="text-gemini-text-muted">
+            <div key={call.callId} className={s.row}>
+              <div className={s.rowTop}>
+                <div className={s.rowLead}>
+                  <span className={s.providerIconWrap}>
                     {renderProviderIcon(call.providerId, "size-3.5")}
                   </span>
-                  <span className="text-gemini-text truncate text-xs font-medium">
-                    {call.connectorName}
-                  </span>
-                  <Badge
-                    variant="secondary"
-                    className="text-gemini-text-muted h-5 px-2 font-mono text-[10.5px] font-normal"
-                  >
+                  <span className={s.connectorName}>{call.connectorName}</span>
+                  <Badge variant="secondary" className={s.toolBadge}>
                     {call.toolName}
                   </Badge>
                 </div>
-                <span
-                  className={cn("inline-flex shrink-0 items-center gap-1 text-[11px]", statusClass)}
-                >
+                <span className={cn(s.statusBase, statusClass)}>
                   <Icon className={iconClass} />
                   {statusLabel}
                 </span>
               </div>
 
               {call.args && Object.keys(call.args).length > 0 ? (
-                <p className="text-gemini-text-subtle truncate font-mono text-[11px]">
-                  args: {JSON.stringify(call.args)}
-                </p>
+                <p className={s.args}>args: {JSON.stringify(call.args)}</p>
               ) : null}
 
               {call.error ? (
-                <p className="text-destructive text-xs">{call.error}</p>
+                <p className={s.error}>{call.error}</p>
               ) : call.resultPreview ? (
-                <p className="text-gemini-text-muted line-clamp-2 font-mono text-[11px]">
-                  {call.resultPreview}
-                </p>
+                <p className={s.preview}>{call.resultPreview}</p>
               ) : null}
             </div>
           );

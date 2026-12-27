@@ -4,6 +4,7 @@ import { Children, isValidElement, memo, type ReactNode } from "react";
 import { Check, Code2, Copy } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { useClipboardCopy } from "@/hooks";
+import { MARKDOWN_CODE_BLOCK_STYLES as s } from "@/css/chat.styles";
 
 interface CodeBlockCardProps {
   language: string;
@@ -52,20 +53,18 @@ export const CodeBlockCard = memo(function CodeBlockCard({
   const { copied, copyText } = useClipboardCopy(1800);
 
   return (
-    <div className="my-3.5 overflow-hidden rounded-2xl border border-gemini-border/80 bg-[#1e1f20] text-[#e3e3e3] shadow-xs">
-      <div className="flex items-center justify-between border-b border-white/10 bg-[#282a2c]/70 px-4 py-2 text-xs text-[#c4c7c5]">
-        <span className="font-mono font-medium lowercase tracking-wide">
-          {language}
-        </span>
-        <div className="flex items-center gap-1">
+    <div className={s.root}>
+      <div className={s.header}>
+        <span className={s.lang}>{language}</span>
+        <div className={s.actions}>
           {onOpenInCanvas ? (
             <Button
               variant="ghost"
               size="xs"
               onClick={() => onOpenInCanvas(code, language)}
-              className="rounded-full text-[#c4c7c5] hover:bg-white/10 hover:text-white"
+              className={s.actionBtn}
             >
-              <Code2 className="size-3.5" />
+              <Code2 className={s.actionIcon} />
               <span>Canvas</span>
             </Button>
           ) : null}
@@ -74,16 +73,16 @@ export const CodeBlockCard = memo(function CodeBlockCard({
             size="xs"
             onClick={() => void copyText(code)}
             aria-label="Copy code"
-            className="rounded-full text-[#c4c7c5] hover:bg-white/10 hover:text-white"
+            className={s.actionBtn}
           >
             {copied ? (
               <>
-                <Check className="size-3.5 text-emerald-400" />
+                <Check className={s.copiedIcon} />
                 <span>Copied</span>
               </>
             ) : (
               <>
-                <Copy className="size-3.5" />
+                <Copy className={s.actionIcon} />
                 <span>Copy code</span>
               </>
             )}
@@ -91,7 +90,7 @@ export const CodeBlockCard = memo(function CodeBlockCard({
         </div>
       </div>
 
-      <pre className="gemini-scrollbar overflow-x-auto bg-[#131314] p-4 font-mono text-[13px] leading-6 text-[#e3e3e3]">
+      <pre className={s.pre}>
         <code>{code}</code>
       </pre>
     </div>

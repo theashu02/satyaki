@@ -31,6 +31,7 @@ import {
   resolveWebSearchCardMetadata,
   type WebSearchCardMetadata,
 } from "@/lib/gemini/webSearchPresentation";
+import { WEB_SEARCH_CARD_STYLES as s } from "@/css/chat.styles";
 import { DeveloperSearchResultList } from "./developerSearchResultCard";
 import { ResearchPaperList } from "./researchPaperCard";
 import {
@@ -52,16 +53,16 @@ interface WebSearchCardProps {
 
 function WebSearchSkeletonRows() {
   return (
-    <div className="space-y-3 px-2.5 py-2">
+    <div className={s.skeletonWrap}>
       {[0, 1, 2].map((slot) => (
-        <div key={slot} className="space-y-2 py-1">
-          <div className="flex items-center gap-2">
-            <Skeleton className="size-4.5 rounded-full bg-gemini-surface-hover" />
-            <Skeleton className="h-3 w-24 rounded bg-gemini-surface-hover" />
+        <div key={slot} className={s.skeletonRow}>
+          <div className={s.skeletonTop}>
+            <Skeleton className={s.skeletonAvatar} />
+            <Skeleton className={s.skeletonHost} />
           </div>
-          <Skeleton className="h-3.5 w-4/5 rounded bg-gemini-surface-hover" />
-          <Skeleton className="h-2.5 w-full rounded bg-gemini-surface-hover/80" />
-          <Skeleton className="h-2.5 w-5/6 rounded bg-gemini-surface-hover/70" />
+          <Skeleton className={s.skeletonTitle} />
+          <Skeleton className={s.skeletonLine1} />
+          <Skeleton className={s.skeletonLine2} />
         </div>
       ))}
     </div>
@@ -89,38 +90,21 @@ function WebSearchPillHeader({
 
   return (
     <>
-      <span className="flex min-w-0 items-center gap-2">
+      <span className={s.headerLead}>
         {meta.isLoading ? (
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 animate-pulse rounded-full bg-gemini-accent"
-          />
+          <span aria-hidden="true" className={s.pulseDot} />
         ) : meta.isError ? (
-          <AlertCircle
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-gemini-brand-red"
-          />
+          <AlertCircle aria-hidden="true" className={s.errorIcon} />
         ) : meta.isResearchPaper ? (
-          <GraduationCap
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-gemini-accent"
-          />
+          <GraduationCap aria-hidden="true" className={s.accentIcon} />
         ) : meta.isDeveloper ? (
-          <Terminal
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-gemini-accent"
-          />
+          <Terminal aria-hidden="true" className={s.accentIcon} />
         ) : null}
 
-        <span className="truncate text-[13.5px] font-medium tracking-tight text-gemini-text-muted transition-colors duration-150 group-hover/header:text-gemini-text motion-reduce:transition-none">
-          {meta.heading}
-        </span>
+        <span className={s.heading}>{meta.heading}</span>
 
         {meta.modeLabel ? (
-          <Badge
-            variant="secondary"
-            className="h-4.5 rounded-xl border-0 bg-gemini-surface/75 px-1.5 text-[10.5px] text-gemini-text-subtle tracking-wider"
-          >
+          <Badge variant="secondary" className={s.modeBadge}>
             {meta.modeLabel}
           </Badge>
         ) : null}
@@ -129,12 +113,12 @@ function WebSearchPillHeader({
           <Badge
             variant="secondary"
             className={cn(
-              "h-4.5 rounded-xl border-0 px-1.5 text-[10.5px] font-medium",
+              s.stateBadgeBase,
               meta.isError
-                ? "bg-gemini-brand-red/15 text-gemini-brand-red"
+                ? s.stateBadgeError
                 : meta.isLoading
-                  ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                  : "bg-gemini-surface text-gemini-text-muted",
+                  ? s.stateBadgeLoading
+                  : s.stateBadgeIdle,
             )}
           >
             {meta.statusBadge}
@@ -142,22 +126,15 @@ function WebSearchPillHeader({
         ) : null}
       </span>
 
-      <span className="flex shrink-0 items-center gap-2.5">
+      <span className={s.headerTrail}>
         <WebSearchSourceAvatarStack sources={webSearch.sources} />
 
         {!showStateBadge && countText ? (
-          <span className="text-[13px] font-medium tabular-nums text-gemini-text-muted">
-            {countText}
-          </span>
+          <span className={s.count}>{countText}</span>
         ) : null}
 
         {showChevron ? (
-          <ChevronRight
-            className={cn(
-              "size-4 shrink-0 text-gemini-text-subtle transition-transform duration-150 ease-out group-hover/header:text-gemini-text motion-reduce:transition-none",
-              isExpanded && "rotate-90",
-            )}
-          />
+          <ChevronRight className={cn(s.chevronBase, isExpanded && s.chevronOpen)} />
         ) : null}
       </span>
     </>
@@ -181,45 +158,28 @@ function WebSearchBodyContent({
     hasPapers || hasDeveloperResults || webSearch.sources.length > 0;
 
   return (
-    <CardContent
-      className={cn(
-        "px-1.5 py-2",
-        isSheet && "flex min-h-0 flex-1 flex-col px-2 py-2.5",
-      )}
-    >
-      <div
-        className={cn(
-          "gemini-scrollbar overflow-y-auto overflow-x-hidden pr-1",
-          isSheet ? "min-h-0 flex-1" : "max-h-[min(64dvh,30rem)]",
-        )}
-      >
-        <div className="space-y-2.5">
+    <CardContent className={cn(s.bodyBase, isSheet && s.bodySheet)}>
+      <div className={cn(s.scrollBase, isSheet ? s.scrollSheet : s.scrollPanel)}>
+        <div className={s.stack}>
           {meta.isLoading && !hasAnyResults ? <WebSearchSkeletonRows /> : null}
 
           {meta.isError ? (
-            <div className="px-2.5">
-              <Alert
-                variant="destructive"
-                className="border-gemini-brand-red/35 bg-gemini-brand-red/10 text-gemini-text"
-              >
+            <div className={s.errorWrap}>
+              <Alert variant="destructive" className={s.errorAlert}>
                 <AlertCircle />
-                <AlertTitle className="text-gemini-text">
-                  {meta.errorTitle}
-                </AlertTitle>
-                <AlertDescription className="text-gemini-text-muted">
+                <AlertTitle className={s.errorTitle}>{meta.errorTitle}</AlertTitle>
+                <AlertDescription className={s.errorDesc}>
                   {webSearch.error ?? meta.errorFallback}
                 </AlertDescription>
               </Alert>
             </div>
           ) : meta.isCancelled ? (
-            <p className="px-2.5 py-1 text-xs text-gemini-text-muted">
-              {meta.cancelledMessage}
-            </p>
+            <p className={s.cancelledText}>{meta.cancelledMessage}</p>
           ) : meta.isEmpty ? (
-            <p className="flex items-center gap-2 px-2.5 py-2 text-md text-gemini-text-muted">
+            <p className={s.emptyText}>
               <TriangleExclamationPoint
                 aria-hidden="true"
-                className="size-4 shrink-0 text-gemini-accent"
+                className={s.emptyIcon}
                 strokeWidth={2}
               />
               <span>{meta.emptyLabel}</span>
@@ -227,11 +187,8 @@ function WebSearchBodyContent({
           ) : null}
 
           {webSearch.answer?.trim() ? (
-            <div className="mx-2 flex items-start gap-2 rounded-lg border border-gemini-border/60 bg-gemini-bg/60 px-3 py-2.5 text-xs leading-relaxed text-gemini-text-muted">
-              <Sparkles
-                aria-hidden="true"
-                className="mt-0.5 size-3.5 shrink-0 text-gemini-accent"
-              />
+            <div className={s.answerBox}>
+              <Sparkles aria-hidden="true" className={s.answerIcon} />
               <p>{webSearch.answer}</p>
             </div>
           ) : null}
@@ -241,7 +198,7 @@ function WebSearchBodyContent({
           ) : hasDeveloperResults && webSearch.developerResults ? (
             <DeveloperSearchResultList items={webSearch.developerResults} />
           ) : webSearch.sources.length > 0 ? (
-            <ol className="flex flex-col gap-0.5">
+            <ol className={s.sourceList}>
               {webSearch.sources.map((source, index) => (
                 <WebSearchSourceItem
                   key={`${source.url}-${index}`}
@@ -253,12 +210,10 @@ function WebSearchBodyContent({
           ) : null}
 
           {webSearch.truncated ? (
-            <p className="px-2.5 pt-1 text-[11px] text-gemini-text-subtle">
-              {meta.truncatedMessage}
-            </p>
+            <p className={s.metaNote}>{meta.truncatedMessage}</p>
           ) : null}
           {webSearch.partial ? (
-            <p className="px-2.5 pt-1 text-[11px] text-gemini-text-subtle">
+            <p className={s.metaNote}>
               The provider could not complete the search; these results may be
               incomplete.
             </p>
@@ -316,10 +271,10 @@ export const WebSearchCard = memo(function WebSearchCard({
         data-slot="card"
         data-web-status={webSearch.status}
         aria-label={meta.accessibleTitle}
-        className={cn("flex h-full flex-col text-gemini-text", className)}
+        className={cn(s.sheetRoot, className)}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between gap-2.5 border-b border-gemini-border/60 px-4">
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+        <div className={s.sheetHeader}>
+          <div className={s.sheetHeaderInner}>
             <WebSearchPillHeader
               meta={meta}
               webSearch={webSearch}
@@ -334,9 +289,9 @@ export const WebSearchCard = memo(function WebSearchCard({
               size="icon-sm"
               onClick={onClose}
               aria-label="Close sources"
-              className="shrink-0 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+              className={s.sheetCloseBtn}
             >
-              <X className="size-4" aria-hidden="true" />
+              <X className={s.sheetCloseIcon} aria-hidden="true" />
             </Button>
           ) : null}
         </div>
@@ -349,20 +304,13 @@ export const WebSearchCard = memo(function WebSearchCard({
 
   return (
     <Collapsible open={isExpanded} onOpenChange={handleOpenChange}>
-      <section
-        aria-label={meta.accessibleTitle}
-        className={cn("flex flex-col", className)}
-      >
+      <section aria-label={meta.accessibleTitle} className={cn(s.panelRoot, className)}>
         {isCollapsible ? (
           <CollapsibleTrigger
             render={
               <Button
                 variant="ghost"
-                className={cn(
-                  "group/header flex h-auto w-full cursor-pointer items-center justify-between gap-3 rounded-lg border border-gemini-border bg-gemini-composer px-4 py-2.5 text-left font-normal shadow-xs transition-none hover:bg-gemini-surface-hover/55 active:translate-y-0!",
-                  meta.isError &&
-                    "border-gemini-brand-red/35 bg-gemini-brand-red/8",
-                )}
+                className={cn(s.triggerBtn, meta.isError && s.errorSurface)}
               />
             }
           >
@@ -374,13 +322,7 @@ export const WebSearchCard = memo(function WebSearchCard({
             />
           </CollapsibleTrigger>
         ) : (
-          <div
-            className={cn(
-              "flex items-center justify-between gap-3 rounded-xl border border-gemini-border bg-gemini-composer px-4 py-2.5 shadow-xs",
-              meta.isError &&
-                "border-gemini-brand-red/35 bg-gemini-brand-red/8",
-            )}
-          >
+          <div className={cn(s.staticHeader, meta.isError && s.errorSurface)}>
             <WebSearchPillHeader
               meta={meta}
               webSearch={webSearch}
@@ -391,14 +333,8 @@ export const WebSearchCard = memo(function WebSearchCard({
         )}
 
         {meta.hasBodyContent ? (
-          <CollapsibleContent className="mt-2">
-            <Card
-              className={cn(
-                "gap-0 rounded-2xl border border-gemini-border bg-gemini-composer py-0 text-gemini-text shadow-xs ring-0",
-                meta.isError &&
-                  "border-gemini-brand-red/35 bg-gemini-brand-red/8",
-              )}
-            >
+          <CollapsibleContent className={s.collapsibleContent}>
+            <Card className={cn(s.card, meta.isError && s.errorSurface)}>
               <WebSearchBodyContent
                 meta={meta}
                 webSearch={webSearch}

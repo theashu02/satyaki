@@ -7,16 +7,17 @@ import type {
   LiveAssistantStatus,
   LiveAssistantStatusPhase,
 } from "@/lib/gemini/liveStatus";
+import { LIVE_STATUS_STYLES as s } from "@/css/chat.styles";
 import { CadencedShimmerText } from "./cadencedShimmerText";
 
 function renderPhaseIcon(phase: LiveAssistantStatusPhase): ReactNode {
   switch (phase) {
     case "searching":
-      return <Globe className="size-3.5 shrink-0 text-gemini-text-subtle" />;
+      return <Globe className={s.phaseIcon} />;
     case "reading":
-      return <BookOpen className="size-3.5 shrink-0 text-gemini-text-subtle" />;
+      return <BookOpen className={s.phaseIcon} />;
     case "tool":
-      return <Plug className="size-3.5 shrink-0 text-gemini-text-subtle" />;
+      return <Plug className={s.phaseIcon} />;
     case "thinking":
       return null;
   }
@@ -76,39 +77,29 @@ export const LiveStatusIndicator = memo(function LiveStatusIndicator({
       role="status"
       aria-live="polite"
       data-live-status={activeStatus.phase}
-      className={cn(
-        "flex min-w-0 max-w-full items-center gap-2 py-1.5 text-[14px] leading-6 select-none",
-        className,
-      )}
+      className={cn(s.root, className)}
     >
       {icon ? (
-        <span
-          key={activeStatus.phase}
-          className="satyaki-status-receive inline-flex shrink-0 items-center"
-        >
+        <span key={activeStatus.phase} className={s.iconWrap}>
           {icon}
         </span>
       ) : null}
 
-      <span className="satyaki-status-slot min-w-0 flex-1">
+      <span className={s.slot}>
         {transition.outgoing ? (
           <span
             key={`out-${transition.version - 1}`}
             aria-hidden="true"
-            className="satyaki-status-outgoing inline-flex min-w-0 items-baseline gap-1.5 text-gemini-text-subtle/75"
+            className={s.outgoing}
             onAnimationEnd={() =>
               setTransition((prev) =>
                 prev.outgoing ? { ...prev, outgoing: null } : prev,
               )
             }
           >
-            <span className="shrink-0 font-normal">
-              {transition.outgoing.label}
-            </span>
+            <span className={s.outgoingLabel}>{transition.outgoing.label}</span>
             {transition.outgoing.detail ? (
-              <span className="min-w-0 truncate text-[13px] text-gemini-text-subtle/60">
-                {transition.outgoing.detail}
-              </span>
+              <span className={s.outgoingDetail}>{transition.outgoing.detail}</span>
             ) : null}
           </span>
         ) : null}
@@ -126,24 +117,20 @@ export const LiveStatusIndicator = memo(function LiveStatusIndicator({
             }
           }}
           className={cn(
-            "satyaki-status-viewport min-w-0",
-            transition.revealIncoming
-              ? "satyaki-status-reveal"
-              : "satyaki-status-receive",
+            s.viewportBase,
+            transition.revealIncoming ? s.viewportReveal : s.viewportReceive,
           )}
         >
-          <span className="satyaki-status-label inline-flex min-w-0 items-baseline gap-1.5 whitespace-nowrap">
+          <span className={s.labelRow}>
             <CadencedShimmerText
               startWithSweep={hasHandoff || transition.version > 0}
-              className="shrink-0 font-normal"
+              className={s.shimmerLabel}
             >
               {activeStatus.label}
             </CadencedShimmerText>
 
             {activeStatus.detail ? (
-              <span className="min-w-0 truncate text-[13px] font-normal text-gemini-text-subtle/75">
-                {activeStatus.detail}
-              </span>
+              <span className={s.detail}>{activeStatus.detail}</span>
             ) : null}
           </span>
         </span>

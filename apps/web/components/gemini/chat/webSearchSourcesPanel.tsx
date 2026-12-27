@@ -25,6 +25,7 @@ import {
   setSourcesPanelCollapsed,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { WEB_SEARCH_PANEL_STYLES as s } from "@/css/chat.styles";
 import { useIsDesktopViewport } from "../shared/resizableSidePanel";
 import { WebSearchCard } from "./webSearchCard";
 import { WebSearchSourceAvatarStack } from "./webSearchSourceCard";
@@ -55,7 +56,7 @@ export const WebSearchSourcesTriggerChip = memo(
     const label = getWebSearchTriggerLabel(webSearch, meta);
 
     return (
-      <div className={cn("mb-2.5", isFocusedInDesktopRail && "lg:hidden", className)}>
+      <div className={cn(s.triggerWrap, isFocusedInDesktopRail && s.triggerHiddenDesktop, className)}>
         <Button
           variant="outline"
           size="xs"
@@ -68,24 +69,14 @@ export const WebSearchSourcesTriggerChip = memo(
               }),
             );
           }}
-          className={cn(
-            "h-7 gap-2 rounded-full border-gemini-border/80 bg-gemini-composer px-2.5 text-xs font-medium text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
-            meta.isError &&
-              "border-gemini-brand-red/40 bg-gemini-brand-red/10 text-gemini-brand-red hover:bg-gemini-brand-red/15",
-          )}
+          className={cn(s.triggerBtn, meta.isError && s.triggerBtnError)}
         >
           {meta.isError ? (
-            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+            <AlertCircle className={s.icon} aria-hidden="true" />
           ) : meta.isResearchPaper ? (
-            <GraduationCap
-              className="size-3.5 shrink-0 text-gemini-accent"
-              aria-hidden="true"
-            />
+            <GraduationCap className={s.accentIcon} aria-hidden="true" />
           ) : meta.isDeveloper ? (
-            <Terminal
-              className="size-3.5 shrink-0 text-gemini-accent"
-              aria-hidden="true"
-            />
+            <Terminal className={s.accentIcon} aria-hidden="true" />
           ) : webSearch.sources.length > 0 ? (
             <WebSearchSourceAvatarStack
               sources={webSearch.sources}
@@ -93,11 +84,11 @@ export const WebSearchSourcesTriggerChip = memo(
               ringClassName="ring-1 ring-gemini-bg"
             />
           ) : (
-            <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+            <Globe className={s.icon} aria-hidden="true" />
           )}
 
           <span>{label}</span>
-          <PanelRight className="size-3 shrink-0 opacity-70" aria-hidden="true" />
+          <PanelRight className={s.panelIcon} aria-hidden="true" />
         </Button>
       </div>
     );
@@ -137,7 +128,7 @@ export const WebSearchRightPanel = memo(function WebSearchRightPanel() {
         <aside
           key={targetMessageId}
           aria-label="Sources panel"
-          className="animate-gemini-panel-in hidden w-76 shrink-0 py-3 pr-4 lg:flex lg:flex-col xl:w-88 xl:pr-6 2xl:w-92"
+          className={s.aside}
         >
           <WebSearchCard
             webSearch={webSearch}
@@ -157,9 +148,9 @@ export const WebSearchRightPanel = memo(function WebSearchRightPanel() {
           <SheetContent
             side="right"
             showCloseButton={false}
-            className="w-full max-w-sm border-gemini-border bg-gemini-composer p-0 text-gemini-text"
+            className={s.sheetContent}
           >
-            <SheetTitle className="sr-only">Sources</SheetTitle>
+            <SheetTitle className={s.srOnly}>Sources</SheetTitle>
             <WebSearchCard
               webSearch={webSearch}
               variant="sheet"

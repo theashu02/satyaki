@@ -19,6 +19,7 @@ import {
   parseSourceUrlMeta,
   safeWebHref,
 } from "@/common";
+import { RESEARCH_PAPER_CARD_STYLES as s } from "@/css/chat.styles";
 import { SourceFaviconAvatar } from "./webSearchSourceCard";
 
 const ABSTRACT_COLLAPSE_THRESHOLD = 190;
@@ -70,97 +71,64 @@ export const ResearchPaperItemCard = memo(function ResearchPaperItemCard({
   const secondaryDoiHref = resolveSecondaryDoiHref(paper, href);
 
   return (
-    <li
-      value={index + 1}
-      className="rounded-xl border border-gemini-border/55 bg-gemini-surface/35 px-3 py-2.5 transition-colors duration-150 hover:border-gemini-border hover:bg-gemini-surface-hover/45 motion-reduce:transition-none"
-    >
-      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-gemini-text-muted">
+    <li value={index + 1} className={s.card}>
+      <div className={s.metaRow}>
         <SourceFaviconAvatar
           faviconUrl={faviconUrl}
-          className="size-4"
-          iconClassName="size-2.5"
+          className={s.favicon}
+          iconClassName={s.faviconIcon}
         />
 
-        <Badge
-          variant="secondary"
-          className="h-4.5 rounded-md border-0 bg-gemini-surface px-1.5 font-mono text-[10.5px] font-medium text-gemini-text"
-        >
+        <Badge variant="secondary" className={s.idBadge}>
           {idBadge}
         </Badge>
 
         {scoreLabel ? (
-          <Badge
-            variant="secondary"
-            className="h-4.5 rounded-md border-0 bg-gemini-accent/12 px-1.5 text-[10px] font-medium tabular-nums text-gemini-accent"
-          >
+          <Badge variant="secondary" className={s.scoreBadge}>
             {scoreLabel}
           </Badge>
         ) : null}
 
         {paper.fullTextLicensed ? (
-          <span
-            title="Full text licensed"
-            className="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-gemini-brand-green"
-          >
-            <BookOpenCheck className="size-3 shrink-0" aria-hidden="true" />
+          <span title="Full text licensed" className={s.openLabel}>
+            <BookOpenCheck className={s.openIcon} aria-hidden="true" />
             <span>Open</span>
           </span>
         ) : null}
 
-        {publishedDate ? (
-          <span className="ml-auto shrink-0 tabular-nums text-[10.5px] text-gemini-text-subtle">
-            {publishedDate}
-          </span>
-        ) : null}
+        {publishedDate ? <span className={s.date}>{publishedDate}</span> : null}
       </div>
 
       {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group mt-1.5 flex items-start justify-between gap-1.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <span className="line-clamp-2 text-[13.5px] leading-snug font-medium text-gemini-text transition-colors duration-150 group-hover:text-gemini-accent motion-reduce:transition-none">
-            {title}
-          </span>
-          <ExternalLink
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0 text-gemini-text-subtle opacity-70 transition-opacity duration-150 group-hover:text-gemini-accent group-hover:opacity-100 motion-reduce:transition-none"
-          />
+        <a href={href} target="_blank" rel="noopener noreferrer" className={s.titleLink}>
+          <span className={s.titleLinkText}>{title}</span>
+          <ExternalLink aria-hidden="true" className={s.externalIcon} />
         </a>
       ) : (
-        <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-snug font-medium text-gemini-text">
-          {title}
-        </p>
+        <p className={s.titleText}>{title}</p>
       )}
 
       {authorsText ? (
-        <div className="mt-1 flex items-center gap-1.5 text-[11.5px] text-gemini-text-subtle">
-          <Users className="size-3 shrink-0 opacity-75" aria-hidden="true" />
-          <span className="truncate">{authorsText}</span>
+        <div className={s.authorsRow}>
+          <Users className={s.authorsIcon} aria-hidden="true" />
+          <span className={s.authorsText}>{authorsText}</span>
         </div>
       ) : null}
 
       {cleanedAbstract ? (
-        <div className="mt-1.5">
-          <p
-            className={cn(
-              "text-xs leading-relaxed text-gemini-text-muted",
-              !abstractExpanded && "line-clamp-3",
-            )}
-          >
+        <div className={s.abstractWrap}>
+          <p className={cn(s.abstractText, !abstractExpanded && s.abstractClamp)}>
             {cleanedAbstract}
           </p>
 
           {canToggleAbstract || arxivPdfHref || secondaryDoiHref ? (
-            <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[11px]">
+            <div className={s.actionsRow}>
               {canToggleAbstract ? (
                 <button
                   type="button"
                   aria-expanded={abstractExpanded}
                   onClick={() => setAbstractExpanded((prev) => !prev)}
-                  className="cursor-pointer font-medium text-gemini-accent hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  className={s.toggleBtn}
                 >
                   {abstractExpanded ? "Show less" : "Read abstract"}
                 </button>
@@ -171,9 +139,9 @@ export const ResearchPaperItemCard = memo(function ResearchPaperItemCard({
                   href={arxivPdfHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-gemini-text-subtle transition-colors hover:text-gemini-text"
+                  className={s.actionLink}
                 >
-                  <FileText className="size-3 shrink-0" aria-hidden="true" />
+                  <FileText className={s.actionIcon} aria-hidden="true" />
                   <span>arXiv PDF</span>
                 </a>
               ) : null}
@@ -183,12 +151,9 @@ export const ResearchPaperItemCard = memo(function ResearchPaperItemCard({
                   href={secondaryDoiHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-medium text-gemini-text-subtle transition-colors hover:text-gemini-text"
+                  className={s.actionLink}
                 >
-                  <GraduationCap
-                    className="size-3 shrink-0"
-                    aria-hidden="true"
-                  />
+                  <GraduationCap className={s.actionIcon} aria-hidden="true" />
                   <span>DOI</span>
                 </a>
               ) : null}
@@ -208,7 +173,7 @@ export const ResearchPaperList = memo(function ResearchPaperList({
   if (papers.length === 0) return null;
 
   return (
-    <ol className="flex flex-col gap-2 px-1">
+    <ol className={s.list}>
       {papers.map((paper, index) => (
         <ResearchPaperItemCard
           key={`${paper.paperId || paper.primaryId}-${index}`}

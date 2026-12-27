@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@repo/ui/utils";
+import { SHIMMER_STYLES as s } from "@/css/chat.styles";
 
 const SWEEP_DURATION_MS = 1000;
 const SWEEP_CADENCE_MS = 3000;
@@ -137,16 +138,14 @@ export const CadencedShimmerText = memo(function CadencedShimmerText({
   }, [active, startWithSweep]);
 
   if (!active) {
-    return (
-      <span className={cn("satyaki-shimmer", className)}>{children}</span>
-    );
+    return <span className={cn(s.root, className)}>{children}</span>;
   }
 
   return (
-    <span ref={rootRef} className={cn("satyaki-shimmer", className)}>
+    <span ref={rootRef} className={cn(s.root, className)}>
       {children}
-      <span aria-hidden="true" className="satyaki-shimmer-sweep">
-        <span className="satyaki-shimmer-highlight">{children}</span>
+      <span aria-hidden="true" className={s.sweep}>
+        <span className={s.highlight}>{children}</span>
       </span>
     </span>
   );

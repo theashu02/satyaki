@@ -9,6 +9,7 @@ import {
   cleanReadableText,
   parseSourceUrlMeta,
 } from "@/common";
+import { WEB_SEARCH_SOURCE_STYLES as s } from "@/css/chat.styles";
 import { getDistinctPreviewFavicons } from "@/lib/gemini/webSearchPresentation";
 
 export function SourceFaviconAvatar({
@@ -21,14 +22,9 @@ export function SourceFaviconAvatar({
   iconClassName?: string;
 }) {
   return (
-    <Avatar
-      className={cn(
-        "size-4.5 shrink-0 ring-1 ring-gemini-border/70",
-        className,
-      )}
-    >
+    <Avatar className={cn(s.avatar, className)}>
       {faviconUrl ? <AvatarImage src={faviconUrl} alt="" /> : null}
-      <AvatarFallback className="bg-gemini-surface text-[10px] font-medium text-gemini-text-muted">
+      <AvatarFallback className={s.fallback}>
         <Globe className={iconClassName} aria-hidden="true" />
       </AvatarFallback>
     </Avatar>
@@ -51,7 +47,7 @@ export const WebSearchSourceAvatarStack = memo(
     if (items.length === 0) return null;
 
     return (
-      <span className="flex shrink-0 items-center -space-x-1.5">
+      <span className={s.stack}>
         {items.map((item) => (
           <SourceFaviconAvatar
             key={item.key}
@@ -81,34 +77,21 @@ function SourceItemBody({
 }) {
   return (
     <>
-      <div className="flex items-center gap-2 text-xs text-gemini-text-muted">
+      <div className={s.metaRow}>
         <SourceFaviconAvatar faviconUrl={faviconUrl} />
 
-        <span className="truncate font-medium">{host}</span>
+        <span className={s.host}>{host}</span>
 
         {verified ? (
-          <ShieldCheck
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-gemini-text-subtle"
-          />
+          <ShieldCheck aria-hidden="true" className={s.verifiedIcon} />
         ) : null}
 
-        {publishedAt ? (
-          <span className="ml-auto shrink-0 text-[11px] text-gemini-text-subtle">
-            {publishedAt}
-          </span>
-        ) : null}
+        {publishedAt ? <span className={s.date}>{publishedAt}</span> : null}
       </div>
 
-      <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-snug font-medium text-gemini-text transition-colors duration-150 group-hover:text-gemini-accent motion-reduce:transition-none">
-        {label}
-      </p>
+      <p className={s.title}>{label}</p>
 
-      {preview ? (
-        <p className="mt-1 line-clamp-3 text-xs leading-relaxed text-gemini-text-muted">
-          {preview}
-        </p>
-      ) : null}
+      {preview ? <p className={s.preview}>{preview}</p> : null}
     </>
   );
 }
@@ -125,9 +108,6 @@ export const WebSearchSourceItem = memo(function WebSearchSourceItem({
   const label = cleanedTitle || host;
   const preview = source.snippet ? cleanReadableText(source.snippet) : "";
 
-  const itemClassName =
-    "group block rounded-xl px-2.5 py-2.5 transition-colors duration-150 hover:bg-gemini-surface-hover/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none";
-
   return (
     <li value={index + 1}>
       {href ? (
@@ -135,7 +115,7 @@ export const WebSearchSourceItem = memo(function WebSearchSourceItem({
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className={itemClassName}
+          className={s.itemLink}
         >
           <SourceItemBody
             host={host}
@@ -147,7 +127,7 @@ export const WebSearchSourceItem = memo(function WebSearchSourceItem({
           />
         </a>
       ) : (
-        <div className="block rounded-xl px-2.5 py-2.5">
+        <div className={s.itemStatic}>
           <SourceItemBody
             host={host}
             faviconUrl={faviconUrl}

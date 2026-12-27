@@ -4,6 +4,7 @@ import { memo } from "react";
 import dynamic from "next/dynamic";
 import { isTextUIPart } from "ai";
 import { Skeleton } from "@repo/ui/skeleton";
+import { ASSISTANT_PARTS_STYLES as s } from "@/css/chat.styles";
 import type { GeminiGeneratedImage } from "@/common";
 import {
   deriveImageFromToolPart,
@@ -15,9 +16,9 @@ export const MarkdownContent = dynamic(
   () => import("./markdownContent").then((mod) => mod.MarkdownContent),
   {
     loading: () => (
-      <div className="space-y-2 py-1">
-        <Skeleton className="h-4 w-3/4 rounded" />
-        <Skeleton className="h-4 w-1/2 rounded" />
+      <div className={s.markdownSkeletonWrap}>
+        <Skeleton className={s.markdownSkeletonLine1} />
+        <Skeleton className={s.markdownSkeletonLine2} />
       </div>
     ),
   },
@@ -29,14 +30,14 @@ const ImageGenerationCard = dynamic(
       (mod) => mod.ImageGenerationCard,
     ),
   {
-    loading: () => <Skeleton className="h-72 w-full max-w-md rounded-3xl" />,
+    loading: () => <Skeleton className={s.imageSkeleton} />,
   },
 );
 
 export const McpToolCard = dynamic(
   () => import("./mcpToolCard").then((mod) => mod.McpToolCard),
   {
-    loading: () => <Skeleton className="mb-3 h-14 w-full rounded-2xl" />,
+    loading: () => <Skeleton className={s.mcpSkeleton} />,
   },
 );
 
@@ -46,9 +47,7 @@ export const DocumentArtifactMessageCard = dynamic(
       (mod) => mod.DocumentArtifactMessageCard,
     ),
   {
-    loading: () => (
-      <Skeleton className="mt-3 h-16 w-full max-w-md rounded-md" />
-    ),
+    loading: () => <Skeleton className={s.docSkeleton} />,
   },
 );
 
