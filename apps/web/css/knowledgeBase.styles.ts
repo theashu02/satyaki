@@ -14,7 +14,7 @@ export const KNOWLEDGE_BASE_CREATE_STYLES = {
 
 export const KNOWLEDGE_BASE_LIST_STYLES = {
   createLink:
-    "h-9 gap-1.5 rounded-full border-0 bg-gemini-kb-accent-btn px-4 text-[13.5px] font-medium text-gemini-kb-accent-btn-fg shadow-none transition-[background-color,opacity] duration-150 hover:bg-gemini-kb-accent-btn/90 hover:text-gemini-kb-accent-btn-fg",
+    "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-button-primary px-4 text-sm font-normal whitespace-nowrap text-button-primary-foreground transition-colors hover:bg-button-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
   card: "group min-h-34.5 justify-between gap-3 rounded-[16px] bg-gemini-kb-card py-3.5 text-left ring-0 transition-colors duration-200 hover:bg-gemini-kb-card-hover",
   cardHeader: "gap-2 px-3.5",
   cardIconWrap:
@@ -37,7 +37,7 @@ export const KNOWLEDGE_BASE_LIST_STYLES = {
   titleWrap: "min-w-0",
   title: "m-0 p-0 text-2xl leading-tight font-medium tracking-normal text-gemini-text",
   count: "mt-0.5 text-[13px] leading-4.25 text-gemini-kb-muted",
-  plusIcon: "size-4",
+  plusIcon: "size-5 shrink-0",
   emptyCard:
     "mt-10 items-center gap-2 rounded-xl border border-dashed border-gemini-border bg-background px-6 py-12 text-center ring-0",
   emptyIconWrap:

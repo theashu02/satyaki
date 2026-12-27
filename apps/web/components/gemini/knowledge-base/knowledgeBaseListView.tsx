@@ -3,7 +3,7 @@
 import { memo, useCallback } from "react";
 import Link from "next/link";
 import { Notebook, Plus, Trash2 } from "lucide-react";
-import { Button, buttonVariants } from "@repo/ui/button";
+import { Button } from "@repo/ui/button";
 import {
   Card,
   CardAction,
@@ -13,7 +13,6 @@ import {
   CardTitle,
 } from "@repo/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
-import { cn } from "@repo/ui/utils";
 import { APP_ROUTES } from "@/common";
 import { KNOWLEDGE_BASE_LIST_STYLES } from "@/css/knowledgeBase.styles";
 import type { MockKnowledgeBase } from "./constants";
@@ -29,11 +28,6 @@ function formatCreatedDate(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? "" : CREATED_DATE_FORMATTER.format(date);
 }
-
-const CREATE_LINK_CLASS = cn(
-  buttonVariants({ variant: "ghost" }),
-  KNOWLEDGE_BASE_LIST_STYLES.createLink,
-);
 
 const KnowledgeBaseCard = memo(function KnowledgeBaseCard({
   item,
@@ -106,8 +100,8 @@ export function KnowledgeBaseListView() {
             </div>
           </div>
 
-          <Link href={APP_ROUTES.knowledgeBaseCreate} className={CREATE_LINK_CLASS}>
-            <Plus className={KNOWLEDGE_BASE_LIST_STYLES.plusIcon} strokeWidth={2.2} />
+          <Link href={APP_ROUTES.knowledgeBaseCreate} className={KNOWLEDGE_BASE_LIST_STYLES.createLink}>
+            <Plus className={KNOWLEDGE_BASE_LIST_STYLES.plusIcon} strokeWidth={1.5} />
             <span>New</span>
           </Link>
         </div>

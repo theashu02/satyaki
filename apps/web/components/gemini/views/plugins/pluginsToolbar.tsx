@@ -21,6 +21,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
+import { Input } from "@repo/ui/input";
+import { Separator } from "@repo/ui/separator";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
 import { cn } from "@repo/ui/utils";
 import { PLUGINS_TOOLBAR_STYLES } from "@/css/views.styles";
 
@@ -103,32 +106,28 @@ export function PluginsHeaderBar({
       <div className={PLUGINS_TOOLBAR_STYLES.headerActions}>
         <div className={PLUGINS_TOOLBAR_STYLES.searchBox}>
           <Search className={PLUGINS_TOOLBAR_STYLES.searchIcon} />
-          <input
-            id="plugins-search"
-            name="search"
-            type="search"
+          <Input
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={isSkills ? "Search skills" : "Search plugins"}
-            aria-label={isSkills ? "Search skills" : "Search plugins. Results update as you type"}
             className={PLUGINS_TOOLBAR_STYLES.searchInput}
           />
           {searchQuery ? (
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-xs"
               onClick={() => onSearchChange("")}
-              aria-label="Clear search"
               className={PLUGINS_TOOLBAR_STYLES.clearBtn}
             >
               <X className={PLUGINS_TOOLBAR_STYLES.clearIcon} />
-            </button>
+            </Button>
           ) : null}
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button type="button" aria-label="Add" className={PLUGINS_TOOLBAR_STYLES.addBtn}>
+              <Button className={PLUGINS_TOOLBAR_STYLES.addBtn}>
                 <span>Add</span>
                 <ChevronDown className={PLUGINS_TOOLBAR_STYLES.addChevron} />
               </Button>
@@ -186,35 +185,23 @@ export function PluginsToolbarRow({
 }: PluginsToolbarRowProps) {
   return (
     <div className={PLUGINS_TOOLBAR_STYLES.toolbarRow}>
-      <div
-        role="tablist"
-        aria-label="Browse plugins or skills"
-        className={PLUGINS_TOOLBAR_STYLES.tabList}
-      >
-        {TAB_OPTIONS.map((tab) => {
-          const selected = activeTab === tab.id;
-          return (
-            <button
+      <Tabs value={activeTab} onValueChange={(next) => onTabChange(next as PluginsTab)}>
+        <TabsList className={PLUGINS_TOOLBAR_STYLES.tabList}>
+          {TAB_OPTIONS.map((tab) => (
+            <TabsTrigger
               key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => onTabChange(tab.id)}
-              className={cn(
-                PLUGINS_TOOLBAR_STYLES.tabBtn,
-                selected ? PLUGINS_TOOLBAR_STYLES.tabActive : PLUGINS_TOOLBAR_STYLES.tabIdle,
-              )}
+              value={tab.id}
+              className={PLUGINS_TOOLBAR_STYLES.tabTrigger}
             >
               {tab.label}
-            </button>
-          );
-        })}
-      </div>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {activeTab === "plugins" ? (
         <div className={PLUGINS_TOOLBAR_STYLES.toolbarRight}>
           <Button
-            type="button"
             variant="ghost"
             onClick={onOpenManage}
             className={PLUGINS_TOOLBAR_STYLES.manageBtn}
@@ -223,7 +210,7 @@ export function PluginsToolbarRow({
             <ArrowUpRight className={PLUGINS_TOOLBAR_STYLES.manageIcon} />
           </Button>
 
-          <span aria-hidden="true" className={PLUGINS_TOOLBAR_STYLES.divider} />
+          <Separator orientation="vertical" className={PLUGINS_TOOLBAR_STYLES.divider} />
 
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -231,7 +218,6 @@ export function PluginsToolbarRow({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="Filter by ownership"
                   className={PLUGINS_TOOLBAR_STYLES.filterBtn}
                 >
                   <ListFilter className={PLUGINS_TOOLBAR_STYLES.filterIcon} />
