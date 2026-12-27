@@ -1,15 +1,8 @@
 "use client";
 
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import {
-  ChevronDown,
-  ChevronRight,
-  ListFilter,
-  MoreVertical,
-  Pin,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ListFilter, MoreVertical, Pin } from "lucide-react";
 import { Button, buttonVariants } from "@repo/ui/button";
 import {
   DropdownMenu,
@@ -19,17 +12,10 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
-import { decodeRouteParam, getConversationPath } from "@/common";
-import {
-  areVisibleConversationListsEqual,
-  makeSelectVisibleConversations,
-  renameConversation,
-  selectConversationThunk,
-  setMobileSidebarOpen,
-  type ChatFilterMode,
-  type VisibleConversationSummary,
-} from "@/store";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { getConversationPath } from "@/common";
+import { SIDEBAR_CHATS_LIST_STYLES } from "@/css/sidebar.styles";
+import { useSidebarChatsList } from "@/hooks/sidebarHooks/useSidebarChatsList";
+import type { ChatFilterMode, VisibleConversationSummary } from "@/store";
 import { ChatActionsMenuContent } from "../shared/chatActionsMenu";
 import { InlineRenameForm } from "../shared/inlineRenameForm";
 
@@ -59,35 +45,31 @@ const SidebarChatRow = memo(function SidebarChatRow({
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <li className="group relative">
+    <li className={SIDEBAR_CHATS_LIST_STYLES.row}>
       {isEditing ? (
         <InlineRenameForm
           initialTitle={conv.title}
           ariaLabel="Rename conversation"
-          formClassName="px-1 py-0.5"
-          inputClassName="px-3 text-[13px]"
+          formClassName={SIDEBAR_CHATS_LIST_STYLES.renameForm}
+          inputClassName={SIDEBAR_CHATS_LIST_STYLES.renameInput}
           onCommit={(nextTitle) => onCommitRename(conv.id, nextTitle)}
           onCancel={onCancelRename}
         />
       ) : (
         <div
           className={cn(
-            "flex h-8.5 items-center justify-between rounded-full pr-1 transition-colors",
-            isActive
-              ? "bg-gemini-bg/80 text-gemini-text dark:bg-gemini-bg/90"
-              : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+            SIDEBAR_CHATS_LIST_STYLES.rowSurface,
+            isActive ? SIDEBAR_CHATS_LIST_STYLES.rowActive : SIDEBAR_CHATS_LIST_STYLES.rowIdle,
           )}
         >
           <Link
             href={getConversationPath(conv.id)}
+            prefetch={false}
             onClick={() => onSelect(conv.id)}
             aria-current={isActive ? "page" : undefined}
-            className={cn(
-              buttonVariants({ variant: "ghost" }),
-              "h-8.5 min-w-0 flex-1 justify-start gap-2 rounded-full pl-3 pr-1 text-left text-[13px] font-normal hover:bg-transparent hover:text-inherit",
-            )}
+            className={cn(buttonVariants({ variant: "ghost" }), SIDEBAR_CHATS_LIST_STYLES.rowLink)}
           >
-            {conv.pinned ? <Pin className="size-3 shrink-0 opacity-75" /> : null}
+            {conv.pinned ? <Pin className={SIDEBAR_CHATS_LIST_STYLES.pinIcon} /> : null}
             <span className="truncate">{conv.title}</span>
           </Link>
 
@@ -100,13 +82,13 @@ const SidebarChatRow = memo(function SidebarChatRow({
                   size="icon-xs"
                   aria-label={`Options for ${conv.title}`}
                   className={cn(
-                    "size-7 shrink-0 rounded-full transition-opacity hover:bg-foreground/10",
+                    SIDEBAR_CHATS_LIST_STYLES.menuBtn,
                     isActive
-                      ? "opacity-100"
-                      : "opacity-80 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100",
+                      ? SIDEBAR_CHATS_LIST_STYLES.menuBtnVisible
+                      : SIDEBAR_CHATS_LIST_STYLES.menuBtnHover,
                   )}
                 >
-                  <MoreVertical className="size-3.5" />
+                  <MoreVertical className={SIDEBAR_CHATS_LIST_STYLES.smallIcon} />
                 </Button>
               }
             />
@@ -125,91 +107,55 @@ const SidebarChatRow = memo(function SidebarChatRow({
 });
 
 export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
-  const dispatch = useAppDispatch();
-  const params = useParams<{ conversationId?: string | string[] }>();
-  const rawConversationId = Array.isArray(params?.conversationId)
-    ? params.conversationId[0]
-    : params?.conversationId;
-  const activeRouteConversationId = rawConversationId
-    ? decodeRouteParam(rawConversationId)
-    : null;
-
-  const [chatsExpanded, setChatsExpanded] = useState(true);
-  const [chatFilter, setChatFilter] = useState<ChatFilterMode>("all");
-  const [editingChatId, setEditingChatId] = useState<string | null>(null);
-
-  const selectVisible = useMemo(makeSelectVisibleConversations, []);
-  const visibleConversations = useAppSelector(
-    (state) => selectVisible(state, chatFilter),
-    areVisibleConversationListsEqual,
-  );
-
-  const handleSelectConversation = useCallback(
-    (id: string) => {
-      if (activeRouteConversationId !== id) {
-        dispatch(selectConversationThunk(id));
-      }
-      if (isMobile) {
-        dispatch(setMobileSidebarOpen(false));
-      }
-    },
-    [activeRouteConversationId, dispatch, isMobile],
-  );
-
-  const handleCommitRename = useCallback(
-    (id: string, nextTitle: string) => {
-      dispatch(renameConversation({ id, title: nextTitle }));
-      setEditingChatId(null);
-    },
-    [dispatch],
-  );
-
-  const handleCancelRename = useCallback(() => {
-    setEditingChatId(null);
-  }, []);
+  const {
+    activeRouteConversationId,
+    chatsExpanded,
+    setChatsExpanded,
+    chatFilter,
+    setChatFilter,
+    editingChatId,
+    setEditingChatId,
+    visibleConversations,
+    handleSelectConversation,
+    handleCommitRename,
+    handleCancelRename,
+  } = useSidebarChatsList(isMobile);
+  const ExpandIcon = chatsExpanded ? ChevronDown : ChevronRight;
 
   return (
-    <div className="mt-4 pt-2">
-      <div className="flex items-center justify-between px-2 pb-1">
+    <div className={SIDEBAR_CHATS_LIST_STYLES.root}>
+      <div className={SIDEBAR_CHATS_LIST_STYLES.header}>
         <Button
           type="button"
           variant="ghost"
           size="xs"
           onClick={() => setChatsExpanded((prev) => !prev)}
           aria-expanded={chatsExpanded}
-          className="h-auto gap-1.5 rounded-full px-1.5 py-1 text-xs font-medium text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+          className={SIDEBAR_CHATS_LIST_STYLES.expandBtn}
         >
           <span>All</span>
-          {chatsExpanded ? (
-            <ChevronDown className="size-3.5" />
-          ) : (
-            <ChevronRight className="size-3.5" />
-          )}
+          <ExpandIcon className={SIDEBAR_CHATS_LIST_STYLES.smallIcon} />
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button
-                type="button"
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Filter chats"
                 className={cn(
-                  "size-7 rounded-full",
+                  SIDEBAR_CHATS_LIST_STYLES.filterBtn,
                   chatFilter !== "all"
-                    ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                    : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                    ? SIDEBAR_CHATS_LIST_STYLES.filterBtnActive
+                    : SIDEBAR_CHATS_LIST_STYLES.filterBtnIdle,
                 )}
               >
-                <ListFilter className="size-3.5" />
+                <ListFilter className={SIDEBAR_CHATS_LIST_STYLES.smallIcon} />
               </Button>
             }
           />
-          <DropdownMenuContent
-            align="end"
-            className="w-36 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
-          >
+          <DropdownMenuContent align="end" className={SIDEBAR_CHATS_LIST_STYLES.filterMenu}>
             <DropdownMenuRadioGroup
               value={chatFilter}
               onValueChange={(val) => setChatFilter(val as ChatFilterMode)}
@@ -218,7 +164,7 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
                 <DropdownMenuRadioItem
                   key={opt.id}
                   value={opt.id}
-                  className="rounded-xl py-1.5 pl-3 text-xs text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
+                  className={SIDEBAR_CHATS_LIST_STYLES.filterItem}
                 >
                   {opt.label}
                 </DropdownMenuRadioItem>
@@ -230,11 +176,9 @@ export function SidebarChatsList({ isMobile }: { isMobile: boolean }) {
 
       {chatsExpanded ? (
         visibleConversations.length === 0 ? (
-          <p className="px-3.5 py-2 text-xs text-gemini-text-subtle">
-            No chats match this filter.
-          </p>
+          <p className={SIDEBAR_CHATS_LIST_STYLES.emptyText}>No chats match this filter.</p>
         ) : (
-          <ul className="space-y-0.5">
+          <ul className={SIDEBAR_CHATS_LIST_STYLES.list}>
             {visibleConversations.map((conv) => (
               <SidebarChatRow
                 key={conv.id}

@@ -14,10 +14,7 @@ interface SettingsPopoverBodyProps {
   onAfterSelect?: () => void;
 }
 
-export function SettingsPopoverBody({
-  compact = false,
-  onAfterSelect,
-}: SettingsPopoverBodyProps) {
+export function SettingsPopoverBody({ compact = false, onAfterSelect }: SettingsPopoverBodyProps) {
   const dispatch = useAppDispatch();
 
   const openTab = (tab: GeminiSettingsTab) => {
@@ -31,7 +28,6 @@ export function SettingsPopoverBody({
       <Separator className={SETTINGS_POPOVER_BODY_STYLES.separator} />
       {compact ? (
         <Button
-          type="button"
           variant="ghost"
           onClick={() => openTab("instructions")}
           className={SETTINGS_POPOVER_BODY_STYLES.itemStart}
