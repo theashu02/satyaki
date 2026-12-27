@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Input } from "@repo/ui/input";
 import { cn } from "@repo/ui/utils";
+import { INLINE_RENAME_FORM_STYLES } from "@/css/shared.styles";
 
 interface InlineRenameFormProps {
   initialTitle: string;
@@ -48,10 +49,7 @@ export function InlineRenameForm({
           if (event.key === "Escape") onCancel();
         }}
         aria-label={ariaLabel}
-        className={cn(
-          "h-8 rounded-full border-gemini-accent bg-gemini-bg focus-visible:ring-0",
-          inputClassName,
-        )}
+        className={cn(INLINE_RENAME_FORM_STYLES.input, inputClassName)}
       />
     </form>
   );

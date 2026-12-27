@@ -4,6 +4,7 @@ import { useRouter, useSelectedLayoutSegment } from "next/navigation";
 import { Pencil, Pin, PinOff, Trash2 } from "lucide-react";
 import { DropdownMenuContent, DropdownMenuItem } from "@repo/ui/dropdown-menu";
 import { APP_ROUTES } from "@/common";
+import { CHAT_ACTIONS_MENU_STYLES } from "@/css/shared.styles";
 import { deleteConversationThunk, togglePinConversation } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
 
@@ -26,39 +27,34 @@ export function ChatActionsMenuContent({
   const segment = useSelectedLayoutSegment();
 
   const handleDelete = () => {
-    const isDeletingActive =
-      store.getState().workspaceUi.activeConversationId === conversationId;
+    const isDeletingActive = store.getState().workspaceUi.activeConversationId === conversationId;
     dispatch(deleteConversationThunk(conversationId));
     if (isDeletingActive && segment !== null) {
       router.push(APP_ROUTES.chat);
     }
   };
 
+  const PinIcon = pinned ? PinOff : Pin;
+
   return (
-    <DropdownMenuContent
-      align={align}
-      className="w-40 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
-    >
+    <DropdownMenuContent align={align} className={CHAT_ACTIONS_MENU_STYLES.content}>
       <DropdownMenuItem
         onClick={() => dispatch(togglePinConversation(conversationId))}
-        className="gap-2.5 rounded-xl px-3 py-2 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
+        className={CHAT_ACTIONS_MENU_STYLES.item}
       >
-        {pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
+        <PinIcon className={CHAT_ACTIONS_MENU_STYLES.icon} />
         <span>{pinned ? "Unpin" : "Pin"}</span>
       </DropdownMenuItem>
-      <DropdownMenuItem
-        onClick={onStartRename}
-        className="gap-2.5 rounded-xl px-3 py-2 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-      >
-        <Pencil className="size-4" />
+      <DropdownMenuItem onClick={onStartRename} className={CHAT_ACTIONS_MENU_STYLES.item}>
+        <Pencil className={CHAT_ACTIONS_MENU_STYLES.icon} />
         <span>Rename</span>
       </DropdownMenuItem>
       <DropdownMenuItem
         variant="destructive"
         onClick={handleDelete}
-        className="gap-2.5 rounded-xl px-3 py-2 text-[13px]"
+        className={CHAT_ACTIONS_MENU_STYLES.destructiveItem}
       >
-        <Trash2 className="size-4" />
+        <Trash2 className={CHAT_ACTIONS_MENU_STYLES.icon} />
         <span>Delete</span>
       </DropdownMenuItem>
     </DropdownMenuContent>

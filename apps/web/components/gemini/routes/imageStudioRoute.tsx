@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from "react";
 import type { ImageTemplatesResponse } from "@satyaki/types/image-templates";
 import { ImageHomeWelcome } from "@/components/images/imageHomeWelcome";
+import { IMAGE_STUDIO_ROUTE_STYLES } from "@/css/routes.styles";
 import { enterCreateImageModeThunk } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";
 
@@ -26,7 +27,7 @@ export function ImageStudioRoute({
   }, [dispatch, store]);
 
   return (
-    <Suspense fallback={<div className="min-h-0 flex-1 bg-gemini-bg" />}>
+    <Suspense fallback={<div className={IMAGE_STUDIO_ROUTE_STYLES.fallback} />}>
       <ImageHomeWelcome initialTemplates={initialTemplates} />
     </Suspense>
   );

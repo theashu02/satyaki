@@ -1,14 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import {
-  Check,
-  Code2,
-  Copy,
-  Download,
-  FileText,
-  X,
-} from "lucide-react";
+import { Check, Code2, Copy, Download, FileText, X } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { ArtifactViewTabs } from "@repo/ui/artifact-view-tabs";
 import { Textarea } from "@repo/ui/textarea";
@@ -20,31 +13,23 @@ import {
   resolveArtifactExtension,
   type GeminiCanvasArtifact,
 } from "@/common";
+import { CANVAS_PANEL_STYLES } from "@/css/canvasPanel.styles";
 import { useClipboardCopy } from "@/hooks";
-import {
-  setCanvasOpen,
-  setCanvasPanelWidth,
-  updateActiveCanvasContentThunk,
-} from "@/store";
+import { setCanvasOpen, setCanvasPanelWidth, updateActiveCanvasContentThunk } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { useIsDesktopViewport } from "@/hooks/sharedHooks/useIsDesktopViewport";
 import { MarkdownContent } from "./chat/markdownContent";
-import {
-  ResizableSidePanel,
-  useIsDesktopViewport,
-} from "./shared/resizableSidePanel";
+import { ResizableSidePanel } from "./shared/resizableSidePanel";
 import { TooltipIconButton } from "./shared/tooltipIconButton";
 
 function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
   const dispatch = useAppDispatch();
-  const panelWidthPx = useAppSelector(
-    (state) => state.workspaceUi.canvasPanelWidthPx,
-  );
+  const panelWidthPx = useAppSelector((state) => state.workspaceUi.canvasPanelWidthPx);
   const updatePanelWidth = useCallback(
     (width: number) => dispatch(setCanvasPanelWidth(width)),
     [dispatch],
   );
-  const isDocument =
-    artifact.kind === "document" || isMarkdownLanguage(artifact.language);
+  const isDocument = artifact.kind === "document" || isMarkdownLanguage(artifact.language);
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const { copied, copyText } = useClipboardCopy(1800);
 
@@ -60,49 +45,42 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
 
   const handleDownload = () => {
     const ext = resolveArtifactExtension(artifact);
-    const safeName =
-      artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
+    const safeName = artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
     downloadTextFile(`${safeName}.${ext}`, parsedContent);
   };
   const isDesktop = useIsDesktopViewport();
 
   const content = (
     <>
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-gemini-border px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <header className={CANVAS_PANEL_STYLES.header}>
+        <div className={CANVAS_PANEL_STYLES.lead}>
           {isDocument ? (
-            <FileText className="size-5 shrink-0 text-gemini-accent" />
+            <FileText className={CANVAS_PANEL_STYLES.kindIcon} />
           ) : (
-            <Code2 className="size-5 shrink-0 text-gemini-accent" />
+            <Code2 className={CANVAS_PANEL_STYLES.kindIcon} />
           )}
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-medium text-gemini-text">
-              {artifact.title}
-            </h2>
-            <p className="truncate text-xs uppercase tracking-wider text-gemini-text-subtle">
+          <div className={CANVAS_PANEL_STYLES.titleWrap}>
+            <h2 className={CANVAS_PANEL_STYLES.title}>{artifact.title}</h2>
+            <p className={CANVAS_PANEL_STYLES.language}>
               {artifact.language}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <ArtifactViewTabs
-            value={tab}
-            sourceMode="code"
-            onValueChange={setTab}
-          />
+        <div className={CANVAS_PANEL_STYLES.actions}>
+          <ArtifactViewTabs value={tab} sourceMode="code" onValueChange={setTab} />
 
           <TooltipIconButton
             tooltip={copied ? "Copied" : "Copy content"}
             size="icon-sm"
             onClick={() => void copyText(parsedContent)}
             aria-label="Copy content"
-            className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+            className={CANVAS_PANEL_STYLES.iconBtn}
           >
             {copied ? (
-              <Check className="size-4 text-gemini-success" />
+              <Check className={CANVAS_PANEL_STYLES.copiedIcon} />
             ) : (
-              <Copy className="size-4" />
+              <Copy className={CANVAS_PANEL_STYLES.icon} />
             )}
           </TooltipIconButton>
 
@@ -110,48 +88,43 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
             tooltip="Download file"
             size="icon-sm"
             onClick={handleDownload}
-            aria-label="Download file"
-            className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+            className={CANVAS_PANEL_STYLES.iconBtn}
           >
-            <Download className="size-4" />
+            <Download className={CANVAS_PANEL_STYLES.icon} />
           </TooltipIconButton>
 
           <Button
-            type="button"
             variant="ghost"
             size="icon-sm"
             onClick={() => dispatch(setCanvasOpen(false))}
             aria-label="Close Canvas"
-            className="rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text"
+            className={CANVAS_PANEL_STYLES.iconBtn}
           >
-            <X className="size-4" />
+            <X className={CANVAS_PANEL_STYLES.icon} />
           </Button>
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-hidden bg-gemini-surface/40">
+      <div className={CANVAS_PANEL_STYLES.body}>
         {tab === "preview" && artifact.kind === "html" ? (
           <iframe
             title={artifact.title}
             sandbox="allow-scripts"
             srcDoc={parsedContent}
-            className="h-full w-full border-0 bg-gemini-preview"
+            className={CANVAS_PANEL_STYLES.iframe}
           />
         ) : tab === "preview" ? (
-          <div className="gemini-scrollbar h-full overflow-y-auto p-4 sm:p-2">
-            <div className="mx-auto max-w-full rounded-2xl bg-gemini-surface-elevated p-5 shadow-xs sm:p-5">
+          <div className={CANVAS_PANEL_STYLES.previewScroll}>
+            <div className={CANVAS_PANEL_STYLES.previewCard}>
               <MarkdownContent content={previewMarkdown} />
             </div>
           </div>
         ) : (
           <Textarea
             value={parsedContent}
-            onChange={(event) =>
-              dispatch(updateActiveCanvasContentThunk(event.target.value))
-            }
+            onChange={(event) => dispatch(updateActiveCanvasContentThunk(event.target.value))}
             spellCheck={false}
-            aria-label="Canvas source editor"
-            className="gemini-scrollbar h-full w-full resize-none rounded-none border-0 bg-transparent p-5 font-mono text-xs leading-6 text-gemini-text shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className={CANVAS_PANEL_STYLES.textarea}
           />
         )}
       </div>
@@ -162,7 +135,7 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
     return (
       <aside
         aria-label="Gemini Canvas"
-        className="fixed inset-0 z-40 flex flex-col border-l border-gemini-border bg-gemini-bg"
+        className={CANVAS_PANEL_STYLES.mobileAside}
       >
         {content}
       </aside>
@@ -183,9 +156,7 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
 
 export function CanvasPanel() {
   const isOpen = useAppSelector((state) => state.workspaceUi.isCanvasOpen);
-  const activeCanvas = useAppSelector(
-    (state) => state.workspaceUi.activeCanvas,
-  );
+  const activeCanvas = useAppSelector((state) => state.workspaceUi.activeCanvas);
 
   if (!isOpen || !activeCanvas) return null;
 

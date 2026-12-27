@@ -18,7 +18,8 @@ import {
   setPdfWorkspaceZoom,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { ResizableSidePanel, useIsDesktopViewport } from "../shared/resizableSidePanel";
+import { useIsDesktopViewport } from "@/hooks/sharedHooks/useIsDesktopViewport";
+import { ResizableSidePanel } from "../shared/resizableSidePanel";
 import { DocumentLatexSourceViewer } from "./documentLatexSourceViewer";
 
 const PDF_CANVAS_SKELETON = (

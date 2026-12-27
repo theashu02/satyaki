@@ -14,7 +14,6 @@ import {
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
 import { ChatHomeWelcome } from "../chatHomeWelcome";
 
-// Lazy-load ChatThreadView on /app so zero-state never ships thread/markdown/image/web-search JS upfront.
 const ChatThreadView = dynamic(
   () => import("../chatThreadView").then((mod) => mod.ChatThreadView),
   { loading: () => null },
