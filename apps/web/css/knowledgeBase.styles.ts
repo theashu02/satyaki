@@ -8,7 +8,7 @@ export const KNOWLEDGE_BASE_CREATE_STYLES = {
   heading: "m-0 p-0 text-2xl leading-6 font-light tracking-normal text-gemini-text",
   mobileSubmitWrap: "mt-12 min-[960px]:hidden",
   mobileSubmitBtn:
-    "flex h-12.5 w-full items-center justify-center gap-2 rounded-full border-0 bg-gemini-kb-accent-btn px-3 text-[14px] font-medium text-gemini-kb-accent-btn-fg shadow-none transition-[background-color,opacity] duration-150 hover:bg-gemini-kb-accent-btn/90 disabled:opacity-50",
+    "flex h-12.5 w-full items-center justify-center gap-2 rounded-full border-0 px-3 text-lg font-light shadow-none transition-[background-color,opacity] duration-150 disabled:opacity-50",
   spinner: "size-4 animate-spin",
 } as const;
 

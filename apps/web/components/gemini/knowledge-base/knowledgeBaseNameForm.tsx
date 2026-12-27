@@ -25,7 +25,6 @@ export const KnowledgeBaseNameForm = memo(function KnowledgeBaseNameForm({
   const hasValue = value.trim().length > 0;
   const SubmitIcon = isSubmitting ? Loader2 : ArrowRight;
 
-  // Measure only via CSS grid stacking so the input grows natively without JS width reads.
   const sizerText = value.length > 0 ? value : NAME_PLACEHOLDER;
 
   return (
@@ -33,16 +32,14 @@ export const KnowledgeBaseNameForm = memo(function KnowledgeBaseNameForm({
       <div data-sizer={sizerText} className={KNOWLEDGE_BASE_NAME_FORM_STYLES.sizer}>
         <Input
           type="text"
-          name="knowledgeBaseName"
           required
           autoFocus
-          autoComplete="off"
+          autoComplete="on"
           maxLength={120}
           disabled={isSubmitting}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={NAME_PLACEHOLDER}
-          aria-label="Name of the knowledge base"
           className={KNOWLEDGE_BASE_NAME_FORM_STYLES.input}
         />
       </div>
@@ -52,10 +49,8 @@ export const KnowledgeBaseNameForm = memo(function KnowledgeBaseNameForm({
           <TooltipTrigger
             render={
               <Button
-                type="submit"
                 size="icon"
                 disabled={isSubmitting}
-                aria-label="Create knowledge base"
                 className={KNOWLEDGE_BASE_NAME_FORM_STYLES.submitBtn}
               >
                 <SubmitIcon
