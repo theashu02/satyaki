@@ -51,7 +51,7 @@ export const ImageComposerControls = memo(function ImageComposerControls({
     .join(" · ");
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -83,7 +83,7 @@ export const ImageComposerControls = memo(function ImageComposerControls({
         side={menuPlacement === "up" ? "top" : "bottom"}
         align="start"
         sideOffset={8}
-        className="w-56 rounded-3xl border border-gemini-border/70 bg-gemini-surface-elevated/92 p-2 shadow-2xl backdrop-blur-2xl ring-0"
+        className="w-56 rounded-3xl border border-gemini-border/70 bg-gemini-surface-elevated p-2 shadow-gemini-elevated ring-0"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
