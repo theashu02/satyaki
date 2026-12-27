@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { cn } from "@repo/ui/utils";
+import { GEMINI_ICONS_STYLES } from "@/css/workspace.styles";
 
 interface GeminiSparkleIconProps {
   className?: string;
@@ -28,8 +29,8 @@ export function GeminiSparkleIcon({
       fill="none"
       aria-hidden="true"
       className={cn(
-        "shrink-0",
-        isStreaming && "animate-gemini-sparkle",
+        GEMINI_ICONS_STYLES.base,
+        isStreaming && GEMINI_ICONS_STYLES.streaming,
         className,
       )}
     >
@@ -68,7 +69,7 @@ export function GemIcon({ className }: { className?: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className={cn("shrink-0", className)}
+      className={cn(GEMINI_ICONS_STYLES.base, className)}
     >
       <path d="M6 3h12l4 6-10 12L2 9z" />
       <path d="M11 3 8 9l4 12 4-12-3-6" />

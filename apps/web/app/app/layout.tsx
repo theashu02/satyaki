@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { WorkspaceShell } from "@/components/gemini/workspaceShell";
+import { WorkspaceShell } from "@/components/gemini/workspace/workspaceShell";
 import { WorkspaceProviders } from "./workspaceProviders";
 
 export const metadata: Metadata = {

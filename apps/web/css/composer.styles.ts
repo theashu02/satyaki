@@ -89,7 +89,8 @@ export const COMPOSER_TOOL_CONTROLS_STYLES = {
 export const DICTATION_MIC_STYLES = {
   wrapper: "gemini-mic-wrapper relative inline-flex size-9 shrink-0 items-center justify-center",
   halo: "gemini-mic-halo-base",
-  btnBase: "gemini-mic-btn relative z-1 size-9 shrink-0 rounded-full transition-colors duration-200",
+  btnBase:
+    "gemini-mic-btn relative z-1 size-9 shrink-0 rounded-full transition-colors duration-200",
   btnListening:
     "text-(--gemini-dictation-on-container) hover:bg-transparent hover:text-(--gemini-dictation-on-container)",
   btnStarting: "text-gemini-text hover:bg-transparent",
@@ -189,7 +190,7 @@ export const PICKER_OPTION_STYLES = {
   iconWrap: "text-gemini-text flex size-5 shrink-0 items-center justify-center",
   checkLead: "size-4.5",
   textWrap: "min-w-0 flex-1",
-  label: "text-gemini-text block truncate text-[13px] leading-4.25 font-normal",
+  label: "text-gemini-text block truncate text-[13px] leading-4.25 font-light",
   meta: "text-gemini-text/55 block truncate text-[12px] leading-4.25 font-normal",
   checkTrail: "text-gemini-text size-4 shrink-0",
 } as const;
@@ -197,8 +198,10 @@ export const PICKER_OPTION_STYLES = {
 export const UPLOAD_TOOLS_STYLES = {
   icon: "size-4",
   trigger: "size-9 shrink-0 rounded-full",
-  triggerActive: "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active",
-  triggerIdle: "text-gemini-text-muted hover:text-gemini-text hover:bg-black/8 dark:hover:bg-white/10",
+  triggerActive:
+    "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active",
+  triggerIdle:
+    "text-gemini-text-muted hover:text-gemini-text hover:bg-black/8 dark:hover:bg-white/10",
   plusIcon: "size-5.5 transition-transform duration-200",
   plusOpen: "rotate-45",
 } as const;

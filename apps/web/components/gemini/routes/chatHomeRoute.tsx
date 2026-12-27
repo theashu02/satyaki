@@ -12,10 +12,10 @@ import {
   stopStreamingThunk,
 } from "@/store";
 import { useAppDispatch, useAppSelector, useAppStore } from "@/store/hooks";
-import { ChatHomeWelcome } from "../chatHomeWelcome";
+import { ChatHomeWelcome } from "../workspace/chatHomeWelcome";
 
 const ChatThreadView = dynamic(
-  () => import("../chatThreadView").then((mod) => mod.ChatThreadView),
+  () => import("../workspace/chatThreadView").then((mod) => mod.ChatThreadView),
   { loading: () => null },
 );
 

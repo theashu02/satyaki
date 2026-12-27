@@ -18,7 +18,7 @@ import {
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { ASSISTANT_ROW_STYLES as s } from "@/css/chat.styles";
-import { GeminiSparkleIcon } from "../geminiIcons";
+import { GeminiSparkleIcon } from "../workspace/geminiIcons";
 import { AssistantCanvasCard } from "./assistantCanvasCard";
 import { AssistantMessageActions } from "./assistantMessageActions";
 import {

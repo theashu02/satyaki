@@ -12,7 +12,7 @@ import {
 import { cn } from "@repo/ui/utils";
 import { APP_ROUTES } from "@/common";
 import { SIDEBAR_MORE_SECTION_STYLES } from "@/css/sidebar.styles";
-import { GemIcon } from "../geminiIcons";
+import { GemIcon } from "../workspace/geminiIcons";
 import { SidebarRailButton } from "./sidebarRailButton";
 
 interface SidebarMoreSectionProps {

@@ -3,7 +3,7 @@
 import { Skeleton } from "@repo/ui/skeleton";
 import { CONVERSATION_ROUTE_STYLES } from "@/css/routes.styles";
 import { useConversationRouteSync } from "@/hooks/routeHooks/useConversationRouteSync";
-import { ChatThreadView } from "../chatThreadView";
+import { ChatThreadView } from "../workspace/chatThreadView";
 
 export function ConversationRoute({ conversationId }: { conversationId: string }) {
   const { showSkeleton } = useConversationRouteSync(conversationId);

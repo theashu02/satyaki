@@ -2,8 +2,8 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Check, Code2, Copy, Download, FileText, X } from "lucide-react";
-import { Button } from "@repo/ui/button";
 import { ArtifactViewTabs } from "@repo/ui/artifact-view-tabs";
+import { Button } from "@repo/ui/button";
 import { Textarea } from "@repo/ui/textarea";
 import {
   downloadTextFile,
@@ -13,14 +13,14 @@ import {
   resolveArtifactExtension,
   type GeminiCanvasArtifact,
 } from "@/common";
-import { CANVAS_PANEL_STYLES } from "@/css/canvasPanel.styles";
+import { CANVAS_PANEL_STYLES } from "@/css/workspace.styles";
 import { useClipboardCopy } from "@/hooks";
+import { useIsDesktopViewport } from "@/hooks/sharedHooks/useIsDesktopViewport";
 import { setCanvasOpen, setCanvasPanelWidth, updateActiveCanvasContentThunk } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { useIsDesktopViewport } from "@/hooks/sharedHooks/useIsDesktopViewport";
-import { MarkdownContent } from "./chat/markdownContent";
-import { ResizableSidePanel } from "./shared/resizableSidePanel";
-import { TooltipIconButton } from "./shared/tooltipIconButton";
+import { MarkdownContent } from "../chat/markdownContent";
+import { ResizableSidePanel } from "../shared/resizableSidePanel";
+import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
   const dispatch = useAppDispatch();
@@ -32,38 +32,36 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
   const isDocument = artifact.kind === "document" || isMarkdownLanguage(artifact.language);
   const [tab, setTab] = useState<"preview" | "code">("preview");
   const { copied, copyText } = useClipboardCopy(1800);
+  const isDesktop = useIsDesktopViewport();
 
   const parsedContent = useMemo(
     () => parseCanvasInput(artifact.content, artifact.language),
     [artifact.content, artifact.language],
   );
 
-  const previewMarkdown = useMemo(() => {
-    if (isDocument) return parsedContent;
-    return formatCodeAsMarkdownFence(parsedContent, artifact.language);
-  }, [artifact.language, isDocument, parsedContent]);
+  const previewMarkdown = useMemo(
+    () =>
+      isDocument ? parsedContent : formatCodeAsMarkdownFence(parsedContent, artifact.language),
+    [artifact.language, isDocument, parsedContent],
+  );
 
   const handleDownload = () => {
     const ext = resolveArtifactExtension(artifact);
     const safeName = artifact.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "canvas";
     downloadTextFile(`${safeName}.${ext}`, parsedContent);
   };
-  const isDesktop = useIsDesktopViewport();
+
+  const KindIcon = isDocument ? FileText : Code2;
+  const CopyIcon = copied ? Check : Copy;
 
   const content = (
     <>
       <header className={CANVAS_PANEL_STYLES.header}>
         <div className={CANVAS_PANEL_STYLES.lead}>
-          {isDocument ? (
-            <FileText className={CANVAS_PANEL_STYLES.kindIcon} />
-          ) : (
-            <Code2 className={CANVAS_PANEL_STYLES.kindIcon} />
-          )}
+          <KindIcon className={CANVAS_PANEL_STYLES.kindIcon} />
           <div className={CANVAS_PANEL_STYLES.titleWrap}>
             <h2 className={CANVAS_PANEL_STYLES.title}>{artifact.title}</h2>
-            <p className={CANVAS_PANEL_STYLES.language}>
-              {artifact.language}
-            </p>
+            <p className={CANVAS_PANEL_STYLES.language}>{artifact.language}</p>
           </div>
         </div>
 
@@ -77,11 +75,9 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
             aria-label="Copy content"
             className={CANVAS_PANEL_STYLES.iconBtn}
           >
-            {copied ? (
-              <Check className={CANVAS_PANEL_STYLES.copiedIcon} />
-            ) : (
-              <Copy className={CANVAS_PANEL_STYLES.icon} />
-            )}
+            <CopyIcon
+              className={copied ? CANVAS_PANEL_STYLES.copiedIcon : CANVAS_PANEL_STYLES.icon}
+            />
           </TooltipIconButton>
 
           <TooltipIconButton
@@ -97,7 +93,6 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
             variant="ghost"
             size="icon-sm"
             onClick={() => dispatch(setCanvasOpen(false))}
-            aria-label="Close Canvas"
             className={CANVAS_PANEL_STYLES.iconBtn}
           >
             <X className={CANVAS_PANEL_STYLES.icon} />
@@ -115,9 +110,9 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
           />
         ) : tab === "preview" ? (
           <div className={CANVAS_PANEL_STYLES.previewScroll}>
-            <div className={CANVAS_PANEL_STYLES.previewCard}>
-              <MarkdownContent content={previewMarkdown} />
-            </div>
+            <MarkdownContent content={previewMarkdown} />
+            {/* <div className={CANVAS_PANEL_STYLES.previewCard}> */}
+            {/* </div> */}
           </div>
         ) : (
           <Textarea
@@ -133,10 +128,7 @@ function CanvasPanelBody({ artifact }: { artifact: GeminiCanvasArtifact }) {
 
   if (!isDesktop) {
     return (
-      <aside
-        aria-label="Gemini Canvas"
-        className={CANVAS_PANEL_STYLES.mobileAside}
-      >
+      <aside className={CANVAS_PANEL_STYLES.mobileAside}>
         {content}
       </aside>
     );
