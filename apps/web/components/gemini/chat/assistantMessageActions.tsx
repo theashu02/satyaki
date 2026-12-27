@@ -29,6 +29,7 @@ import {
   toggleMessageFeedback,
 } from "@/store";
 import { useAppDispatch } from "@/store/hooks";
+import { ASSISTANT_ACTIONS_STYLES as s } from "@/css/chat.styles";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 
 const REWRITE_OPTIONS: ReadonlyArray<{
@@ -74,18 +75,15 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
   };
 
   return (
-    <div className="mt-2.5 flex items-center gap-0.5 text-gemini-text-muted">
+    <div className={s.root}>
       <TooltipIconButton
         tooltip="Good response"
         size="icon-sm"
         onClick={() => handleFeedback("up")}
         aria-label="Good response"
-        className={cn(
-          "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
-          feedback === "up" && "text-gemini-accent",
-        )}
+        className={cn(s.btn, feedback === "up" && s.btnActive)}
       >
-        <ThumbsUp className="size-4" />
+        <ThumbsUp className={s.icon} />
       </TooltipIconButton>
 
       <TooltipIconButton
@@ -93,12 +91,9 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
         size="icon-sm"
         onClick={() => handleFeedback("down")}
         aria-label="Bad response"
-        className={cn(
-          "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
-          feedback === "down" && "text-destructive",
-        )}
+        className={cn(s.btn, feedback === "down" && s.btnDown)}
       >
-        <ThumbsDown className="size-4" />
+        <ThumbsDown className={s.icon} />
       </TooltipIconButton>
 
       <TooltipIconButton
@@ -106,9 +101,9 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
         size="icon-sm"
         onClick={onRedo}
         aria-label="Redo response"
-        className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
+        className={s.btn}
       >
-        <RotateCw className="size-4" />
+        <RotateCw className={s.icon} />
       </TooltipIconButton>
 
       {content ? (
@@ -117,9 +112,9 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
           size="icon-sm"
           onClick={() => onOpenCanvas(content, "markdown")}
           aria-label="Open response in Canvas"
-          className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
+          className={s.btn}
         >
-          <PanelRightOpen className="size-4" />
+          <PanelRightOpen className={s.icon} />
         </TooltipIconButton>
       ) : null}
 
@@ -130,12 +125,12 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
             size="icon-sm"
             onClick={() => void copyText(content)}
             aria-label="Copy response"
-            className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
+            className={s.btn}
           >
             {copied ? (
-              <Check className="size-4 text-gemini-success" />
+              <Check className={s.copiedIcon} />
             ) : (
-              <Copy className="size-4" />
+              <Copy className={s.icon} />
             )}
           </TooltipIconButton>
 
@@ -144,15 +139,12 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
             size="icon-sm"
             onClick={() => toggleSpeak(content)}
             aria-label={isSpeaking ? "Stop listening" : "Listen"}
-            className={cn(
-              "rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text",
-              isSpeaking && "text-gemini-accent",
-            )}
+            className={cn(s.btn, isSpeaking && s.btnActive)}
           >
             {isSpeaking ? (
-              <VolumeX className="size-4" />
+              <VolumeX className={s.icon} />
             ) : (
-              <Volume2 className="size-4" />
+              <Volume2 className={s.icon} />
             )}
           </TooltipIconButton>
 
@@ -164,19 +156,15 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
                   variant="ghost"
                   size="icon-sm"
                   aria-label="More response actions"
-                  className="rounded-full hover:bg-gemini-surface-hover hover:text-gemini-text"
+                  className={s.btn}
                 >
-                  <MoreVertical className="size-4" />
+                  <MoreVertical className={s.icon} />
                 </Button>
               }
             />
-            <DropdownMenuContent
-              side="top"
-              align="start"
-              className="w-48 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
-            >
+            <DropdownMenuContent side="top" align="start" className={s.menuContent}>
               <DropdownMenuGroup>
-                <DropdownMenuLabel className="px-3 py-1 text-[11px] uppercase tracking-wider text-gemini-text-subtle">
+                <DropdownMenuLabel className={s.menuLabel}>
                   Modify response
                 </DropdownMenuLabel>
                 {REWRITE_OPTIONS.map(({ style, label }) => (
@@ -192,7 +180,7 @@ export const AssistantMessageActions = memo(function AssistantMessageActions({
                         }),
                       );
                     }}
-                    className="rounded-xl px-3 py-2 text-[13px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
+                    className={s.menuItem}
                   >
                     {label}
                   </DropdownMenuItem>

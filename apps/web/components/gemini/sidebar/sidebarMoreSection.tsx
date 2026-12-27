@@ -11,7 +11,8 @@ import {
 } from "@repo/ui/dropdown-menu";
 import { cn } from "@repo/ui/utils";
 import { APP_ROUTES } from "@/common";
-import { GemIcon } from "../geminiIcons";
+import { SIDEBAR_MORE_SECTION_STYLES } from "@/css/sidebar.styles";
+import { GemIcon } from "../workspace/geminiIcons";
 import { SidebarRailButton } from "./sidebarRailButton";
 
 interface SidebarMoreSectionProps {
@@ -19,66 +20,54 @@ interface SidebarMoreSectionProps {
   onNavigate: () => void;
 }
 
-export function SidebarMoreSection({
-  segment,
-  onNavigate,
-}: SidebarMoreSectionProps) {
+export function SidebarMoreSection({ segment, onNavigate }: SidebarMoreSectionProps) {
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
             <Button
-              type="button"
               variant="ghost"
-              aria-label="More"
               className={cn(
-                "h-9 w-full justify-start gap-3 rounded-full px-3 text-[13.5px] font-normal",
+                SIDEBAR_MORE_SECTION_STYLES.trigger,
                 segment === "gems"
-                  ? "bg-gemini-surface-active text-gemini-surface-active-fg"
-                  : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+                  ? SIDEBAR_MORE_SECTION_STYLES.triggerActive
+                  : SIDEBAR_MORE_SECTION_STYLES.triggerIdle,
               )}
             >
-              <MoreHorizontal className="size-4.5 shrink-0" />
-              <span className="truncate">More</span>
+              <MoreHorizontal className={SIDEBAR_MORE_SECTION_STYLES.moreIcon} />
+              <span className={SIDEBAR_MORE_SECTION_STYLES.label}>More</span>
             </Button>
           }
         />
         <DropdownMenuContent
           side="bottom"
           align="start"
-          className="w-52 rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-1.5 shadow-xl ring-0"
+          className={SIDEBAR_MORE_SECTION_STYLES.menuContent}
         >
           <DropdownMenuItem
-            render={
-              <Link href={APP_ROUTES.gems} onClick={onNavigate} />
-            }
-            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
+            render={<Link href={APP_ROUTES.gems} onClick={onNavigate} />}
+            className={SIDEBAR_MORE_SECTION_STYLES.menuItem}
           >
-            <GemIcon className="size-4 text-gemini-text-muted" />
+            <GemIcon className={SIDEBAR_MORE_SECTION_STYLES.menuIcon} />
             <span>Gems</span>
           </DropdownMenuItem>
-          <DropdownMenuItem
-            // onClick={() => {}}
-            className="gap-3 rounded-xl px-3 py-2 text-[13.5px] text-gemini-text focus:bg-gemini-surface-hover focus:text-gemini-text"
-          >
-            <Sparkles className="size-4 text-gemini-text-muted" />
+          <DropdownMenuItem className={SIDEBAR_MORE_SECTION_STYLES.menuItem}>
+            <Sparkles className={SIDEBAR_MORE_SECTION_STYLES.menuIcon} />
             <span>Connected apps</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <div className="mt-4 pt-1">
-        <p className="px-3 pb-1 text-xs font-medium text-gemini-text-subtle">
-          Notebooks
-        </p>
+      <div className={SIDEBAR_MORE_SECTION_STYLES.notebooksWrap}>
+        <p className={SIDEBAR_MORE_SECTION_STYLES.notebooksLabel}>Notebooks</p>
         <SidebarRailButton
           label="Notebooks"
           href={APP_ROUTES.notebooks}
           active={segment === "notebooks"}
           expanded
           onClick={onNavigate}
-          icon={<BookMarked className="size-4.5 shrink-0" />}
+          icon={<BookMarked className={SIDEBAR_MORE_SECTION_STYLES.moreIcon} />}
         />
       </div>
     </>

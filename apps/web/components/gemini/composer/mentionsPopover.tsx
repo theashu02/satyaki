@@ -25,82 +25,46 @@ import { cn } from "@repo/ui/utils";
 import type { GeminiMentionOption } from "@/common";
 import { useDismissable } from "@/hooks";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
+import { MENTIONS_POPOVER_STYLES as s } from "@/css/composer.styles";
 import {
   computeMentionsPopoverLayout,
   type AnchorRectLike,
   type MentionsPopoverLayout,
-} from "./mentionsLayout";
+} from "@/common/utils/mentionsLayout";
 
 export { computeMentionsPopoverLayout };
 export type { AnchorRectLike, MentionsPopoverLayout };
 
 function renderMentionIcon(item: GeminiMentionOption): ReactNode {
+  const wrap = (colorClass: string, icon: ReactNode) => (
+    <span className={cn(s.iconBase, colorClass)}>{icon}</span>
+  );
   if (item.providerId) {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
-        {renderProviderIcon(item.providerId, "size-4")}
-      </span>
-    );
+    return wrap(s.iconAccent, renderProviderIcon(item.providerId, s.iconSize));
   }
   if (item.toolId === "research-paper" || item.id === "research-paper") {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
-        <GraduationCap className="size-4" />
-      </span>
-    );
+    return wrap(s.iconAccent, <GraduationCap className={s.iconSize} />);
   }
   if (item.toolId === "developer-search" || item.id === "developer-search") {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-accent">
-        <Terminal className="size-4" />
-      </span>
-    );
+    return wrap(s.iconAccent, <Terminal className={s.iconSize} />);
   }
   if (item.toolId === "web-search") {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-blue">
-        <Globe className="size-4" />
-      </span>
-    );
+    return wrap(s.iconBlue, <Globe className={s.iconSize} />);
   }
   if (item.toolId === "canvas") {
-    return (
-      <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-purple">
-        <Code2 className="size-4" />
-      </span>
-    );
+    return wrap(s.iconPurple, <Code2 className={s.iconSize} />);
   }
   switch (item.id) {
     case "google-drive":
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-green">
-          <HardDrive className="size-4" />
-        </span>
-      );
+      return wrap(s.iconGreen, <HardDrive className={s.iconSize} />);
     case "gmail":
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-red">
-          <Mail className="size-4" />
-        </span>
-      );
+      return wrap(s.iconRed, <Mail className={s.iconSize} />);
     case "youtube":
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-rose">
-          <PlayCircle className="size-4" />
-        </span>
-      );
+      return wrap(s.iconRose, <PlayCircle className={s.iconSize} />);
     case "google-maps":
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center text-gemini-brand-cyan">
-          <MapPin className="size-4" />
-        </span>
-      );
+      return wrap(s.iconCyan, <MapPin className={s.iconSize} />);
     default:
-      return (
-        <span className="flex size-5 shrink-0 items-center justify-center text-gemini-text-muted">
-          <AtSign className="size-4" />
-        </span>
-      );
+      return wrap(s.iconMuted, <AtSign className={s.iconSize} />);
   }
 }
 
@@ -139,21 +103,12 @@ const MentionOptionRow = memo(function MentionOptionRow({
       }}
       onMouseEnter={() => onHighlight(index)}
       onClick={() => onSelect(item)}
-      className={cn(
-        "flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-100 motion-reduce:transition-none",
-        highlighted
-          ? "bg-gemini-surface-hover text-gemini-text"
-          : "text-gemini-text hover:bg-gemini-surface-hover/70",
-      )}
+      className={cn(s.rowBase, highlighted ? s.rowActive : s.rowIdle)}
     >
       {renderMentionIcon(item)}
-      <span className="flex min-w-0 flex-1 items-baseline gap-2.5">
-        <span className="shrink-0 text-[13.5px] font-medium text-gemini-text">
-          {item.label}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-[13px] text-gemini-text-subtle">
-          {item.description}
-        </span>
+      <span className={s.rowText}>
+        <span className={s.rowLabel}>{item.label}</span>
+        <span className={s.rowDesc}>{item.description}</span>
       </span>
     </button>
   );
@@ -251,17 +206,12 @@ export const MentionsPopover = memo(function MentionsPopover({
       role="listbox"
       aria-label="Connectors"
       style={style}
-      className="fixed z-50 overflow-hidden rounded-2xl border border-gemini-border/80 bg-gemini-surface-elevated/98 p-2 shadow-[0_18px_48px_-12px_rgba(0,0,0,0.48)] backdrop-blur-xl ring-1 ring-foreground/4"
+      className={s.container}
     >
-      <div className="px-3 pb-1.5 pt-1 text-xs font-medium text-gemini-text-subtle">
-        Connectors
-      </div>
+      <div className={s.heading}>Connectors</div>
 
-      <div className="relative">
-        <div
-          style={{ maxHeight: layout.maxListHeight }}
-          className="no-scrollbar space-y-0.5 overflow-y-auto"
-        >
+      <div className={s.listWrap}>
+        <div style={{ maxHeight: layout.maxListHeight }} className={s.list}>
           {items.map((item, idx) => (
             <MentionOptionRow
               key={item.id}
@@ -274,12 +224,7 @@ export const MentionsPopover = memo(function MentionsPopover({
           ))}
         </div>
 
-        {layout.isOverflowing ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-gemini-surface-elevated via-gemini-surface-elevated/70 to-transparent"
-          />
-        ) : null}
+        {layout.isOverflowing ? <div aria-hidden="true" className={s.overflowFade} /> : null}
       </div>
     </div>,
     document.body,

@@ -14,6 +14,7 @@ import {
 import dynamic from "next/dynamic";
 import { Maximize2, Minimize2 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
+import { COMPOSER_TEXT_INPUT_STYLES as s } from "@/css/composer.styles";
 import {
   hasSendablePromptText,
   type GeminiMentionOption,
@@ -28,7 +29,7 @@ import {
   applyMentionInsertion,
   detectManualMentionTool,
   filterComposerMentions,
-} from "./composerMentionUtils";
+} from "@/common/utils/composerMentionUtils";
 
 const MentionsPopover = dynamic(
   () => import("./mentionsPopover").then((mod) => mod.MentionsPopover),
@@ -305,7 +306,7 @@ export const ComposerTextInput = memo(function ComposerTextInput({
   };
 
   return (
-    <div className="satyaki-composer-text relative flex min-w-0 items-start">
+    <div className={s.root}>
       {filteredMentions.length > 0 ? (
         <MentionsPopover
           items={filteredMentions}
@@ -330,10 +331,7 @@ export const ComposerTextInput = memo(function ComposerTextInput({
         aria-label={
           isImageMode ? "Describe your image" : "Enter a prompt for Satyaki"
         }
-        className={cn(
-          "no-scrollbar block min-h-7 w-full resize-none border-0 bg-transparent py-0.5 text-[15.5px] leading-6 text-gemini-text placeholder:truncate placeholder:text-gemini-text-subtle focus:outline-none sm:text-[16px]",
-          showExpandToggle ? "pr-8" : "pr-1",
-        )}
+        className={cn(s.textarea, showExpandToggle ? s.textareaWithToggle : s.textareaDefault)}
       />
 
       {showExpandToggle ? (
@@ -343,12 +341,12 @@ export const ComposerTextInput = memo(function ComposerTextInput({
           size="icon-xs"
           onClick={onToggleTallExpanded}
           aria-label={isTallExpanded ? "Collapse input" : "Expand input"}
-          className="absolute right-0 top-0 size-7 rounded-full text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
+          className={s.expandBtn}
         >
           {isTallExpanded ? (
-            <Minimize2 className="size-3.5" />
+            <Minimize2 className={s.expandIcon} />
           ) : (
-            <Maximize2 className="size-3.5" />
+            <Maximize2 className={s.expandIcon} />
           )}
         </TooltipIconButton>
       ) : null}

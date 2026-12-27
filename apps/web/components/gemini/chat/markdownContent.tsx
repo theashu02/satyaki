@@ -18,6 +18,7 @@ import ReactMarkdown, {
 import remarkGfm from "remark-gfm";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
+import { MARKDOWN_CONTENT_STYLES as s } from "@/css/chat.styles";
 import { CodeBlockCard, parseCodeBlockChild } from "./markdownCodeBlock";
 
 const REMARK_PLUGINS = [remarkGfm];
@@ -31,29 +32,6 @@ const PARTIAL_ORDERED_MARKER_RE = /^ ?\d+[.)]?$/;
 const INDENTED_RE = /^(?: {2,}|\t)/;
 const HEADING_RE = /^ {0,3}#{1,6}(?:\s|$)/;
 const HTTP_URL_RE = /^https?:\/\//i;
-
-const MARKDOWN_PROSE_CLASS = [
-  "min-w-0 max-w-full text-[15px] leading-[1.68] text-gemini-text sm:text-[15.5px]",
-  "[&_h3]:mt-4 [&_h3]:mb-1.5 [&_h3]:text-base [&_h3]:font-semibold [&_h3]:tracking-tight [&_h3]:text-gemini-text [&_h3]:first:mt-0",
-  "[&_h4]:mt-3 [&_h4]:mb-1 [&_h4]:text-sm [&_h4]:font-semibold [&_h4]:text-gemini-text [&_h4]:first:mt-0",
-  "[&_h5]:mt-3 [&_h5]:mb-1 [&_h5]:text-sm [&_h5]:font-medium [&_h5]:text-gemini-text [&_h5]:first:mt-0",
-  "[&_h6]:mt-2.5 [&_h6]:mb-1 [&_h6]:text-xs [&_h6]:font-semibold [&_h6]:uppercase [&_h6]:tracking-wide [&_h6]:text-gemini-text-muted [&_h6]:first:mt-0",
-  "[&_p]:leading-relaxed [&_p]:wrap-break-word [&_p]:text-gemini-text [&_p]:not-first:mt-3",
-  "[&_strong]:font-semibold [&_strong]:text-gemini-text [&_em]:italic [&_del]:line-through [&_del]:text-gemini-text-subtle",
-  "[&_blockquote]:my-3 [&_blockquote]:rounded-r-xl [&_blockquote]:border-l-3 [&_blockquote]:border-gemini-accent [&_blockquote]:bg-gemini-surface/75 [&_blockquote]:px-4 [&_blockquote]:py-2.5 [&_blockquote]:text-sm [&_blockquote]:leading-relaxed [&_blockquote]:text-gemini-text-muted dark:[&_blockquote]:bg-gemini-surface/60",
-  "[&_hr]:my-4 [&_hr]:border-gemini-border",
-  "[&_ul]:my-3 [&_ul]:list-disc [&_ul]:space-y-1.5 [&_ul]:pl-6 [&_ul]:text-gemini-text [&_ul_ul]:my-1.5 [&_ul_ol]:my-1.5 [&_ul.contains-task-list]:list-none [&_ul.contains-task-list]:pl-1",
-  "[&_ol]:my-3 [&_ol]:list-decimal [&_ol]:space-y-1.5 [&_ol]:pl-6 [&_ol]:text-gemini-text [&_ol_ol]:my-1.5 [&_ol_ul]:my-1.5",
-  "[&_li]:pl-1 [&_li]:leading-relaxed [&_li]:text-gemini-text [&_li]:marker:text-gemini-text-subtle [&_li.task-list-item]:list-none",
-].join(" ");
-
-const TABLE_CLASS = [
-  "w-full min-w-110 border-collapse text-left text-sm",
-  "[&_thead]:border-b [&_thead]:border-gemini-border [&_thead]:bg-gemini-surface dark:[&_thead]:bg-gemini-surface-elevated",
-  "[&_tr]:border-b [&_tr]:border-gemini-border/70 [&_tr]:transition-colors [&_tr]:last:border-b-0 [&_tr]:hover:bg-gemini-surface-hover/50",
-  "[&_th]:px-4 [&_th]:py-2.5 [&_th]:font-medium [&_th]:text-gemini-text",
-  "[&_td]:px-4 [&_td]:py-2.5 [&_td]:text-gemini-text-muted",
-].join(" ");
 
 export function splitStreamingMarkdownBlocks(content: string): {
   stable: string[];
@@ -146,25 +124,13 @@ function MarkdownPre({ children }: { children?: ReactNode }) {
     );
   }
 
-  return (
-    <pre className="gemini-scrollbar my-3 overflow-x-auto rounded-2xl border border-gemini-border bg-gemini-surface-elevated p-4 font-mono text-xs leading-6 text-gemini-text dark:bg-gemini-bg">
-      {children}
-    </pre>
-  );
+  return <pre className={s.pre}>{children}</pre>;
 }
 
 const MARKDOWN_COMPONENTS: Components = {
   pre: MarkdownPre,
-  h1: ({ children }) => (
-    <h2 className="mt-5 mb-2 text-xl font-medium tracking-tight text-gemini-text first:mt-0 sm:text-2xl">
-      {children}
-    </h2>
-  ),
-  h2: ({ children }) => (
-    <h2 className="mt-5 mb-2 text-lg font-medium tracking-tight text-gemini-text first:mt-0 sm:text-xl">
-      {children}
-    </h2>
-  ),
+  h1: ({ children }) => <h2 className={s.h1}>{children}</h2>,
+  h2: ({ children }) => <h2 className={s.h2}>{children}</h2>,
   a: ({ children, href }) => {
     const resolvedHref = (href ? defaultUrlTransform(href) : "#") || "#";
     const isExternal = HTTP_URL_RE.test(resolvedHref);
@@ -176,7 +142,7 @@ const MARKDOWN_COMPONENTS: Components = {
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
         prefetch={isInternal ? undefined : false}
-        className="text-gemini-accent underline decoration-gemini-accent/40 underline-offset-2 transition-colors hover:decoration-gemini-accent"
+        className={s.link}
       >
         {children}
       </Link>
@@ -187,11 +153,8 @@ const MARKDOWN_COMPONENTS: Components = {
     const label = alt?.trim() || "Image attachment";
     if (!safeSrc) {
       return (
-        <Badge
-          variant="outline"
-          className="h-5 border-gemini-border bg-gemini-surface px-2.5 text-xs font-normal text-gemini-text-muted"
-        >
-          <ImageIcon className="size-3" />
+        <Badge variant="outline" className={s.imgBadge}>
+          <ImageIcon className={s.imgIcon} />
           <span>{label}</span>
         </Badge>
       );
@@ -203,7 +166,7 @@ const MARKDOWN_COMPONENTS: Components = {
         target={isExternal ? "_blank" : undefined}
         rel={isExternal ? "noopener noreferrer" : undefined}
         prefetch={false}
-        className="my-2 inline-block max-w-full overflow-hidden rounded-xl border border-gemini-border bg-gemini-surface transition-opacity hover:opacity-95"
+        className={s.imgLink}
       >
         <Image
           src={safeSrc}
@@ -211,7 +174,7 @@ const MARKDOWN_COMPONENTS: Components = {
           width={800}
           height={600}
           unoptimized
-          className="h-auto max-h-96 w-auto max-w-full object-contain"
+          className={s.img}
         />
       </Link>
     );
@@ -223,22 +186,18 @@ const MARKDOWN_COMPONENTS: Components = {
         checked={Boolean(checked)}
         readOnly
         aria-label="Task list item"
-        className="mr-2 inline-block size-3.5 rounded border-gemini-border align-middle accent-gemini-accent"
+        className={s.checkbox}
       />
     ) : null,
   code: ({ children, className }) =>
     className?.includes("language-") ? (
-      <code className={cn("font-mono text-xs leading-6", className)}>
-        {children}
-      </code>
+      <code className={cn(s.codeBlock, className)}>{children}</code>
     ) : (
-      <code className="rounded-md border border-gemini-border/70 bg-gemini-surface px-1.5 py-0.5 font-mono text-xs text-gemini-text dark:bg-gemini-surface-elevated">
-        {children}
-      </code>
+      <code className={s.codeInline}>{children}</code>
     ),
   table: ({ children }) => (
-    <div className="gemini-scrollbar my-3 max-w-full overflow-x-auto rounded-2xl border border-gemini-border bg-gemini-surface/40 dark:bg-gemini-surface/25">
-      <table className={TABLE_CLASS}>{children}</table>
+    <div className={s.tableWrap}>
+      <table className={s.table}>{children}</table>
     </div>
   ),
 };
@@ -270,7 +229,7 @@ export const MarkdownContent = memo(function MarkdownContent({
   );
 
   return (
-    <div className={cn(MARKDOWN_PROSE_CLASS, className)}>
+    <div className={cn(s.prose, className)}>
       <CanvasContext value={onOpenCodeInCanvas}>
         {blocks && blocks.stable.length > 0 ? (
           <>

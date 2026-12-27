@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { ArrowUp, Square } from "lucide-react";
 import { Button } from "@repo/ui/button";
+import { COMPOSER_SEND_STYLES as s } from "@/css/composer.styles";
 
 interface ComposerSendActionProps {
   hasDraft: boolean;
@@ -33,9 +34,9 @@ export const ComposerSendAction = memo(function ComposerSendAction({
         size="icon"
         onClick={onStop}
         aria-label="Stop generating"
-        className="size-9 shrink-0 rounded-full bg-gemini-surface-hover text-gemini-text hover:opacity-90"
+        className={s.stopBtn}
       >
-        <Square className="size-3.5 fill-current" />
+        <Square className={s.stopIcon} />
       </Button>
     );
   }
@@ -49,9 +50,9 @@ export const ComposerSendAction = memo(function ComposerSendAction({
       disabled={Boolean(hasUploadingAttachment)}
       onClick={onSend}
       aria-label="Send message"
-      className="size-9 shrink-0 rounded-full bg-gemini-accent text-gemini-accent-fg transition-transform duration-150 hover:bg-gemini-accent/90 active:scale-95 disabled:opacity-50"
+      className={s.sendBtn}
     >
-      <ArrowUp className="size-4.5" />
+      <ArrowUp className={s.sendIcon} />
     </Button>
   );
 });

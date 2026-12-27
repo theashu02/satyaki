@@ -6,15 +6,12 @@ import { Paperclip, Sparkles, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
 import type { McpConnectionPublic } from "@satyaki/types";
-import type {
-  GeminiAttachment,
-  GeminiGem,
-  GeminiGeneratedImage,
-} from "@/common";
-import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
+import type { GeminiAttachment, GeminiGem, GeminiGeneratedImage } from "@/common";
+import { shouldBypassNextImageOptimization } from "@/common/utils/imageUtils";
 import { DocumentAttachmentChip } from "../pdf/documentAttachmentChip";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
 import { Button } from "@repo/ui/button";
+import { COMPOSER_CHIPS_STYLES as s } from "@/css/composer.styles";
 
 function RemovableBadge({
   variant,
@@ -30,17 +27,10 @@ function RemovableBadge({
   children: ReactNode;
 }) {
   return (
-    <Badge
-      variant={variant}
-      className={cn("h-7 bg-gemini-surface text-xs text-gemini-text", className)}
-    >
+    <Badge variant={variant} className={cn(s.badgeBase, className)}>
       {children}
-      <Button
-        onClick={onRemove}
-        variant="ghost"
-        className="shrink-0 rounded-full p-0.5 text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text"
-      >
-        <X className="size-3" />
+      <Button onClick={onRemove} variant="ghost" className={s.removeBtn}>
+        <X className={s.removeIcon} />
       </Button>
     </Badge>
   );
@@ -74,18 +64,15 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
   onRemoveAttachment,
 }: ComposerChipsBarProps) {
   return (
-    <div className="satyaki-composer-chips no-scrollbar flex w-full flex-nowrap items-center gap-2 overflow-x-auto px-1 pb-1">
+    <div className={s.bar}>
       {activeGem ? (
         <RemovableBadge
           variant="secondary"
-          className="gap-1.5 px-3 font-medium"
+          className={s.gemBadge}
           closeLabel="Clear active Gem"
           onRemove={onClearGem}
         >
-          <Sparkles
-            className="size-3.5"
-            style={{ color: activeGem.accentColor }}
-          />
+          <Sparkles className={s.gemIcon} style={{ color: activeGem.accentColor }} />
           <span>Gem: {activeGem.name}</span>
         </RemovableBadge>
       ) : null}
@@ -95,14 +82,14 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
             <RemovableBadge
               key={connector.id}
               variant="secondary"
-              className="shrink-0 gap-1.5 border border-gemini-accent/30 px-2.5 font-medium"
+              className={s.connectorBadge}
               closeLabel={`Disable ${connector.name} connector`}
               onRemove={() => onDisableConnector(connector.id)}
             >
-              <span className="text-gemini-accent">
-                {renderProviderIcon(connector.providerId, "size-3.5")}
+              <span className={s.connectorIcon}>
+                {renderProviderIcon(connector.providerId, s.gemIcon)}
               </span>
-              <span className="max-w-36 truncate">{connector.name}</span>
+              <span className={s.connectorName}>{connector.name}</span>
             </RemovableBadge>
           ))
         : null}
@@ -110,7 +97,7 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
       {showEditTargetChip && activeEditTargetImage?.imageUrl ? (
         <RemovableBadge
           variant="outline"
-          className="max-w-60 gap-2 border-gemini-border px-2.5 font-normal"
+          className={s.editTargetBadge}
           closeLabel="Unlink latest image edit context"
           onRemove={() => onUnlinkEditImage(activeConversationId)}
         >
@@ -119,27 +106,21 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
             alt={activeEditTargetImage.originalPrompt}
             width={16}
             height={16}
-            unoptimized={shouldBypassNextImageOptimization(
-              activeEditTargetImage.imageUrl,
-            )}
-            className="size-4 rounded object-cover"
+            unoptimized={shouldBypassNextImageOptimization(activeEditTargetImage.imageUrl)}
+            className={s.thumb}
           />
-          <span className="truncate">Editing latest result</span>
+          <span className={s.truncate}>Editing latest result</span>
         </RemovableBadge>
       ) : null}
 
       {attachments.map((file) =>
         file.documentUploadStage || file.documentAttachmentId ? (
-          <DocumentAttachmentChip
-            key={file.id}
-            file={file}
-            onRemove={onRemoveAttachment}
-          />
+          <DocumentAttachmentChip key={file.id} file={file} onRemove={onRemoveAttachment} />
         ) : (
           <RemovableBadge
             key={file.id}
             variant="outline"
-            className="max-w-50 gap-2 border-gemini-border px-2.5 font-normal"
+            className={s.attachmentBadge}
             closeLabel={`Remove ${file.name}`}
             onRemove={() => onRemoveAttachment(file.id)}
           >
@@ -150,12 +131,12 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
                 width={16}
                 height={16}
                 unoptimized
-                className="size-4 rounded object-cover"
+                className={s.thumb}
               />
             ) : (
-              <Paperclip className="size-3.5 shrink-0 text-gemini-text-muted" />
+              <Paperclip className={s.paperclip} />
             )}
-            <span className="truncate">{file.name}</span>
+            <span className={s.truncate}>{file.name}</span>
           </RemovableBadge>
         ),
       )}

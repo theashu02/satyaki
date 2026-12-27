@@ -5,7 +5,7 @@ import { Input } from "@repo/ui/input";
 import { Toast } from "@repo/ui/toast";
 import { cn } from "@repo/ui/utils";
 import { hasSendablePromptText } from "@/common";
-import type { ImageInspirationCard } from "@/components/images/imageTemplates";
+import type { ImageInspirationCard } from "@satyaki/types/image-templates";
 import { useComposerStatus, useTransientMessage } from "@/hooks";
 import {
   selectComposerPlaceholderFields,
@@ -16,6 +16,7 @@ import {
 } from "@/store";
 import { useAppSelector, useAppStore } from "@/store/hooks";
 import { ComposerActions } from "./composerActions";
+import { COMPOSER_STYLES as s } from "@/css/composer.styles";
 import { ComposerChipsSlot } from "./composerChipsSlot";
 import { ComposerDictationInput } from "./composerDictationInput";
 import { ComposerTemplatePromptSlot } from "./composerTemplatePromptSlot";
@@ -26,13 +27,13 @@ import {
   getComposerToolMeta,
   resolveComposerPlaceholder,
   resolveComposerToolId,
-} from "./composerUtils";
-import { useComposerDictation } from "./useComposerDictation";
-import { useComposerDropzone } from "./useComposerDropzone";
-import { useComposerFileUpload } from "./useComposerFileUpload";
-import { useComposerLayout } from "./useComposerLayout";
-import { useComposerStreaming } from "./useComposerStreaming";
-import { useComposerSubmit } from "./useComposerSubmit";
+} from "@/common/utils/composerUtils";
+import { useComposerDictation } from "@/hooks/composerHooks/useComposerDictation";
+import { useComposerDropzone } from "@/hooks/composerHooks/useComposerDropzone";
+import { useComposerFileUpload } from "@/hooks/composerHooks/useComposerFileUpload";
+import { useComposerLayout } from "@/hooks/composerHooks/useComposerLayout";
+import { useComposerStreaming } from "@/hooks/composerHooks/useComposerStreaming";
+import { useComposerSubmit } from "@/hooks/composerHooks/useComposerSubmit";
 
 const EMPTY_TEMPLATE_OPTIONS: readonly ImageInspirationCard[] = [];
 
@@ -59,9 +60,7 @@ export function PromptComposer({
 }: PromptComposerProps) {
   const store = useAppStore();
   const isStreaming = useComposerStreaming();
-  const activeConversationId = useAppSelector(
-    (state) => state.workspaceUi.activeConversationId,
-  );
+  const activeConversationId = useAppSelector((state) => state.workspaceUi.activeConversationId);
   const {
     activeTool,
     activeConnectors,
@@ -71,9 +70,7 @@ export function PromptComposer({
   } = useComposerStatus({ imageMode });
 
   const hasAttachments = useAppSelector(selectHasComposerAttachments);
-  const hasNonImageAttachments = useAppSelector(
-    selectHasNonImageComposerAttachments,
-  );
+  const hasNonImageAttachments = useAppSelector(selectHasNonImageComposerAttachments);
   const hasActiveGem = useAppSelector(selectHasActiveGem);
   const hasEditTargetImage = useAppSelector((state) =>
     isImageMode ? selectHasActiveEditTargetImage(state) : false,
@@ -94,16 +91,9 @@ export function PromptComposer({
     isImageMode,
     isWebSearchEnabled,
   });
-  const activeToolMeta = useMemo(
-    () => getComposerToolMeta(resolvedToolId),
-    [resolvedToolId],
-  );
+  const activeToolMeta = useMemo(() => getComposerToolMeta(resolvedToolId), [resolvedToolId]);
 
-  const hasChips =
-    hasAttachments ||
-    hasActiveGem ||
-    hasEditTargetImage ||
-    hasActiveConnectors;
+  const hasChips = hasAttachments || hasActiveGem || hasEditTargetImage || hasActiveConnectors;
 
   const {
     isTallExpanded,
@@ -156,18 +146,17 @@ export function PromptComposer({
     onStart: exitTemplateChipMode,
   });
 
-  const { submitDraft, handleSendButton, handleStop, handleClearTool } =
-    useComposerSubmit({
-      inputHandleRef,
-      isImageMode,
-      isStreaming,
-      showTemplateChips,
-      getDictationTranscript,
-      cancelDictation,
-      resetLayout,
-      onNotice: showNotice,
-      onClearTemplate,
-    });
+  const { submitDraft, handleSendButton, handleStop, handleClearTool } = useComposerSubmit({
+    inputHandleRef,
+    isImageMode,
+    isStreaming,
+    showTemplateChips,
+    getDictationTranscript,
+    cancelDictation,
+    resetLayout,
+    onNotice: showNotice,
+    onClearTemplate,
+  });
 
   const handleAfterSelectTool = useCallback(() => {
     textareaRef.current?.focus();
@@ -196,38 +185,28 @@ export function PromptComposer({
     hasActiveConnectors ||
     (showTemplateChips ? hasNonImageAttachments : hasAttachments);
 
+  const layoutClasses = isMultilineLayout ? s.layoutMultiline : s.layoutSingleLine;
+
+  const themeClasses = isImageMode ? s.themeImage : s.themeChat;
+
   return (
     <div
       ref={composerRef}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className={cn(
-        "relative w-full rounded-[32px] border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none",
-        isMultilineLayout
-          ? "px-4 pt-3.5 pb-2.5 sm:px-4.5 sm:pt-3.5 sm:pb-3"
-          : "px-3 py-2.5 sm:px-3 sm:py-3",
-        isImageMode
-          ? "border-black/8 bg-white/75 shadow-[0_2px_8px_-2px_rgba(0,0,0,0.1)] backdrop-blur-[26px] dark:border-transparent dark:bg-white/10 dark:shadow-[0_2px_8px_-2px_rgba(0,0,0,0.16)]"
-          : "border-gemini-composer-border/75 bg-gemini-composer shadow-gemini-composer dark:border-transparent",
-        isDragging && "border-gemini-accent ring-gemini-accent/25 ring-2",
-      )}
+      className={cn(s.root, layoutClasses, themeClasses, isDragging && s.dragging)}
     >
       <Input
         ref={fileInputRef}
         type="file"
-        accept={
-          isImageMode ? COMPOSER_FILE_ACCEPT.image : COMPOSER_FILE_ACCEPT.chat
-        }
+        accept={isImageMode ? COMPOSER_FILE_ACCEPT.image : COMPOSER_FILE_ACCEPT.chat}
         multiple
-        className="hidden"
+        className={s.hiddenInput}
         onChange={handleFileInputChange}
       />
 
-      <div
-        className="satyaki-composer-grid"
-        data-multiline={isMultilineLayout ? "true" : "false"}
-      >
+      <div className={s.grid} data-multiline={isMultilineLayout ? "true" : "false"}>
         {showChipsBar ? (
           <ComposerChipsSlot
             isImageMode={isImageMode}
@@ -284,9 +263,7 @@ export function PromptComposer({
           menuPlacement={menuPlacement}
           isWebSearchEnabled={isWebSearchEnabled}
           dictationPhase={dictationPhase}
-          hasDraft={
-            hasDraft || showTemplateChips || (isListening && hasDictationDraft)
-          }
+          hasDraft={hasDraft || showTemplateChips || (isListening && hasDictationDraft)}
           isImageMode={isImageMode}
           isStreaming={isStreaming}
           onToggleDictation={toggleDictation}
@@ -295,17 +272,9 @@ export function PromptComposer({
         />
       </div>
 
-      {notice ? (
-        <div className="bg-gemini-surface text-gemini-text-muted mx-2 mt-1.5 rounded-xl px-3 py-1.5 text-xs">
-          {notice}
-        </div>
-      ) : null}
+      {notice ? <div className={s.notice}>{notice}</div> : null}
 
-      <Toast
-        open={Boolean(speechToast)}
-        variant="warning"
-        onDismiss={clearSpeechToast}
-      >
+      <Toast open={Boolean(speechToast)} variant="warning" onDismiss={clearSpeechToast}>
         {speechToast}
       </Toast>
     </div>

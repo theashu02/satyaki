@@ -3,6 +3,7 @@
 import { Plug } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import type { McpConnectionPublic } from "@satyaki/types";
+import { PLUGINS_MANAGE_VIEW_STYLES } from "@/css/views.styles";
 import { ConnectedMcpRow } from "../../modals/connectors";
 
 interface PluginsManageViewProps {
@@ -29,38 +30,33 @@ export function PluginsManageView({
   onBrowseDirectory,
 }: PluginsManageViewProps) {
   return (
-    <div className="space-y-4 pt-2">
-      <div className="flex items-center justify-between gap-3 px-2">
+    <div className={PLUGINS_MANAGE_VIEW_STYLES.root}>
+      <div className={PLUGINS_MANAGE_VIEW_STYLES.header}>
         <div>
-          <h2 className="text-[18px] font-medium leading-6 text-gemini-text">
-            Connected plugins
-          </h2>
-          <p className="mt-0.5 text-sm text-gemini-text-subtle">
+          <h2 className={PLUGINS_MANAGE_VIEW_STYLES.title}>Connected plugins</h2>
+          <p className={PLUGINS_MANAGE_VIEW_STYLES.subtitle}>
             Enable, refresh, re-authorize, or remove connected MCP servers.
           </p>
         </div>
       </div>
 
       {connectors.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-gemini-border px-6 py-12 text-center">
-          <Plug className="mb-2 size-5 text-gemini-text-subtle" />
-          <p className="text-sm font-medium text-gemini-text">
-            No plugins connected yet
-          </p>
-          <p className="mt-1 max-w-sm text-sm text-gemini-text-subtle">
-            Browse the directory to connect Notion, Slack, GitHub, Linear,
-            Figma, databases, or a custom MCP server.
+        <div className={PLUGINS_MANAGE_VIEW_STYLES.emptyCard}>
+          <Plug className={PLUGINS_MANAGE_VIEW_STYLES.emptyIcon} />
+          <p className={PLUGINS_MANAGE_VIEW_STYLES.emptyTitle}>No plugins connected yet</p>
+          <p className={PLUGINS_MANAGE_VIEW_STYLES.emptyDesc}>
+            Browse the directory to connect Notion, Slack, GitHub, Linear, Figma, databases, or a
+            custom MCP server.
           </p>
           <Button
-            type="button"
             onClick={onBrowseDirectory}
-            className="mt-4 h-9 rounded-full bg-button-primary px-4 text-sm font-normal text-button-primary-foreground hover:bg-button-primary/90"
+            className={PLUGINS_MANAGE_VIEW_STYLES.browseBtn}
           >
             Browse plugins
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div className={PLUGINS_MANAGE_VIEW_STYLES.grid}>
           {connectors.map((connector) => (
             <ConnectedMcpRow
               key={connector.id}

@@ -4,6 +4,7 @@ import { memo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
+import { ASSISTANT_THINKING_STYLES as s } from "@/css/chat.styles";
 
 export const AssistantThinkingSection = memo(function AssistantThinkingSection({
   summary,
@@ -15,30 +16,21 @@ export const AssistantThinkingSection = memo(function AssistantThinkingSection({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="mb-3">
+    <div className={s.root}>
       <Button
         variant="ghost"
         size="xs"
         onClick={() => setExpanded((prev) => !prev)}
-        className="h-auto px-0 py-1 text-xs font-medium text-gemini-text-muted hover:bg-transparent hover:text-gemini-text"
+        className={s.trigger}
       >
         <span>
           {expanded ? "Hide thinking" : "Show thinking"}
           {durationSec ? ` · ${durationSec}s` : ""}
         </span>
-        <ChevronDown
-          className={cn(
-            "size-3.5 transition-transform",
-            expanded && "rotate-180",
-          )}
-        />
+        <ChevronDown className={cn(s.chevron, expanded && s.chevronOpen)} />
       </Button>
 
-      {expanded ? (
-        <div className="mt-1.5 rounded-2xl border border-gemini-border bg-gemini-surface/70 px-4 py-3 text-[13px] leading-relaxed text-gemini-text-muted">
-          {summary}
-        </div>
-      ) : null}
+      {expanded ? <div className={s.panel}>{summary}</div> : null}
     </div>
   );
 });

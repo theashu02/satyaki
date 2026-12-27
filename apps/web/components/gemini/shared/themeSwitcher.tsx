@@ -3,6 +3,7 @@
 import { Laptop, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/tabs";
+import { THEME_SWITCHER_STYLES } from "@/css/shared.styles";
 
 const THEME_OPTIONS = [
   { id: "light", label: "Light", Icon: Sun },
@@ -15,19 +16,19 @@ export function ThemeSwitcher() {
   const current = theme ?? "dark";
 
   return (
-    <div className="px-2 py-1">
-      <div className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-gemini-text-subtle">
+    <div className={THEME_SWITCHER_STYLES.root}>
+      <div className={THEME_SWITCHER_STYLES.label}>
         Theme
       </div>
-      <Tabs value={current} onValueChange={(next) => setTheme(next)}>
-        <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-gemini-surface p-1">
+      <Tabs value={current} onValueChange={setTheme}>
+        <TabsList className={THEME_SWITCHER_STYLES.list}>
           {THEME_OPTIONS.map(({ id, label, Icon }) => (
             <TabsTrigger
               key={id}
               value={id}
-              className="h-auto gap-1 rounded-lg py-1.5 text-xs font-medium text-gemini-text-muted hover:text-gemini-text data-active:border-transparent data-active:bg-gemini-surface-elevated data-active:text-gemini-text data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-gemini-surface-elevated"
+              className={THEME_SWITCHER_STYLES.trigger}
             >
-              <Icon className="size-3.5" />
+              <Icon className={THEME_SWITCHER_STYLES.icon} />
               <span>{label}</span>
             </TabsTrigger>
           ))}

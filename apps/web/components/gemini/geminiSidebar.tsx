@@ -78,8 +78,7 @@ const SidebarContent = memo(function SidebarContent({
   const router = useRouter();
   const segment = useSelectedLayoutSegment();
   const isZeroStateActive = useAppSelector(
-    (state) =>
-      segment === null && state.workspaceUi.activeConversationId === null,
+    (state) => segment === null && state.workspaceUi.activeConversationId === null,
   );
   const iconClass = expanded ? "size-4.5 shrink-0" : "size-4.5 shrink-0";
 
@@ -109,9 +108,7 @@ const SidebarContent = memo(function SidebarContent({
 
   const handleOpenKnowledgeBase = useCallback(() => {
     const target =
-      readKnowledgeBases().length > 0
-        ? APP_ROUTES.knowledgeBase
-        : APP_ROUTES.knowledgeBaseCreate;
+      readKnowledgeBases().length > 0 ? APP_ROUTES.knowledgeBase : APP_ROUTES.knowledgeBaseCreate;
     router.push(target);
     closeMobileIfNeeded();
   }, [closeMobileIfNeeded, router]);
@@ -119,7 +116,7 @@ const SidebarContent = memo(function SidebarContent({
   return (
     <div
       className={cn(
-        "flex h-full flex-col text-gemini-text select-none transition-colors duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+        "text-gemini-text flex h-full flex-col transition-colors duration-300 ease-[cubic-bezier(0.2,0,0,1)] select-none motion-reduce:transition-none",
         expanded ? "bg-gemini-sidebar" : "bg-transparent",
       )}
     >
@@ -179,10 +176,7 @@ const SidebarContent = memo(function SidebarContent({
 
         {expanded ? (
           <>
-            <SidebarMoreSection
-              segment={segment}
-              onNavigate={closeMobileIfNeeded}
-            />
+            <SidebarMoreSection segment={segment} onNavigate={closeMobileIfNeeded} />
             <SidebarChatsList isMobile={isMobile} />
           </>
         ) : null}
@@ -199,21 +193,16 @@ export function GeminiSidebar({
   overlayWhenCollapsed?: boolean;
 }) {
   const dispatch = useAppDispatch();
-  const isDesktopExpanded = useAppSelector(
-    (state) => state.workspaceUi.isDesktopSidebarExpanded,
-  );
-  const isMobileOpen = useAppSelector(
-    (state) => state.workspaceUi.isMobileSidebarOpen,
-  );
+  const isDesktopExpanded = useAppSelector((state) => state.workspaceUi.isDesktopSidebarExpanded);
+  const isMobileOpen = useAppSelector((state) => state.workspaceUi.isMobileSidebarOpen);
 
   return (
     <>
       <aside
-        aria-label="Side navigation"
         className={cn(
           "hidden shrink-0 overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none motion-reduce:duration-0 md:block",
           isDesktopExpanded
-            ? "w-72"
+            ? "w-64"
             : overlayWhenCollapsed
               ? "w-13 md:fixed md:inset-y-0 md:left-0 md:z-30"
               : "w-12",
@@ -231,7 +220,7 @@ export function GeminiSidebar({
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="w-[min(84vw,320px)] border-r-0 bg-gemini-sidebar p-0 md:hidden"
+          className="bg-gemini-sidebar w-[min(84vw,320px)] border-r-0 p-0 md:hidden"
         >
           <SheetTitle className="sr-only">Navigation menu</SheetTitle>
           <SidebarContent expanded isMobile />

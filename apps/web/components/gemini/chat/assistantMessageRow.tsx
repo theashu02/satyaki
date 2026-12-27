@@ -17,7 +17,8 @@ import {
   selectMessageById,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { GeminiSparkleIcon } from "../geminiIcons";
+import { ASSISTANT_ROW_STYLES as s } from "@/css/chat.styles";
+import { GeminiSparkleIcon } from "../workspace/geminiIcons";
 import { AssistantCanvasCard } from "./assistantCanvasCard";
 import { AssistantMessageActions } from "./assistantMessageActions";
 import {
@@ -48,24 +49,16 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
   const isLatestLiveMessage = useIsLatestLiveMessage(messageId);
 
   const persisted = useAppSelector((state) => selectMessageById(state, messageId));
-  const activeConversationId = useAppSelector(
-    (state) => state.workspaceUi.activeConversationId,
-  );
+  const activeConversationId = useAppSelector((state) => state.workspaceUi.activeConversationId);
   const activeCanvasId = useAppSelector((state) =>
-    state.workspaceUi.isCanvasOpen
-      ? (state.workspaceUi.activeCanvas?.id ?? null)
-      : null,
+    state.workspaceUi.isCanvasOpen ? (state.workspaceUi.activeCanvas?.id ?? null) : null,
   );
 
   const isStreaming =
-    (isLatestLiveMessage &&
-      (chatStatus === "submitted" || chatStatus === "streaming")) ||
+    (isLatestLiveMessage && (chatStatus === "submitted" || chatStatus === "streaming")) ||
     Boolean(persisted?.isStreaming);
 
-  const parts = useMemo(
-    () => getMessageParts(liveMessage ?? persisted),
-    [liveMessage, persisted],
-  );
+  const parts = useMemo(() => getMessageParts(liveMessage ?? persisted), [liveMessage, persisted]);
 
   const derived = useMemo(
     () =>
@@ -75,18 +68,11 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         existingWebSearch: persisted?.webSearch,
         existingMcpCalls: persisted?.mcpToolCalls,
       }),
-    [
-      messageId,
-      parts,
-      persisted?.generatedImage,
-      persisted?.mcpToolCalls,
-      persisted?.webSearch,
-    ],
+    [messageId, parts, persisted?.generatedImage, persisted?.mcpToolCalls, persisted?.webSearch],
   );
 
   const originalImagePrompt =
-    derived.generatedImage?.originalPrompt ??
-    persisted?.generatedImage?.originalPrompt;
+    derived.generatedImage?.originalPrompt ?? persisted?.generatedImage?.originalPrompt;
   const canvasArtifact = persisted?.canvasArtifact;
 
   const handleOpenCodeInCanvas = useCallback(
@@ -116,17 +102,12 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
 
   const hasTextPart = derived.textContent.length > 0;
   const hasImageToolPart = parts.some(isImageToolPart);
-  const isImageTurn =
-    persisted?.toolId === "create-images" || Boolean(derived.generatedImage);
+  const isImageTurn = persisted?.toolId === "create-images" || Boolean(derived.generatedImage);
   const webSearch = derived.webSearch;
   const mcpToolCalls =
-    derived.mcpToolCalls.length > 0
-      ? derived.mcpToolCalls
-      : persisted?.mcpToolCalls;
+    derived.mcpToolCalls.length > 0 ? derived.mcpToolCalls : persisted?.mcpToolCalls;
   const documentArtifacts = persisted?.documentArtifacts;
-  const modelLabel = persisted?.singleModelId
-    ? getChatModelLabel(persisted.singleModelId)
-    : null;
+  const modelLabel = persisted?.singleModelId ? getChatModelLabel(persisted.singleModelId) : null;
 
   const showFooterActions =
     !isStreaming &&
@@ -155,29 +136,20 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
     !hasImageToolPart;
 
   return (
-    <article className="animate-gemini-enter mx-auto flex w-full max-w-177 min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3.5">
-      <div className="flex shrink-0 items-center gap-2 sm:mt-0.5">
-        <GeminiSparkleIcon
-          className="size-5.5 sm:size-6"
-          isStreaming={isStreaming}
-        />
+    <article className={s.article}>
+      <div className={s.avatarCol}>
+        <GeminiSparkleIcon className={s.sparkle} isStreaming={isStreaming} />
         {modelLabel ? (
-          <Badge
-            variant="secondary"
-            className="h-6 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted sm:hidden"
-          >
+          <Badge variant="secondary" className={s.badgeMobile}>
             {modelLabel}
           </Badge>
         ) : null}
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className={s.bodyCol}>
         {modelLabel ? (
-          <div className="mb-2 hidden items-center gap-2 sm:flex">
-            <Badge
-              variant="secondary"
-              className="h-6 gap-1.5 px-2.5 text-xs font-medium tracking-wide text-gemini-text-muted"
-            >
+          <div className={s.badgeDesktopWrap}>
+            <Badge variant="secondary" className={s.badgeDesktop}>
               {modelLabel}
             </Badge>
           </div>
@@ -191,10 +163,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         ) : null}
 
         {isDisplayableWebSearchState(webSearch) ? (
-          <WebSearchSourcesTriggerChip
-            messageId={messageId}
-            webSearch={webSearch}
-          />
+          <WebSearchSourcesTriggerChip messageId={messageId} webSearch={webSearch} />
         ) : null}
 
         {mcpToolCalls?.length ? <McpToolCard calls={mcpToolCalls} /> : null}
@@ -221,7 +190,7 @@ export const AssistantMessageRow = memo(function AssistantMessageRow({
         ) : null}
 
         {documentArtifacts?.length && activeConversationId ? (
-          <div className="mt-3 flex flex-col gap-2">
+          <div className={s.docsWrap}>
             {documentArtifacts.map((artifact) => (
               <DocumentArtifactMessageCard
                 key={`${artifact.documentId}:v${artifact.version}`}

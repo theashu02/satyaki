@@ -1,14 +1,22 @@
 "use client";
 
-import { memo, useCallback } from "react";
+import { memo } from "react";
 import { Download, FileText } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
 import type { DocumentArtifactRefEvent } from "@satyaki/types";
+import { DOCUMENT_ARTIFACT_CARD_STYLES } from "@/css/pdf.styles";
 import { useDocumentPdfQuery } from "@/hooks/queries";
 import { getDocumentPdfFileUrl } from "@/lib/api";
 import { openPdfDocument } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { Button } from "@repo/ui/button";
+import Link from "next/link";
+
+const STATUS_LABELS: Record<string, string> = {
+  error: "Error",
+  compiling: "Compiling",
+};
 
 export interface DocumentArtifactMessageCardProps {
   conversationId: string;
@@ -38,89 +46,66 @@ export const DocumentArtifactMessageCard = memo(
         ? meta.document.currentVersion
         : artifact.version;
 
-    const handleOpen = useCallback(() => {
-      dispatch(
-        openPdfDocument({
-          documentId: artifact.documentId,
-          version: resolvedVersion,
-          viewMode: "preview",
-          chatId: conversationId,
-        }),
-      );
-    }, [artifact.documentId, conversationId, dispatch, resolvedVersion]);
-
-    const downloadHref = getDocumentPdfFileUrl(
-      artifact.documentId,
-      resolvedVersion,
-      {
-        download: true,
-        chatId: conversationId,
-      },
-    );
-
-    const statusLabel =
-      meta?.document.status === "error"
-        ? "Error"
-        : meta?.document.status === "compiling"
-          ? "Compiling"
-          : "PDF Ready";
+    const downloadHref = getDocumentPdfFileUrl(artifact.documentId, resolvedVersion, {
+      download: true,
+      chatId: conversationId,
+    });
+    const statusLabel = (meta?.document.status && STATUS_LABELS[meta.document.status]) || "PDF Ready";
 
     return (
       <div
-        data-slot="document-artifact-card"
         className={cn(
-          "flex w-full max-w-md items-center justify-between gap-2 rounded-md border p-2.5 transition-colors",
+          DOCUMENT_ARTIFACT_CARD_STYLES.root,
           isSelected
-            ? "border-gemini-outline bg-gemini-surface-hover"
-            : "border-gemini-border bg-gemini-surface hover:bg-gemini-surface-hover/80",
+            ? DOCUMENT_ARTIFACT_CARD_STYLES.rootSelected
+            : DOCUMENT_ARTIFACT_CARD_STYLES.rootIdle,
         )}
       >
-        <button
-          type="button"
-          onClick={handleOpen}
-          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+        <Button
+          onClick={() =>
+            dispatch(
+              openPdfDocument({
+                documentId: artifact.documentId,
+                version: resolvedVersion,
+                viewMode: "preview",
+                chatId: conversationId,
+              }),
+            )
+          }
+          className={DOCUMENT_ARTIFACT_CARD_STYLES.mainBtn}
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-gemini-surface-elevated text-gemini-text">
-            <FileText className="size-4" />
+          <span className={DOCUMENT_ARTIFACT_CARD_STYLES.iconWrap}>
+            <FileText className={DOCUMENT_ARTIFACT_CARD_STYLES.icon} />
           </span>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <p className="truncate text-sm font-medium text-gemini-text">
+          <div className={DOCUMENT_ARTIFACT_CARD_STYLES.textWrap}>
+            <div className={DOCUMENT_ARTIFACT_CARD_STYLES.titleRow}>
+              <p className={DOCUMENT_ARTIFACT_CARD_STYLES.title}>
                 {meta?.document.title ?? artifact.title}
               </p>
-              <Badge
-                variant="secondary"
-                className="h-5 shrink-0 rounded-md px-1.5 text-[11px] font-medium tabular-nums"
-              >
+              <Badge variant="secondary" className={DOCUMENT_ARTIFACT_CARD_STYLES.versionBadge}>
                 v{resolvedVersion}
               </Badge>
             </div>
 
-            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gemini-text-subtle">
-              <span className="rounded-sm bg-gemini-surface-elevated px-1.5 py-0.5 text-[11px] text-gemini-text-muted">
-                {statusLabel}
-              </span>
+            <div className={DOCUMENT_ARTIFACT_CARD_STYLES.metaRow}>
+              <span className={DOCUMENT_ARTIFACT_CARD_STYLES.statusPill}>{statusLabel}</span>
               {artifact.templateId ? (
-                <span className="truncate text-[11px]">
+                <span className={DOCUMENT_ARTIFACT_CARD_STYLES.templateText}>
                   {artifact.templateId}
                 </span>
               ) : null}
             </div>
           </div>
-        </button>
+        </Button>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <a
-            href={downloadHref}
-            download
-            aria-label={`Download ${artifact.title}`}
-            title="Download PDF"
-            className="inline-flex size-8 items-center justify-center rounded-md text-gemini-text-muted transition-colors hover:bg-gemini-surface-elevated hover:text-gemini-text"
-          >
-            <Download className="size-4" />
-          </a>
-        </div>
+        <Link
+          href={downloadHref}
+          download
+          className={DOCUMENT_ARTIFACT_CARD_STYLES.downloadLink}
+        >
+          <Download className={DOCUMENT_ARTIFACT_CARD_STYLES.icon} />
+        </Link>
       </div>
     );
   },

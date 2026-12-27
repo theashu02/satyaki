@@ -9,6 +9,7 @@ import {
   type GeminiToolId,
   type GeminiToolOption,
 } from "@/common";
+import { COMPOSER_TOOL_CONTROLS_STYLES as s } from "@/css/composer.styles";
 import { ComposerToolChip } from "./composerToolChip";
 import { renderGeminiToolIcon, UploadToolsMenu } from "./uploadToolsMenu";
 
@@ -106,7 +107,7 @@ export const ComposerToolControls = memo(function ComposerToolControls({
   };
 
   return (
-    <div className="satyaki-composer-leading flex min-w-0 items-center gap-1.5">
+    <div className={s.root}>
       <UploadToolsMenu
         menuPlacement={menuPlacement}
         imageMode={isImageMode}

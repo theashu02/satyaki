@@ -1,68 +1,43 @@
 "use client";
 
+import { useState } from "react";
 import { Check, CheckCircle2, Copy } from "lucide-react";
 import { Alert, AlertDescription } from "@repo/ui/alert";
 import { Button } from "@repo/ui/button";
 import { Separator } from "@repo/ui/separator";
 import type { McpConnectorPresetOption } from "@satyaki/types";
+import { CONNECTOR_AUTH_FIELDS_STYLES } from "@/css/modals.styles";
 import { useClipboardCopy } from "@/hooks";
 import { ConnectorField } from "./connectorField";
+
+export const ENV_FIELD_PREFIX = "env:";
 
 interface ConnectorAuthFieldsProps {
   selectedPreset: McpConnectorPresetOption;
   oauthCallbackUrl: string;
   isServerOAuthPreconfigured: boolean;
-  revealSecret: boolean;
-  onToggleRevealSecret: () => void;
-  oauthClientId: string;
-  onOAuthClientIdChange: (value: string) => void;
-  oauthClientSecret: string;
-  onOAuthClientSecretChange: (value: string) => void;
-  oauthScopes: string;
-  onOAuthScopesChange: (value: string) => void;
-  token: string;
-  onTokenChange: (value: string) => void;
-  headers: string;
-  onHeadersChange: (value: string) => void;
-  env: Record<string, string>;
-  onEnvChange: (key: string, value: string) => void;
 }
 
 export function ConnectorAuthFields({
   selectedPreset,
   oauthCallbackUrl,
   isServerOAuthPreconfigured,
-  revealSecret,
-  onToggleRevealSecret,
-  oauthClientId,
-  onOAuthClientIdChange,
-  oauthClientSecret,
-  onOAuthClientSecretChange,
-  oauthScopes,
-  onOAuthScopesChange,
-  token,
-  onTokenChange,
-  headers,
-  onHeadersChange,
-  env,
-  onEnvChange,
 }: ConnectorAuthFieldsProps) {
+  const [revealSecret, setRevealSecret] = useState(false);
   const { copied: copiedCallback, copyText } = useClipboardCopy(1800);
+  const toggleReveal = () => setRevealSecret((prev) => !prev);
 
   const needsOAuthCredentials =
-    selectedPreset.authMode === "oauth" &&
-    Boolean(selectedPreset.requiresOAuthClientCredentials);
+    selectedPreset.authMode === "oauth" && Boolean(selectedPreset.requiresOAuthClientCredentials);
 
   return (
     <>
       {needsOAuthCredentials ? (
-        <div className="space-y-3 pt-1">
-          <Separator className="bg-gemini-border/60" />
+        <div className={CONNECTOR_AUTH_FIELDS_STYLES.oauthSection}>
+          <Separator className={CONNECTOR_AUTH_FIELDS_STYLES.separator} />
 
           {selectedPreset.oauthSetupHelp ? (
-            <p className="text-[11.5px] leading-relaxed text-gemini-text-subtle">
-              {selectedPreset.oauthSetupHelp}
-            </p>
+            <p className={CONNECTOR_AUTH_FIELDS_STYLES.helpText}>{selectedPreset.oauthSetupHelp}</p>
           ) : null}
 
           <ConnectorField
@@ -73,17 +48,16 @@ export function ConnectorAuthFields({
             ariaLabel="OAuth Redirect URL"
             trailing={
               <Button
-                type="button"
                 variant="outline"
                 size="icon-sm"
                 onClick={() => void copyText(oauthCallbackUrl)}
                 aria-label="Copy OAuth Redirect URL"
-                className="size-9 shrink-0 rounded-xl border-gemini-border bg-gemini-bg"
+                className={CONNECTOR_AUTH_FIELDS_STYLES.copyBtn}
               >
                 {copiedCallback ? (
-                  <Check className="size-3.5 text-emerald-500" />
+                  <Check className={CONNECTOR_AUTH_FIELDS_STYLES.copyIconDone} />
                 ) : (
-                  <Copy className="size-3.5 text-gemini-text-muted" />
+                  <Copy className={CONNECTOR_AUTH_FIELDS_STYLES.copyIcon} />
                 )}
               </Button>
             }
@@ -91,38 +65,36 @@ export function ConnectorAuthFields({
 
           {isServerOAuthPreconfigured ? (
             <Alert variant="success">
-              <CheckCircle2 className="size-4" />
-              <AlertDescription className="text-emerald-500">
-                Server OAuth credentials are configured. Leave blank to use them
-                or enter app credentials to override.
+              <CheckCircle2 className={CONNECTOR_AUTH_FIELDS_STYLES.alertIcon} />
+              <AlertDescription className={CONNECTOR_AUTH_FIELDS_STYLES.alertDesc}>
+                Server OAuth credentials are configured. Leave blank to use them or enter app
+                credentials to override.
               </AlertDescription>
             </Alert>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={CONNECTOR_AUTH_FIELDS_STYLES.credentialsGrid}>
             <ConnectorField
               label="OAuth Client ID"
-              value={oauthClientId}
-              onChange={onOAuthClientIdChange}
+              name="oauthClientId"
               placeholder="1234567890.1234567890"
               mono
             />
             <ConnectorField
               label="OAuth Client Secret"
-              value={oauthClientSecret}
-              onChange={onOAuthClientSecretChange}
+              name="oauthClientSecret"
               placeholder="App Client Secret"
               mono
               secret
               revealed={revealSecret}
-              onToggleReveal={onToggleRevealSecret}
+              onToggleReveal={toggleReveal}
             />
           </div>
 
           <ConnectorField
             label="User Scopes"
-            value={oauthScopes}
-            onChange={onOAuthScopesChange}
+            name="oauthScopes"
+            defaultValue={selectedPreset.defaultOAuthScopes?.join(", ") ?? ""}
             placeholder="channels:read, channels:history, users:read"
             mono
           />
@@ -132,22 +104,20 @@ export function ConnectorAuthFields({
       {selectedPreset.authMode === "token" ? (
         <ConnectorField
           label="Access / API Token"
-          value={token}
-          onChange={onTokenChange}
+          name="token"
           placeholder={selectedPreset.tokenPlaceholder ?? "Bearer token"}
           helpText={selectedPreset.tokenHelp}
           mono
           secret
           revealed={revealSecret}
-          onToggleReveal={onToggleRevealSecret}
+          onToggleReveal={toggleReveal}
         />
       ) : null}
 
       {selectedPreset.authMode === "headers" ? (
         <ConnectorField
           label="Custom HTTP Headers (optional, one per line: Header: value)"
-          value={headers}
-          onChange={onHeadersChange}
+          name="headers"
           placeholder="X-API-Key: your-secret"
           mono
         />
@@ -157,13 +127,12 @@ export function ConnectorAuthFields({
         <ConnectorField
           key={envSpec.key}
           label={envSpec.label}
-          value={env[envSpec.key] ?? ""}
-          onChange={(val) => onEnvChange(envSpec.key, val)}
+          name={`${ENV_FIELD_PREFIX}${envSpec.key}`}
           placeholder={envSpec.placeholder}
           mono
           secret={Boolean(envSpec.secret)}
           revealed={revealSecret}
-          onToggleReveal={onToggleRevealSecret}
+          onToggleReveal={toggleReveal}
         />
       ))}
     </>

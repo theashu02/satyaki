@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
+import { SIDEBAR_RAIL_BUTTON_STYLES } from "@/css/sidebar.styles";
 
 interface SidebarRailButtonProps {
   label: string;
@@ -26,14 +27,16 @@ export const SidebarRailButton = memo(function SidebarRailButton({
   className,
 }: SidebarRailButtonProps) {
   const sharedClassName = cn(
-    "transition-colors duration-150 motion-reduce:transition-none",
-    expanded
-      ? "h-9 w-full justify-start gap-3 rounded-full px-3.5 text-[13.5px] font-normal"
-      : "size-8 justify-center rounded-xl p-0",
-    active
-      ? "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active"
-      : "text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text",
+    SIDEBAR_RAIL_BUTTON_STYLES.base,
+    expanded ? SIDEBAR_RAIL_BUTTON_STYLES.expanded : SIDEBAR_RAIL_BUTTON_STYLES.collapsed,
+    active ? SIDEBAR_RAIL_BUTTON_STYLES.active : SIDEBAR_RAIL_BUTTON_STYLES.idle,
     className,
+  );
+  const innerContent = (
+    <>
+      {icon}
+      {expanded ? <span className={SIDEBAR_RAIL_BUTTON_STYLES.label}>{label}</span> : null}
+    </>
   );
 
   const control = href ? (
@@ -44,18 +47,11 @@ export const SidebarRailButton = memo(function SidebarRailButton({
       aria-current={active ? "page" : undefined}
       className={cn(buttonVariants({ variant: "ghost" }), sharedClassName)}
     >
-      {icon}
-      {expanded ? <span className="truncate">{label}</span> : null}
+      {innerContent}
     </Link>
   ) : (
-    <Button
-      variant="ghost"
-      onClick={onClick}
-      aria-label={label}
-      className={sharedClassName}
-    >
-      {icon}
-      {expanded ? <span className="truncate">{label}</span> : null}
+    <Button variant="ghost" onClick={onClick} aria-label={label} className={sharedClassName}>
+      {innerContent}
     </Button>
   );
 

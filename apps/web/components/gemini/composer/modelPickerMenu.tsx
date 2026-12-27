@@ -21,6 +21,7 @@ import {
   setWebSearchMode,
 } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { MODEL_PICKER_STYLES as s } from "@/css/composer.styles";
 import { ComposerToolChip } from "./composerToolChip";
 import { PickerMenuContent, PickerOptionItem } from "./pickerOptionItem";
 
@@ -64,20 +65,14 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
             <ComposerToolChip
               label={triggerLabel}
               disabled={isStreaming}
-              className="max-w-48 sm:max-w-56"
-              trailingIcon={
-                <ChevronDown className="size-3.5 shrink-0 opacity-75" />
-              }
+              className={s.searchChip}
+              trailingIcon={<ChevronDown className={s.chevron} />}
             />
           ) : (
-            <Button
-              variant="ghost"
-              disabled={isStreaming}
-              className="h-9 max-w-44 gap-1.5 rounded-full border border-transparent px-3 text-xs font-medium text-gemini-text-muted transition-[background-color,border-color,color] duration-150 hover:border-gemini-border/60 hover:bg-gemini-surface-hover hover:text-gemini-text disabled:opacity-55 motion-reduce:transition-none sm:max-w-56 sm:text-[13.5px]"
-            >
-              <span className="size-1.5 shrink-0 rounded-full bg-gemini-text-subtle/70" />
-              <span className="truncate">{triggerLabel}</span>
-              <ChevronDown className="size-3.5 shrink-0 opacity-75" />
+            <Button variant="ghost" disabled={isStreaming} className={s.trigger}>
+              <span className={s.dot} />
+              <span className={s.label}>{triggerLabel}</span>
+              <ChevronDown className={s.chevron} />
             </Button>
           )
         }
@@ -85,7 +80,7 @@ export const ModelPickerMenu = memo(function ModelPickerMenu({
 
       <PickerMenuContent menuPlacement={menuPlacement} align="end">
         <DropdownMenuGroup>
-          <div className="no-scrollbar max-h-84 overflow-y-auto">
+          <div className={s.list}>
             {isWebSearchMode
               ? PARALLEL_WEB_SEARCH_MODE_OPTIONS.map((option) => (
                   <PickerOptionItem

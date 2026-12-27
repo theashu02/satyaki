@@ -11,6 +11,7 @@ import { useClipboardCopy } from "@/hooks";
 import { getMessageParts } from "@/hooks/chat/uiMessageParts";
 import { selectMessageById } from "@/store";
 import { useAppSelector } from "@/store/hooks";
+import { USER_MESSAGE_ROW_STYLES as s } from "@/css/chat.styles";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import {
   useChatStreamActions,
@@ -53,19 +54,16 @@ export const UserMessageRow = memo(function UserMessageRow({
     };
 
     return (
-      <div className="mx-auto flex w-full max-w-177 justify-end">
-        <form
-          onSubmit={handleSubmit}
-          className="w-full max-w-[85%] space-y-2 rounded-3xl border border-gemini-border bg-gemini-surface p-3.5 sm:max-w-[78%]"
-        >
+      <div className={s.editWrap}>
+        <form onSubmit={handleSubmit} className={s.editForm}>
           <Textarea
             autoFocus
             rows={3}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            className="resize-none border-0 bg-transparent text-[15px] leading-6 text-gemini-text shadow-none focus-visible:ring-0 dark:bg-transparent"
+            className={s.editTextarea}
           />
-          <div className="flex justify-end gap-2">
+          <div className={s.editActions}>
             <Button
               variant="ghost"
               size="sm"
@@ -73,15 +71,11 @@ export const UserMessageRow = memo(function UserMessageRow({
                 setDraft(renderedText);
                 setEditing(false);
               }}
-              className="rounded-full px-3.5 text-xs"
+              className={s.cancelBtn}
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              size="sm"
-              className="rounded-full bg-gemini-accent px-4 text-xs text-gemini-accent-fg hover:bg-gemini-accent/90"
-            >
+            <Button type="submit" size="sm" className={s.updateBtn}>
               Update
             </Button>
           </div>
@@ -91,15 +85,11 @@ export const UserMessageRow = memo(function UserMessageRow({
   }
 
   return (
-    <div className="group mx-auto flex w-full max-w-177 flex-col items-end gap-1.5">
+    <div className={s.root}>
       {message?.attachments?.length ? (
-        <div className="flex max-w-[85%] flex-wrap justify-end gap-2 sm:max-w-[72%]">
+        <div className={s.attachmentsWrap}>
           {message.attachments.map((file) => (
-            <Badge
-              key={file.id}
-              variant="outline"
-              className="h-8 gap-2 border-gemini-border bg-gemini-surface px-3 text-xs font-normal text-gemini-text"
-            >
+            <Badge key={file.id} variant="outline" className={s.attachmentBadge}>
               {file.previewUrl ? (
                 <Image
                   src={file.previewUrl}
@@ -107,14 +97,14 @@ export const UserMessageRow = memo(function UserMessageRow({
                   width={20}
                   height={20}
                   unoptimized
-                  className="size-5 rounded object-cover"
+                  className={s.attachmentThumb}
                 />
               ) : (
-                <Paperclip className="size-3.5 text-gemini-text-muted" />
+                <Paperclip className={s.attachmentIcon} />
               )}
-              <span className="max-w-40 truncate">{file.name}</span>
+              <span className={s.attachmentName}>{file.name}</span>
               {file.documentAttachmentKind ? (
-                <span className="rounded-sm bg-gemini-surface-elevated px-1.5 py-0.5 text-[10px] font-medium uppercase text-gemini-text-subtle">
+                <span className={s.attachmentKind}>
                   {file.documentAttachmentKind}
                 </span>
               ) : null}
@@ -123,28 +113,28 @@ export const UserMessageRow = memo(function UserMessageRow({
         </div>
       ) : null}
 
-      <div className="max-w-[86vw] rounded-[28px] bg-gemini-user-bubble px-5 py-3 text-[15.5px] leading-[1.55] text-gemini-text sm:max-w-115 sm:text-[16px]">
+      <div className={s.bubble}>
         {parts.map((part, idx) =>
           isTextUIPart(part) ? (
-            <p key={idx} className="whitespace-pre-wrap wrap-break-word">
+            <p key={idx} className={s.paragraph}>
               {part.text}
             </p>
           ) : null,
         )}
       </div>
 
-      <div className="flex items-center gap-0.5 pr-1 opacity-65 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100">
+      <div className={s.actions}>
         <TooltipIconButton
           tooltip={copied ? "Copied" : "Copy prompt"}
           size="icon-xs"
           onClick={() => void copyText(renderedText)}
           aria-label="Copy prompt"
-          className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
+          className={s.actionBtn}
         >
           {copied ? (
-            <Check className="size-3.5 text-gemini-success" />
+            <Check className={s.copiedIcon} />
           ) : (
-            <Copy className="size-3.5" />
+            <Copy className={s.actionIcon} />
           )}
         </TooltipIconButton>
 
@@ -157,9 +147,9 @@ export const UserMessageRow = memo(function UserMessageRow({
             setEditing(true);
           }}
           aria-label="Edit prompt"
-          className="size-7 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover"
+          className={s.actionBtn}
         >
-          <Pencil className="size-3.5" />
+          <Pencil className={s.actionIcon} />
         </TooltipIconButton>
       </div>
     </div>

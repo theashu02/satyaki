@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -10,176 +10,140 @@ import {
   Pencil,
   Plus,
   Sparkles,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Input } from "@repo/ui/input";
 import { Textarea } from "@repo/ui/textarea";
 import { APP_ROUTES, type GeminiGem } from "@/common";
-import {
-  createAndSelectGemThunk,
-  selectGemThunk,
-  selectGems,
-} from "@/store";
+import { GEMS_VIEW_STYLES } from "@/css/views.styles";
+import { createAndSelectGemThunk, selectGemThunk, selectGems } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
-function renderGemIcon(icon: GeminiGem["icon"]): ReactNode {
-  switch (icon) {
-    case "code":
-      return <Code2 className="size-5" />;
-    case "pen":
-      return <Pencil className="size-5" />;
-    case "graduation":
-      return <GraduationCap className="size-5" />;
-    case "compass":
-      return <Compass className="size-5" />;
-    case "sparkles":
-      return <Sparkles className="size-5" />;
-  }
-}
+const GEM_ICONS: Record<GeminiGem["icon"], LucideIcon> = {
+  code: Code2,
+  pen: Pencil,
+  graduation: GraduationCap,
+  compass: Compass,
+  sparkles: Sparkles,
+};
 
 export function GemsView() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const gems = useAppSelector(selectGems);
-
   const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [instruction, setInstruction] = useState("");
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!name.trim()) return;
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") ?? "").trim();
+    if (!name) return;
+    const description = String(formData.get("description") ?? "").trim();
+    const instruction = String(formData.get("instruction") ?? "").trim();
+
     dispatch(
       createAndSelectGemThunk({
-        name: name.trim(),
-        description:
-          description.trim() || "Custom Gem tailored to your workflow.",
-        instruction:
-          instruction.trim() || "Respond concisely with practical structure.",
+        name,
+        description: description || "Custom Gem tailored to your workflow.",
+        instruction: instruction || "Respond concisely with practical structure.",
         accentColor: "var(--gemini-brand-blue)",
         icon: "sparkles",
         isCustom: true,
       }),
     );
-    setName("");
-    setDescription("");
-    setInstruction("");
     setCreating(false);
     router.push(APP_ROUTES.chat);
   };
 
   return (
-    <div className="gemini-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-      <div className="mx-auto max-w-230 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className={GEMS_VIEW_STYLES.scroll}>
+      <div className={GEMS_VIEW_STYLES.inner}>
+        <div className={GEMS_VIEW_STYLES.header}>
           <div>
-            <h1 className="text-2xl font-normal text-gemini-text">
-              Gem manager
-            </h1>
-            <p className="text-sm text-gemini-text-muted">
-              Customize versions of Satyaki with specialized instructions for
-              repeat tasks
+            <h1 className={GEMS_VIEW_STYLES.title}>Gem manager</h1>
+            <p className={GEMS_VIEW_STYLES.subtitle}>
+              Customize versions of Satyaki with specialized instructions for repeat tasks
             </p>
           </div>
           <Button
-            type="button"
             onClick={() => setCreating((prev) => !prev)}
-            className="h-10 rounded-full bg-gemini-accent px-5 text-gemini-accent-fg hover:bg-gemini-accent/90"
+            className={GEMS_VIEW_STYLES.newBtn}
           >
-            <Plus className="size-4" />
+            <Plus className={GEMS_VIEW_STYLES.plusIcon} />
             <span>New Gem</span>
           </Button>
         </div>
 
         {creating ? (
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-4 rounded-3xl border border-gemini-border bg-gemini-surface p-5"
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={handleSubmit} className={GEMS_VIEW_STYLES.form}>
+            <div className={GEMS_VIEW_STYLES.formGrid}>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gemini-text-muted">
-                  Gem name
-                </label>
+                <label className={GEMS_VIEW_STYLES.label}>Gem name</label>
                 <Input
+                  name="name"
                   required
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
                   placeholder="e.g., API Architect"
-                  className="h-10 rounded-xl border-gemini-border bg-gemini-bg"
+                  className={GEMS_VIEW_STYLES.input}
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-gemini-text-muted">
-                  Short description
-                </label>
+                <label className={GEMS_VIEW_STYLES.label}>Short description</label>
                 <Input
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
+                  name="description"
                   placeholder="What this Gem helps you accomplish"
-                  className="h-10 rounded-xl border-gemini-border bg-gemini-bg"
+                  className={GEMS_VIEW_STYLES.input}
                 />
               </div>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-gemini-text-muted">
-                Instructions
-              </label>
+              <label className={GEMS_VIEW_STYLES.label}>Instructions</label>
               <Textarea
+                name="instruction"
                 rows={3}
-                value={instruction}
-                onChange={(event) => setInstruction(event.target.value)}
                 placeholder="Describe tone, format, constraints, or expertise..."
-                className="rounded-xl border-gemini-border bg-gemini-bg p-3"
+                className={GEMS_VIEW_STYLES.textarea}
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className={GEMS_VIEW_STYLES.formActions}>
               <Button
-                type="button"
                 variant="ghost"
                 onClick={() => setCreating(false)}
-                className="rounded-full px-4"
+                className={GEMS_VIEW_STYLES.cancelBtn}
               >
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                className="rounded-full bg-gemini-accent px-5 text-gemini-accent-fg hover:bg-gemini-accent/90"
-              >
+              <Button variant="outline" className={GEMS_VIEW_STYLES.saveBtn}>
                 Save Gem
               </Button>
             </div>
           </form>
         ) : null}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {gems.map((gem) => (
-            <Link
-              key={gem.id}
-              href={APP_ROUTES.chat}
-              onClick={() => dispatch(selectGemThunk(gem.id))}
-              className="flex flex-col justify-between rounded-3xl border border-gemini-border bg-gemini-surface/70 p-5 text-left transition-colors hover:bg-gemini-surface-hover"
-            >
-              <div>
-                <span
-                  className="mb-4 flex size-10 items-center justify-center rounded-full text-gemini-on-brand"
-                  style={{ backgroundColor: gem.accentColor }}
-                >
-                  {renderGemIcon(gem.icon)}
-                </span>
-                <h2 className="text-base font-medium text-gemini-text">
-                  {gem.name}
-                </h2>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-gemini-text-muted">
-                  {gem.description}
-                </p>
-              </div>
-              <span className="mt-4 text-xs font-medium text-gemini-accent">
-                Start chat →
-              </span>
-            </Link>
-          ))}
+        <div className={GEMS_VIEW_STYLES.grid}>
+          {gems.map((gem) => {
+            const GemIcon = GEM_ICONS[gem.icon];
+            return (
+              <Link
+                key={gem.id}
+                href={APP_ROUTES.chat}
+                onClick={() => dispatch(selectGemThunk(gem.id))}
+                className={GEMS_VIEW_STYLES.card}
+              >
+                <div>
+                  <span
+                    className={GEMS_VIEW_STYLES.cardIconWrap}
+                    style={{ backgroundColor: gem.accentColor }}
+                  >
+                    <GemIcon className={GEMS_VIEW_STYLES.cardIcon} />
+                  </span>
+                  <h2 className={GEMS_VIEW_STYLES.cardTitle}>{gem.name}</h2>
+                  <p className={GEMS_VIEW_STYLES.cardDesc}>{gem.description}</p>
+                </div>
+                <span className={GEMS_VIEW_STYLES.cardCta}>Start chat →</span>
+              </Link>
+            );
+          })}
         </div>
       </div>
     </div>

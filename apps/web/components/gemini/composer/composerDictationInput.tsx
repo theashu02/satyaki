@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { Skeleton } from "@repo/ui/skeleton";
 import { cn } from "@repo/ui/utils";
 import type { SpeechLevelListener } from "@/hooks/speech/dictationAudioLevel";
+import { COMPOSER_DICTATION_INPUT_STYLES as s } from "@/css/composer.styles";
 import { ComposerTextInput } from "./composerTextInput";
 
 const ButterflyWaveCanvas = dynamic(
@@ -12,12 +13,8 @@ const ButterflyWaveCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div
-        role="status"
-        aria-label="Loading voice waveform"
-        className="flex h-6 w-full items-center px-6"
-      >
-        <Skeleton className="h-1 w-full motion-reduce:animate-none" />
+      <div className={s.waveSkeletonWrap}>
+        <Skeleton className={s.waveSkeleton} />
       </div>
     ),
   },
@@ -35,18 +32,15 @@ export const ComposerDictationInput = memo(function ComposerDictationInput({
 }: ComposerDictationInputProps) {
   // Keep the input mounted so local drafts, mentions and height survive dictation.
   return (
-    <div className="satyaki-composer-text relative min-w-0">
+    <div className={s.root}>
       <div
         inert={isListening}
-        className={cn(
-          "transition-opacity duration-250 ease-linear motion-reduce:transition-none",
-          isListening ? "pointer-events-none opacity-0" : "opacity-100",
-        )}
+        className={cn(s.inputWrap, isListening ? s.inputHidden : s.inputVisible)}
       >
         <ComposerTextInput {...inputProps} />
       </div>
       {isListening ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center">
+        <div className={s.waveOverlay}>
           <ButterflyWaveCanvas subscribeSpeechLevel={subscribeSpeechLevel} horizontalInset={24} />
         </div>
       ) : null}

@@ -4,6 +4,7 @@ import { Check, ChevronRight, HelpCircle } from "lucide-react";
 import { Button } from "@repo/ui/button";
 import { Separator } from "@repo/ui/separator";
 import type { GeminiSettingsTab } from "@/common";
+import { SETTINGS_POPOVER_BODY_STYLES } from "@/css/shared.styles";
 import { setSettingsTab } from "@/store";
 import { useAppDispatch } from "@/store/hooks";
 import { ThemeSwitcher } from "./themeSwitcher";
@@ -13,10 +14,7 @@ interface SettingsPopoverBodyProps {
   onAfterSelect?: () => void;
 }
 
-export function SettingsPopoverBody({
-  compact = false,
-  onAfterSelect,
-}: SettingsPopoverBodyProps) {
+export function SettingsPopoverBody({ compact = false, onAfterSelect }: SettingsPopoverBodyProps) {
   const dispatch = useAppDispatch();
 
   const openTab = (tab: GeminiSettingsTab) => {
@@ -27,13 +25,12 @@ export function SettingsPopoverBody({
   return (
     <>
       <ThemeSwitcher />
-      <Separator className="my-1 bg-gemini-border/70" />
+      <Separator className={SETTINGS_POPOVER_BODY_STYLES.separator} />
       {compact ? (
         <Button
-          type="button"
           variant="ghost"
           onClick={() => openTab("instructions")}
-          className="h-auto w-full justify-start rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
+          className={SETTINGS_POPOVER_BODY_STYLES.itemStart}
         >
           Saved info &amp; shortcuts
         </Button>
@@ -42,25 +39,25 @@ export function SettingsPopoverBody({
           <Button
             variant="ghost"
             onClick={() => openTab("instructions")}
-            className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
+            className={SETTINGS_POPOVER_BODY_STYLES.itemBetween}
           >
             <span>Saved info</span>
-            <ChevronRight className="size-4 text-gemini-text-subtle" />
+            <ChevronRight className={SETTINGS_POPOVER_BODY_STYLES.chevronIcon} />
           </Button>
           <Button
             variant="ghost"
             onClick={() => {}}
-            className="h-auto w-full justify-between rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
+            className={SETTINGS_POPOVER_BODY_STYLES.itemBetween}
           >
             <span>Connected apps</span>
-            <Check className="size-4 text-gemini-accent" />
+            <Check className={SETTINGS_POPOVER_BODY_STYLES.checkIcon} />
           </Button>
           <Button
             variant="ghost"
             onClick={() => openTab("shortcuts")}
-            className="h-auto w-full justify-start gap-2 rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover"
+            className={SETTINGS_POPOVER_BODY_STYLES.itemStartGap}
           >
-            <HelpCircle className="size-4 text-gemini-text-muted" />
+            <HelpCircle className={SETTINGS_POPOVER_BODY_STYLES.helpIcon} />
             <span>Help &amp; shortcuts</span>
           </Button>
         </>

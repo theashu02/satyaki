@@ -10,63 +10,39 @@ import {
   Plug,
   Triangle,
   Users,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@repo/ui/utils";
 import type { McpProviderId } from "@satyaki/types";
+import { MCP_PROVIDER_ICON_STYLES } from "@/css/shared.styles";
 
-const PROVIDER_TILE_TONES: Record<McpProviderId, string> = {
-  database:
-    "bg-gemini-brand-blue/16 text-gemini-brand-blue ring-1 ring-gemini-brand-blue/25",
-  notion:
-    "bg-gemini-surface text-gemini-text ring-1 ring-gemini-border",
-  linear:
-    "bg-gemini-brand-purple/16 text-gemini-brand-purple ring-1 ring-gemini-brand-purple/25",
-  slack:
-    "bg-gemini-brand-rose/16 text-gemini-brand-rose ring-1 ring-gemini-brand-rose/25",
-  figma:
-    "bg-gemini-brand-cyan/16 text-gemini-brand-cyan ring-1 ring-gemini-brand-cyan/25",
-  github:
-    "bg-gemini-surface text-gemini-text ring-1 ring-gemini-border",
-  firecrawl:
-    "bg-gemini-brand-yellow/16 text-gemini-brand-yellow ring-1 ring-gemini-brand-yellow/25",
-  himalayas:
-    "bg-gemini-brand-blue/16 text-gemini-brand-blue ring-1 ring-gemini-brand-blue/25",
-  ashby:
-    "bg-gemini-brand-purple/16 text-gemini-brand-purple ring-1 ring-gemini-brand-purple/25",
-  vercel:
-    "bg-gemini-surface text-gemini-text ring-1 ring-gemini-border",
-  custom:
-    "bg-gemini-brand-green/16 text-gemini-brand-green ring-1 ring-gemini-brand-green/25",
+const PROVIDER_ICONS: Record<McpProviderId, LucideIcon> = {
+  database: Database,
+  notion: FileText,
+  linear: Layers,
+  slack: Hash,
+  figma: PenTool,
+  github: GitBranch,
+  firecrawl: Flame,
+  himalayas: Mountain,
+  ashby: Users,
+  vercel: Triangle,
+  custom: Plug,
 };
 
 export function renderProviderIcon(
   providerId: McpProviderId,
-  className = "size-4",
+  className: string = MCP_PROVIDER_ICON_STYLES.iconSm,
 ) {
-  switch (providerId) {
-    case "database":
-      return <Database className={className} />;
-    case "notion":
-      return <FileText className={className} />;
-    case "linear":
-      return <Layers className={className} />;
-    case "slack":
-      return <Hash className={className} />;
-    case "figma":
-      return <PenTool className={className} />;
-    case "github":
-      return <GitBranch className={className} />;
-    case "firecrawl":
-      return <Flame className={className} />;
-    case "himalayas":
-      return <Mountain className={className} />;
-    case "ashby":
-      return <Users className={className} />;
-    case "vercel":
-      return <Triangle className={cn(className, "fill-current")} />;
-    case "custom":
-      return <Plug className={className} />;
-  }
+  const Icon = PROVIDER_ICONS[providerId];
+  return (
+    <Icon
+      className={cn(
+        className,
+        providerId === "vercel" && MCP_PROVIDER_ICON_STYLES.vercelFill,
+      )}
+    />
+  );
 }
 
 interface McpProviderTileProps {
@@ -82,23 +58,23 @@ export function McpProviderTile({
   size = "md",
   className,
 }: McpProviderTileProps) {
+  const isSmall = size === "sm";
   return (
     <span
       className={cn(
-        "relative flex shrink-0 items-center justify-center rounded-xl",
-        size === "sm" ? "size-8" : "size-10",
-        PROVIDER_TILE_TONES[providerId],
+        MCP_PROVIDER_ICON_STYLES.tile,
+        isSmall ? MCP_PROVIDER_ICON_STYLES.tileSm : MCP_PROVIDER_ICON_STYLES.tileMd,
+        MCP_PROVIDER_ICON_STYLES.tones[providerId],
         className,
       )}
     >
-      {renderProviderIcon(providerId, size === "sm" ? "size-4" : "size-4.5")}
+      {renderProviderIcon(
+        providerId,
+        isSmall ? MCP_PROVIDER_ICON_STYLES.iconSm : MCP_PROVIDER_ICON_STYLES.iconMd,
+      )}
       {statusDotClass ? (
         <span
-          aria-hidden="true"
-          className={cn(
-            "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-gemini-surface-elevated",
-            statusDotClass,
-          )}
+          className={cn(MCP_PROVIDER_ICON_STYLES.statusDot, statusDotClass)}
         />
       ) : null}
     </span>
