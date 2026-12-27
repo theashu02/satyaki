@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useRef,
-  useState,
-  type DragEvent,
-  type PointerEvent,
-  type ReactNode,
-} from "react";
+import { useRef, useState, type DragEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "@repo/ui/utils";
-import type { CursorUniformState } from "./shaders/endCard";
+import { IMAGE_ACTION_CARD_STYLES } from "@/css/images.styles";
+import type { CursorUniformState } from "../shaders/endCard";
 import { MediaGenEndCardShader } from "./mediaGenEndCardShader";
 
 interface ImageActionCardProps {
@@ -62,9 +57,7 @@ export function ImageActionCard({
   const handleDrop = (event: DragEvent<HTMLButtonElement>) => {
     event.preventDefault();
     setIsDragging(false);
-    if (event.dataTransfer.files?.length) {
-      onAttachFiles(event.dataTransfer.files);
-    }
+    if (event.dataTransfer.files?.length) onAttachFiles(event.dataTransfer.files);
   };
 
   return (
@@ -85,30 +78,22 @@ export function ImageActionCard({
       onDrop={handleDrop}
       style={{ "--card-index": cardIndex } as React.CSSProperties}
       className={cn(
-        "image-carousel-card media-gen-start-card group flex flex-col items-center justify-center overflow-hidden p-6 text-center text-gemini-text",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gemini-accent",
-        (isDragging || highlightRing) && "ring-2 ring-gemini-accent/80",
+        IMAGE_ACTION_CARD_STYLES.card,
+        (isDragging || highlightRing) && IMAGE_ACTION_CARD_STYLES.highlightRing,
       )}
     >
-      <span aria-hidden="true" className="media-gen-start-card-shell" />
+      <span className={IMAGE_ACTION_CARD_STYLES.shell} />
       <MediaGenEndCardShader
         active={shaderActive || isDragging || highlightRing}
         focusTargetRef={iconRef}
         pointerRef={pointerRef}
       />
-      <div className="relative z-10 flex flex-col items-center">
-        <span
-          ref={iconRef}
-          className="mb-3 flex size-11.5 items-center justify-center rounded-full bg-black/8 text-gemini-text transition-transform duration-150 group-hover:scale-105 motion-reduce:transition-none dark:bg-white/12"
-        >
+      <div className={IMAGE_ACTION_CARD_STYLES.body}>
+        <span ref={iconRef} className={IMAGE_ACTION_CARD_STYLES.iconWrap}>
           {icon}
         </span>
-        <span className="max-w-44 text-balance text-[19px] font-[470] leading-[1.2] tracking-[-0.02em] text-gemini-text sm:text-[20px] sm:leading-6">
-          {title}
-        </span>
-        <span className="mt-2 max-w-52 text-[13px] font-normal leading-4.5 text-gemini-text-muted">
-          {subtitle}
-        </span>
+        <span className={IMAGE_ACTION_CARD_STYLES.title}>{title}</span>
+        <span className={IMAGE_ACTION_CARD_STYLES.subtitle}>{subtitle}</span>
       </div>
     </button>
   );

@@ -5,7 +5,7 @@ import { Input } from "@repo/ui/input";
 import { Toast } from "@repo/ui/toast";
 import { cn } from "@repo/ui/utils";
 import { hasSendablePromptText } from "@/common";
-import type { ImageInspirationCard } from "@/components/images/imageTemplates";
+import type { ImageInspirationCard } from "@satyaki/types/image-templates";
 import { useComposerStatus, useTransientMessage } from "@/hooks";
 import {
   selectComposerPlaceholderFields,

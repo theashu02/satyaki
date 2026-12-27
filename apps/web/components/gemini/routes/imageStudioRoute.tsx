@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect } from "react";
 import type { ImageTemplatesResponse } from "@satyaki/types/image-templates";
-import { ImageHomeWelcome } from "@/components/images/imageHomeWelcome";
+import { ImageHomeWelcome } from "@/components/images/studio/imageHomeWelcome";
 import { IMAGE_STUDIO_ROUTE_STYLES } from "@/css/routes.styles";
 import { enterCreateImageModeThunk } from "@/store";
 import { useAppDispatch, useAppStore } from "@/store/hooks";

@@ -15,25 +15,27 @@ import {
   Share2,
   Sparkles,
 } from "lucide-react";
+import type { ImageAspectRatio } from "@satyaki/types";
 import { Badge } from "@repo/ui/badge";
 import { Button, buttonVariants } from "@repo/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
-import type { ImageAspectRatio } from "@satyaki/types";
 import type { GeminiGeneratedImage } from "@/common";
-import { useGeneratedImageActions } from "@/hooks";
+import { getAspectRatioClass, shouldBypassNextImageOptimization } from "@/common/utils/imageUtils";
 import { TooltipIconButton } from "@/components/gemini/shared/tooltipIconButton";
-import {
-  getAspectRatioClass,
-  OVERLAY_CONTROL_CLASS,
-  shouldBypassNextImageOptimization,
-} from "./imageUtils";
-import { LumaVeilLoader } from "./shaders/lumaVeil";
+import { IMAGE_GENERATION_CARD_STYLES, IMAGE_SHARED_STYLES } from "@/css/images.styles";
+import { useGeneratedImageActions } from "@/hooks";
+import { LumaVeilLoader } from "../shaders/lumaVeil";
 
 const ImagePreviewDialog = dynamic(
   () => import("./imagePreviewDialog").then((mod) => mod.ImagePreviewDialog),
   { ssr: false, loading: () => null },
 );
+
+const LOADING_STAGE_LABELS: Record<string, string> = {
+  refining: "Refining prompt…",
+  uploading: "Saving image…",
+};
 
 interface ImageGenerationCardProps {
   item: GeminiGeneratedImage;
@@ -72,28 +74,27 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
   });
 
   const isLoadingStage =
-    item.stage === "refining" ||
-    item.stage === "generating" ||
-    item.stage === "uploading";
+    item.stage === "refining" || item.stage === "generating" || item.stage === "uploading";
   const isComplete = item.stage === "complete" && item.imageUrl !== null;
-  const showErrorSurface =
-    item.stage === "error" || (isComplete && isImageFailed);
+  const showErrorSurface = item.stage === "error" || (isComplete && isImageFailed);
+  const loadingStageLabel = LOADING_STAGE_LABELS[item.stage] ?? "Generating image…";
+  const ShareIcon = shared ? Check : Share2;
+  const CopyIcon = copied ? Check : Copy;
+  const DownloadIcon = isDownloading ? Loader2 : Download;
 
-  const loadingStageLabel =
-    item.stage === "refining"
-      ? "Refining prompt…"
-      : item.stage === "uploading"
-        ? "Saving image…"
-        : "Generating image…";
+  const metaLine = [
+    item.aspectRatio || null,
+    typeof item.steps === "number" ? `${item.steps} steps` : null,
+    "FLUX.1 schnell",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="w-full max-w-md space-y-2">
+    <div className={IMAGE_GENERATION_CARD_STYLES.root}>
       {item.sourceAttachmentName || item.parentImageId ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge
-            variant="outline"
-            className="h-6 border-gemini-border/75 bg-gemini-surface/75 px-2.5 text-[11px] font-normal text-gemini-text-muted"
-          >
+        <div className={IMAGE_GENERATION_CARD_STYLES.originRow}>
+          <Badge variant="outline" className={IMAGE_GENERATION_CARD_STYLES.originBadge}>
             {item.sourceAttachmentName
               ? `Edited from upload: ${item.sourceAttachmentName}`
               : "Edited from previous result"}
@@ -103,33 +104,31 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
 
       <div
         className={cn(
-          "group relative w-full overflow-hidden rounded-3xl",
+          IMAGE_GENERATION_CARD_STYLES.frame,
           getAspectRatioClass(aspectRatio),
-          showErrorSurface ? "bg-gemini-surface" : "bg-transparent",
+          showErrorSurface
+            ? IMAGE_GENERATION_CARD_STYLES.frameError
+            : IMAGE_GENERATION_CARD_STYLES.frameTransparent,
         )}
       >
         {item.stage === "error" ? (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
-            <span className="flex size-11 items-center justify-center rounded-full bg-destructive/15 text-destructive">
-              <AlertCircle className="size-5" />
+          <div className={IMAGE_GENERATION_CARD_STYLES.stateWrap}>
+            <span className={IMAGE_GENERATION_CARD_STYLES.errorIconWrap}>
+              <AlertCircle className={IMAGE_GENERATION_CARD_STYLES.errorIcon} />
             </span>
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-gemini-text">
-                {errorTitle}
-              </p>
-              <p className="line-clamp-4 text-xs leading-relaxed text-gemini-text-muted">
-                {item.error ??
-                  "Something went wrong while generating this image."}
+            <div className={IMAGE_GENERATION_CARD_STYLES.errorTextWrap}>
+              <p className={IMAGE_GENERATION_CARD_STYLES.errorTitle}>{errorTitle}</p>
+              <p className={IMAGE_GENERATION_CARD_STYLES.errorDesc}>
+                {item.error ?? "Something went wrong while generating this image."}
               </p>
             </div>
             <Button
-              type="button"
               variant="secondary"
               size="sm"
               onClick={onRetry}
-              className="mt-1 rounded-full px-4 text-xs"
+              className={IMAGE_GENERATION_CARD_STYLES.stateBtn}
             >
-              <RotateCcw className="size-3.5" />
+              <RotateCcw className={IMAGE_GENERATION_CARD_STYLES.smallIcon} />
               <span>Retry</span>
             </Button>
           </div>
@@ -137,14 +136,10 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
           <>
             {(!isComplete || (!isImageLoaded && !isImageFailed)) && (
               <>
-                <LumaVeilLoader
-                  phase={isLoadingStage ? "loading" : "revealing"}
-                />
+                <LumaVeilLoader phase={isLoadingStage ? "loading" : "revealing"} />
                 {isLoadingStage ? (
-                  <span
-                    className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-[11.5px] font-medium text-white/90 backdrop-blur-md"
-                  >
-                    <Loader2 className="size-3 animate-spin" />
+                  <span className={IMAGE_GENERATION_CARD_STYLES.stageBadge}>
+                    <Loader2 className={IMAGE_GENERATION_CARD_STYLES.stageSpinner} />
                     <span>{loadingStageLabel}</span>
                   </span>
                 ) : null}
@@ -153,9 +148,9 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
 
             {isComplete && item.imageUrl ? (
               isImageFailed ? (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center">
-                  <AlertCircle className="size-5 text-gemini-text-subtle" />
-                  <p className="text-xs text-gemini-text-muted">
+                <div className={IMAGE_GENERATION_CARD_STYLES.stateWrap}>
+                  <AlertCircle className={IMAGE_GENERATION_CARD_STYLES.failedIcon} />
+                  <p className={IMAGE_GENERATION_CARD_STYLES.failedText}>
                     Unable to preview image inline.
                   </p>
                   <a
@@ -164,63 +159,59 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
                     rel="noopener noreferrer"
                     className={cn(
                       buttonVariants({ variant: "secondary", size: "sm" }),
-                      "rounded-full px-4 text-xs",
+                      IMAGE_GENERATION_CARD_STYLES.smallBtn,
                     )}
                   >
-                    <ExternalLink className="size-3.5" />
+                    <ExternalLink className={IMAGE_GENERATION_CARD_STYLES.smallIcon} />
                     <span>Open image</span>
                   </a>
                 </div>
               ) : (
                 <>
                   <Button
-                    type="button"
                     variant="ghost"
                     onClick={() => setPreviewOpen(true)}
                     aria-label="Preview full-sized image"
-                    className="relative block h-full w-full cursor-zoom-in rounded-none p-0 hover:bg-transparent active:translate-y-0"
+                    className={IMAGE_GENERATION_CARD_STYLES.previewBtn}
                   >
                     <Image
                       src={item.imageUrl}
                       alt={item.originalPrompt}
                       fill
-                      unoptimized={shouldBypassNextImageOptimization(
-                        item.imageUrl,
-                      )}
+                      unoptimized={shouldBypassNextImageOptimization(item.imageUrl)}
                       sizes="(max-width: 640px) 100vw, 448px"
                       onLoad={markLoaded}
                       onError={markFailed}
                       className={cn(
-                        "object-cover transition-opacity duration-300",
-                        isImageLoaded ? "opacity-100" : "opacity-0",
+                        IMAGE_GENERATION_CARD_STYLES.imageBase,
+                        isImageLoaded
+                          ? IMAGE_GENERATION_CARD_STYLES.imageLoaded
+                          : IMAGE_GENERATION_CARD_STYLES.imagePending,
                       )}
                     />
                   </Button>
 
                   {isImageLoaded ? (
-                    <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5 opacity-95 transition-opacity duration-150 sm:opacity-85 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                    <div className={IMAGE_GENERATION_CARD_STYLES.actionsBar}>
                       {onEdit ? (
                         <Tooltip>
                           <TooltipTrigger
                             render={
                               <Button
-                                type="button"
                                 variant="ghost"
                                 size="sm"
                                 onClick={onEdit}
                                 aria-label="Edit image prompt"
                                 className={cn(
-                                  OVERLAY_CONTROL_CLASS,
-                                  "h-8 px-3 text-xs",
+                                  IMAGE_SHARED_STYLES.overlayControl,
+                                  IMAGE_GENERATION_CARD_STYLES.editBtn,
                                 )}
                               >
                                 Edit
                               </Button>
                             }
                           />
-                          <TooltipContent side="bottom">
-                            Edit prompt
-                          </TooltipContent>
+                          <TooltipContent side="bottom">Edit prompt</TooltipContent>
                         </Tooltip>
                       ) : null}
 
@@ -230,13 +221,9 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
                         size="icon-sm"
                         onClick={() => void shareImage()}
                         aria-label="Share image"
-                        className={OVERLAY_CONTROL_CLASS}
+                        className={IMAGE_SHARED_STYLES.overlayControl}
                       >
-                        {shared ? (
-                          <Check className="size-4" />
-                        ) : (
-                          <Share2 className="size-4" />
-                        )}
+                        <ShareIcon className={IMAGE_GENERATION_CARD_STYLES.actionIcon} />
                       </TooltipIconButton>
 
                       <TooltipIconButton
@@ -245,13 +232,9 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
                         size="icon-sm"
                         onClick={() => void copyImage()}
                         aria-label="Copy image"
-                        className={OVERLAY_CONTROL_CLASS}
+                        className={IMAGE_SHARED_STYLES.overlayControl}
                       >
-                        {copied ? (
-                          <Check className="size-4" />
-                        ) : (
-                          <Copy className="size-4" />
-                        )}
+                        <CopyIcon className={IMAGE_GENERATION_CARD_STYLES.actionIcon} />
                       </TooltipIconButton>
 
                       <TooltipIconButton
@@ -261,13 +244,15 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
                         disabled={isDownloading}
                         onClick={() => void downloadImage()}
                         aria-label="Download full-sized image"
-                        className={OVERLAY_CONTROL_CLASS}
+                        className={IMAGE_SHARED_STYLES.overlayControl}
                       >
-                        {isDownloading ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <Download className="size-4" />
-                        )}
+                        <DownloadIcon
+                          className={
+                            isDownloading
+                              ? IMAGE_GENERATION_CARD_STYLES.actionSpinner
+                              : IMAGE_GENERATION_CARD_STYLES.actionIcon
+                          }
+                        />
                       </TooltipIconButton>
                     </div>
                   ) : null}
@@ -278,12 +263,9 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
         )}
       </div>
 
-      {(item.stage === "generating" || item.stage === "uploading") &&
-      item.refinedPrompt ? (
-        <p className="text-xs leading-relaxed text-gemini-text-muted">
-          <span className="font-medium text-gemini-accent">
-            Refined prompt:{" "}
-          </span>
+      {(item.stage === "generating" || item.stage === "uploading") && item.refinedPrompt ? (
+        <p className={IMAGE_GENERATION_CARD_STYLES.refinedInline}>
+          <span className={IMAGE_GENERATION_CARD_STYLES.refinedLabel}>Refined prompt: </span>
           {item.refinedPrompt}
         </p>
       ) : null}
@@ -295,29 +277,21 @@ export const ImageGenerationCard = memo(function ImageGenerationCard({
             size="xs"
             aria-expanded={refinedExpanded}
             onClick={toggleRefinedExpanded}
-            className="h-auto px-0 py-0.5 text-xs font-normal text-gemini-text-subtle hover:bg-transparent hover:text-gemini-text"
+            className={IMAGE_GENERATION_CARD_STYLES.refinedToggle}
           >
-            <Sparkles className="size-3.5 text-gemini-accent" />
+            <Sparkles className={IMAGE_GENERATION_CARD_STYLES.refinedSparkle} />
             <span>Refined prompt</span>
             <ChevronDown
               className={cn(
-                "size-3.5 transition-transform duration-150",
-                refinedExpanded && "rotate-180",
+                IMAGE_GENERATION_CARD_STYLES.refinedChevron,
+                refinedExpanded && IMAGE_GENERATION_CARD_STYLES.refinedChevronOpen,
               )}
             />
           </Button>
           {refinedExpanded ? (
-            <div className="mt-1 space-y-1 text-xs leading-relaxed text-gemini-text-muted">
+            <div className={IMAGE_GENERATION_CARD_STYLES.refinedBody}>
               <p>{item.refinedPrompt}</p>
-              <p className="text-[11px] text-gemini-text-subtle">
-                {[
-                  item.aspectRatio ? item.aspectRatio : null,
-                  typeof item.steps === "number" ? `${item.steps} steps` : null,
-                  "FLUX.1 schnell",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+              <p className={IMAGE_GENERATION_CARD_STYLES.refinedMeta}>{metaLine}</p>
             </div>
           ) : null}
         </div>

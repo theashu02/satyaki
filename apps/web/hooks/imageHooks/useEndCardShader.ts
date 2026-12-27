@@ -1,23 +1,14 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { cn } from "@repo/ui/utils";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "@/hooks";
 import {
   createEndCardRenderer,
   smoothstep01,
   type CursorUniformState,
-} from "./shaders/endCard";
+} from "@/components/images/shaders/endCard";
 
-type EndCardShaderPhase = "off" | "intro" | "edge";
-
-interface MediaGenEndCardShaderProps {
-  active?: boolean;
-  reducedMotion?: boolean;
-  focusTargetRef?: React.RefObject<HTMLElement | null>;
-  pointerRef?: React.RefObject<CursorUniformState>;
-  className?: string;
-}
+export type EndCardShaderPhase = "off" | "intro" | "edge";
 
 const DEFAULT_CURSOR_STATE: CursorUniformState = {
   uvX: 0.5,
@@ -27,13 +18,17 @@ const DEFAULT_CURSOR_STATE: CursorUniformState = {
   presence: 0,
 };
 
-export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
-  active = true,
+export function useEndCardShader({
+  active,
   reducedMotion,
   focusTargetRef,
   pointerRef,
-  className,
-}: MediaGenEndCardShaderProps) {
+}: {
+  active: boolean;
+  reducedMotion?: boolean;
+  focusTargetRef?: React.RefObject<HTMLElement | null>;
+  pointerRef?: React.RefObject<CursorUniformState>;
+}) {
   const hostRef = useRef<HTMLSpanElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lastFocusRef = useRef<{ x: number; y: number }>({ x: 50, y: 39.7 });
@@ -71,14 +66,8 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
       return;
     }
 
-    const nextX =
-      ((targetRect.left - hostRect.left + targetRect.width / 2) /
-        hostRect.width) *
-      100;
-    const nextY =
-      ((targetRect.top - hostRect.top + targetRect.height / 2) /
-        hostRect.height) *
-      100;
+    const nextX = ((targetRect.left - hostRect.left + targetRect.width / 2) / hostRect.width) * 100;
+    const nextY = ((targetRect.top - hostRect.top + targetRect.height / 2) / hostRect.height) * 100;
 
     if (
       Math.abs(nextX - lastFocusRef.current.x) >= 0.1 ||
@@ -102,9 +91,7 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
         setPhase("edge");
       } else if (phaseRef.current !== "edge") {
         setPhase("intro");
-        phaseTimer = setTimeout(() => {
-          setPhase("edge");
-        }, 2400);
+        phaseTimer = setTimeout(() => setPhase("edge"), 2400);
       }
     } else {
       phaseTimer = setTimeout(
@@ -117,9 +104,7 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
     }
 
     return () => {
-      if (phaseTimer !== undefined) {
-        clearTimeout(phaseTimer);
-      }
+      if (phaseTimer !== undefined) clearTimeout(phaseTimer);
     };
   }, [isActiveReady, effectiveReducedMotion, measureFocusOrigin]);
 
@@ -152,17 +137,14 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
     const syncSize = (): boolean => {
       const w = host.offsetWidth;
       const h = host.offsetHeight;
-      if (w <= 0 || h <= 0) return false;
-      if (w === widthState && h === heightState) return false;
+      if (w <= 0 || h <= 0 || (w === widthState && h === heightState)) return false;
       widthState = w;
       heightState = h;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      renderer.resize(w, h, dpr);
+      renderer.resize(w, h, Math.min(window.devicePixelRatio || 1, 1.5));
       return true;
     };
 
     const dampedCursor: CursorUniformState = { ...DEFAULT_CURSOR_STATE };
-
     measureFocusOrigin();
     syncSize();
 
@@ -175,9 +157,7 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
       setContextLost(true);
     };
 
-    canvas.addEventListener("webglcontextlost", handleContextLost, {
-      passive: true,
-    });
+    canvas.addEventListener("webglcontextlost", handleContextLost, { passive: true });
 
     const resizeObserver = new ResizeObserver(() => {
       if (destroyed || renderer.isLost()) {
@@ -195,7 +175,6 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
     if (effectiveReducedMotion) {
       renderer.update(0, 2.5, 1, true, DEFAULT_CURSOR_STATE);
       renderer.render();
-
       return () => {
         destroyed = true;
         resizeObserver.disconnect();
@@ -230,15 +209,13 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
       dampedCursor.uvY += (target.uvY - dampedCursor.uvY) * lerpFactor;
       dampedCursor.velX += (target.velX - dampedCursor.velX) * lerpFactor;
       dampedCursor.velY += (target.velY - dampedCursor.velY) * lerpFactor;
-      dampedCursor.presence +=
-        (target.presence - dampedCursor.presence) * lerpFactor;
+      dampedCursor.presence += (target.presence - dampedCursor.presence) * lerpFactor;
 
       target.velX *= 0.85;
       target.velY *= 0.85;
 
       renderer.update(dt, accumulatedTime, envelope, false, dampedCursor);
       renderer.render();
-
       rafId = requestAnimationFrame(tick);
     };
 
@@ -274,51 +251,22 @@ export const MediaGenEndCardShader = memo(function MediaGenEndCardShader({
 
     return () => {
       destroyed = true;
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-      }
+      if (rafId !== null) cancelAnimationFrame(rafId);
       intersectionObserver?.disconnect();
       resizeObserver.disconnect();
       document.removeEventListener("visibilitychange", syncPlayback);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       releaseCanvasMemory();
     };
-  }, [
-    shouldRenderCanvas,
+  }, [shouldRenderCanvas, effectiveReducedMotion, measureFocusOrigin, pointerRef]);
+
+  return {
+    hostRef,
+    canvasRef,
+    phase,
+    isActiveReady,
     effectiveReducedMotion,
-    measureFocusOrigin,
-    pointerRef,
-  ]);
-
-  const noRenderer = rendererFailed || contextLost;
-
-  return (
-    <span
-      ref={hostRef}
-      aria-hidden="true"
-      data-phase={phase}
-      style={
-        {
-          "--m4-focus-x": "50%",
-          "--m4-focus-y": "39.7%",
-        } as React.CSSProperties
-      }
-      className={cn(
-        "media-gen-end-card-shader",
-        isActiveReady && "is-active",
-        effectiveReducedMotion && "is-reduced-motion",
-        noRenderer && "is-no-renderer",
-        className,
-      )}
-    >
-      <span className="media-gen-end-card-orbit">
-        {shouldRenderCanvas ? (
-          <canvas
-            ref={canvasRef}
-            className="pointer-events-none absolute inset-0 size-full"
-          />
-        ) : null}
-      </span>
-    </span>
-  );
-});
+    noRenderer: rendererFailed || contextLost,
+    shouldRenderCanvas,
+  };
+}

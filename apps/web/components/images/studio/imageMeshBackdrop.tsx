@@ -1,15 +1,8 @@
 "use client";
 
-import {
-  forwardRef,
-  useCallback,
-  useImperativeHandle,
-  useRef,
-} from "react";
-import {
-  DEFAULT_IMAGE_MESH_PALETTE,
-  type ImageMeshPalette,
-} from "./imageTemplates";
+import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
+import { DEFAULT_IMAGE_MESH_PALETTE, type ImageMeshPalette } from "@satyaki/types/image-templates";
+import { IMAGE_MESH_BACKDROP_STYLES } from "@/css/images.styles";
 
 export interface ImageMeshBackdropHandle {
   setScrollBlend: (
@@ -19,10 +12,7 @@ export interface ImageMeshBackdropHandle {
   ) => void;
 }
 
-function applySlotPalette(
-  slotEl: HTMLDivElement | null,
-  palette: ImageMeshPalette,
-) {
+function applySlotPalette(slotEl: HTMLDivElement | null, palette: ImageMeshPalette) {
   if (!slotEl) return;
   slotEl.style.setProperty("--mesh-base", palette.base);
   slotEl.style.setProperty("--mesh-primary", palette.primary);
@@ -45,7 +35,7 @@ function MeshSlot({
   return (
     <div
       ref={slotRef}
-      className="image-mesh-slot"
+      className={IMAGE_MESH_BACKDROP_STYLES.slot}
       style={
         {
           "--mesh-base": initialPalette.base,
@@ -58,11 +48,11 @@ function MeshSlot({
         } as React.CSSProperties
       }
     >
-      <div className="image-mesh-container">
-        <div className="image-mesh-node image-mesh-node-1" />
-        <div className="image-mesh-node image-mesh-node-2" />
-        <div className="image-mesh-node image-mesh-node-3" />
-        <div className="image-mesh-node image-mesh-node-4" />
+      <div className={IMAGE_MESH_BACKDROP_STYLES.container}>
+        <div className={IMAGE_MESH_BACKDROP_STYLES.node1} />
+        <div className={IMAGE_MESH_BACKDROP_STYLES.node2} />
+        <div className={IMAGE_MESH_BACKDROP_STYLES.node3} />
+        <div className={IMAGE_MESH_BACKDROP_STYLES.node4} />
       </div>
     </div>
   );
@@ -77,11 +67,7 @@ export const ImageMeshBackdrop = forwardRef<ImageMeshBackdropHandle>(
     const prevWeightRef = useRef<number>(0);
 
     const setScrollBlend = useCallback(
-      (
-        leftPalette: ImageMeshPalette,
-        rightPalette: ImageMeshPalette,
-        rawWeight: number,
-      ) => {
+      (leftPalette: ImageMeshPalette, rightPalette: ImageMeshPalette, rawWeight: number) => {
         const weight = Math.min(1, Math.max(0, rawWeight));
 
         if (prevLeftRef.current !== leftPalette) {
@@ -94,9 +80,7 @@ export const ImageMeshBackdrop = forwardRef<ImageMeshBackdropHandle>(
         }
         if (Math.abs(prevWeightRef.current - weight) >= 0.002) {
           prevWeightRef.current = weight;
-          if (slot1Ref.current) {
-            slot1Ref.current.style.opacity = weight.toFixed(4);
-          }
+          if (slot1Ref.current) slot1Ref.current.style.opacity = weight.toFixed(4);
         }
       },
       [],
@@ -105,8 +89,8 @@ export const ImageMeshBackdrop = forwardRef<ImageMeshBackdropHandle>(
     useImperativeHandle(ref, () => ({ setScrollBlend }), [setScrollBlend]);
 
     return (
-      <div aria-hidden="true" className="image-mesh-backdrop">
-        <div className="image-mesh-slots">
+      <div aria-hidden="true" className={IMAGE_MESH_BACKDROP_STYLES.backdrop}>
+        <div className={IMAGE_MESH_BACKDROP_STYLES.slots}>
           <MeshSlot
             slotRef={slot0Ref}
             initialPalette={DEFAULT_IMAGE_MESH_PALETTE}
@@ -120,7 +104,7 @@ export const ImageMeshBackdrop = forwardRef<ImageMeshBackdropHandle>(
             initialZIndex={1}
           />
         </div>
-        <div className="image-mesh-vignette" />
+        <div className={IMAGE_MESH_BACKDROP_STYLES.vignette} />
       </div>
     );
   },

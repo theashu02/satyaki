@@ -3,20 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  BookMarked,
-  Clock,
-  Code2,
-  GraduationCap,
-  ImagePlus,
-  LayoutGrid,
-} from "lucide-react";
+import { BookMarked, Clock, Code2, GraduationCap, ImagePlus, LayoutGrid } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { buttonVariants } from "@repo/ui/button";
 import { cn } from "@repo/ui/utils";
 import { APP_ROUTES, getConversationPath, type LibrarySectionMode } from "@/common";
 import type { GeminiConversation } from "@/common/types";
-import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
+import { shouldBypassNextImageOptimization } from "@/common/utils/imageUtils";
 import { LIBRARY_VIEW_STYLES } from "@/css/views.styles";
 import {
   openArtifactFromLibraryThunk,
@@ -77,9 +70,7 @@ export function LibraryView({ mode }: { mode: LibrarySectionMode }) {
     mode === "library" ? selectLibraryAssets : selectEmptyLibraryAssets,
   );
   const scheduledConvs = useAppSelector(
-    mode === "scheduled"
-      ? selectScheduledConversations
-      : selectEmptyScheduledConversations,
+    mode === "scheduled" ? selectScheduledConversations : selectEmptyScheduledConversations,
   );
 
   const { title, subtitle, Icon: HeaderIcon } = VIEW_METADATA[mode];

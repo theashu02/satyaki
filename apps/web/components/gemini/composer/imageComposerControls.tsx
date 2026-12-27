@@ -16,7 +16,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import type { ImageAspectRatio } from "@satyaki/types";
-import { IMAGE_ASPECT_RATIOS } from "@/components/images/imageUtils";
+import { IMAGE_ASPECT_RATIOS } from "@/common/utils/imageUtils";
 import { setImageAspectRatio, setImageSteps } from "@/store";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { IMAGE_CONTROLS_STYLES as s } from "@/css/composer.styles";

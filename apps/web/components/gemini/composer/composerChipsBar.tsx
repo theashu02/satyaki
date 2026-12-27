@@ -6,12 +6,8 @@ import { Paperclip, Sparkles, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
 import type { McpConnectionPublic } from "@satyaki/types";
-import type {
-  GeminiAttachment,
-  GeminiGem,
-  GeminiGeneratedImage,
-} from "@/common";
-import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
+import type { GeminiAttachment, GeminiGem, GeminiGeneratedImage } from "@/common";
+import { shouldBypassNextImageOptimization } from "@/common/utils/imageUtils";
 import { DocumentAttachmentChip } from "../pdf/documentAttachmentChip";
 import { renderProviderIcon } from "../shared/mcpProviderIcon";
 import { Button } from "@repo/ui/button";
@@ -31,16 +27,9 @@ function RemovableBadge({
   children: ReactNode;
 }) {
   return (
-    <Badge
-      variant={variant}
-      className={cn(s.badgeBase, className)}
-    >
+    <Badge variant={variant} className={cn(s.badgeBase, className)}>
       {children}
-      <Button
-        onClick={onRemove}
-        variant="ghost"
-        className={s.removeBtn}
-      >
+      <Button onClick={onRemove} variant="ghost" className={s.removeBtn}>
         <X className={s.removeIcon} />
       </Button>
     </Badge>
@@ -83,10 +72,7 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
           closeLabel="Clear active Gem"
           onRemove={onClearGem}
         >
-          <Sparkles
-            className={s.gemIcon}
-            style={{ color: activeGem.accentColor }}
-          />
+          <Sparkles className={s.gemIcon} style={{ color: activeGem.accentColor }} />
           <span>Gem: {activeGem.name}</span>
         </RemovableBadge>
       ) : null}
@@ -120,9 +106,7 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
             alt={activeEditTargetImage.originalPrompt}
             width={16}
             height={16}
-            unoptimized={shouldBypassNextImageOptimization(
-              activeEditTargetImage.imageUrl,
-            )}
+            unoptimized={shouldBypassNextImageOptimization(activeEditTargetImage.imageUrl)}
             className={s.thumb}
           />
           <span className={s.truncate}>Editing latest result</span>
@@ -131,11 +115,7 @@ export const ComposerChipsBar = memo(function ComposerChipsBar({
 
       {attachments.map((file) =>
         file.documentUploadStage || file.documentAttachmentId ? (
-          <DocumentAttachmentChip
-            key={file.id}
-            file={file}
-            onRemove={onRemoveAttachment}
-          />
+          <DocumentAttachmentChip key={file.id} file={file} onRemove={onRemoveAttachment} />
         ) : (
           <RemovableBadge
             key={file.id}

@@ -11,8 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import type { GeminiAttachment } from "@/common";
-import type { ImageInspirationCard } from "@/components/images/imageTemplates";
-import { shouldBypassNextImageOptimization } from "@/components/images/imageUtils";
+import type { ImageInspirationCard } from "@satyaki/types/image-templates";
+import { shouldBypassNextImageOptimization } from "@/common/utils/imageUtils";
 import { IMAGE_TEMPLATE_PROMPT_STYLES as s } from "@/css/composer.styles";
 
 interface ImageTemplateChipPromptProps {
@@ -36,9 +36,7 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
   onSelectTemplate,
   onSwitchToFreeform,
 }: ImageTemplateChipPromptProps) {
-  const firstImage = attachments.find(
-    (att) => att.mimeType.startsWith("image/") && att.previewUrl,
-  );
+  const firstImage = attachments.find((att) => att.mimeType.startsWith("image/") && att.previewUrl);
 
   return (
     <div className={s.root}>
@@ -56,7 +54,6 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
           />
           <span className={s.imageName}>{firstImage.name}</span>
           <button
-            type="button"
             onClick={() => onRemoveAttachment(firstImage.id)}
             aria-label={`Remove ${firstImage.name}`}
             className={s.removeBtn}
@@ -65,20 +62,18 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
           </button>
         </span>
       ) : (
-        <button type="button" onClick={onTriggerUpload} className={s.addPhotoBtn}>
+        <button onClick={onTriggerUpload} className={s.addPhotoBtn}>
           <ImagePlus className={s.addPhotoIcon} />
           <span>add photo</span>
         </button>
       )}
 
-      {selectedTemplate.promptSuffix ? (
-        <span>{selectedTemplate.promptSuffix}</span>
-      ) : null}
+      {selectedTemplate.promptSuffix ? <span>{selectedTemplate.promptSuffix}</span> : null}
 
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <button type="button" className={s.handleTrigger}>
+            <button className={s.handleTrigger}>
               <span>{selectedTemplate.handle}</span>
               <ChevronDown className={s.chevronIcon} />
             </button>
@@ -98,11 +93,7 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
             }}
           >
             {templateOptions.map((item) => (
-              <DropdownMenuRadioItem
-                key={item.id}
-                value={item.id}
-                className={s.menuItem}
-              >
+              <DropdownMenuRadioItem key={item.id} value={item.id} className={s.menuItem}>
                 <span className={s.optionThumbWrap}>
                   <Image
                     src={item.imageSrc}
@@ -121,7 +112,6 @@ export const ImageTemplateChipPrompt = memo(function ImageTemplateChipPrompt({
       </DropdownMenu>
 
       <button
-        type="button"
         onClick={onSwitchToFreeform}
         aria-label="Edit prompt in text input"
         className={s.editBtn}

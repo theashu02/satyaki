@@ -1,8 +1,5 @@
 import type { ImageAspectRatio } from "@satyaki/types";
 
-export const OVERLAY_CONTROL_CLASS =
-  "rounded-full bg-[var(--gemini-overlay-btn)] text-white backdrop-blur-md hover:bg-[var(--gemini-overlay-btn-hover)] hover:text-white focus-visible:ring-white/80";
-
 export const IMAGE_ASPECT_RATIOS: ReadonlyArray<{
   id: ImageAspectRatio;
   label: string;

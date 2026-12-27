@@ -26,26 +26,18 @@ export const MarkdownContent = dynamic(
 
 const ImageGenerationCard = dynamic(
   () =>
-    import("@/components/images/imageGenerationCard").then(
-      (mod) => mod.ImageGenerationCard,
-    ),
+    import("@/components/images/cards/imageGenerationCard").then((mod) => mod.ImageGenerationCard),
   {
     loading: () => <Skeleton className={s.imageSkeleton} />,
   },
 );
 
-export const McpToolCard = dynamic(
-  () => import("./mcpToolCard").then((mod) => mod.McpToolCard),
-  {
-    loading: () => <Skeleton className={s.mcpSkeleton} />,
-  },
-);
+export const McpToolCard = dynamic(() => import("./mcpToolCard").then((mod) => mod.McpToolCard), {
+  loading: () => <Skeleton className={s.mcpSkeleton} />,
+});
 
 export const DocumentArtifactMessageCard = dynamic(
-  () =>
-    import("../pdf/documentArtifactMessageCard").then(
-      (mod) => mod.DocumentArtifactMessageCard,
-    ),
+  () => import("../pdf/documentArtifactMessageCard").then((mod) => mod.DocumentArtifactMessageCard),
   {
     loading: () => <Skeleton className={s.docSkeleton} />,
   },
@@ -117,9 +109,7 @@ export const AssistantMessageParts = memo(function AssistantMessageParts({
               item={imageItem}
               aspectRatio={imageItem.aspectRatio}
               onRetry={onRetryImage}
-              onEdit={
-                part.state === "output-available" ? onEditImage : undefined
-              }
+              onEdit={part.state === "output-available" ? onEditImage : undefined}
             />
           );
         }
