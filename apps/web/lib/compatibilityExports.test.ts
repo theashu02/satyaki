@@ -44,7 +44,6 @@ const barrelPairs: Array<[string, string[]]> = [
     "../components/gemini/knowledge-base",
     [
       "../components/gemini/knowledge-base/constants",
-      "../components/gemini/knowledge-base/knowledgeBaseModeCard",
       "../components/gemini/knowledge-base/knowledgeBaseNameForm",
       "../components/gemini/knowledge-base/knowledgeBaseCreateView",
       "../components/gemini/knowledge-base/knowledgeBaseListView",

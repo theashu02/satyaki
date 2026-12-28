@@ -12,47 +12,29 @@ export interface McpStatusPresentation {
   dotClass: string;
 }
 
+const STATUS_PRESENTATION: Record<McpConnectionPublic["status"], McpStatusPresentation> = {
+  connected: { label: "Connected", dotClass: "bg-emerald-500" },
+  requires_auth: { label: "Auth needed", dotClass: "bg-amber-500" },
+  connecting: {
+    label: "Connecting",
+    dotClass: "bg-gemini-accent animate-pulse motion-reduce:animate-none",
+  },
+  error: { label: "Error", dotClass: "bg-destructive" },
+  disconnected: { label: "Ready", dotClass: "bg-gemini-text-subtle" },
+};
+
 export function getConnectorStatusPresentation(
   status: McpConnectionPublic["status"],
 ): McpStatusPresentation {
-  switch (status) {
-    case "connected":
-      return {
-        label: "Connected",
-        dotClass: "bg-emerald-500",
-      };
-    case "requires_auth":
-      return {
-        label: "Auth needed",
-        dotClass: "bg-amber-500",
-      };
-    case "connecting":
-      return {
-        label: "Connecting",
-        dotClass: "bg-gemini-accent animate-pulse motion-reduce:animate-none",
-      };
-    case "error":
-      return {
-        label: "Error",
-        dotClass: "bg-destructive",
-      };
-    case "disconnected":
-      return {
-        label: "Ready",
-        dotClass: "bg-gemini-text-subtle",
-      };
-  }
+  return STATUS_PRESENTATION[status];
 }
 
-export function formatConnectorSubtitle(
-  connector: McpConnectionPublic,
-): string {
+export function formatConnectorSubtitle(connector: McpConnectionPublic): string {
   const statusLabel = getConnectorStatusPresentation(connector.status).label;
   if (connector.toolCount > 0) {
     return `${statusLabel} · ${connector.toolCount} tool${connector.toolCount === 1 ? "" : "s"}`;
   }
-  const transportLabel =
-    connector.transport === "http" ? "Remote MCP" : "Local MCP";
+  const transportLabel = connector.transport === "http" ? "Remote MCP" : "Local MCP";
   return `${statusLabel} · ${transportLabel}`;
 }
 
@@ -84,35 +66,23 @@ const SECTION_META: ReadonlyArray<{
   { id: "developer", title: "Developer & Data" },
 ];
 
-const MULTI_INSTANCE_PROVIDERS = new Set<McpProviderId>([
-  "database",
-  "custom",
-]);
-
+const MULTI_INSTANCE_PROVIDERS = new Set<McpProviderId>(["database", "custom"]);
 
 export function groupCatalogBySections(
   catalog: readonly McpConnectorCatalogItem[],
   connectors: readonly McpConnectionPublic[],
   options?: { query?: string },
 ): ConnectorDirectorySection[] {
-  const connectedProviders = new Set<McpProviderId>(
-    connectors.map((c) => c.providerId),
-  );
+  const connectedProviders = new Set<McpProviderId>(connectors.map((c) => c.providerId));
   const normalizedQuery = options?.query?.trim().toLowerCase() ?? "";
 
-  const buckets: Record<
-    ConnectorDirectorySectionId,
-    McpConnectorCatalogItem[]
-  > = {
+  const buckets: Record<ConnectorDirectorySectionId, McpConnectorCatalogItem[]> = {
     workspace: [],
     developer: [],
   };
 
   for (const item of catalog) {
-    if (
-      connectedProviders.has(item.providerId) &&
-      !MULTI_INSTANCE_PROVIDERS.has(item.providerId)
-    ) {
+    if (connectedProviders.has(item.providerId) && !MULTI_INSTANCE_PROVIDERS.has(item.providerId)) {
       continue;
     }
 
@@ -128,13 +98,11 @@ export function groupCatalogBySections(
     buckets[sectionId].push(item);
   }
 
-  return SECTION_META.filter((meta) => buckets[meta.id].length > 0).map(
-    (meta) => ({
-      id: meta.id,
-      title: meta.title,
-      items: buckets[meta.id],
-    }),
-  );
+  return SECTION_META.filter((meta) => buckets[meta.id].length > 0).map((meta) => ({
+    id: meta.id,
+    title: meta.title,
+    items: buckets[meta.id],
+  }));
 }
 
 export interface SplitConnectorPresets {
@@ -142,14 +110,9 @@ export interface SplitConnectorPresets {
   nonOAuthPresets: McpConnectorPresetOption[];
 }
 
-export function splitConnectorPresets(
-  item: McpConnectorCatalogItem,
-): SplitConnectorPresets {
-  const oauthPreset =
-    item.presets.find((preset) => preset.authMode === "oauth") ?? null;
-  const nonOAuthPresets = item.presets.filter(
-    (preset) => preset.authMode !== "oauth",
-  );
+export function splitConnectorPresets(item: McpConnectorCatalogItem): SplitConnectorPresets {
+  const oauthPreset = item.presets.find((preset) => preset.authMode === "oauth") ?? null;
+  const nonOAuthPresets = item.presets.filter((preset) => preset.authMode !== "oauth");
   return { oauthPreset, nonOAuthPresets };
 }
 
@@ -170,8 +133,7 @@ export interface ConnectorSetupPayloadInput {
 }
 
 export type ConnectorPayloadBuildResult =
-  | { ok: true; payload: CreateConnectorPayload }
-  | { ok: false; error: string };
+  { ok: true; payload: CreateConnectorPayload } | { ok: false; error: string };
 
 /**
  * Validates setup form inputs and constructs the typed API create payload.
@@ -195,28 +157,27 @@ export function buildConnectorCreatePayload(
     }
   }
 
+  const oauthClientId = input.oauthClientId.trim();
+  const oauthClientSecret = input.oauthClientSecret.trim();
+  const oauthScopes = input.oauthScopes.trim();
+  const token = input.token.trim();
+
   if (
     preset.authMode === "oauth" &&
     preset.requiresOAuthClientCredentials &&
-    !isServerOAuthPreconfigured
+    !isServerOAuthPreconfigured &&
+    (!oauthClientId || !oauthClientSecret)
   ) {
-    if (!input.oauthClientId.trim() || !input.oauthClientSecret.trim()) {
-      return {
-        ok: false,
-        error: `${catalogItem.name} requires an OAuth Client ID and Client Secret.`,
-      };
-    }
+    return {
+      ok: false,
+      error: `${catalogItem.name} requires an OAuth Client ID and Client Secret.`,
+    };
   }
 
   const parsedArgs =
-    preset.transport === "stdio"
-      ? input.args.trim().split(/\s+/).filter(Boolean)
-      : undefined;
+    preset.transport === "stdio" ? input.args.trim().split(/\s+/).filter(Boolean) : undefined;
 
-  const parsedHeaders =
-    preset.authMode === "headers"
-      ? parseHeadersText(input.headers)
-      : undefined;
+  const parsedHeaders = preset.authMode === "headers" ? parseHeadersText(input.headers) : undefined;
 
   const payload: CreateConnectorPayload = {
     providerId: catalogItem.providerId,
@@ -225,24 +186,12 @@ export function buildConnectorCreatePayload(
     transport: preset.transport,
     authMode: preset.authMode,
     ...(preset.transport === "http" ? { url: input.url.trim() } : {}),
-    ...(preset.transport === "stdio"
-      ? { command: input.command.trim(), args: parsedArgs }
-      : {}),
-    ...(preset.authMode === "token" && input.token.trim()
-      ? { bearerToken: input.token.trim() }
-      : {}),
-    ...(preset.authMode === "oauth" && input.oauthClientId.trim()
-      ? { oauthClientId: input.oauthClientId.trim() }
-      : {}),
-    ...(preset.authMode === "oauth" && input.oauthClientSecret.trim()
-      ? { oauthClientSecret: input.oauthClientSecret.trim() }
-      : {}),
-    ...(preset.authMode === "oauth" && input.oauthScopes.trim()
-      ? { oauthScopes: input.oauthScopes.trim() }
-      : {}),
-    ...(parsedHeaders && Object.keys(parsedHeaders).length > 0
-      ? { headers: parsedHeaders }
-      : {}),
+    ...(preset.transport === "stdio" ? { command: input.command.trim(), args: parsedArgs } : {}),
+    ...(preset.authMode === "token" && token ? { bearerToken: token } : {}),
+    ...(preset.authMode === "oauth" && oauthClientId ? { oauthClientId } : {}),
+    ...(preset.authMode === "oauth" && oauthClientSecret ? { oauthClientSecret } : {}),
+    ...(preset.authMode === "oauth" && oauthScopes ? { oauthScopes } : {}),
+    ...(parsedHeaders && Object.keys(parsedHeaders).length > 0 ? { headers: parsedHeaders } : {}),
     ...(Object.keys(filteredEnv).length > 0 ? { env: filteredEnv } : {}),
     enabled: true,
     testOnCreate: preset.authMode !== "oauth",

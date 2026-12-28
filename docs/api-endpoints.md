@@ -19,7 +19,7 @@ The API currently registers **17 HTTP endpoints** in `apps/api`. The server moun
 | 11 | GET | `/api/connectors/oauth/callback` | Complete the OAuth redirect and return a popup page. |
 | 12 | DELETE | `/api/connectors/:id` | Delete an MCP connector. |
 | 13 | POST | `/api/images/generate` | Stream image generation progress and result. |
-| 14 | POST | `/api/artifacts/pdf/upload` | Upload a PDF, CSV, or JSON attachment to artifact storage. |
+| 14 | POST | `/api/artifacts/doc/upload` | Upload a PDF, CSV, or JSON attachment to artifact storage. |
 | 15 | GET | `/api/artifacts/pdf/:documentId` | Read PDF artifact metadata and revision summaries. |
 | 16 | GET | `/api/artifacts/pdf/:documentId/versions/:version/file` | Read or download a compiled PDF version, with byte-range support. |
 | 17 | GET | `/api/artifacts/pdf/:documentId/versions/:version/source` | Read raw LaTeX source for a document revision. |
@@ -61,7 +61,7 @@ Both streaming endpoints use `CompareBodySchema`:
 | `userPrompt` | string | No | At least 1 character. Original user prompt used for URL extraction when system/context notes wrap `prompt`. |
 | `chatId` | string | No | 1–128 characters. |
 | `requestId` | string | No | 1–128 characters. If omitted, `Idempotency-Key` can supply it; otherwise the service generates one. |
-| `attachmentIds` | string[] | No | Up to 8 attachment IDs (`1–128` characters each) uploaded via `/api/artifacts/pdf/upload`. |
+| `attachmentIds` | string[] | No | Up to 8 attachment IDs (`1–128` characters each) uploaded via `/api/artifacts/doc/upload`. |
 | `model` | string | No | At least 1 character. |
 | `webSearch` | boolean | No | Enables search when true. |
 | `searchQuery` | string | No | Search input; falls back to `prompt`. |
@@ -459,7 +459,7 @@ data: {"stage":"complete","id":"<uuid>","imageUrl":"https://<storage-host>/gener
 
 ```
 
-### 14. `POST /api/artifacts/pdf/upload`
+### 14. `POST /api/artifacts/doc/upload`
 
 **Purpose and application use:** Uploads a PDF, CSV, or JSON attachment into artifact storage. Called by `uploadDocumentAttachment` in `apps/web/lib/api/documents/upload.ts`.
 

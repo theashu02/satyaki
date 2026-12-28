@@ -290,9 +290,9 @@ export const PLUGINS_TOOLBAR_STYLES = {
     "relative flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-gemini-border bg-transparent px-3 transition-colors focus-within:border-gemini-outline sm:w-60 sm:flex-none",
   searchIcon: "size-4 shrink-0 text-gemini-text-subtle",
   searchInput:
-    "w-full min-w-0 border-0 bg-transparent text-sm leading-5 text-gemini-text placeholder:text-gemini-text-subtle focus:outline-none [&::-webkit-search-cancel-button]:hidden",
+    "h-full w-full min-w-0 rounded-none border-0 bg-transparent px-0 py-0 text-sm leading-5 text-gemini-text shadow-none placeholder:text-gemini-text-subtle focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent md:text-sm [&::-webkit-search-cancel-button]:hidden",
   clearBtn:
-    "flex size-5 shrink-0 items-center justify-center rounded-full bg-gemini-text-subtle/25 text-gemini-text transition-colors hover:bg-gemini-text-subtle/40",
+    "size-5 shrink-0 rounded-full bg-gemini-text-subtle/25 p-0 text-gemini-text transition-colors hover:bg-gemini-text-subtle/40 hover:text-gemini-text dark:hover:bg-gemini-text-subtle/40",
   clearIcon: "size-3",
   addBtn:
     "h-9 shrink-0 gap-1 rounded-full bg-button-primary pl-3 pr-2 text-sm font-normal text-button-primary-foreground hover:bg-button-primary/90",
@@ -303,16 +303,14 @@ export const PLUGINS_TOOLBAR_STYLES = {
     "gap-2.5 rounded-xl px-3 py-2 text-sm text-gemini-text focus:bg-gemini-surface-hover",
   addMenuIcon: "size-4 text-gemini-text-muted",
   toolbarRow: "flex items-center justify-between gap-4 pb-2",
-  tabList: "flex items-center gap-1",
-  tabBtn:
-    "flex h-9 items-center rounded-full px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none",
-  tabActive: "bg-gemini-surface-hover text-gemini-text",
-  tabIdle: "text-gemini-text-muted hover:text-gemini-text",
+  tabList: "h-9 gap-1 rounded-full bg-transparent p-0",
+  tabTrigger:
+    "h-9 flex-none rounded-full border-0 px-4 text-sm font-medium text-gemini-text-muted transition-colors duration-150 hover:text-gemini-text focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none data-active:bg-gemini-surface-hover data-active:text-gemini-text data-active:shadow-none dark:text-gemini-text-muted dark:hover:text-gemini-text dark:data-active:border-transparent dark:data-active:bg-gemini-surface-hover dark:data-active:text-gemini-text motion-reduce:transition-none",
   toolbarRight: "flex items-center gap-1.5",
   manageBtn:
     "h-9 gap-1 rounded-full px-3 text-sm font-normal text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text",
   manageIcon: "size-3.5",
-  divider: "h-4 w-px bg-gemini-border",
+  divider: "h-4 w-px self-center bg-gemini-border",
   filterBtn:
     "relative size-9 rounded-full text-gemini-text-subtle hover:bg-gemini-surface-hover hover:text-gemini-text",
   filterIcon: "size-4",

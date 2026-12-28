@@ -8,18 +8,14 @@ export function createPageIndexTools(
   options?: { enableVision?: boolean; client?: PageIndexClient },
 ): ToolSet {
   const client =
-    options?.client ??
-    createPageIndexClient(folderId ? { folderScope: folderId } : undefined);
+    options?.client ?? createPageIndexClient(folderId ? { folderScope: folderId } : undefined);
 
   const baseTools = {
     pageindex_browse_documents: tool({
       description:
         "List folders and documents in the knowledge base (FREE). Always call this first to see available document library paths.",
       inputSchema: z.object({
-        path: z
-          .string()
-          .optional()
-          .describe("Optional subfolder path to browse; omit for root"),
+        path: z.string().optional().describe("Optional subfolder path to browse; omit for root"),
       }),
       execute: async (params) => client.tools.browseDocuments(params),
     }),
@@ -28,10 +24,7 @@ export function createPageIndexTools(
       description:
         "Find documents likely to answer each question (PRICED). Only use this when there are too many documents to pick from browsing.",
       inputSchema: z.object({
-        questions: z
-          .array(z.string())
-          .min(1)
-          .describe("Targeted search questions"),
+        questions: z.array(z.string()).min(1).describe("Targeted search questions"),
         limit: z.number().int().min(1).max(50).optional(),
       }),
       execute: async (params) => client.tools.searchDocuments(params),
@@ -42,12 +35,7 @@ export function createPageIndexTools(
         "Get a document's outline (section headings and page numbers). Use this before reading pages or searching pages.",
       inputSchema: z.object({
         path: z.string().describe("The document's library path from browse/search"),
-        part: z
-          .number()
-          .int()
-          .min(1)
-          .optional()
-          .describe("Part number for very large outlines"),
+        part: z.number().int().min(1).optional().describe("Part number for very large outlines"),
       }),
       execute: async (params) => client.tools.getDocumentStructure(params),
     }),
@@ -66,9 +54,7 @@ export function createPageIndexTools(
       description: "Read the text content of specific pages in a document.",
       inputSchema: z.object({
         path: z.string().describe("The document's library path"),
-        pages: z
-          .string()
-          .describe('Page spec such as "5", "3,7,10", or "5-10"'),
+        pages: z.string().describe('Page spec such as "5", "3,7,10", or "5-10"'),
       }),
       execute: async (params) => client.tools.getPageContent(params),
     }),

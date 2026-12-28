@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { KnowledgeBaseMode, MockKnowledgeBase } from "./constants";
+import { createEntityId } from "@/common/utils/async";
+import type { MockKnowledgeBase } from "./constants";
 
 const STORAGE_KEY = "satyaki.knowledge-bases.v1";
 const EMPTY_KNOWLEDGE_BASES: readonly MockKnowledgeBase[] = [];
@@ -30,7 +31,6 @@ function isMockKnowledgeBase(value: unknown): value is MockKnowledgeBase {
     typeof candidate.id === "string" &&
     candidate.id.length > 0 &&
     typeof candidate.name === "string" &&
-    (candidate.mode === "organize" || candidate.mode === "study") &&
     typeof candidate.createdAt === "string"
   );
 }
@@ -76,12 +76,10 @@ function writeKnowledgeBases(next: readonly MockKnowledgeBase[]): void {
 
 export function addKnowledgeBase(params: {
   name: string;
-  mode: KnowledgeBaseMode;
 }): MockKnowledgeBase {
   const created: MockKnowledgeBase = {
-    id: `kb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    id: createEntityId("kb"),
     name: params.name,
-    mode: params.mode,
     createdAt: new Date().toISOString(),
   };
   writeKnowledgeBases([created, ...readKnowledgeBases()]);
@@ -104,11 +102,7 @@ function subscribeKnowledgeBases(callback: () => void): () => void {
   }
   return () => {
     listeners.delete(callback);
-    if (
-      listeners.size === 0 &&
-      storageListenerAttached &&
-      typeof window !== "undefined"
-    ) {
+    if (listeners.size === 0 && storageListenerAttached && typeof window !== "undefined") {
       window.removeEventListener("storage", handleWindowStorage);
       storageListenerAttached = false;
     }

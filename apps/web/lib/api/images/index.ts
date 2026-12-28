@@ -4,65 +4,49 @@ import type {
   ImageTemplateCategory,
   ImageTemplatesResponse,
 } from "@satyaki/types";
-import { api, API_URL, unwrapApiError } from "../client";
+import { API_URL, api, requestApiData } from "../client";
 
-export async function getImagesList(params?: {
+export function getImagesList(params?: {
   limit?: number;
   offset?: number;
   signal?: AbortSignal;
 }): Promise<ImageListResponse> {
-  try {
-    const response = await api.api.images.get({
-      query: {
-        limit: params?.limit,
-        offset: params?.offset,
-      },
-      fetch: { signal: params?.signal },
-    });
-    return response.data as ImageListResponse;
-  } catch (error) {
-    throw unwrapApiError(error, "Failed to load generated image history.");
-  }
+  return requestApiData(
+    () =>
+      api.api.images.get({
+        query: { limit: params?.limit, offset: params?.offset },
+        fetch: { signal: params?.signal },
+      }),
+    "Failed to load generated image history.",
+  ) as Promise<ImageListResponse>;
 }
 
-export async function getImageRecord(
-  id: string,
-  signal?: AbortSignal,
-): Promise<GeneratedImageRecord> {
-  try {
-    const response = await api.api.images({ id }).get({
-      fetch: { signal },
-    });
-    return response.data as GeneratedImageRecord;
-  } catch (error) {
-    throw unwrapApiError(error, "Failed to load generated image.");
-  }
+export function getImageRecord(id: string, signal?: AbortSignal): Promise<GeneratedImageRecord> {
+  return requestApiData(
+    () => api.api.images({ id }).get({ fetch: { signal } }),
+    "Failed to load generated image.",
+  ) as Promise<GeneratedImageRecord>;
 }
 
-export async function deleteGeneratedImage(
-  id: string,
-): Promise<{ deleted: boolean; id: string }> {
-  try {
-    const response = await api.api.images({ id }).delete();
-    return response.data as { deleted: boolean; id: string };
-  } catch (error) {
-    throw unwrapApiError(error, "Failed to delete generated image.");
-  }
+export function deleteGeneratedImage(id: string): Promise<{ deleted: boolean; id: string }> {
+  return requestApiData(
+    () => api.api.images({ id }).delete(),
+    "Failed to delete generated image.",
+  ) as Promise<{ deleted: boolean; id: string }>;
 }
 
-export async function getImageTemplates(params?: {
+export function getImageTemplates(params?: {
   category?: ImageTemplateCategory | null;
   signal?: AbortSignal;
 }): Promise<ImageTemplatesResponse> {
-  try {
-    const response = await api.api.images.templates.get({
-      query: params?.category ? { category: params.category } : {},
-      fetch: { signal: params?.signal },
-    });
-    return response.data as ImageTemplatesResponse;
-  } catch (error) {
-    throw unwrapApiError(error, "Failed to load image templates.");
-  }
+  return requestApiData(
+    () =>
+      api.api.images.templates.get({
+        query: params?.category ? { category: params.category } : {},
+        fetch: { signal: params?.signal },
+      }),
+    "Failed to load image templates.",
+  ) as Promise<ImageTemplatesResponse>;
 }
 
 export function getImageDownloadUrl(id: string): string {

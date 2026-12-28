@@ -140,7 +140,7 @@ describe("Document PDF API routes", () => {
       "\\documentclass{article}\\begin{document}V1\\end{document}",
     );
 
-    // 5. POST /api/artifacts/pdf/upload (PDF, TXT, and unsupported rejection)
+    // 5. POST /api/artifacts/doc/upload (PDF, TXT, and unsupported rejection)
     const txtForm = new FormData();
     txtForm.append("chatId", "chat_1");
     txtForm.append(
@@ -151,7 +151,7 @@ describe("Document PDF API routes", () => {
       "notes.txt",
     );
     const txtUploadRes = await app.handle(
-      new Request("http://localhost/api/artifacts/pdf/upload", {
+      new Request("http://localhost/api/artifacts/doc/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenAlice}` },
         body: txtForm,
@@ -174,7 +174,7 @@ describe("Document PDF API routes", () => {
       "metrics.csv",
     );
     const badUploadRes = await app.handle(
-      new Request("http://localhost/api/artifacts/pdf/upload", {
+      new Request("http://localhost/api/artifacts/doc/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenAlice}` },
         body: badUploadForm,
@@ -218,7 +218,7 @@ describe("Document PDF API routes", () => {
       "arr.txt",
     );
     const uploadRes = await app.handle(
-      new Request("http://localhost/api/artifacts/pdf/upload", {
+      new Request("http://localhost/api/artifacts/doc/upload", {
         method: "POST",
         headers: { Authorization: `Bearer ${tokenAlice}` },
         body: txtForm,

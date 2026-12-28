@@ -25,9 +25,7 @@ interface SearchPresentationCopy {
   readonly truncatedMessage: (count: number) => string;
 }
 
-const SEARCH_COPY_BY_KIND: Readonly<
-  Record<SearchPresentationKind, SearchPresentationCopy>
-> = {
+const SEARCH_COPY_BY_KIND: Readonly<Record<SearchPresentationKind, SearchPresentationCopy>> = {
   web: {
     heading: "RealTime Sources",
     countKind: "web",
@@ -40,8 +38,7 @@ const SEARCH_COPY_BY_KIND: Readonly<
     cancelledMessage: "Search stopped before results completed.",
     emptyLabel: "No results found.",
     emptyTriggerLabel: "No sources",
-    truncatedMessage: (count) =>
-      `Source list truncated to the top ${count} results.`,
+    truncatedMessage: (count) => `Source list truncated to the top ${count} results.`,
   },
   scrape: {
     heading: "RealTime Sources",
@@ -55,8 +52,7 @@ const SEARCH_COPY_BY_KIND: Readonly<
     cancelledMessage: "Website scrape stopped before results completed.",
     emptyLabel: "No results found.",
     emptyTriggerLabel: "No sources",
-    truncatedMessage: (count) =>
-      `Source list truncated to the top ${count} results.`,
+    truncatedMessage: (count) => `Source list truncated to the top ${count} results.`,
   },
   research: {
     heading: "Research Papers",
@@ -70,8 +66,7 @@ const SEARCH_COPY_BY_KIND: Readonly<
     cancelledMessage: "Research paper search stopped before results completed.",
     emptyLabel: "No matching research papers found.",
     emptyTriggerLabel: "No papers found",
-    truncatedMessage: (count) =>
-      `Paper list truncated to the top ${count} results.`,
+    truncatedMessage: (count) => `Paper list truncated to the top ${count} results.`,
   },
   developer: {
     heading: "Developer Sources",
@@ -89,18 +84,11 @@ const SEARCH_COPY_BY_KIND: Readonly<
   },
 };
 
-export function isResearchPaperSearchState(
-  webSearch: GeminiWebSearchState,
-): boolean {
-  return (
-    webSearch.provider === FIRECRAWL_RESEARCH_PROVIDER ||
-    (webSearch.papers?.length ?? 0) > 0
-  );
+export function isResearchPaperSearchState(webSearch: GeminiWebSearchState): boolean {
+  return webSearch.provider === FIRECRAWL_RESEARCH_PROVIDER || (webSearch.papers?.length ?? 0) > 0;
 }
 
-export function isDeveloperSearchState(
-  webSearch: GeminiWebSearchState,
-): boolean {
+export function isDeveloperSearchState(webSearch: GeminiWebSearchState): boolean {
   return (
     webSearch.provider === FIRECRAWL_DEVELOPER_PROVIDER ||
     (webSearch.developerResults?.length ?? 0) > 0
@@ -116,9 +104,7 @@ export function resolveSearchPresentationKind(
   return "web";
 }
 
-export function getWebSearchResultCount(
-  webSearch: GeminiWebSearchState,
-): number {
+export function getWebSearchResultCount(webSearch: GeminiWebSearchState): number {
   const kind = resolveSearchPresentationKind(webSearch);
   if (kind === "research") {
     return webSearch.papers?.length || webSearch.sources.length;
@@ -161,22 +147,33 @@ export interface WebSearchCardMetadata {
   readonly hasBodyContent: boolean;
 }
 
+const STATUS_TITLE_KEY: Partial<
+  Record<GeminiWebSearchState["status"], keyof SearchPresentationCopy>
+> = {
+  preparing: "preparingTitle",
+  searching: "searchingTitle",
+  error: "errorTitle",
+  cancelled: "cancelledTitle",
+};
+
 function getAccessibleStatusTitle(
   status: GeminiWebSearchState["status"],
   copy: SearchPresentationCopy,
 ): string {
-  switch (status) {
-    case "preparing":
-      return copy.preparingTitle;
-    case "searching":
-      return copy.searchingTitle;
-    case "error":
-      return copy.errorTitle;
-    case "cancelled":
-      return copy.cancelledTitle;
-    default:
-      return copy.doneTitle;
-  }
+  const key = STATUS_TITLE_KEY[status];
+  return key ? (copy[key] as string) : copy.doneTitle;
+}
+
+function getStatusBadgeLabel(
+  flags: { isLoading: boolean; isError: boolean; isCancelled: boolean; isEmpty: boolean },
+  resultCount: number,
+  countKind: SearchPresentationCopy["countKind"],
+): string {
+  if (flags.isLoading) return "Live";
+  if (flags.isError) return "Error";
+  if (flags.isCancelled) return "Stopped";
+  if (flags.isEmpty) return "No results";
+  return formatWebSourceCountLabel(resultCount, countKind);
 }
 
 export function resolveWebSearchCardMetadata(
@@ -185,25 +182,18 @@ export function resolveWebSearchCardMetadata(
   const kind = resolveSearchPresentationKind(webSearch);
   const copy = SEARCH_COPY_BY_KIND[kind];
   const resultCount = getWebSearchResultCount(webSearch);
-  const isLoading =
-    webSearch.status === "preparing" || webSearch.status === "searching";
+  const isLoading = webSearch.status === "preparing" || webSearch.status === "searching";
   const isError = webSearch.status === "error";
   const isCancelled = webSearch.status === "cancelled";
   const isEmpty =
     webSearch.status === "empty" ||
-    (webSearch.status === "done" &&
-      resultCount === 0 &&
-      !webSearch.answer?.trim());
+    (webSearch.status === "done" && resultCount === 0 && !webSearch.answer?.trim());
 
-  const statusBadge = isLoading
-    ? "Live"
-    : isError
-      ? "Error"
-      : isCancelled
-        ? "Stopped"
-        : isEmpty
-          ? "No results"
-          : formatWebSourceCountLabel(resultCount, copy.countKind);
+  const statusBadge = getStatusBadgeLabel(
+    { isLoading, isError, isCancelled, isEmpty },
+    resultCount,
+    copy.countKind,
+  );
 
   return {
     kind,
@@ -223,9 +213,7 @@ export function resolveWebSearchCardMetadata(
     emptyLabel: copy.emptyLabel,
     emptyTriggerLabel: copy.emptyTriggerLabel,
     truncatedMessage: copy.truncatedMessage(resultCount),
-    modeLabel: webSearch.mode
-      ? getWebSearchModeLabel(webSearch.mode)
-      : undefined,
+    modeLabel: webSearch.mode ? getWebSearchModeLabel(webSearch.mode) : undefined,
     hasBodyContent:
       isLoading ||
       webSearch.queries.length > 0 ||
