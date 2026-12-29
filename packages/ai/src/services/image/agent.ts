@@ -1,16 +1,14 @@
-import {
-  createUIMessageStreamResponse,
-  stepCountIs,
-  streamText,
-  tool,
-  toUIMessageStream,
-  type LanguageModel,
-  type ModelMessage,
-} from "ai";
+import { tool, type LanguageModel, type ModelMessage } from "ai";
 import { z } from "zod";
 import type { ImageAspectRatio } from "@satyaki/types";
 import { sanitizeProviderError } from "../../common/errors/sanitize-provider-error.js";
-import { DEFAULT_CHAT_MODEL, getModel } from "../openrouter/index.js";
+import {
+  createAgentRequestContext,
+  getDefaultHarness,
+  streamAgentToUIMessageResponse,
+  type SatyakiHarness,
+} from "../../mastra/index.js";
+import { DEFAULT_CHAT_MODEL } from "../openrouter/index.js";
 import { PROMPT_REFINER_PRESETS } from "../prompt-refiner/index.js";
 import { runFlux2, type Flux2Result } from "./flux.js";
 
@@ -45,6 +43,7 @@ export interface RunImageAgentStreamInput {
   } | null>;
   saveImage: (asset: SavedImageAsset) => Promise<StoredImageHandle>;
   model?: LanguageModel;
+  harness?: SatyakiHarness;
   generate?: typeof runFlux2;
   abortSignal?: AbortSignal;
   headers?: HeadersInit;
@@ -73,6 +72,7 @@ export function runImageAgentStream(
     loadLatestImage,
     saveImage,
     model,
+    harness,
     generate = runFlux2,
     abortSignal,
     headers,
@@ -141,13 +141,23 @@ export function runImageAgentStream(
     }
   };
 
-  const result = streamText({
-    model: model ?? getModel(DEFAULT_CHAT_MODEL, { disableReasoning: true }),
-    system: buildSystemPrompt(hasLatestImage, lastImagePrompt),
+  const activeHarness = harness ?? getDefaultHarness();
+
+  return streamAgentToUIMessageResponse({
+    agent: activeHarness.imageAgent,
     messages,
-    stopWhen: stepCountIs(5),
+    requestContext: createAgentRequestContext({
+      model,
+      modelId: DEFAULT_CHAT_MODEL,
+      disableReasoning: true,
+      instructions: buildSystemPrompt(hasLatestImage, lastImagePrompt),
+    }),
+    toolsetName: "image",
+    maxSteps: 5,
     abortSignal,
+    headers,
     onFinish,
+    errorFallback: "Image generation failed.",
     tools: {
       generateImage: tool({
         description: "Generate a brand-new image from a detailed visual prompt.",
@@ -199,10 +209,5 @@ export function runImageAgentStream(
         },
       }),
     },
-  });
-
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
-    headers,
   });
 }

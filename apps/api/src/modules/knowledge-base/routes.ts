@@ -1,4 +1,5 @@
 import { Elysia } from "elysia";
+import type { SatyakiHarness } from "@satyaki/ai";
 import {
   getUserDocumentPageImage,
   queryKnowledgeBase,
@@ -15,6 +16,7 @@ import {
 
 export interface KnowledgeBaseRoutesDeps {
   sessionSecret?: string | null;
+  aiHarness?: SatyakiHarness;
   query?: typeof queryKnowledgeBase;
   getPageImage?: typeof getUserDocumentPageImage;
 }
@@ -71,6 +73,7 @@ export function createKnowledgeBaseRoutes(deps?: KnowledgeBaseRoutesDeps) {
             const result = await runQuery({
               ...body,
               userId,
+              harness: deps?.aiHarness,
               buildPageImageUrl: createPageImageUrlBuilder(request, {
                 userId,
                 folderId: body.folderId,

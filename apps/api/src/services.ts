@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createSatyakiHarness, type SatyakiHarness } from "@satyaki/ai";
 import { createValkeyClient, createValkeyPubSub, pingValkey } from "@satyaki/cache";
 import {
   createDocumentRepositoryFromEnv,
@@ -39,6 +40,7 @@ export interface DocumentQueueService {
 }
 
 export interface ApiServices {
+  aiHarness: SatyakiHarness;
   eventHub: SseHub;
   mcpManager: McpConnectorManager;
   documentServices: DocumentPdfServices;
@@ -170,6 +172,7 @@ export function createApiServices(overrides?: Partial<ApiServices>): ApiServices
   };
 
   return {
+    aiHarness: overrides?.aiHarness ?? createSatyakiHarness(),
     eventHub,
     mcpManager,
     documentServices,

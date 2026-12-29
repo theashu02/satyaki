@@ -38,6 +38,7 @@ if (import.meta.main) {
       process.exitCode = 1;
     } finally {
       const results = await Promise.allSettled([
+        services.aiHarness.close(),
         services.eventHub.close(),
         services.mcpManager.disposeAll(),
         services.documentServices.repository.close(),

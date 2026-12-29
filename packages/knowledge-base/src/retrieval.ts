@@ -1,6 +1,12 @@
 import type { DocumentItem, PageIndexClient, PageSearchClient } from "@pageindex/sdk";
-import { createTextStreamResponse, stepCountIs, streamText, type ModelMessage } from "ai";
-import { DEFAULT_CHAT_MODEL, getModel } from "@satyaki/ai/registry";
+import type { ModelMessage } from "ai";
+import {
+  createAgentRequestContext,
+  getDefaultHarness,
+  streamAgentToTextResponse,
+  type SatyakiHarness,
+} from "@satyaki/ai/mastra";
+import { DEFAULT_CHAT_MODEL } from "@satyaki/ai/registry";
 import {
   buildPageSearchQueries,
   formatRetrievedPagesPrompt,
@@ -46,6 +52,7 @@ export type RetrievalStrategy = "page-search" | "outline-agent" | "catalog" | "e
 export interface QueryKnowledgeBaseParams {
   userId?: string;
   folderId?: string;
+  threadId?: string;
   messages: ModelMessage[];
   modelId?: string;
   enableVision?: boolean;
@@ -57,6 +64,7 @@ export interface QueryKnowledgeBaseParams {
   abortSignal?: AbortSignal;
   client?: PageIndexClient;
   searchClient?: PageSearchClient;
+  harness?: SatyakiHarness;
 }
 
 export interface RetrievedKnowledgeBaseContext {
@@ -94,45 +102,6 @@ function formatProviderError(error: unknown): string {
   return /rate limit|429/i.test(message)
     ? "The AI model provider is currently rate-limited. Please try again shortly or switch to another model."
     : "Unable to generate an answer right now. Please try again.";
-}
-
-function createSafeTextStreamResponse(
-  streamResult: ReturnType<typeof streamText>,
-  init?: ResponseInit,
-): Response {
-  const iterator = streamResult.fullStream[Symbol.asyncIterator]();
-  let emittedText = false;
-
-  const stream = new ReadableStream<string>({
-    async pull(controller) {
-      try {
-        while (true) {
-          const { done, value: part } = await iterator.next();
-          if (done) {
-            controller.close();
-            return;
-          }
-          if (part.type === "text-delta") {
-            emittedText = true;
-            controller.enqueue(part.text);
-            return;
-          }
-          if (part.type === "error" && !emittedText) {
-            emittedText = true;
-            controller.enqueue(formatProviderError(part.error));
-            return;
-          }
-        }
-      } catch (error) {
-        console.error("[knowledge-base] stream read error:", error);
-        if (!emittedText) controller.enqueue(formatProviderError(error));
-        controller.close();
-      }
-    },
-    cancel: (reason) => iterator.return?.(reason).then(() => {}),
-  });
-
-  return createTextStreamResponse({ ...init, stream });
 }
 
 function formatDocumentCatalog(docs: readonly DocumentItem[], folderPrefix?: string): string {
@@ -387,10 +356,21 @@ export async function queryKnowledgeBase(
     : "";
   const system = `${buildSystemPrompt(isPageSearch ? "hybrid" : "outline", toolMode === "full")}${ctx.preloadedOutlinesPrompt}${retrievedSection}`;
 
-  const streamResult = streamText({
-    model: getModel(modelId, { disableReasoning }),
-    system,
+  const activeHarness = params.harness ?? getDefaultHarness();
+  const response = await streamAgentToTextResponse({
+    agent: activeHarness.knowledgeBaseAgent,
     messages: attachVisionImagesToMessages(messages, ctx.searchOutcome?.images ?? []),
+    requestContext: createAgentRequestContext({
+      modelId,
+      disableReasoning,
+      instructions: system,
+    }),
+    memory: activeHarness.memory,
+    memoryTarget: {
+      threadId: params.threadId,
+      resourceId: ctx.userId,
+      readOnly: true,
+    },
     tools: createPageIndexTools(ctx.folderId, {
       enableVision,
       client: ctx.client,
@@ -399,15 +379,28 @@ export async function queryKnowledgeBase(
       docIdByPath,
       buildPageImageUrl: params.buildPageImageUrl,
     }),
-    stopWhen: stepCountIs(MAX_AGENT_STEPS),
+    toolsetName: "pageindex",
+    maxSteps: MAX_AGENT_STEPS,
     abortSignal,
-    onError: ({ error }) => {
-      console.error("[knowledge-base] streamText error:", error);
+    formatError: formatProviderError,
+    onError: (error) => {
+      console.error("[knowledge-base] agent stream error:", error);
     },
   });
 
   return {
     strategy: ctx.strategy,
-    toTextStreamResponse: (init) => createSafeTextStreamResponse(streamResult, init),
+    toTextStreamResponse: (init) => {
+      if (!init) return response;
+      const headers = new Headers(response.headers);
+      if (init.headers) {
+        new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+      }
+      return new Response(response.body, {
+        status: init.status ?? response.status,
+        statusText: init.statusText ?? response.statusText,
+        headers,
+      });
+    },
   };
 }

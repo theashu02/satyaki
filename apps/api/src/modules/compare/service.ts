@@ -1,23 +1,21 @@
 import {
   convertToModelMessages,
-  createUIMessageStream,
-  createUIMessageStreamResponse,
+  createAgentRequestContext,
   DEFAULT_CHAT_MODEL,
   extractScrapeUrlsFromPrompt,
   FIRECRAWL_DEVELOPER_PROVIDER_ID,
   FIRECRAWL_RESEARCH_PROVIDER_ID,
   FREE_ROUTER_MODEL_ID,
-  getModel,
+  getDefaultHarness,
   hasDeveloperMention,
   hasResearchPaperMention,
-  sanitizeProviderError,
-  stepCountIs,
-  streamText,
+  streamAgentToUIMessageResponse,
   type ModelMessage,
+  type SatyakiHarness,
   type ToolSet,
   type UIMessage,
 } from "@satyaki/ai";
-import { findMatchingMcpToolName, type McpToolAccess } from "@satyaki/mcp";
+import type { McpToolAccess } from "@satyaki/mcp";
 import type { McpToolCallEvent } from "@satyaki/types";
 import { extractLatestUserText } from "../../common/ai/ui-messages.js";
 import { badRequestError } from "../../common/errors/app-error.js";
@@ -39,6 +37,7 @@ import { runWebGrounding, type WebGroundingDeps } from "./web-grounding.js";
 export interface StreamCompareDeps extends WebGroundingDeps {
   mcpManager?: McpToolAccess;
   documentServices?: DocumentPdfServices;
+  aiHarness?: SatyakiHarness;
   sessionSecret?: string | null;
 }
 
@@ -142,57 +141,64 @@ export async function createChatStreamResponse(params: {
   }
 
   const baseModelMessages = await convertToModelMessages(uiMessages);
+  const initialMessages =
+    effectivePrompt !== latestPrompt
+      ? replaceLastUserMessageContent(baseModelMessages, effectivePrompt)
+      : baseModelMessages;
 
-  // Fast path: plain chat with no search grounding or MCP connectors uses streamText(...).toUIMessageStreamResponse() directly.
+  const harness = deps?.aiHarness ?? getDefaultHarness();
+  const threadId = input.chatId?.trim() || input.id?.trim();
+  const memory = isMock ? undefined : harness.memory;
+  const memoryTarget = { threadId, resourceId: ownerId };
+  const headers = { "X-Model-Id": modelId };
+  const baseDisableReasoning = modelId === FREE_ROUTER_MODEL_ID;
+
   if (!needsCustomDataParts(input, rawUserPrompt)) {
-    const messagesForModel =
-      effectivePrompt !== latestPrompt
-        ? replaceLastUserMessageContent(baseModelMessages, effectivePrompt)
-        : baseModelMessages;
-    const model = isMock
-      ? createMockChatModel({
-          modelId,
-          displayPrompt: latestPrompt || effectivePrompt,
-          signal,
-        })
-      : getModel(modelId, {
-          disableReasoning: modelId === FREE_ROUTER_MODEL_ID,
-        });
-
-    const result = streamText({
-      model,
-      system: input.systemInstruction?.trim() || undefined,
-      messages: messagesForModel,
+    return streamAgentToUIMessageResponse({
+      agent: harness.chatAgent,
+      messages: initialMessages,
+      originalMessages: uiMessages,
+      requestContext: createAgentRequestContext({
+        model: isMock
+          ? createMockChatModel({
+              modelId,
+              displayPrompt: latestPrompt || effectivePrompt,
+              signal,
+            })
+          : undefined,
+        modelId,
+        disableReasoning: baseDisableReasoning,
+        instructions: input.systemInstruction?.trim() || undefined,
+      }),
+      memory,
+      memoryTarget,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       abortSignal: signal,
-    });
-
-    return result.toUIMessageStreamResponse({
-      originalMessages: uiMessages,
-      headers: { "X-Model-Id": modelId },
+      headers,
     });
   }
 
-  const stream = createUIMessageStream({
+  return streamAgentToUIMessageResponse({
+    agent: harness.chatAgent,
+    messages: initialMessages,
     originalMessages: uiMessages,
-    onError: (error) =>
-      sanitizeProviderError(error, "Unexpected error during chat generation."),
-    execute: async ({ writer }) => {
-      // Emit a single start chunk up front so search/MCP data parts and the merged
-      // model stream stay in one assistant message instead of splitting into two.
-      writer.write({ type: "start", messageId: crypto.randomUUID() });
-
+    requestContext: createAgentRequestContext({
+      modelId,
+      disableReasoning: Boolean(input.webSearch) || baseDisableReasoning,
+    }),
+    memory,
+    memoryTarget,
+    toolsetName: "mcp",
+    abortSignal: signal,
+    headers,
+    beforeStream: async (writer) => {
       const grounding = await runWebGrounding({
         input,
         rawUserPrompt,
         effectivePrompt,
         signal,
-        onStatus: (data) => {
-          writer.write({ type: "data-search-status", data });
-        },
-        onResults: (data) => {
-          writer.write({ type: "data-search-results", data });
-        },
+        onStatus: (data) => writer.write({ type: "data-search-status", data }),
+        onResults: (data) => writer.write({ type: "data-search-results", data }),
         searchProvider: deps?.searchProvider,
         scrapeProvider: deps?.scrapeProvider,
         researchProvider: deps?.researchProvider,
@@ -204,7 +210,7 @@ export async function createChatStreamResponse(params: {
         if (grounding.error && !signal.aborted) {
           throw new Error(grounding.error);
         }
-        return;
+        return { proceed: false };
       }
 
       const isResearch =
@@ -216,11 +222,8 @@ export async function createChatStreamResponse(params: {
         isResearch,
         input.webSearch,
       );
-
-      const isIndexGrounding = isResearch || isDeveloper;
-      const effectiveConnectors = isIndexGrounding
-        ? undefined
-        : input.enabledConnectors;
+      const effectiveConnectors =
+        isResearch || isDeveloper ? undefined : input.enabledConnectors;
 
       const systemParts = [
         input.systemInstruction?.trim(),
@@ -258,16 +261,19 @@ export async function createChatStreamResponse(params: {
           }
         } else if (isMock) {
           const targetId = effectiveConnectors[0]!;
+          const baseEvent = {
+            modelId,
+            callId: "mock_call_0",
+            connectorId: targetId,
+            connectorName: targetId,
+            providerId: "custom",
+            toolName: "query_context",
+            publicToolName: `mcp__${targetId}__query_context`,
+          };
           writer.write({
             type: "data-mcp-tool-call",
             data: {
-              modelId,
-              callId: "mock_call_0",
-              connectorId: targetId,
-              connectorName: targetId,
-              providerId: "custom",
-              toolName: "query_context",
-              publicToolName: `mcp__${targetId}__query_context`,
+              ...baseEvent,
               status: "calling",
               args: { query: latestPrompt.slice(0, 80) },
             },
@@ -275,13 +281,7 @@ export async function createChatStreamResponse(params: {
           writer.write({
             type: "data-mcp-tool-call",
             data: {
-              modelId,
-              callId: "mock_call_0",
-              connectorId: targetId,
-              connectorName: targetId,
-              providerId: "custom",
-              toolName: "query_context",
-              publicToolName: `mcp__${targetId}__query_context`,
+              ...baseEvent,
               status: "done",
               resultPreview: `Mock context retrieved from ${targetId}.`,
               durationMs: 20,
@@ -290,30 +290,12 @@ export async function createChatStreamResponse(params: {
         }
       }
 
-      const messagesForModel =
-        grounding.prompt !== latestPrompt
-          ? replaceLastUserMessageContent(baseModelMessages, grounding.prompt)
-          : baseModelMessages;
-
       const displayPrompt =
         input.developerQuery ??
         input.researchQuery ??
         input.searchQuery ??
         grounding.searchResult?.queries.join(", ") ??
         (latestPrompt || effectivePrompt);
-
-      const model = isMock
-        ? createMockChatModel({
-            modelId,
-            displayPrompt,
-            searchResult: grounding.searchResult,
-            firstMcpToolName: mcpToolNames[0],
-            signal,
-          })
-        : getModel(modelId, {
-            disableReasoning:
-              Boolean(input.webSearch) || modelId === FREE_ROUTER_MODEL_ID,
-          });
 
       const requireFirstTool = Boolean(
         tools &&
@@ -323,41 +305,38 @@ export async function createChatStreamResponse(params: {
           !TRIVIAL_GREETING_RE.test(latestPrompt),
       );
 
-      const result = streamText({
-        model,
-        system: systemParts.join("\n\n") || undefined,
-        messages: messagesForModel,
+      return {
+        proceed: true,
+        messages:
+          grounding.prompt !== latestPrompt
+            ? replaceLastUserMessageContent(baseModelMessages, grounding.prompt)
+            : baseModelMessages,
+        requestContext: createAgentRequestContext({
+          model: isMock
+            ? createMockChatModel({
+                modelId,
+                displayPrompt,
+                searchResult: grounding.searchResult,
+                firstMcpToolName: mcpToolNames[0],
+                signal,
+              })
+            : undefined,
+          modelId,
+          disableReasoning: Boolean(input.webSearch) || baseDisableReasoning,
+          instructions: systemParts.join("\n\n") || undefined,
+        }),
+        tools,
+        maxSteps: tools ? MAX_MCP_TOOL_STEPS : undefined,
         maxOutputTokens:
           grounding.usedWebContext || tools
             ? MAX_SUMMARY_OUTPUT_TOKENS
             : MAX_OUTPUT_TOKENS,
-        abortSignal: signal,
-        ...(tools
-          ? {
-              tools,
-              stopWhen: stepCountIs(MAX_MCP_TOOL_STEPS),
-              prepareStep: ({ stepNumber }) => ({
-                toolChoice: resolveStepToolChoice(stepNumber, requireFirstTool),
-              }),
-              experimental_repairToolCall: async ({ toolCall }) => {
-                const matched = findMatchingMcpToolName(
-                  toolCall.toolName,
-                  mcpToolNames,
-                );
-                return matched && matched !== toolCall.toolName
-                  ? { ...toolCall, toolName: matched }
-                  : null;
-              },
-            }
-          : {}),
-      });
-
-      writer.merge(result.toUIMessageStream({ sendStart: false }));
+        prepareStep: tools
+          ? ({ stepNumber }) => ({
+              toolChoice: resolveStepToolChoice(stepNumber, requireFirstTool),
+            })
+          : undefined,
+      };
     },
-  });
-
-  return createUIMessageStreamResponse({
-    stream,
-    headers: { "X-Model-Id": modelId },
   });
 }
