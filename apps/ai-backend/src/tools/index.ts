@@ -1,7 +1,9 @@
+import { devSearchTool } from "./dev-search";
 import { webSearchTool } from "./web-search";
 
 export const tools = {
   "web-search": webSearchTool,
+  "dev-search": devSearchTool,
 } as const;
 
 export type ToolName = keyof typeof tools;

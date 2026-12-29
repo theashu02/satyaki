@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { env } from "./config/env";
 import { closeConnections, initConnections } from "./db";
 import { logger, requestLogger } from "./logger";
+import { warmupFirecrawl } from "./providers/firecrawl";
 import { warmupParallel } from "./providers/parallel";
 import { chatRoutes } from "./routes/chat";
 import { healthRoutes } from "./routes/health";
@@ -10,6 +11,7 @@ const serverLog = logger.scoped("server");
 
 serverLog.info("starting AI Backend...");
 warmupParallel();
+warmupFirecrawl();
 if (env.OPENROUTER_API_KEY) {
   void fetch("https://openrouter.ai/api/v1/models", { method: "HEAD" }).catch(() => {});
 }

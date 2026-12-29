@@ -2,7 +2,16 @@ import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import { TOOL_DESCRIPTIONS } from "../config/descriptions";
 import { env } from "../config/env";
-import { compactExcerpts, dedupeByUrl, hashCacheKey, withCache } from "../lib/utils";
+import {
+  baseSourceSchema,
+  clampLimit,
+  compactExcerpts,
+  createSearchOutputSchema,
+  dedupeByUrl,
+  hashCacheKey,
+  runSearchToolSafely,
+  withCache,
+} from "../lib/utils";
 import { withLogging } from "../logger";
 import { formatParallelError, getParallelClient } from "../providers/parallel";
 
@@ -12,22 +21,15 @@ export type WebSearchMode = (typeof WEB_SEARCH_MODES)[number];
 export const WEB_SEARCH_MODE_KEY = "webSearchMode";
 
 const MAX_RESULTS = 15;
-const CACHE_TTL_SECONDS = 600; // 10 minutes
+const CACHE_TTL_SECONDS = 600;
 
-const sourceSchema = z.object({
-  title: z.string(),
-  url: z.string(),
-  snippet: z.string(),
+const sourceSchema = baseSourceSchema.extend({
   publishedAt: z.string().optional(),
 });
 
 export type WebSearchSource = z.infer<typeof sourceSchema>;
 
-const outputSchema = z.object({
-  results: z.array(sourceSchema),
-  error: z.string().optional(),
-});
-
+const outputSchema = createSearchOutputSchema(sourceSchema);
 export type WebSearchOutput = z.infer<typeof outputSchema>;
 
 export const runWebSearch = withLogging(
@@ -54,7 +56,7 @@ export const runWebSearch = withLogging(
             mode,
             max_chars_total: env.WEB_SEARCH_MAX_CHARS_TOTAL,
             advanced_settings: {
-              max_results: Math.min(env.WEB_SEARCH_MAX_RESULTS, MAX_RESULTS),
+              max_results: clampLimit(env.WEB_SEARCH_MAX_RESULTS, 8, MAX_RESULTS),
               excerpt_settings: { max_chars_per_result: maxChars },
             },
           },
@@ -98,13 +100,12 @@ export const webSearchTool = createTool({
       .describe(TOOL_DESCRIPTIONS.webSearch.objectiveParam),
   }),
   outputSchema,
-  execute: async (input, context) => {
+  execute: (input, context) => {
     const mode = context?.requestContext?.get(WEB_SEARCH_MODE_KEY) as WebSearchMode | undefined;
-    try {
-      return { results: await runWebSearch(input, mode ?? "fast", context?.abortSignal) };
-    } catch (error) {
-      if (context?.abortSignal?.aborted) throw error;
-      return { results: [], error: formatParallelError(error, "Web search failed") };
-    }
+    return runSearchToolSafely(
+      () => runWebSearch(input, mode ?? "fast", context?.abortSignal),
+      (err) => formatParallelError(err, "Web search failed"),
+      context?.abortSignal,
+    );
   },
 });

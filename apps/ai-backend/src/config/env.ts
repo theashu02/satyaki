@@ -16,6 +16,9 @@ const envSchema = z.object({
   WEB_SEARCH_MAX_RESULTS: z.coerce.number().int().min(1).max(20).default(8),
   WEB_SEARCH_MAX_CHARS_TOTAL: z.coerce.number().int().positive().default(3000),
   WEB_SEARCH_MAX_CHARS_PER_RESULT: z.coerce.number().int().positive().default(600),
+  FIRECRAWL_API_KEY: requiredString.optional(),
+  FIRECRAWL_BASE_URL: z.string().url().default("https://api.firecrawl.dev"),
+  FIRECRAWL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
 });
 
 export type Env = z.infer<typeof envSchema>;

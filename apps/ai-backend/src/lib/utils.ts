@@ -1,7 +1,51 @@
+import { z } from "zod";
 import { env } from "../config/env";
 import { getValkey } from "../db";
 
 const WHITESPACE_RE = /\s+/g;
+
+export const baseSourceSchema = z.object({
+  title: z.string(),
+  url: z.string(),
+  snippet: z.string(),
+});
+
+export function createSearchOutputSchema<S extends z.ZodTypeAny>(itemSchema: S) {
+  return z.object({
+    results: z.array(itemSchema),
+    error: z.string().optional(),
+  });
+}
+
+export function clampLimit(value: number | undefined, fallback: number, max: number): number {
+  const n = value ?? fallback;
+  return Math.max(1, Math.min(Math.trunc(n), max));
+}
+
+export function resolvePrefixedTag<T extends string>(
+  rawId: string | undefined,
+  map: Readonly<Record<string, T>>,
+  fallback: T,
+): T {
+  if (!rawId) return fallback;
+  const idx = rawId.indexOf(":");
+  if (idx <= 0) return fallback;
+  return map[rawId.slice(0, idx).toLowerCase()] ?? fallback;
+}
+
+export async function runSearchToolSafely<T>(
+  run: () => Promise<T[]>,
+  formatError: (error: unknown) => string,
+  signal?: AbortSignal,
+): Promise<{ results: T[]; error?: string }> {
+  if (signal?.aborted) throw signal.reason ?? new Error("Aborted");
+  try {
+    return { results: await run() };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { results: [], error: formatError(error) };
+  }
+}
 
 export function hashCacheKey(prefix: string, payload: unknown): string {
   const hash = new Bun.CryptoHasher("sha256")
