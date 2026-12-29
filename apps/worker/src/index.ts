@@ -18,10 +18,7 @@ export interface WorkerHandle {
     event: "completed",
     listener: (job: { id?: string }, result: DocumentProcessResult) => void,
   ): unknown;
-  on(
-    event: "failed",
-    listener: (job: { id?: string } | undefined, error: Error) => void,
-  ): unknown;
+  on(event: "failed", listener: (job: { id?: string } | undefined, error: Error) => void): unknown;
   on(event: "error", listener: (error: Error) => void): unknown;
   close(): Promise<void>;
 }
@@ -42,14 +39,14 @@ export interface StartWorkerOptions {
 }
 
 export function startWorkerRuntime(options?: StartWorkerOptions): WorkerRuntime {
-  const env = options?.createWorker && options?.createClient
-    ? { concurrency: options.concurrency ?? 3, valkeyUrl: "", pageIndexApiKey: "" }
-    : readWorkerEnv();
+  const env =
+    options?.createWorker && options?.createClient
+      ? { concurrency: options.concurrency ?? 3, valkeyUrl: "", pageIndexApiKey: "" }
+      : readWorkerEnv();
   const concurrency = options?.concurrency ?? env.concurrency;
 
   const client =
-    options?.createClient?.() ??
-    createPageIndexClient({ apiKey: env.pageIndexApiKey });
+    options?.createClient?.() ?? createPageIndexClient({ apiKey: env.pageIndexApiKey });
   const worker: WorkerHandle =
     options?.createWorker?.() ??
     createDocumentWorker({
@@ -72,6 +69,9 @@ export function startWorkerRuntime(options?: StartWorkerOptions): WorkerRuntime 
       queue: KNOWLEDGE_BASE_QUEUE_NAME,
       jobId: job.id ?? "unknown",
       docId: result.docId,
+      userId: result.userId,
+      folderId: result.folderId ?? "root",
+      outlineReady: Boolean(result.outlineReady),
       status: result.status,
     });
   });
@@ -113,10 +113,7 @@ export function startWorkerRuntime(options?: StartWorkerOptions): WorkerRuntime 
       for (const result of results) {
         if (result.status === "rejected") {
           logger.error("Worker resource teardown failed", {
-            error:
-              result.reason instanceof Error
-                ? result.reason.message
-                : String(result.reason),
+            error: result.reason instanceof Error ? result.reason.message : String(result.reason),
           });
         }
       }

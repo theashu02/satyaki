@@ -63,13 +63,17 @@ export function GeminiHeader() {
   };
 
   return (
-    <header className={GEMINI_HEADER_STYLES.header}>
+    <header
+      className={cn(
+        GEMINI_HEADER_STYLES.header,
+        isChatRoute ? GEMINI_HEADER_STYLES.headerOverlay : GEMINI_HEADER_STYLES.headerFlow,
+      )}
+    >
       <div className={GEMINI_HEADER_STYLES.left}>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => dispatch(setMobileSidebarOpen(true))}
-          aria-label="Open sidebar"
           className={GEMINI_HEADER_STYLES.menuBtn}
         >
           <Menu className={GEMINI_HEADER_STYLES.menuIcon} />
@@ -162,8 +166,6 @@ export function GeminiHeader() {
           tooltipSideOffset={6}
           size="icon"
           onClick={handleToggleTemporary}
-          aria-label="Turn on temporary chat"
-          aria-pressed={isTemporaryMode}
           className={cn(
             GEMINI_HEADER_STYLES.tempToggleBtn,
             isTemporaryMode

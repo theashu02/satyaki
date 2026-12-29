@@ -1,14 +1,9 @@
 export const KNOWLEDGE_BASE_CREATE_STYLES = {
-  root: "relative grid min-h-0 flex-1 items-start justify-items-stretch overflow-y-auto bg-gemini-bg pt-18 pb-10 min-[960px]:items-center min-[960px]:justify-items-center min-[960px]:pt-0 min-[960px]:pb-14",
-  inner:
-    "relative mx-7 w-auto min-w-0 max-w-full overflow-hidden min-[960px]:w-177 min-[960px]:overflow-visible",
-  header: "flex flex-col items-start gap-4",
-  iconWrap: "flex size-7 items-center justify-center text-gemini-text",
-  icon: "size-7",
-  heading: "m-0 p-0 text-2xl leading-6 font-light tracking-normal text-gemini-text",
-  mobileSubmitWrap: "mt-12 min-[960px]:hidden",
+  root: "relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-gemini-bg px-7 pt-18 pb-10 min-[960px]:justify-center min-[960px]:px-[max(1.75rem,calc((100%-44.25rem)/2))] min-[960px]:pt-0 min-[960px]:pb-14",
+  icon: "size-7 shrink-0 text-gemini-text",
+  heading: "mt-4 p-0 text-2xl leading-6 font-light tracking-normal text-gemini-text",
   mobileSubmitBtn:
-    "flex h-12.5 w-full items-center justify-center gap-2 rounded-full border-0 px-3 text-lg font-light shadow-none transition-[background-color,opacity] duration-150 disabled:opacity-50",
+    "mt-12 flex h-12.5 w-full items-center justify-center gap-2 rounded-full border-0 px-3 text-lg font-light shadow-none transition-[background-color,opacity] duration-150 disabled:opacity-50 min-[960px]:hidden",
   spinner: "size-4 animate-spin",
 } as const;
 
@@ -52,4 +47,32 @@ export const KNOWLEDGE_BASE_NAME_FORM_STYLES = {
     "hidden size-9 shrink-0 rounded-full border-0 bg-gemini-kb-accent-btn p-0 text-gemini-kb-accent-btn-fg shadow-none transition-[background-color,opacity,transform] duration-150 hover:bg-gemini-kb-accent-btn/90 disabled:opacity-60 motion-reduce:transition-none animate-in fade-in-0 zoom-in-75 min-[960px]:inline-flex",
   spinner: "size-4.5 animate-spin",
   arrowIcon: "size-5",
+} as const;
+
+export const KNOWLEDGE_BASE_UPLOAD_MODAL_STYLES = {
+  content: "gap-5 border border-gemini-border/80 bg-gemini-bg text-gemini-text ring-0 sm:max-w-lg",
+  title: "text-lg font-medium text-gemini-text",
+  description: "text-sm leading-relaxed text-gemini-kb-muted",
+  dropzone:
+    "flex cursor-pointer flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-gemini-border bg-gemini-kb-surface/50 px-5 py-8 text-center transition-colors hover:border-gemini-text/40 hover:bg-gemini-kb-surface",
+  dropzoneActive: "border-button-primary bg-gemini-kb-surface",
+  dropzoneDisabled: "pointer-events-none opacity-60",
+  dropzoneIcon: "size-7 text-gemini-kb-muted",
+  dropzoneLabel: "text-sm font-medium text-gemini-text",
+  dropzoneHint: "text-xs text-gemini-kb-muted",
+  hiddenInput: "sr-only",
+  fileList: "flex max-h-44 flex-col gap-2 overflow-y-auto",
+  fileRow:
+    "flex items-center gap-2.5 rounded-lg border border-gemini-border/70 bg-gemini-kb-card px-3 py-2 text-sm",
+  fileIcon: "size-4 shrink-0 text-gemini-kb-muted",
+  fileMeta: "min-w-0 flex-1",
+  fileName: "truncate font-medium text-gemini-text",
+  fileSize: "text-xs text-gemini-kb-muted",
+  removeBtn: "size-7 shrink-0 text-gemini-kb-muted hover:text-gemini-text",
+  error:
+    "rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive",
+  footer: "sm:justify-end",
+  uploadBtn:
+    "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-button-primary px-5 text-sm font-medium text-button-primary-foreground hover:bg-button-primary/90 disabled:opacity-50",
+  spinner: "size-4 animate-spin",
 } as const;

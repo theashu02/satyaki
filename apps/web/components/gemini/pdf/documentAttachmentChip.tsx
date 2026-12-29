@@ -19,6 +19,7 @@ const KIND_ICONS = {
   csv: FileSpreadsheet,
   json: FileCode2,
   pdf: FileText,
+  txt: FileText,
 } as const;
 
 const STAGE_META = {

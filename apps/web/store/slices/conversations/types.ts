@@ -1,8 +1,4 @@
-import type {
-  GeminiGem,
-  GeminiMessage,
-  GeminiSettings,
-} from "@/common/types";
+import type { GeminiGem, GeminiMessage, GeminiSettings } from "@/common/types";
 
 export interface ConversationRecord {
   id: string;
@@ -11,6 +7,7 @@ export interface ConversationRecord {
   pinned: boolean;
   isTemporary: boolean;
   isTask?: boolean;
+  isKnowledgeBase?: boolean;
   gemId: string | null;
   messageIds: string[];
 }

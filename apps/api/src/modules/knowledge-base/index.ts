@@ -1,5 +1,7 @@
 export {
   KnowledgeBaseMessageSchema,
+  KnowledgeBasePageImageParamsSchema,
+  KnowledgeBasePageImageQuerySchema,
   KnowledgeBaseQueryBodySchema,
 } from "./model.js";
 export {

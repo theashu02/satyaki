@@ -25,6 +25,7 @@ export function normalizeConversations(conversations: GeminiConversation[]): {
       pinned: conv.pinned,
       isTemporary: conv.isTemporary,
       isTask: conv.isTask,
+      isKnowledgeBase: conv.isKnowledgeBase,
       gemId: conv.gemId,
       messageIds,
     };
@@ -49,6 +50,7 @@ export function materializeConversation(
     pinned: record.pinned,
     isTemporary: record.isTemporary,
     isTask: record.isTask,
+    isKnowledgeBase: record.isKnowledgeBase,
     gemId: record.gemId,
     messages,
   };
@@ -67,10 +69,7 @@ export function materializeConversations(
   return result;
 }
 
-export function removeConversationById(
-  state: ConversationsState,
-  id: string,
-): void {
+export function removeConversationById(state: ConversationsState, id: string): void {
   const record = state.byId[id];
   if (!record) return;
   for (const msgId of record.messageIds) {

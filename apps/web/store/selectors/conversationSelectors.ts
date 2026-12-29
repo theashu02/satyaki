@@ -56,6 +56,10 @@ export const selectActiveConversation = createSelector(
     record ? materializeConversation(record, messagesById) : null,
 );
 
+export const selectIsActiveKnowledgeBaseConversation = (
+  state: RootState,
+): boolean => selectActiveConversationRecord(state)?.isKnowledgeBase ?? false;
+
 export const selectActiveConversationHeader = createSelector(
   [selectActiveConversationRecord],
   (conv) => {

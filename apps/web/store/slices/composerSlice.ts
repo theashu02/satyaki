@@ -10,6 +10,7 @@ import type {
   GeminiComposerMode,
   GeminiModelId,
   GeminiToolId,
+  KnowledgeBaseRetrievalMode,
 } from "@/common/types";
 
 export interface ComposerState {
@@ -29,6 +30,8 @@ export interface ComposerState {
   excludedConnectorIds: string[];
   unlinkedEditConversationId: string | null;
   pendingPdfChatId: string | null;
+  knowledgeBaseVision: boolean;
+  knowledgeBaseRetrievalMode: KnowledgeBaseRetrievalMode;
 }
 
 const initialState: ComposerState = {
@@ -48,6 +51,8 @@ const initialState: ComposerState = {
   excludedConnectorIds: [],
   unlinkedEditConversationId: null,
   pendingPdfChatId: null,
+  knowledgeBaseVision: false,
+  knowledgeBaseRetrievalMode: "hybrid",
 };
 
 const composerSlice = createSlice({
@@ -176,6 +181,15 @@ const composerSlice = createSlice({
     setUnlinkedEditConversationId(state, action: PayloadAction<string | null>) {
       state.unlinkedEditConversationId = action.payload;
     },
+    setKnowledgeBaseVision(state, action: PayloadAction<boolean>) {
+      state.knowledgeBaseVision = action.payload;
+    },
+    setKnowledgeBaseRetrievalMode(
+      state,
+      action: PayloadAction<KnowledgeBaseRetrievalMode>,
+    ) {
+      state.knowledgeBaseRetrievalMode = action.payload;
+    },
     resetComposerInput(state) {
       state.activeTool = null;
       state.draft = "";
@@ -207,6 +221,8 @@ export const {
   setImageAspectRatio,
   setImageSteps,
   setIsStreaming,
+  setKnowledgeBaseRetrievalMode,
+  setKnowledgeBaseVision,
   setPendingPdfChatId,
   setUnlinkedEditConversationId,
   setWebSearchMode,

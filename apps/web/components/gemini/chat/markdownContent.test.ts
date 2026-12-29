@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { splitStreamingMarkdownBlocks } from "./markdownContent";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  MarkdownContent,
+  splitStreamingMarkdownBlocks,
+} from "./markdownContent";
 
 describe("splitStreamingMarkdownBlocks", () => {
   test("does not split short messages", () => {
@@ -59,5 +64,64 @@ describe("splitStreamingMarkdownBlocks", () => {
       stable: [],
       tail: content,
     });
+  });
+});
+
+describe("MarkdownContent table and HTML rendering (remark-gfm + rehype-raw + rehype-sanitize)", () => {
+  test("renders <br>, <br/>, <br />, and <BR> inside GFM table cells as real line breaks", () => {
+    const md = [
+      "| Component | Responsibilities |",
+      "| --- | --- |",
+      "| Elysia (backend) | • Owns **Gmail integration**.<br>• Exposes **API**.<br/>• Handles **OAuth**.<br />• Tracking links.<BR>• Last line |",
+      "| Next.js | • Renders `/mailer/...` pages.<br><br>• Calls Elysia API. |",
+    ].join("\n");
+
+    const html = renderToStaticMarkup(
+      createElement(MarkdownContent, { content: md }),
+    );
+
+    expect(html).toContain("<table");
+    expect(html).toContain("<br/>");
+    expect(html).not.toContain("&lt;br&gt;");
+    expect(html).not.toContain("&lt;br/&gt;");
+    expect(html).not.toContain("&lt;br /&gt;");
+    expect(html).toContain("<strong>Gmail integration</strong>");
+    expect(html).toContain(">/mailer/...</code>");
+  });
+
+  test("keeps <br> literal inside inline code and fenced code blocks and sanitizes unsafe HTML", () => {
+    const md = [
+      "Use `<br>` in HTML or:",
+      "",
+      "```ts",
+      'const html = "<div>line 1<br>line 2</div>";',
+      "```",
+      "",
+      '<script>alert(1)</script><img src="x" onerror="alert(1)" />',
+    ].join("\n");
+
+    const html = renderToStaticMarkup(
+      createElement(MarkdownContent, { content: md }),
+    );
+
+    expect(html).toContain(">&lt;br&gt;</code>");
+    expect(html).toContain(">ts</span>");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("onerror");
+  });
+
+  test("renders knowledge-base document page images inline with clickable links", () => {
+    const imageUrl =
+      "http://localhost:4000/api/knowledge-base/documents/pi-doc123/pages/3/image?userId=user_default";
+    const md = `![Figure 1: PIER-QA System Design](${imageUrl})`;
+
+    const html = renderToStaticMarkup(
+      createElement(MarkdownContent, { content: md }),
+    );
+
+    expect(html).toContain("<img");
+    expect(html).toContain(`src="${imageUrl}"`);
+    expect(html).toContain('alt="Figure 1: PIER-QA System Design"');
+    expect(html).toContain(`href="${imageUrl}"`);
   });
 });

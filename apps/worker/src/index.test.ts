@@ -88,6 +88,9 @@ describe("@satyaki/worker runtime", () => {
         docId: "doc_123",
         name: "test.pdf",
         status: "completed",
+        userId: "user_default",
+        folderId: "folder_1",
+        outlineReady: true,
       };
 
       fakeWorker.emit("active", { id: "job_1", data: jobData });

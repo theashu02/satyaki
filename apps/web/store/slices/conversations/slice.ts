@@ -1,9 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import type {
-  McpToolCallEvent,
-  WebSearchMode,
-  WebSearchResultData,
-} from "@satyaki/types";
+import type { McpToolCallEvent, WebSearchMode, WebSearchResultData } from "@satyaki/types";
 import { DEFAULT_CONNECTED_APPS } from "@/common/config/apps";
 import { DEFAULT_GEMS } from "@/common/config/gems";
 import { createCompletedWebSearchState } from "@/common/utils/webSearch";
@@ -16,10 +12,7 @@ import type {
   GeminiSettings,
   GeminiWebSearchState,
 } from "@/common/types";
-import {
-  rewriteResponseContent,
-  type ResponseRewriteStyle,
-} from "@/common/utils/text";
+import { rewriteResponseContent, type ResponseRewriteStyle } from "@/common/utils/text";
 import {
   cancelPendingWebSearch,
   failPendingMcpToolCalls,
@@ -60,17 +53,13 @@ const conversationsSlice = createSlice({
     ) {
       if (state.hydrated) return;
       if (action.payload.conversations) {
-        const persistedIds = new Set(
-          action.payload.conversations.map((conv) => conv.id),
-        );
+        const persistedIds = new Set(action.payload.conversations.map((conv) => conv.id));
         const unsavedInMemory: GeminiConversation[] = [];
         for (const id of state.order) {
           if (!persistedIds.has(id)) {
             const record = state.byId[id];
             if (record) {
-              unsavedInMemory.push(
-                materializeConversation(record, state.messagesById),
-              );
+              unsavedInMemory.push(materializeConversation(record, state.messagesById));
             }
           }
         }
@@ -104,13 +93,11 @@ const conversationsSlice = createSlice({
         pinned: conv.pinned,
         isTemporary: conv.isTemporary,
         isTask: conv.isTask,
+        isKnowledgeBase: conv.isKnowledgeBase,
         gemId: conv.gemId,
         messageIds,
       };
-      state.order = [
-        conv.id,
-        ...state.order.filter((existingId) => existingId !== conv.id),
-      ];
+      state.order = [conv.id, ...state.order.filter((existingId) => existingId !== conv.id)];
     },
     appendConversationTurn(
       state,
@@ -175,8 +162,7 @@ const conversationsSlice = createSlice({
               canvasArtifact: incoming.canvasArtifact ?? prev.canvasArtifact,
               documentArtifacts: incoming.documentArtifacts ?? prev.documentArtifacts,
               thinkingSummary: incoming.thinkingSummary ?? prev.thinkingSummary,
-              thinkingDurationSec:
-                incoming.thinkingDurationSec ?? prev.thinkingDurationSec,
+              thinkingDurationSec: incoming.thinkingDurationSec ?? prev.thinkingDurationSec,
             }
           : incoming;
         nextIds.push(incoming.id);
@@ -263,16 +249,11 @@ const conversationsSlice = createSlice({
     ) {
       const conv = state.byId[action.payload.conversationId];
       if (!conv) return;
-      const removedIds = conv.messageIds.slice(
-        action.payload.truncateFromIndex,
-      );
+      const removedIds = conv.messageIds.slice(action.payload.truncateFromIndex);
       for (const removedId of removedIds) {
         delete state.messagesById[removedId];
       }
-      const nextIds = conv.messageIds.slice(
-        0,
-        action.payload.truncateFromIndex,
-      );
+      const nextIds = conv.messageIds.slice(0, action.payload.truncateFromIndex);
       for (const msg of action.payload.replacementMessages) {
         state.messagesById[msg.id] = msg;
         nextIds.push(msg.id);
@@ -323,10 +304,7 @@ const conversationsSlice = createSlice({
     ) {
       const msg = state.messagesById[action.payload.messageId];
       if (!msg) return;
-      msg.feedback =
-        msg.feedback === action.payload.feedback
-          ? null
-          : action.payload.feedback;
+      msg.feedback = msg.feedback === action.payload.feedback ? null : action.payload.feedback;
     },
     syncCanvasArtifactContent(
       state,
@@ -350,10 +328,7 @@ const conversationsSlice = createSlice({
         conv.pinned = !conv.pinned;
       }
     },
-    renameConversation(
-      state,
-      action: PayloadAction<{ id: string; title: string }>,
-    ) {
+    renameConversation(state, action: PayloadAction<{ id: string; title: string }>) {
       const conv = state.byId[action.payload.id];
       if (conv) {
         conv.title = action.payload.title;
@@ -362,10 +337,7 @@ const conversationsSlice = createSlice({
     deleteConversation(state, action: PayloadAction<string>) {
       removeConversationById(state, action.payload);
     },
-    pruneTemporaryConversations(
-      state,
-      action: PayloadAction<string | null | undefined>,
-    ) {
+    pruneTemporaryConversations(state, action: PayloadAction<string | null | undefined>) {
       const keepId = action.payload ?? null;
       const toRemove = new Set<string>();
       for (const id of state.order) {
@@ -388,9 +360,7 @@ const conversationsSlice = createSlice({
       state.settings.customInstructions = action.payload;
     },
     toggleConnectedApp(state, action: PayloadAction<string>) {
-      const app = state.settings.connectedApps.find(
-        (item) => item.id === action.payload,
-      );
+      const app = state.settings.connectedApps.find((item) => item.id === action.payload);
       if (app) {
         app.enabled = !app.enabled;
       }

@@ -34,7 +34,7 @@ export const KnowledgeBaseNameForm = memo(function KnowledgeBaseNameForm({
           type="text"
           required
           autoFocus
-          autoComplete="on"
+          autoComplete="off"
           maxLength={120}
           disabled={isSubmitting}
           value={value}

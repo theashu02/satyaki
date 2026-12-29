@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChat } from "@ai-sdk/react";
+import { isTextUIPart } from "ai";
 import type { McpConnectionPublic } from "@satyaki/types";
 import {
   createEntityId,
@@ -12,7 +13,8 @@ import {
   type GeminiMessage,
   type GeminiToolId,
 } from "@/common";
-import { createEdenChatTransport } from "@/lib/api/chat";
+import { KNOWLEDGE_BASE_USER_ID } from "@/components/gemini/knowledge-base/constants";
+import { createEdenChatTransport, type KnowledgeBaseQueryRequestBody } from "@/lib/api/chat";
 import { queryKeys } from "@/hooks/queries/keys";
 import {
   clearAttachments,
@@ -52,6 +54,19 @@ import {
   type WorkspaceUIMessage,
   type WorkspaceUIMessagePart,
 } from "./uiMessageParts";
+
+function toKnowledgeBaseMessages(
+  messages: readonly WorkspaceUIMessage[],
+): KnowledgeBaseQueryRequestBody["messages"] {
+  return messages.flatMap((message) => {
+    const content = message.parts
+      .filter(isTextUIPart)
+      .map((part) => part.text)
+      .join("")
+      .trim();
+    return content ? [{ role: message.role, content }] : [];
+  });
+}
 
 export function useChatStream() {
   const dispatch = useAppDispatch();
@@ -114,6 +129,20 @@ export function useChatStream() {
     () =>
       createEdenChatTransport<WorkspaceUIMessage>(({ chatId, messages }) => {
         const cfg = turnConfigRef.current;
+        const state = store.getState();
+        const conv = state.conversations.byId[chatId];
+        if (conv?.isKnowledgeBase) {
+          return {
+            kind: "knowledge-base",
+            body: {
+              userId: KNOWLEDGE_BASE_USER_ID,
+              messages: toKnowledgeBaseMessages(messages),
+              enableVision: state.composer.knowledgeBaseVision,
+              retrievalMode: state.composer.knowledgeBaseRetrievalMode,
+              ...(cfg?.chatBody?.model ? { modelId: cfg.chatBody.model } : {}),
+            },
+          };
+        }
         if (cfg?.isImageTurn) {
           const aspectRatio = cfg.turnMeta.aspectRatio;
           return {
@@ -127,7 +156,7 @@ export function useChatStream() {
           body: { id: chatId, chatId, messages, ...(cfg?.chatBody ?? {}) },
         };
       }),
-    [],
+    [store],
   );
 
   const { messages, setMessages, sendMessage, regenerate, stop: stopChat, status, error, clearError } =
