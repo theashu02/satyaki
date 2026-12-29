@@ -1,7 +1,20 @@
-import Firecrawl, { type DeveloperSearchResult } from "firecrawl";
+import Firecrawl, { type DeveloperSearchResult, type PaperResult } from "firecrawl";
 import { env, requireEnvKey } from "../config/env";
 
 let client: Firecrawl | null = null;
+
+const LEADING_SLASHES_RE = /^\/+/;
+const PAPER_SCHEMES = ["arxiv", "doi", "pmid", "pmcid"] as const;
+
+const PAPER_URL_BUILDERS: Readonly<Record<string, (id: string) => string>> = {
+  arxiv: (id) => `https://arxiv.org/abs/${encodeURI(id)}`,
+  doi: (id) => `https://doi.org/${encodeURI(id)}`,
+  pmid: (id) => `https://pubmed.ncbi.nlm.nih.gov/${encodeURIComponent(id)}/`,
+  pmcid: (id) => {
+    const pmc = id.toUpperCase().startsWith("PMC") ? id.toUpperCase() : `PMC${id}`;
+    return `https://pmc.ncbi.nlm.nih.gov/articles/${encodeURIComponent(pmc)}/`;
+  },
+};
 
 export function getFirecrawlClient(): Firecrawl {
   client ??= new Firecrawl({
@@ -33,8 +46,8 @@ export function extractPassageTexts(
 ): string[] {
   if (!passages?.length) return [];
   const texts: string[] = [];
-  for (const passage of passages) {
-    const text = passage.text?.trim();
+  for (let i = 0; i < passages.length; i++) {
+    const text = passages[i]?.text?.trim();
     if (text) texts.push(text);
   }
   return texts;
@@ -46,4 +59,30 @@ export function extractSpdxLicense(raw: DeveloperSearchResult["license"]): strin
     return raw.spdx_id.trim() || undefined;
   }
   return undefined;
+}
+
+export function resolvePaperUrl(
+  paper: Pick<PaperResult, "primaryId" | "ids" | "title">,
+): string {
+  const primary = paper.primaryId?.trim() ?? "";
+  const colonIdx = primary.indexOf(":");
+  if (colonIdx > 0) {
+    const builder = PAPER_URL_BUILDERS[primary.slice(0, colonIdx).toLowerCase()];
+    if (builder) {
+      const val = primary.slice(colonIdx + 1).trim().replace(LEADING_SLASHES_RE, "");
+      if (val) return builder(val);
+    }
+  }
+
+  const ids = paper.ids;
+  if (ids) {
+    for (let i = 0; i < PAPER_SCHEMES.length; i++) {
+      const scheme = PAPER_SCHEMES[i]!;
+      const raw = ids[scheme]?.[0]?.trim().replace(LEADING_SLASHES_RE, "");
+      if (raw) return PAPER_URL_BUILDERS[scheme]!(raw);
+    }
+  }
+
+  const q = paper.title?.trim() || primary || "research paper";
+  return `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}`;
 }

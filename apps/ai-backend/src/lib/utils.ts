@@ -3,6 +3,7 @@ import { env } from "../config/env";
 import { getValkey } from "../db";
 
 const WHITESPACE_RE = /\s+/g;
+const inFlightCache = new Map<string, Promise<unknown>>();
 
 export const baseSourceSchema = z.object({
   title: z.string(),
@@ -31,6 +32,19 @@ export function resolvePrefixedTag<T extends string>(
   const idx = rawId.indexOf(":");
   if (idx <= 0) return fallback;
   return map[rawId.slice(0, idx).toLowerCase()] ?? fallback;
+}
+
+export function takeTrimmedStrings(
+  items: ReadonlyArray<string> | undefined | null,
+  maxItems: number,
+): string[] {
+  if (!items?.length || maxItems <= 0) return [];
+  const out: string[] = [];
+  for (let i = 0; i < items.length && out.length < maxItems; i++) {
+    const trimmed = items[i]?.trim();
+    if (trimmed) out.push(trimmed);
+  }
+  return out;
 }
 
 export async function runSearchToolSafely<T>(
@@ -70,22 +84,53 @@ export async function withCache<T>(
     }
   }
 
-  const result = await compute();
+  const existing = inFlightCache.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
 
-  if (env.VALKEY_URL && ttlSeconds > 0 && shouldCache(result)) {
-    void getValkey()
-      .set(key, JSON.stringify(result), "EX", Math.floor(ttlSeconds))
-      .catch(() => {});
+  const task = (async () => {
+    const result = await compute();
+    if (env.VALKEY_URL && ttlSeconds > 0 && shouldCache(result)) {
+      void getValkey()
+        .set(key, JSON.stringify(result), "EX", Math.floor(ttlSeconds))
+        .catch(() => {});
+    }
+    return result;
+  })();
+
+  inFlightCache.set(key, task);
+  try {
+    return await task;
+  } finally {
+    inFlightCache.delete(key);
   }
+}
 
-  return result;
+export function compactText(text: string | undefined | null, maxChars: number): string {
+  if (!text || maxChars <= 0) return "";
+  const windowLimit = maxChars * 2 + 64;
+  const slice = text.length > windowLimit ? text.slice(0, windowLimit) : text;
+  return slice.replace(WHITESPACE_RE, " ").trim().slice(0, maxChars);
 }
 
 export function compactExcerpts(chunks: readonly string[], maxChars: number): string {
-  return chunks.join(" ... ").replace(WHITESPACE_RE, " ").trim().slice(0, maxChars);
+  if (!chunks.length || maxChars <= 0) return "";
+  if (chunks.length === 1) return compactText(chunks[0], maxChars);
+
+  const windowLimit = maxChars * 2 + 64;
+  let acc = "";
+  for (let i = 0; i < chunks.length && acc.length < windowLimit; i++) {
+    const chunk = chunks[i];
+    if (!chunk) continue;
+    acc = acc ? `${acc} ... ${chunk}` : chunk;
+  }
+  return compactText(acc, maxChars);
 }
 
-export function dedupeByUrl<T extends { url: string }>(items: Iterable<T>): T[] {
+export function dedupeByUrl<T extends { url: string }>(
+  items: Iterable<T>,
+  limit = Infinity,
+): T[] {
+  if (limit <= 0) return [];
   const seen = new Set<string>();
   const unique: T[] = [];
   for (const item of items) {
@@ -93,6 +138,7 @@ export function dedupeByUrl<T extends { url: string }>(items: Iterable<T>): T[] 
     if (!url || seen.has(url)) continue;
     seen.add(url);
     unique.push(item);
+    if (unique.length >= limit) break;
   }
   return unique;
 }
