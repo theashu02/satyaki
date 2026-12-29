@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { env } from "./config/env";
 import { closeConnections, initConnections } from "./db";
 import { logger, requestLogger } from "./logger";
+import { chatRoutes } from "./routes/chat";
 import { healthRoutes } from "./routes/health";
 
 const serverLog = logger.scoped("server");
@@ -18,6 +19,7 @@ const app = new Elysia()
   .use(requestLogger)
   .get("/", () => ({ name: "satyaki-ai-backend", status: "running" }))
   .use(healthRoutes)
+  .use(chatRoutes)
   .listen(env.PORT);
 
 serverLog.ok("ready", {

@@ -37,13 +37,11 @@ export const getOpenRouter = withLogging(
 
 export const getChatModel = withLogging(
   "llm.getChatModel",
-  (
-    modelId: string = DEFAULT_MODELS.chat,
-    settings?: OpenRouterChatSettings,
-  ) => {
+  (modelId: string = DEFAULT_MODELS.chat, settings?: OpenRouterChatSettings) => {
     return getOpenRouter().chat(modelId, settings);
   },
   (modelId = DEFAULT_MODELS.chat) => ({ modelId }),
+  { level: "debug" },
 );
 
 export const getFastModel = withLogging(
@@ -52,4 +50,5 @@ export const getFastModel = withLogging(
     return getChatModel(DEFAULT_MODELS.fast, settings);
   },
   () => ({ modelId: DEFAULT_MODELS.fast }),
+  { level: "debug" },
 );
