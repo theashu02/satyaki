@@ -1,0 +1,27 @@
+{
+  "name": "ai-backend",
+  "version": "1.0.50",
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "typecheck": "bunx tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@ai-sdk/mcp": "^2.0.122",
+    "@mastra/core": "^1.91.0",
+    "@mastra/memory": "^1.45.0",
+    "@mastra/mongodb": "^1.29.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.1.22",
+    "elysia": "latest",
+    "firecrawl": "^4.61.0",
+    "mastra": "^1.44.1",
+    "parallel-web": "^1.10.0",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "bun-types": "latest"
+  }
+}
