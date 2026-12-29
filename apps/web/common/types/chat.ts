@@ -15,6 +15,8 @@ export type GeminiModelId = "neon" | "fast" | "thinking" | "pro";
 
 export type GeminiComposerMode = "chat" | "task";
 
+export type KnowledgeBaseRetrievalMode = "hybrid" | "outline";
+
 export type GeminiToolId =
   | "create-images"
   | "web-search"
@@ -90,6 +92,7 @@ export interface GeminiConversation {
   pinned: boolean;
   isTemporary: boolean;
   isTask?: boolean;
+  isKnowledgeBase?: boolean;
   gemId: string | null;
   messages: GeminiMessage[];
 }

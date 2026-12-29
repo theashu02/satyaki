@@ -6,6 +6,7 @@ import {
   runImageAgentStream,
   type ImageAspectRatio,
   type LanguageModel,
+  type SatyakiHarness,
   type UIMessage,
 } from "@satyaki/ai";
 import {
@@ -29,6 +30,7 @@ export interface ImageAgentDeps {
   storage: ImageObjectStore;
   chatStore: ImageChatStore;
   templateStore: ImageTemplateStore;
+  aiHarness?: SatyakiHarness;
   userId: string;
   sessionSecret?: string | null;
 }
@@ -103,6 +105,7 @@ export function resolveImageAgentDeps(
     chatStore: overrides.chatStore ?? createLazyDefaultImageChatStore(),
     templateStore:
       overrides.templateStore ?? createLazyDefaultImageTemplateStore(),
+    aiHarness: overrides.aiHarness,
     userId: overrides.userId ?? DUMMY_IMAGE_USER_ID,
     sessionSecret: overrides.sessionSecret,
   };
@@ -147,6 +150,7 @@ export async function runImageAgent(params: {
     lastImagePrompt: findLastImagePrompt(existingSession),
     aspectRatio,
     model: deps.getModel(),
+    harness: deps.aiHarness,
     generate: deps.runFlux2,
     abortSignal,
     headers: { "X-Session-Id": sessionId },

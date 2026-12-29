@@ -15,7 +15,7 @@ export interface UploadDocumentAttachmentResponse {
   attachmentId: string;
   filename: string;
   mimeType: string;
-  kind: "pdf" | "csv" | "json";
+  kind: "pdf" | "txt" | "csv" | "json";
   byteLength: number;
   storageKey: string;
 }

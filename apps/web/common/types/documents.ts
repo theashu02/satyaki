@@ -5,7 +5,7 @@ export interface GeminiAttachment {
   mimeType: string;
   previewUrl?: string;
   documentAttachmentId?: string;
-  documentAttachmentKind?: "pdf" | "csv" | "json";
+  documentAttachmentKind?: "pdf" | "txt" | "csv" | "json";
   documentUploadStage?: "uploading" | "ready" | "error";
   documentUploadError?: string;
 }

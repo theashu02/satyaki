@@ -1,31 +1,52 @@
 import {
-  parseJsonEventStream,
-  uiMessageChunkSchema,
+  APICallError,
+  DefaultChatTransport,
+  TextStreamChatTransport,
   type ChatTransport,
   type UIMessage,
-  type UIMessageChunk,
 } from "ai";
-import { api, unwrapApiError } from "../client";
+import { API_URL, type api, unwrapApiError } from "../client";
 
 export type ChatStreamRequestBody = Parameters<typeof api.api.chat.post>[0];
 export type ChatStreamExtraBody = Omit<ChatStreamRequestBody, "id" | "chatId" | "messages">;
 export type ImageChatStreamRequestBody = Parameters<typeof api.api.images.chat.post>[0];
+export type KnowledgeBaseQueryRequestBody = Parameters<
+  (typeof api.api)["knowledge-base"]["query"]["post"]
+>[0];
 
 export type EdenChatStreamRequest =
   | { kind: "chat"; body: ChatStreamRequestBody; headers?: Record<string, string> }
-  | { kind: "image"; body: ImageChatStreamRequestBody };
+  | { kind: "image"; body: ImageChatStreamRequestBody }
+  | { kind: "knowledge-base"; body: KnowledgeBaseQueryRequestBody };
 
-function parseUIMessageStream(response: Response): ReadableStream<UIMessageChunk> {
-  if (!response.body) throw new Error("The response body is empty.");
+const STREAM_ENDPOINTS = {
+  chat: {
+    path: "/api/chat",
+    fallbackError: "The chat request failed.",
+    Transport: DefaultChatTransport,
+  },
+  image: {
+    path: "/api/images/chat",
+    fallbackError: "The image generation request failed.",
+    Transport: DefaultChatTransport,
+  },
+  "knowledge-base": {
+    path: "/api/knowledge-base/query",
+    fallbackError: "The knowledge base query failed.",
+    Transport: TextStreamChatTransport,
+  },
+} as const;
 
-  return parseJsonEventStream({ stream: response.body, schema: uiMessageChunkSchema }).pipeThrough(
-    new TransformStream({
-      transform(chunk, controller) {
-        if (!chunk.success) throw chunk.error;
-        controller.enqueue(chunk.value);
-      },
-    }),
-  );
+function unwrapTransportError(error: unknown, fallback: string): Error {
+  if (!APICallError.isInstance(error)) return unwrapApiError(error, fallback);
+  const body = error.responseBody?.trim();
+  if (!body) return new Error(fallback);
+  try {
+    const json = JSON.parse(body) as { error?: unknown };
+    return new Error(typeof json.error === "string" && json.error ? json.error : fallback);
+  } catch {
+    return new Error(body);
+  }
 }
 
 export function createEdenChatTransport<TMessage extends UIMessage>(
@@ -33,27 +54,22 @@ export function createEdenChatTransport<TMessage extends UIMessage>(
 ): ChatTransport<TMessage> {
   return {
     resumeStreamIsReplay: true,
-    async sendMessages({ chatId, messages, abortSignal }) {
-      const req = buildRequest({ chatId, messages });
-      const fetchOptions: RequestInit = {
-        credentials: "include",
-        ...(abortSignal ? { signal: abortSignal } : {}),
-      };
+    async sendMessages(options) {
+      const req = buildRequest({ chatId: options.chatId, messages: options.messages });
+      const { path, fallbackError, Transport } = STREAM_ENDPOINTS[req.kind];
 
       try {
-        const res =
-          req.kind === "image"
-            ? await api.api.images.chat.post(req.body, { fetch: fetchOptions })
-            : await api.api.chat.post(req.body, {
-                ...(req.headers ? { headers: req.headers } : {}),
-                fetch: fetchOptions,
-              });
-        return parseUIMessageStream(res.response);
+        const transport = new Transport<TMessage>({
+          api: `${API_URL}${path}`,
+          credentials: "include",
+          prepareSendMessagesRequest: () => ({
+            body: req.body,
+            ...(req.kind === "chat" && req.headers ? { headers: req.headers } : {}),
+          }),
+        });
+        return await transport.sendMessages(options);
       } catch (error) {
-        throw unwrapApiError(
-          error,
-          req.kind === "image" ? "The image generation request failed." : "The chat request failed.",
-        );
+        throw unwrapTransportError(error, fallbackError);
       }
     },
     reconnectToStream: async () => null,

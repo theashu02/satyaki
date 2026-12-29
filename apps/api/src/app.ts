@@ -24,6 +24,7 @@ export function createApp(
   },
 ) {
   const {
+    aiHarness,
     eventHub,
     mcpManager,
     documentServices,
@@ -35,6 +36,7 @@ export function createApp(
   } = createApiServices(options);
 
   const streamDeps = {
+    aiHarness,
     mcpManager,
     documentServices,
     sessionSecret: options?.sessionSecret,
@@ -86,6 +88,7 @@ export function createApp(
     )
     .use(
       createKnowledgeBaseRoutes({
+        aiHarness,
         sessionSecret: options?.sessionSecret,
       }),
     )
@@ -93,6 +96,7 @@ export function createApp(
     .use(
       options?.imagesRoutesPlugin ??
         createImagesRoutes({
+          aiHarness,
           chatStore: imageChatStore,
           templateStore: imageTemplateStore,
           sessionSecret: options?.sessionSecret,

@@ -2,26 +2,33 @@
 
 import { Loader2, Notebook } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { KNOWLEDGE_BASE_CREATE_STYLES } from "@/css/knowledgeBase.styles";
+import { KNOWLEDGE_BASE_CREATE_STYLES as s } from "@/css/knowledgeBase.styles";
 import { useKnowledgeBaseCreate } from "@/hooks/knowledgeBaseHooks/useKnowledgeBaseCreate";
 import { KnowledgeBaseNameForm } from "./knowledgeBaseNameForm";
+import { KnowledgeBaseUploadModal } from "./knowledgeBaseUploadModal";
 
 export function KnowledgeBaseCreateView() {
-  const { name, setName, isSubmitting, canSubmit, handleCreate, handleSubmit } =
-    useKnowledgeBaseCreate();
+  const {
+    name,
+    setName,
+    isSubmitting,
+    canSubmit,
+    handleCreate,
+    handleSubmit,
+    createdKb,
+    selectedFiles,
+    isUploading,
+    uploadError,
+    handleSelectFiles,
+    handleRemoveFile,
+    handleUpload,
+  } = useKnowledgeBaseCreate();
 
   return (
-    <div className={KNOWLEDGE_BASE_CREATE_STYLES.root}>
-      <div className={KNOWLEDGE_BASE_CREATE_STYLES.inner}>
-        <div className={KNOWLEDGE_BASE_CREATE_STYLES.header}>
-          <span className={KNOWLEDGE_BASE_CREATE_STYLES.iconWrap}>
-            <Notebook className={KNOWLEDGE_BASE_CREATE_STYLES.icon} strokeWidth={1.6} />
-          </span>
-
-          <h1 className={KNOWLEDGE_BASE_CREATE_STYLES.heading}>
-            What are you working on?
-          </h1>
-        </div>
+    <>
+      <div className={s.root}>
+        <Notebook className={s.icon} strokeWidth={1.6} />
+        <h1 className={s.heading}>What are you working on?</h1>
 
         <KnowledgeBaseNameForm
           value={name}
@@ -30,23 +37,28 @@ export function KnowledgeBaseCreateView() {
           onSubmit={handleSubmit}
         />
 
-        <div className={KNOWLEDGE_BASE_CREATE_STYLES.mobileSubmitWrap}>
-          <Button
-            disabled={!canSubmit}
-            onClick={handleCreate}
-            className={KNOWLEDGE_BASE_CREATE_STYLES.mobileSubmitBtn}
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className={KNOWLEDGE_BASE_CREATE_STYLES.spinner} strokeWidth={2} />
-                <span>Creating...</span>
-              </>
-            ) : (
-              <span>Create knowledge base</span>
-            )}
-          </Button>
-        </div>
+        <Button disabled={!canSubmit} onClick={handleCreate} className={s.mobileSubmitBtn}>
+          {isSubmitting ? (
+            <>
+              <Loader2 className={s.spinner} strokeWidth={2} />
+              Creating...
+            </>
+          ) : (
+            "Create knowledge base"
+          )}
+        </Button>
       </div>
-    </div>
+
+      <KnowledgeBaseUploadModal
+        open={createdKb !== null}
+        knowledgeBaseName={createdKb?.name ?? ""}
+        files={selectedFiles}
+        isUploading={isUploading}
+        error={uploadError}
+        onSelectFiles={handleSelectFiles}
+        onRemoveFile={handleRemoveFile}
+        onUpload={() => void handleUpload()}
+      />
+    </>
   );
 }

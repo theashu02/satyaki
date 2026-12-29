@@ -81,6 +81,7 @@ export const ComposerToolControls = memo(function ComposerToolControls({
   onTriggerUpload,
   onAfterSelectTool,
   onClearTool,
+  children,
 }: {
   menuPlacement: "up" | "down";
   isImageMode: boolean;
@@ -90,6 +91,7 @@ export const ComposerToolControls = memo(function ComposerToolControls({
   onTriggerUpload: () => void;
   onAfterSelectTool: () => void;
   onClearTool: (toolId: GeminiToolId) => void;
+  children?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -142,6 +144,7 @@ export const ComposerToolControls = memo(function ComposerToolControls({
           ) : null}
         </>
       ) : null}
+      {children}
     </div>
   );
 });

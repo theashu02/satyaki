@@ -21,7 +21,7 @@ export const CANVAS_PANEL_STYLES = {
 } as const;
 
 export const CHAT_HOME_WELCOME_STYLES = {
-  root: "relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pb-3 pt-4 sm:justify-center sm:px-6 sm:pb-12",
+  root: "relative flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-4 pb-3 pt-4 sm:justify-center sm:px-6 sm:pb-12 md:pt-14",
   backdrop: "lm-glow-backdrop pointer-events-none absolute inset-0",
   stack:
     "relative z-10 mx-auto flex w-full max-w-165 flex-1 flex-col items-center justify-between sm:flex-initial sm:justify-center md:mt-16",
@@ -67,7 +67,7 @@ export const CHAT_THREAD_STYLES = {
   assistantEnter: "animate-gemini-assistant-enter",
   root: "relative min-h-0 flex-1",
   scrollArea:
-    "no-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 py-4 [overflow-anchor:none] sm:px-6 sm:pb-0 sm:pt-4",
+    "no-scrollbar h-full overflow-x-hidden overflow-y-auto px-4 py-4 [overflow-anchor:none] sm:px-6 sm:pb-0 md:pt-18",
   content: "w-full space-y-7",
   submittedArticle:
     "animate-gemini-assistant-enter mx-auto flex w-full max-w-177 min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:gap-3.5",
@@ -91,8 +91,11 @@ export const CHAT_THREAD_VIEW_STYLES = {
 } as const;
 
 export const GEMINI_HEADER_STYLES = {
-  header: "relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:px-5",
-  left: "flex min-w-0 items-center gap-1 sm:gap-2",
+  header: "z-20 flex h-14 items-center justify-between gap-2 bg-gemini-bg px-3 sm:px-5",
+  headerOverlay:
+    "relative shrink-0 md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:bg-transparent",
+  headerFlow: "relative shrink-0",
+  left: "pointer-events-auto flex min-w-0 items-center gap-1 sm:gap-2",
   menuBtn:
     "size-10 rounded-full text-gemini-text-muted hover:bg-gemini-surface-hover hover:text-gemini-text md:hidden",
   menuIcon: "size-5",
@@ -106,13 +109,13 @@ export const GEMINI_HEADER_STYLES = {
   tempBadgeIcon: "size-3.5",
   tempLabelDesktop: "hidden sm:inline",
   tempLabelMobile: "sm:hidden",
-  center: "mr-auto hidden min-w-0 max-w-85 md:block",
+  center: "pointer-events-auto mr-auto hidden min-w-0 max-w-85 md:block",
   renameInput: "w-60 px-3.5 text-center text-sm",
   titleBtn:
     "h-9 max-w-full gap-1.5 rounded-full px-3 text-sm font-medium text-gemini-text hover:bg-gemini-surface-hover",
   titleText: "truncate",
   chevronIcon: "size-4 shrink-0 text-gemini-text-subtle",
-  right: "flex shrink-0 items-center gap-1",
+  right: "pointer-events-auto flex shrink-0 items-center gap-1",
   canvasBtn: "h-9 gap-1.5 rounded-full px-3 text-xs font-medium",
   canvasBtnActive:
     "bg-gemini-surface-active text-gemini-surface-active-fg hover:bg-gemini-surface-active",
@@ -138,5 +141,5 @@ export const GEMINI_ICONS_STYLES = {
 export const WORKSPACE_SHELL_STYLES = {
   root: "flex h-dvh w-full overflow-hidden bg-gemini-bg text-gemini-text",
   contentRow: "flex min-w-0 flex-1 overflow-hidden",
-  main: "flex min-w-0 flex-1 flex-col overflow-hidden",
+  main: "relative flex min-w-0 flex-1 flex-col overflow-hidden",
 } as const;

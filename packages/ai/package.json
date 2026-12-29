@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./firecrawl": "./src/services/firecrawl/index.ts",
     "./image": "./src/services/image/index.ts",
+    "./mastra": "./src/mastra/index.ts",
     "./prompt-refiner": "./src/services/prompt-refiner/index.ts",
     "./registry": "./src/services/openrouter/index.ts",
     "./test": "./src/test.ts",
@@ -17,6 +18,10 @@
   },
   "dependencies": {
     "@ai-sdk/provider": "^4.0.43",
+    "@mastra/ai-sdk": "^1.12.4",
+    "@mastra/core": "^1.91.0",
+    "@mastra/memory": "^1.45.0",
+    "@mastra/mongodb": "^1.29.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@satyaki/types": "workspace:*",
     "agents": "^0.38.1",

@@ -15,6 +15,8 @@ import ReactMarkdown, {
   defaultUrlTransform,
   type Components,
 } from "react-markdown";
+import rehypeRaw from "rehype-raw";
+import rehypeSanitize from "rehype-sanitize";
 import remarkGfm from "remark-gfm";
 import { Badge } from "@repo/ui/badge";
 import { cn } from "@repo/ui/utils";
@@ -22,6 +24,7 @@ import { MARKDOWN_CONTENT_STYLES as s } from "@/css/chat.styles";
 import { CodeBlockCard, parseCodeBlockChild } from "./markdownCodeBlock";
 
 const REMARK_PLUGINS = [remarkGfm];
+const REHYPE_PLUGINS = [rehypeRaw, rehypeSanitize];
 const STREAM_SPLIT_MIN_CHARS = 256;
 
 const REF_DEF_RE = /^[ \t]*(?:>[ \t]*)*\[[^\]]+\]:/m;
@@ -210,6 +213,7 @@ const MarkdownBlock = memo(function MarkdownBlock({
   return (
     <ReactMarkdown
       remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={REHYPE_PLUGINS}
       components={MARKDOWN_COMPONENTS}
     >
       {content}

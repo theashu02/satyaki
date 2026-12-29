@@ -1,13 +1,11 @@
 import path from "node:path";
-import {
-  createValkeyClient,
-  createValkeyPubSub,
-  pingValkey,
-} from "@satyaki/cache";
+import { createSatyakiHarness, type SatyakiHarness } from "@satyaki/ai";
+import { createValkeyClient, createValkeyPubSub, pingValkey } from "@satyaki/cache";
 import {
   createDocumentRepositoryFromEnv,
   createDocumentStorageFromEnv,
 } from "@satyaki/db/documents";
+import type { ImageChatStore, ImageTemplateStore } from "@satyaki/db/images";
 import { createDbMcpConnectionStoreFromEnv } from "@satyaki/db/mcp";
 import {
   createDocumentQueue,
@@ -20,32 +18,19 @@ import {
   McpConnectorManager,
   type McpConnectionRecord,
   type McpConnectionStore,
-  type OAuthPendingStateStore,
 } from "@satyaki/mcp";
 import type { SseEvent } from "@satyaki/types";
 import { logger } from "./common/logging/logger.js";
-import {
-  getSseMaxSubscribers,
-  getValkeyUrl,
-  isProductionEnv,
-  isTestEnv,
-} from "./config/env.js";
+import { getSseMaxSubscribers, getValkeyUrl, isProductionEnv, isTestEnv } from "./config/env.js";
 import type { DocumentPdfServices } from "./modules/document-pdf/model.js";
 import { createSseHub, type SseHub } from "./modules/events/index.js";
 import type { CheckOutcome, HealthRoutesDeps } from "./modules/health/index.js";
-import type { ImageChatStore, ImageTemplateStore } from "@satyaki/db/images";
 import {
   createLazyDefaultImageChatStore,
   createLazyDefaultImageTemplateStore,
 } from "./modules/images/index.js";
 
-const GET_AND_DELETE_SCRIPT = `
-local val = redis.call("GET", KEYS[1])
-if val then
-  redis.call("DEL", KEYS[1])
-end
-return val
-`;
+const READINESS_TIMEOUT_MS = 2_000;
 
 export type ValkeyClientInstance = ReturnType<typeof createValkeyClient>;
 
@@ -55,6 +40,7 @@ export interface DocumentQueueService {
 }
 
 export interface ApiServices {
+  aiHarness: SatyakiHarness;
   eventHub: SseHub;
   mcpManager: McpConnectorManager;
   documentServices: DocumentPdfServices;
@@ -65,71 +51,39 @@ export interface ApiServices {
   imageTemplateStore?: ImageTemplateStore;
 }
 
-function resolveDefaultMcpStorePath(): string {
-  const configured = process.env.MCP_STORE_PATH?.trim();
-  if (configured) {
-    return configured;
-  }
-  return path.resolve(import.meta.dir, "..", ".satyaki", "mcp-connectors.json");
-}
-
 function createMcpStoreFromEnv(): McpConnectionStore {
+  const configuredPath = Bun.env.MCP_STORE_PATH?.trim();
   if (!isTestEnv()) {
     const dbStore = createDbMcpConnectionStoreFromEnv<McpConnectionRecord>();
-    if (dbStore) {
-      return dbStore;
-    }
-    if (isProductionEnv() && !process.env.MCP_STORE_PATH?.trim()) {
+    if (dbStore) return dbStore;
+    if (isProductionEnv() && !configuredPath) {
       throw new Error(
         "MCP connector storage requires MONGODB_URI, DATABASE_URL, or an explicit MCP_STORE_PATH in production.",
       );
     }
   }
-  return new FileMcpConnectionStore(resolveDefaultMcpStorePath());
+  return new FileMcpConnectionStore(
+    configuredPath || path.resolve(import.meta.dir, "..", ".satyaki", "mcp-connectors.json"),
+  );
 }
 
-function createValkeyOAuthStateStore(
-  client: ValkeyClientInstance,
-): OAuthPendingStateStore {
-  return new KvOAuthStateStore({
-    async set(key, value, ttlMs) {
-      await client.set(key, value, "PX", Math.max(1, ttlMs));
-    },
-    async getAndDelete(key) {
-      const value = await client.eval(GET_AND_DELETE_SCRIPT, 1, key);
-      return typeof value === "string" ? value : null;
-    },
+function withinTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms);
+    timer.unref?.();
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }
 
-async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`Check timed out after ${timeoutMs}ms`)),
-          timeoutMs,
-        );
-        timer.unref?.();
-      }),
-    ]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-}
-
-export function createManagedDocumentQueue(): DocumentQueueService {
+function createManagedDocumentQueue(valkeyUrl?: string): DocumentQueueService {
   let queue: ReturnType<typeof createDocumentQueue> | null = null;
-  let warnedMissingValkey = false;
+  let warned = false;
 
   return {
-    async enqueue(data: DocumentJobData): Promise<void> {
-      const valkeyUrl = getValkeyUrl();
+    async enqueue(data) {
       if (!valkeyUrl) {
-        if (!warnedMissingValkey) {
-          warnedMissingValkey = true;
+        if (!isTestEnv() && !warned) {
+          warned = true;
           logger.warn(
             "Skipping knowledge-base document enqueue because VALKEY_URL is not configured",
           );
@@ -139,18 +93,15 @@ export function createManagedDocumentQueue(): DocumentQueueService {
       queue ??= createDocumentQueue();
       await enqueueKbDocument(queue, data);
     },
-    async close(): Promise<void> {
-      if (!queue) return;
+    async close() {
       const active = queue;
       queue = null;
-      await active.close();
+      await active?.close();
     },
   };
 }
 
-export function createApiServices(
-  overrides?: Partial<ApiServices>,
-): ApiServices {
+export function createApiServices(overrides?: Partial<ApiServices>): ApiServices {
   const valkeyUrl = isTestEnv() ? undefined : getValkeyUrl();
   const valkeyClient =
     overrides?.valkeyClient !== undefined
@@ -160,42 +111,38 @@ export function createApiServices(
         : null;
 
   if (valkeyClient && overrides?.valkeyClient === undefined) {
-    valkeyClient.on("error", (error: Error) => {
-      logger.warn("Valkey client error", { error: error.message });
-    });
+    valkeyClient.on("error", (error: Error) =>
+      logger.warn("Valkey client error", { error: error.message }),
+    );
   }
 
   const eventHub =
     overrides?.eventHub ??
     createSseHub({
       maxSubscribers: getSseMaxSubscribers(),
-      ...(valkeyUrl
-        ? {
-            transport: createValkeyPubSub<SseEvent>({
-              url: valkeyUrl,
-              channel: "satyaki:events",
-              onError: (error) => {
-                logger.warn("SSE Valkey pub/sub error", {
-                  error: error.message,
-                });
-              },
-            }),
-            onTransportError: (error) => {
-              logger.warn("SSE transport delivery error", {
-                error: error.message,
-              });
-            },
-          }
-        : {}),
+      ...(valkeyUrl && {
+        transport: createValkeyPubSub<SseEvent>({
+          url: valkeyUrl,
+          channel: "satyaki:events",
+          onError: (error) => logger.warn("SSE Valkey pub/sub error", { error: error.message }),
+        }),
+        onTransportError: (error) =>
+          logger.warn("SSE transport delivery error", { error: error.message }),
+      }),
     });
 
   const mcpManager =
     overrides?.mcpManager ??
     new McpConnectorManager({
       store: createMcpStoreFromEnv(),
-      ...(valkeyClient
-        ? { oauthStates: createValkeyOAuthStateStore(valkeyClient) }
-        : {}),
+      ...(valkeyClient && {
+        oauthStates: new KvOAuthStateStore({
+          set: async (key, value, ttlMs) => {
+            await valkeyClient.set(key, value, "PX", Math.max(1, ttlMs));
+          },
+          getAndDelete: (key) => valkeyClient.getdel(key),
+        }),
+      }),
     });
 
   const documentServices = overrides?.documentServices ?? {
@@ -206,17 +153,16 @@ export function createApiServices(
   const readinessChecks: HealthRoutesDeps = overrides?.readinessChecks ?? {
     async checkValkey(): Promise<CheckOutcome> {
       if (!valkeyClient) return "skipped";
-      return (await pingValkey(valkeyClient, 2_000)) ? "ok" : "failed";
+      return (await pingValkey(valkeyClient, READINESS_TIMEOUT_MS)) ? "ok" : "failed";
     },
     async checkDatabase(): Promise<CheckOutcome> {
-      const hasExternalDb = Boolean(
-        process.env.MONGODB_URI?.trim() || process.env.DATABASE_URL?.trim(),
-      );
-      if (!hasExternalDb || isTestEnv()) return "skipped";
+      if (isTestEnv() || (!Bun.env.MONGODB_URI?.trim() && !Bun.env.DATABASE_URL?.trim())) {
+        return "skipped";
+      }
       try {
-        await withTimeout(
+        await withinTimeout(
           documentServices.repository.getArtifactDocumentById("__readiness__"),
-          2_000,
+          READINESS_TIMEOUT_MS,
         );
         return "ok";
       } catch {
@@ -226,15 +172,14 @@ export function createApiServices(
   };
 
   return {
+    aiHarness: overrides?.aiHarness ?? createSatyakiHarness(),
     eventHub,
     mcpManager,
     documentServices,
-    documentQueue: overrides?.documentQueue ?? createManagedDocumentQueue(),
+    documentQueue: overrides?.documentQueue ?? createManagedDocumentQueue(valkeyUrl),
     valkeyClient,
     readinessChecks,
-    imageChatStore:
-      overrides?.imageChatStore ?? createLazyDefaultImageChatStore(),
-    imageTemplateStore:
-      overrides?.imageTemplateStore ?? createLazyDefaultImageTemplateStore(),
+    imageChatStore: overrides?.imageChatStore ?? createLazyDefaultImageChatStore(),
+    imageTemplateStore: overrides?.imageTemplateStore ?? createLazyDefaultImageTemplateStore(),
   };
 }

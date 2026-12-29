@@ -13,7 +13,9 @@ import {
   selectHasActiveGem,
   selectHasComposerAttachments,
   selectHasNonImageComposerAttachments,
+  selectIsActiveKnowledgeBaseConversation,
 } from "@/store";
+import { KnowledgeBaseComposerControls } from "../knowledge-base";
 import { useAppSelector, useAppStore } from "@/store/hooks";
 import { ComposerActions } from "./composerActions";
 import { COMPOSER_STYLES as s } from "@/css/composer.styles";
@@ -69,6 +71,9 @@ export function PromptComposer({
     isWebSearchMode: isWebSearchEnabled,
   } = useComposerStatus({ imageMode });
 
+  const isKnowledgeBaseChat = useAppSelector(
+    selectIsActiveKnowledgeBaseConversation,
+  );
   const hasAttachments = useAppSelector(selectHasComposerAttachments);
   const hasNonImageAttachments = useAppSelector(selectHasNonImageComposerAttachments);
   const hasActiveGem = useAppSelector(selectHasActiveGem);
@@ -108,7 +113,7 @@ export function PromptComposer({
     hasTemplateHandler: Boolean(onSelectTemplate),
     isImageMode,
     hasChips,
-    hasActiveTool: Boolean(activeToolMeta),
+    hasActiveTool: Boolean(activeToolMeta) || isKnowledgeBaseChat,
   });
 
   const handleFilesSelected = useComposerFileUpload({
@@ -224,7 +229,11 @@ export function PromptComposer({
           onTriggerUpload={triggerFileUpload}
           onAfterSelectTool={handleAfterSelectTool}
           onClearTool={handleClearTool}
-        />
+        >
+          {isKnowledgeBaseChat ? (
+            <KnowledgeBaseComposerControls menuPlacement={menuPlacement} />
+          ) : null}
+        </ComposerToolControls>
 
         {showTemplateChips && selectedTemplate && onSelectTemplate ? (
           <ComposerTemplatePromptSlot
