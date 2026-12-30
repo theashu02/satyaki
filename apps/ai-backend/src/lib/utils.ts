@@ -5,6 +5,13 @@ import { getValkey } from "../db";
 const WHITESPACE_RE = /\s+/g;
 const inFlightCache = new Map<string, Promise<unknown>>();
 
+export class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "BadRequestError";
+  }
+}
+
 export const baseSourceSchema = z.object({
   title: z.string(),
   url: z.string(),
@@ -117,13 +124,15 @@ export function compactExcerpts(chunks: readonly string[], maxChars: number): st
   if (chunks.length === 1) return compactText(chunks[0], maxChars);
 
   const windowLimit = maxChars * 2 + 64;
-  let acc = "";
-  for (let i = 0; i < chunks.length && acc.length < windowLimit; i++) {
+  const parts: string[] = [];
+  let len = 0;
+  for (let i = 0; i < chunks.length && len < windowLimit; i++) {
     const chunk = chunks[i];
     if (!chunk) continue;
-    acc = acc ? `${acc} ... ${chunk}` : chunk;
+    parts.push(chunk);
+    len += chunk.length + 5;
   }
-  return compactText(acc, maxChars);
+  return compactText(parts.join(" ... "), maxChars);
 }
 
 export function dedupeByUrl<T extends { url: string }>(
