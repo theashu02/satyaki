@@ -19,6 +19,14 @@ const envSchema = z.object({
   FIRECRAWL_API_KEY: requiredString.optional(),
   FIRECRAWL_BASE_URL: z.string().url().default("https://api.firecrawl.dev"),
   FIRECRAWL_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  CLOUDFLARE_ACCOUNT_ID: requiredString.optional(),
+  CLOUDFLARE_API_TOKEN: requiredString.optional(),
+  CLOUDFLARE_FLUX_MODEL: requiredString.default("@cf/black-forest-labs/flux-2-klein-4b"),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY_ID: requiredString.optional(),
+  S3_SECRET_ACCESS_KEY: requiredString.optional(),
+  S3_BUCKET: requiredString.optional(),
+  S3_PUBLIC_URL: z.string().url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
