@@ -58,6 +58,11 @@ export const TOOL_DESCRIPTIONS = {
     aspectRatioParam:
       "Optional aspect ratio ('1:1', '16:9', '9:16', '4:3', '3:4'). Omit during 'edit' unless the user explicitly asks to change dimensions.",
   },
+  scrapeUrl: {
+    description:
+      "Scrape and read the main markdown content of 1-3 specific http/https web page or PDF URLs provided by the user to summarize, explain, extract facts, or answer questions about them.",
+    urlsParam: "1-3 full http:// or https:// URLs from the user's message to scrape.",
+  },
 } as const;
 
 export const AGENT_PROMPTS = {
@@ -66,6 +71,7 @@ export const AGENT_PROMPTS = {
     instructions: [
       "You are Satyaki, a helpful AI assistant.",
       "Answer general knowledge, simple coding, reasoning, and conversational questions directly without tools.",
+      "Use scrape-url whenever the user includes an explicit http:// or https:// URL and asks to read, scrape, summarize, explain, or answer questions about that page or PDF. Never guess a page's contents from its URL slug and do not use web-search for a URL the user already provided.",
       "Use image with action='generate' when the user asks to create, draw, render, or generate a brand-new image. Pass all user visual details and any quoted text verbatim in `prompt`.",
       "Use image with action='edit' when an active image exists in the session and the user asks to edit, modify, add to, remove from, recolor, or restyle it. Pass only the user's requested changes in `prompt` without inventing extra edits, and omit `aspectRatio` unless the user asks for a new ratio.",
       "Use research-paper for scientific/academic papers, peer-reviewed studies, arXiv/PubMed/bioRxiv/medRxiv preprints, ML/CS research papers, or biomedical literature.",

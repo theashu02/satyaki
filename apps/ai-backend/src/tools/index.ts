@@ -12,6 +12,7 @@ import {
   type ImageToolOutput,
 } from "./image";
 import { researchPaperTool } from "./research-paper";
+import { scrapeUrlTool } from "./scrape";
 import {
   WEB_SEARCH_MODE_KEY,
   WEB_SEARCH_MODES,
@@ -21,16 +22,22 @@ import {
 
 export { IMAGE_ASPECT_RATIOS, WEB_SEARCH_MODES, type ImageAspectRatio, type WebSearchMode };
 
-export const tools = {
+export const manualTools = {
   "web-search": webSearchTool,
   "dev-search": devSearchTool,
   "research-paper": researchPaperTool,
-  image: imageTool,
+  "image": imageTool,
 } as const;
 
+export const tools = {
+  ...manualTools,
+  "scrape-url": scrapeUrlTool,
+} as const;
+
+export type ManualToolName = keyof typeof manualTools;
 export type ToolName = keyof typeof tools;
 
-export const TOOL_NAMES = Object.keys(tools) as ToolName[];
+export const MANUAL_TOOL_NAMES = Object.keys(manualTools) as ManualToolName[];
 
 export interface ToolRuntimeConfig {
   session: { userId: string; threadId: string };
@@ -92,7 +99,16 @@ export function collectToolArtifacts(
       continue;
     }
     const out = chunk.payload.result as { results?: SourceArtifact[] } | undefined;
-    if (Array.isArray(out?.results)) rawSources.push(...out.results);
+    if (!Array.isArray(out?.results)) continue;
+
+    if (chunk.payload.toolName === "scrape-url") {
+      for (let i = 0; i < out.results.length; i++) {
+        const item = out.results[i]!;
+        rawSources.push({ title: item.title, url: item.url, snippet: item.snippet });
+      }
+    } else {
+      rawSources.push(...out.results);
+    }
   }
 
   return { sources: dedupeByUrl(rawSources), images };

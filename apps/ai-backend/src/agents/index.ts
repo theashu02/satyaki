@@ -5,7 +5,7 @@ import {
   collectToolArtifacts,
   prepareToolRuntime,
   type ImageAspectRatio,
-  type ToolName,
+  type ManualToolName,
   type WebSearchMode,
 } from "../tools";
 import { chatAgent, FAST_WRAPUP_KEY } from "./chat.agent";
@@ -21,7 +21,7 @@ export function getChatAgent() {
 
 export interface RunChatParams {
   prompt: string;
-  tool?: ToolName;
+  tool?: ManualToolName;
   searchMode: WebSearchMode;
   imageKey?: string;
   aspectRatio?: ImageAspectRatio;

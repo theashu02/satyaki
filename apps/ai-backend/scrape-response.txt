@@ -1,0 +1,61 @@
+Prompt: Tell me about this https://www.bbc.com/news/articles/c5y448l1mv9ko
+HTTP Status: 200
+Duration: 16786 ms
+Mode: auto
+Tool Calls: ["scrape-url"]
+
+=== AI Response ===
+**BBC – “Cuba ‘will not kneel before the empire’, President Díaz‑Canel says”** (4 hours ago)
+
+**Core story**  
+Two days after a U.S. military strike on a Havana shipyard, Cuban President **Miguel Díaz‑Canel** declared on state radio that Cuba “will not kneel before the empire.” He said the attack had **united Cubans** and sparked “anti‑imperialist feelings,” and he dismissed the U.S. evidence (photos of drones) as “ridiculed by experts worldwide.” He also called the targeted site a kitchen‑appliance factory and accused the Trump administration of spreading “lies and slander.”
+
+**U.S. justification**  
+- U.S. officials claim Cuba was “covertly building, developing and testing” weapons (one‑way suicide drones) at the site.  
+- Ambassador Mike Waltz told the UN Security Council there was “zero reason” for such an arsenal “right off our shores.”  
+- President Trump insisted Cuba poses a threat and, without evidence, suggested Iran may have supplied weapons.
+
+**International reaction**  
+- **UN Secretary‑General António Guterres** called the strikes a “violation of international law.”  
+- **Russia, China, Mexico (Claudia Sheinbaum), and Pope Leo** voiced support for Cuba or called for dialogue.  
+- **Germany** said the U.S. strike did **not appear to comply with international law** based on the evidence shown.  
+- **Colombia and Argentina** backed the U.S.; Díaz‑Canel labelled them “lackey states” siding with “barbarism and crime.”
+
+**Context & background**  
+- The article includes a “quick guide to Cuba” with maps and facts: ~10 M people, 90 mi from Florida, state‑controlled economy in crisis, heavy reliance on Venezuelan/Mexican energy now constrained by the U.S. blockade, and the long‑standing U.S. base at Guantánamo Bay.  
+- Cuba exports nickel, cobalt, zinc, and zeolites—resources Díaz‑Canel hinted a “business elite” wants to seize.
+
+**Key take‑aways**  
+1. **Sharp escalation** in U.S.–Cuba tensions after the first direct U.S. military strike on Cuban soil in decades.  
+2. **Broad international skepticism** about the legality and evidence for the attack.  
+3. **Domestic rallying** in Cuba; Díaz‑Canel frames the strike as a unifying, anti‑imperialist moment.  
+4. **Resource angle** – Cuba’s mineral wealth (cobalt, nickel, etc.) is mentioned as a possible underlying motive.  
+
+*Sources: BBC article (scraped directly from the URL you provided).*
+
+=== Sources ===
+[
+  {
+    "title": "President Díaz-Canel says Cuba 'will not kneel before the empire'",
+    "url": "https://www.bbc.com/news/articles/c5y448l1mv9ko",
+    "snippet": "The Cuban president strikes a defiant note two days after the US military launched an attack against a shipyard in Havana."
+  }
+]
+
+=== Raw JSON Payload ===
+{
+  "userId": "test-user-bbc",
+  "threadId": "test-bbc-1798662120498",
+  "mode": "auto",
+  "toolCalls": [
+    "scrape-url"
+  ],
+  "text": "**BBC – “Cuba ‘will not kneel before the empire’, President Díaz‑Canel says”** (4 hours ago)\n\n**Core story**  \nTwo days after a U.S. military strike on a Havana shipyard, Cuban President **Miguel Díaz‑Canel** declared on state radio that Cuba “will not kneel before the empire.” He said the attack had **united Cubans** and sparked “anti‑imperialist feelings,” and he dismissed the U.S. evidence (photos of drones) as “ridiculed by experts worldwide.” He also called the targeted site a kitchen‑appliance factory and accused the Trump administration of spreading “lies and slander.”\n\n**U.S. justification**  \n- U.S. officials claim Cuba was “covertly building, developing and testing” weapons (one‑way suicide drones) at the site.  \n- Ambassador Mike Waltz told the UN Security Council there was “zero reason” for such an arsenal “right off our shores.”  \n- President Trump insisted Cuba poses a threat and, without evidence, suggested Iran may have supplied weapons.\n\n**International reaction**  \n- **UN Secretary‑General António Guterres** called the strikes a “violation of international law.”  \n- **Russia, China, Mexico (Claudia Sheinbaum), and Pope Leo** voiced support for Cuba or called for dialogue.  \n- **Germany** said the U.S. strike did **not appear to comply with international law** based on the evidence shown.  \n- **Colombia and Argentina** backed the U.S.; Díaz‑Canel labelled them “lackey states” siding with “barbarism and crime.”\n\n**Context & background**  \n- The article includes a “quick guide to Cuba” with maps and facts: ~10 M people, 90 mi from Florida, state‑controlled economy in crisis, heavy reliance on Venezuelan/Mexican energy now constrained by the U.S. blockade, and the long‑standing U.S. base at Guantánamo Bay.  \n- Cuba exports nickel, cobalt, zinc, and zeolites—resources Díaz‑Canel hinted a “business elite” wants to seize.\n\n**Key take‑aways**  \n1. **Sharp escalation** in U.S.–Cuba tensions after the first direct U.S. military strike on Cuban soil in decades.  \n2. **Broad international skepticism** about the legality and evidence for the attack.  \n3. **Domestic rallying** in Cuba; Díaz‑Canel frames the strike as a unifying, anti‑imperialist moment.  \n4. **Resource angle** – Cuba’s mineral wealth (cobalt, nickel, etc.) is mentioned as a possible underlying motive.  \n\n*Sources: BBC article (scraped directly from the URL you provided).*",
+  "sources": [
+    {
+      "title": "President Díaz-Canel says Cuba 'will not kneel before the empire'",
+      "url": "https://www.bbc.com/news/articles/c5y448l1mv9ko",
+      "snippet": "The Cuban president strikes a defiant note two days after the US military launched an attack against a shipyard in Havana."
+    }
+  ]
+}
