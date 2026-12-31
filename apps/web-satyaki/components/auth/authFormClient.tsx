@@ -206,7 +206,7 @@ export function AuthFormClient({ mode, callbackUrl, errorMessage }: AuthFormProp
           </form>
 
           <div className={AUTH_FORM_STYLES.providersGrid}>
-            {AUTH_PROVIDERS.map(({ id, name, Icon }) => {
+            {AUTH_PROVIDERS.map(({ id, Icon }) => {
               const isLoading = isPending && activeAction === id;
               return (
                 <Button
