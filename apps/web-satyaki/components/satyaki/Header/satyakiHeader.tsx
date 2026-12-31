@@ -19,7 +19,7 @@ import { InlineRenameForm } from "../shared/inlineRenameForm";
 import { SettingsPopoverBody } from "../shared/settingsPopoverBody";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import { UserAvatar } from "../shared/userAvatar";
-import { MobileModelPicker } from "./mobileModelPicker";
+import { ModelPickerMenu } from "../shared/modelPickerMenu";
 
 export function SatyakiHeader() {
   const router = useRouter();
@@ -67,7 +67,7 @@ export function SatyakiHeader() {
             {activeConversation ? activeConversation.title : "Satyaki"}
           </Link>
           {isChatRoute ? (
-            <MobileModelPicker className={SATYAKI_HEADER_STYLES.mobilePicker} />
+            <ModelPickerMenu menuPlacement="down" className={SATYAKI_HEADER_STYLES.mobilePicker} />
           ) : null}
         </div>
 

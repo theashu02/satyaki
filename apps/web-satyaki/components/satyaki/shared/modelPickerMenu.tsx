@@ -14,11 +14,15 @@ import { MODEL_PICKER_STYLES as s } from "@/css/shared.styles";
 import { CHAT_MODEL_OPTIONS, getChatModelLabel } from "@/lib/models";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
-export const MobileModelPicker = memo(function MobileModelPicker({
-  className,
-}: {
+interface ModelPickerMenuProps {
+  menuPlacement?: "up" | "down";
   className?: string;
-}) {
+}
+
+export const ModelPickerMenu = memo(function ModelPickerMenu({
+  menuPlacement = "down",
+  className,
+}: ModelPickerMenuProps) {
   const chatModelId = useWorkspaceStore((state) => state.chatModelId);
   const setChatModelId = useWorkspaceStore((state) => state.setChatModelId);
   const triggerLabel = getChatModelLabel(chatModelId);
@@ -35,7 +39,12 @@ export const MobileModelPicker = memo(function MobileModelPicker({
         }
       />
 
-      <DropdownMenuContent side="bottom" align="end" sideOffset={8} className={s.menuSurface}>
+      <DropdownMenuContent
+        side={menuPlacement === "up" ? "top" : "bottom"}
+        align="end"
+        sideOffset={8}
+        className={s.menuSurface}
+      >
         {CHAT_MODEL_OPTIONS.map((model) => {
           const selected = chatModelId === model.id;
           return (

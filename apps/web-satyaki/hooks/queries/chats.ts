@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { SatyakiComposerMode, SatyakiToolId } from "@/lib/tools";
 import { chatKeys } from "./keys";
 
 export type ChatFilterMode = "all" | "pinned" | "tasks";
@@ -108,6 +109,38 @@ export function useDeleteChatMutation() {
       if (context?.previous) {
         queryClient.setQueryData(context.queryKey, context.previous);
       }
+    },
+  });
+}
+
+export interface SendPromptPayload {
+  prompt: string;
+  toolId: SatyakiToolId | null;
+  mode: SatyakiComposerMode;
+  modelId: string;
+  isTemporary: boolean;
+  files: File[];
+}
+
+export function useSendPromptMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    // Replace with POST /api/chats when backend route is ready.
+    mutationFn: async (payload: SendPromptPayload): Promise<SatyakiConversationSummary> => ({
+      id: crypto.randomUUID(),
+      title: payload.prompt.slice(0, 60) || payload.files[0]?.name || "New chat",
+      pinned: false,
+      isTask: payload.mode === "task",
+      hasCanvasArtifact: payload.toolId === "canvas",
+      updatedAt: Date.now(),
+    }),
+    onSuccess: (created, payload) => {
+      if (payload.isTemporary) return;
+      queryClient.setQueryData<SatyakiConversationSummary[]>(chatKeys.list(), (old = []) => [
+        created,
+        ...old,
+      ]);
     },
   });
 }
