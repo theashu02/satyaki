@@ -212,10 +212,11 @@ export const requestLogger = new Elysia({ name: "request-logger" })
   .onRequest(({ request }) => {
     startTimes.set(request, performance.now());
   })
-  .onAfterResponse({ as: "global" }, ({ request, set }) => {
+  .onAfterResponse({ as: "global" }, ({ request, set, responseValue }) => {
     const start = startTimes.get(request);
     const duration = formatDuration(start ? performance.now() - start : 0);
-    const status = Number(set.status ?? 200);
+    const status =
+      responseValue instanceof Response ? responseValue.status : Number(set.status ?? 200);
     const path = new URL(request.url).pathname;
     const text = `${request.method} ${path} ${C.dim}(${duration})${C.reset}`;
 

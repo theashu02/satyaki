@@ -1,5 +1,5 @@
 import { RequestContext } from "@mastra/core/request-context";
-import { compactText, dedupeByUrl } from "../lib/utils";
+import { compactText } from "../lib/utils";
 import { IMAGE_ASPECT_RATIOS, type ImageAspectRatio } from "../providers/cloudflare-flux";
 import { assertUserImageKey } from "../providers/s3";
 import { devSearchTool } from "./dev-search";
@@ -20,9 +20,15 @@ import {
   type WebSearchMode,
 } from "./web-search";
 
-export { IMAGE_ASPECT_RATIOS, WEB_SEARCH_MODES, type ImageAspectRatio, type WebSearchMode };
+export {
+  IMAGE_ASPECT_RATIOS,
+  WEB_SEARCH_MODES,
+  type ImageArtifact,
+  type ImageAspectRatio,
+  type WebSearchMode,
+};
 
-export const manualTools = {
+const manualTools = {
   "web-search": webSearchTool,
   "dev-search": devSearchTool,
   "research-paper": researchPaperTool,
@@ -35,7 +41,6 @@ export const tools = {
 } as const;
 
 export type ManualToolName = keyof typeof manualTools;
-export type ToolName = keyof typeof tools;
 
 export const MANUAL_TOOL_NAMES = Object.keys(manualTools) as ManualToolName[];
 
@@ -86,30 +91,35 @@ export type SourceArtifact = {
   [key: string]: unknown;
 };
 
-export function collectToolArtifacts(
-  toolResults: ReadonlyArray<{ payload: { toolName?: string; result?: unknown } }>,
-): { sources: SourceArtifact[]; images: ImageArtifact[] } {
-  const rawSources: SourceArtifact[] = [];
-  const images: ImageArtifact[] = [];
-
-  for (const chunk of toolResults) {
-    if (chunk.payload.toolName === "image") {
-      const out = chunk.payload.result as ImageToolOutput | undefined;
-      if (out?.image) images.push(out.image);
-      continue;
-    }
-    const out = chunk.payload.result as { results?: SourceArtifact[] } | undefined;
-    if (!Array.isArray(out?.results)) continue;
-
-    if (chunk.payload.toolName === "scrape-url") {
-      for (let i = 0; i < out.results.length; i++) {
-        const item = out.results[i]!;
-        rawSources.push({ title: item.title, url: item.url, snippet: item.snippet });
-      }
-    } else {
-      rawSources.push(...out.results);
-    }
+export function extractToolStepArtifact(
+  toolName: string | undefined,
+  result: unknown,
+): {
+  uiOutput: unknown;
+  sources: SourceArtifact[];
+  image?: ImageArtifact;
+} {
+  if (toolName === "image") {
+    const out = result as ImageToolOutput | undefined;
+    return { uiOutput: result, sources: [], image: out?.image };
   }
 
-  return { sources: dedupeByUrl(rawSources), images };
+  const out = result as { results?: SourceArtifact[]; error?: string } | undefined;
+  if (!Array.isArray(out?.results)) {
+    return { uiOutput: result, sources: [] };
+  }
+
+  if (toolName === "scrape-url") {
+    const sources: SourceArtifact[] = [];
+    for (let i = 0; i < out.results.length; i++) {
+      const item = out.results[i]!;
+      sources.push({ title: item.title, url: item.url, snippet: item.snippet });
+    }
+    return {
+      uiOutput: { results: sources, ...(out.error ? { error: out.error } : {}) },
+      sources,
+    };
+  }
+
+  return { uiOutput: result, sources: out.results };
 }

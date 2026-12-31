@@ -1,39 +1,89 @@
-import { Elysia, t } from "elysia";
-import { runChat } from "../agents";
+import { Elysia, status, t } from "elysia";
+import { streamChat } from "../agents";
 import { resolveSession } from "../config/mock-user";
 import { BadRequestError } from "../lib/utils";
 import { IMAGE_ASPECT_RATIOS, MANUAL_TOOL_NAMES, WEB_SEARCH_MODES } from "../tools";
 
+type IncomingMessage = {
+  role?: string;
+  content?: unknown;
+  parts?: ReadonlyArray<{ type?: string; text?: string }>;
+};
+
+function extractUserPrompt(body: {
+  prompt?: string;
+  messages?: ReadonlyArray<IncomingMessage>;
+}): string | null {
+  if (typeof body.prompt === "string" && body.prompt.trim()) {
+    return body.prompt;
+  }
+
+  const messages = body.messages;
+  if (!Array.isArray(messages)) return null;
+
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const msg = messages[i];
+    if (msg?.role !== "user") continue;
+
+    if (Array.isArray(msg.parts)) {
+      const texts: string[] = [];
+      for (let j = 0; j < msg.parts.length; j++) {
+        const part = msg.parts[j];
+        if (part?.type === "text" && typeof part.text === "string" && part.text.trim()) {
+          texts.push(part.text);
+        }
+      }
+      if (texts.length) return texts.join("\n");
+    }
+
+    if (typeof msg.content === "string" && msg.content.trim()) {
+      return msg.content;
+    }
+  }
+
+  return null;
+}
+
 export const chatRoutes = new Elysia({ prefix: "/api" }).post(
   "/chat",
-  async ({ body, request, set }) => {
+  async ({ body, request }) => {
+    const prompt = extractUserPrompt(body);
+    if (!prompt) {
+      return status(400, { error: 'A non-empty "prompt" or user message in "messages" is required' });
+    }
+
     if (body.mode === "manual" && !body.tool) {
-      set.status = 400;
-      return { error: 'Field "tool" is required when mode is "manual"' };
+      return status(400, { error: 'Field "tool" is required when mode is "manual"' });
     }
 
     try {
-      return await runChat({
-        prompt: body.prompt,
+      return await streamChat({
+        prompt,
         tool: body.mode === "manual" ? body.tool : undefined,
         searchMode: body.mode === "manual" ? (body.searchMode ?? "fast") : "turbo",
         imageKey: body.imageKey,
         aspectRatio: body.aspectRatio,
-        session: resolveSession(body),
+        session: resolveSession({
+          userId: body.userId,
+          threadId: body.threadId ?? body.id,
+        }),
         abortSignal: request.signal,
       });
     } catch (error) {
       if (error instanceof BadRequestError) {
-        set.status = 400;
-        return { error: error.message };
+        return status(400, { error: error.message });
       }
-      set.status = request.signal.aborted ? 499 : 502;
-      return { error: request.signal.aborted ? "Request cancelled" : "Chat request failed" };
+      const aborted = request.signal.aborted;
+      return status(aborted ? 499 : 502, { error: aborted ? "Request cancelled" : "Chat request failed" });
     }
   },
   {
     body: t.Object({
-      prompt: t.String({ pattern: "\\S" }),
+      prompt: t.Optional(t.String()),
+      id: t.Optional(t.String({ minLength: 1 })),
+      messages: t.Optional(t.Array(t.Any(), { minItems: 1 })),
+      trigger: t.Optional(t.String()),
+      messageId: t.Optional(t.String()),
       mode: t.Optional(t.Union([t.Literal("auto"), t.Literal("manual")])),
       tool: t.Optional(t.Union(MANUAL_TOOL_NAMES.map((name) => t.Literal(name)))),
       searchMode: t.Optional(t.Union(WEB_SEARCH_MODES.map((mode) => t.Literal(mode)))),

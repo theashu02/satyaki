@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ai-sdk/mcp": "^2.0.122",
+    "@mastra/ai-sdk": "^1.12.4",
     "@mastra/core": "^1.91.0",
     "@mastra/memory": "^1.45.0",
     "@mastra/mongodb": "^1.29.0",
