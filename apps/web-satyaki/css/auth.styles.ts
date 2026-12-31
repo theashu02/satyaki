@@ -27,8 +27,12 @@ export const AUTH_FORM_STYLES = {
   forgotButton:
     "h-auto cursor-pointer p-0 text-sm font-normal text-gemini-text-subtle hover:text-gemini-text hover:no-underline",
   input:
-    "h-12 rounded-lg border-gemini-composer-border bg-gemini-composer px-3.5 text-base font-light text-gemini-text shadow-none placeholder:text-gemini-text-subtle focus-visible:border-ring md:text-base dark:bg-gemini-surface/60",
-  continueButton: "mt-4 h-10 self-end rounded-lg px-5",
+    "h-12 rounded-lg border-gemini-composer-border bg-gemini-composer px-3.5 text-base font-light text-gemini-text shadow-none placeholder:text-gemini-text-subtle focus-visible:border-gemini-outline focus-visible:ring-0 md:text-base dark:bg-gemini-surface/60",
+  continueButton: "mt-4 h-10 self-end rounded-lg px-5 font-light",
+  continueSpinner: "size-4 animate-spin",
+  sentEmail: "font-medium text-gemini-text",
+  sentActions: "mt-8 flex items-center justify-between gap-3",
+  resendButton: "h-10 rounded-lg px-4 font-light",
   providersGrid: "mt-6 grid w-full grid-cols-3 gap-2",
   providerButton:
     "h-11 w-full rounded-lg border-0 bg-muted text-gemini-text transition-[background-color,transform] duration-75 hover:bg-gemini-surface-hover active:scale-[0.98] dark:bg-gemini-surface dark:hover:bg-gemini-surface-hover",

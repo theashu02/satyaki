@@ -3,9 +3,11 @@ import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import NextAuth from "next-auth";
 import type { Adapter } from "next-auth/adapters";
 import Google from "next-auth/providers/google";
+import Nodemailer from "next-auth/providers/nodemailer";
 import { getDb, purgeExpiredSessions } from "@/db";
 import { accounts, sessions, users, verificationTokens } from "@/db/schema";
 import { getAuthEnv } from "@/lib/env";
+import { sendMagicLinkEmail } from "@/services/mail";
 
 export function createAuthAdapter(base: Adapter): Adapter {
   return {
@@ -27,18 +29,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
         verificationTokensTable: verificationTokens,
       }),
     ),
-    // Phase 2: add the Email (Magic Link) provider here; verification_tokens is already in place.
     providers: [
       Google({
         checks: ["pkce", "state", "nonce"],
         authorization: { params: { scope: "openid email profile" } },
       }),
+      Nodemailer({
+        server: "smtp://localhost",
+        maxAge: 15 * 60,
+        sendVerificationRequest: sendMagicLinkEmail,
+      }),
     ],
     session: { strategy: "database", maxAge: sessionMaxAge, updateAge: sessionUpdateAge },
-    pages: { signIn: "/auth/login", error: "/auth/login" },
+    pages: { signIn: "/auth/login", error: "/auth/login", verifyRequest: "/auth/login" },
     callbacks: {
-      signIn: ({ profile }) => profile?.email_verified === true,
-      // Expose only id, name, email and image to the session.
+      signIn: ({ account, profile }) => {
+        if (account?.provider === "google") return profile?.email_verified === true;
+        return account?.provider === "nodemailer";
+      },
       session: ({ session, user }) => ({
         expires: session.expires,
         user: {
@@ -50,15 +58,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => {
       }),
     },
     events: {
-      // Best-effort cleanup of expired rows; Auth.js also deletes an expired session when it is read.
       signIn: () => void purgeExpiredSessions().catch(() => {}),
     },
     logger: {
-      // Log the error type and Postgres code only: default logging can include queries and params.
       error(error) {
         const code = (error as { cause?: { err?: { cause?: { code?: string } } } }).cause?.err
           ?.cause?.code;
-        console.error("[auth] error:", error.name, ...(code ? [`code=${code}`] : []));
+        const devMessage =
+          process.env.NODE_ENV !== "production" && error.message ? [error.message] : [];
+        console.error(
+          "[auth] error:",
+          error.name,
+          ...(code ? [`code=${code}`] : []),
+          ...devMessage,
+        );
       },
     },
   };

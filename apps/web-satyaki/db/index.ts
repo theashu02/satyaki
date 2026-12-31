@@ -16,5 +16,10 @@ export function getDb() {
 }
 
 export async function purgeExpiredSessions() {
-  await getDb().delete(schema.sessions).where(lt(schema.sessions.expires, new Date()));
+  const now = new Date();
+  const database = getDb();
+  await Promise.all([
+    database.delete(schema.sessions).where(lt(schema.sessions.expires, now)),
+    database.delete(schema.verificationTokens).where(lt(schema.verificationTokens.expires, now)),
+  ]);
 }

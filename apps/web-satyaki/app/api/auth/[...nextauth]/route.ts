@@ -6,7 +6,7 @@ import { createRateLimiter } from "@/lib/rateLimit";
 const limiter = createRateLimiter({
   prefix: "auth-api",
   maxRequests: 30,
-  windowMs: 15 * 60 * 1000,
+  windowMs: 10 * 1000,
 });
 
 function withRateLimit(handler: (request: NextRequest) => Promise<Response>) {

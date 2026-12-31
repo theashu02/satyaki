@@ -1,10 +1,6 @@
 import { Suspense } from "react";
 import { Skeleton } from "@repo/ui/skeleton";
-import {
-  AuthFormClient,
-  type AuthFormProps,
-  type AuthMode,
-} from "@/components/auth/authFormClient";
+import { AuthFormClient, type AuthMode } from "@/components/auth/authFormClient";
 import { AuthGridBackground } from "@/components/auth/authGridBackground";
 import { AUTH_FORM_STYLES } from "@/css/auth.styles";
 import { mapAuthErrorMessage, sanitizeRelativeCallbackUrl } from "@/lib/authSecurity";
@@ -19,10 +15,6 @@ export type AuthSearchParams = Promise<{
 
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
-}
-
-export function AuthForm(props: AuthFormProps) {
-  return <AuthFormClient {...props} />;
 }
 
 async function ResolvedAuthForm({

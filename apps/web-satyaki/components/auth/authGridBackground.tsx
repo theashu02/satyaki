@@ -97,54 +97,23 @@ function getReducedMotionServerSnapshot() {
   return false;
 }
 
-function getTrailStyle(direction: Direction, active: boolean, color: string): CSSProperties {
-  const scale = active ? 1 : 0;
-  const base: CSSProperties = {
-    backgroundColor: `color-mix(in srgb, ${color} 44%, transparent)`,
-  };
+const TRAIL_GEOMETRY: Record<Direction, { pos: CSSProperties; axis: "X" | "Y"; origin: string }> = {
+  right: { pos: { top: 0, left: "-100%" }, axis: "X", origin: "right" },
+  left: { pos: { top: 0, right: "-100%" }, axis: "X", origin: "left" },
+  down: { pos: { top: "-100%", left: 0 }, axis: "Y", origin: "bottom" },
+  up: { pos: { bottom: "-100%", left: 0 }, axis: "Y", origin: "top" },
+};
 
-  switch (direction) {
-    case "right":
-      return {
-        ...base,
-        top: 0,
-        left: "-100%",
-        width: "100%",
-        height: "100%",
-        transform: `scaleX(${scale})`,
-        transformOrigin: "right",
-      };
-    case "left":
-      return {
-        ...base,
-        top: 0,
-        right: "-100%",
-        width: "100%",
-        height: "100%",
-        transform: `scaleX(${scale})`,
-        transformOrigin: "left",
-      };
-    case "down":
-      return {
-        ...base,
-        top: "-100%",
-        left: 0,
-        width: "100%",
-        height: "100%",
-        transform: `scaleY(${scale})`,
-        transformOrigin: "bottom",
-      };
-    case "up":
-      return {
-        ...base,
-        bottom: "-100%",
-        left: 0,
-        width: "100%",
-        height: "100%",
-        transform: `scaleY(${scale})`,
-        transformOrigin: "top",
-      };
-  }
+function getTrailStyle(direction: Direction, active: boolean, color: string): CSSProperties {
+  const { pos, axis, origin } = TRAIL_GEOMETRY[direction];
+  return {
+    ...pos,
+    width: "100%",
+    height: "100%",
+    backgroundColor: `color-mix(in srgb, ${color} 44%, transparent)`,
+    transform: `scale${axis}(${active ? 1 : 0})`,
+    transformOrigin: origin,
+  };
 }
 
 interface TileState {
