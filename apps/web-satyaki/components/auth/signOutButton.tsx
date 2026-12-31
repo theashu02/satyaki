@@ -15,6 +15,7 @@ export function SignOutButton({ className }: SignOutButtonProps) {
 
   return (
     <Button
+      type="submit"
       variant="outline"
       size="sm"
       disabled={pending}
