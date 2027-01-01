@@ -39,9 +39,13 @@ const noStoreHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["nonpresidential-lukas-postaxial.ngrok-free.dev"],
   transpilePackages: ["@repo/ui"],
   experimental: {
     agentFeedback: true,
+    serverActions: {
+      allowedOrigins: ["nonpresidential-lukas-postaxial.ngrok-free.dev"],
+    },
   },
   cacheComponents: true,
   partialPrefetching: true,
