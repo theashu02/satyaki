@@ -2,7 +2,6 @@
 
 import { Check, ChevronRight, HelpCircle } from "lucide-react";
 import { Button } from "@repo/ui/button";
-import { Separator } from "@repo/ui/separator";
 import { SETTINGS_POPOVER_BODY_STYLES } from "@/css/shared.styles";
 import { useWorkspaceStore, type SatyakiSettingsTab } from "@/store/useWorkspaceStore";
 import { ThemeSwitcher } from "./themeSwitcher";
@@ -23,7 +22,6 @@ export function SettingsPopoverBody({ compact = false, onAfterSelect }: Settings
   return (
     <>
       <ThemeSwitcher />
-      <Separator className={SETTINGS_POPOVER_BODY_STYLES.separator} />
       {compact ? (
         <Button
           variant="ghost"
