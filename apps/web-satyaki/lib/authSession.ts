@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -15,6 +16,7 @@ import {
  */
 export const getCurrentSession = cache(async () => {
   if (!hasSessionCookie(await cookies())) return null;
+  await io();
   return auth();
 });
 

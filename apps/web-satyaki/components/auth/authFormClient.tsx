@@ -193,6 +193,7 @@ export function AuthFormClient({ mode, callbackUrl, errorMessage }: AuthFormProp
 
             {hasEmail ? (
               <Button
+                type="submit"
                 size="lg"
                 disabled={isPending}
                 className={AUTH_FORM_STYLES.continueButton}

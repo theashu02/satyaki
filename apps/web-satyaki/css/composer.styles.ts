@@ -7,8 +7,6 @@ export const COMPOSER_STYLES = {
   themeChat:
     "border-gemini-composer-border/75 bg-gemini-composer shadow-gemini-composer dark:border-transparent",
   dragging: "border-gemini-accent ring-2 ring-gemini-accent/25",
-  notice:
-    "col-span-full mx-2 mt-1.5 rounded-xl bg-gemini-surface px-3 py-1.5 text-xs text-gemini-text-muted",
 } as const;
 
 export const COMPOSER_CHIPS_STYLES = {
