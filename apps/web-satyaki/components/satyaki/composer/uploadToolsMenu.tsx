@@ -19,7 +19,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
@@ -96,8 +95,6 @@ export const UploadToolsMenu = memo(function UploadToolsMenu({
           <Upload className={s.icon} strokeWidth={2} />
           <span className={s.label}>Upload files</span>
         </DropdownMenuItem>
-
-        <DropdownMenuSeparator className={s.separator} />
 
         {SATYAKI_TOOLS.map((tool) => {
           const selected = activeTool === tool.id;

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  startTransition,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -208,31 +207,23 @@ function AnimatedGridTile({
     const runCycle = () => {
       schedule(
         () => {
-          startTransition(() => {
-            setTile((prev) => ({
-              ...prev,
-              color: pickRandomColor(prev.color),
-              visible: true,
-            }));
-          });
+          setTile((prev) => ({
+            ...prev,
+            color: pickRandomColor(prev.color),
+            visible: true,
+          }));
 
           schedule(
             () => {
-              startTransition(() => {
-                setTile((prev) => pickNextTileMove(prev, zone.offsets));
-              });
+              setTile((prev) => pickNextTileMove(prev, zone.offsets));
 
               schedule(() => {
-                startTransition(() => {
-                  setTile((prev) => ({ ...prev, moving: false }));
-                });
+                setTile((prev) => ({ ...prev, moving: false }));
               }, GLIDE_DURATION_MS);
 
               schedule(
                 () => {
-                  startTransition(() => {
-                    setTile((prev) => ({ ...prev, visible: false }));
-                  });
+                  setTile((prev) => ({ ...prev, visible: false }));
                   runCycle();
                 },
                 3400 + 2600 * Math.random(),

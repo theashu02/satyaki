@@ -15,6 +15,7 @@ import Image from "next/image";
 import { ArrowUp, Maximize2, Mic, Minimize2, Paperclip, X } from "lucide-react";
 import { Badge } from "@repo/ui/badge";
 import { Button } from "@repo/ui/button";
+import { Input } from "@repo/ui/input";
 import { Textarea } from "@repo/ui/textarea";
 import { cn } from "@repo/ui/utils";
 import {
@@ -26,18 +27,15 @@ import {
 } from "@/css/composer.styles";
 import { useSendPromptMutation } from "@/hooks/queries/chats";
 import { useComposerAttachments } from "@/hooks/useComposerAttachments";
-import { useTransientNotice } from "@/hooks/useTransientNotice";
 import { getChatModelLabel } from "@/lib/models";
-import {
-  COMPOSER_FILE_ACCEPT,
-  getSatyakiToolMeta,
-  resolveComposerPlaceholder,
-} from "@/lib/tools";
+import { COMPOSER_FILE_ACCEPT, getSatyakiToolMeta, resolveComposerPlaceholder } from "@/lib/tools";
+import { showToast } from "@/store/useToastStore";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 import { ModelPickerMenu } from "../shared/modelPickerMenu";
 import { TooltipIconButton } from "../shared/tooltipIconButton";
 import { renderSatyakiToolIcon, UploadToolsMenu } from "./uploadToolsMenu";
-import { Input } from "@repo/ui/input";
+
+const showWarningToast = (message: string) => showToast(message, { variant: "warning" });
 
 const DEFAULT_MAX_HEIGHT_PX = 184;
 const EXPANDED_MAX_HEIGHT_PX = 340;
@@ -62,11 +60,10 @@ export function PromptComposer({
   const setActiveTool = useWorkspaceStore((state) => state.setActiveTool);
   const { mutate: sendPrompt, isPending: isSending } = useSendPromptMutation();
 
-  const { notice, showNotice } = useTransientNotice();
   const isImageMode = activeTool === "create-images";
   const { attachments, appendFiles, removeAttachment, clearAttachments } = useComposerAttachments({
     isImageMode,
-    onNotice: showNotice,
+    onNotice: showWarningToast,
   });
 
   const [value, setValue] = useState("");
@@ -77,22 +74,16 @@ export function PromptComposer({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const resizeFrameRef = useRef<number | null>(null);
   const isMultilineRef = useRef(false);
   const showExpandRef = useRef(false);
   const singleLineHeightRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (autoFocus) textareaRef.current?.focus();
-    return () => {
-      if (resizeFrameRef.current !== null) cancelAnimationFrame(resizeFrameRef.current);
-    };
   }, [autoFocus]);
 
   useEffect(() => {
-    if (resizeFrameRef.current !== null) cancelAnimationFrame(resizeFrameRef.current);
-    resizeFrameRef.current = requestAnimationFrame(() => {
-      resizeFrameRef.current = null;
+    const frameId = requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (!el) return;
 
@@ -115,18 +106,20 @@ export function PromptComposer({
         setShowExpandToggle(nextTall);
       }
 
-      const nextMultiline =
-        hasNewline || overflows
-          ? true
-          : isMultilineRef.current && value.length < SINGLE_LINE_CHAR_LIMIT
-            ? false
-            : isMultilineRef.current;
+      let nextMultiline = isMultilineRef.current;
+      if (hasNewline || overflows) {
+        nextMultiline = true;
+      } else if (value.length < SINGLE_LINE_CHAR_LIMIT) {
+        nextMultiline = false;
+      }
 
       if (nextMultiline !== isMultilineRef.current) {
         isMultilineRef.current = nextMultiline;
         setIsMultiline(nextMultiline);
       }
     });
+
+    return () => cancelAnimationFrame(frameId);
   }, [value, isTallExpanded]);
 
   const activeToolMeta = useMemo(() => getSatyakiToolMeta(activeTool), [activeTool]);
@@ -162,7 +155,7 @@ export function PromptComposer({
           clearAttachments();
           textareaRef.current?.focus();
         },
-        onError: () => showNotice("Couldn't send message. Please try again."),
+        onError: () => showWarningToast("Couldn't send message. Please try again."),
       },
     );
   }, [
@@ -175,7 +168,6 @@ export function PromptComposer({
     isSending,
     isTemporaryMode,
     sendPrompt,
-    showNotice,
     value,
   ]);
 
@@ -296,7 +288,6 @@ export function PromptComposer({
       <div className={COMPOSER_INPUT_STYLES.root}>
         <Textarea
           ref={textareaRef}
-          name="prompt"
           rows={1}
           value={value}
           onChange={(event) => setValue(event.target.value)}
@@ -339,7 +330,7 @@ export function PromptComposer({
           tooltip="Voice dictation coming soon"
           tooltipSide={menuPlacement === "up" ? "top" : "bottom"}
           size="icon"
-          onClick={() => showNotice("Voice dictation will be connected next.")}
+          onClick={() => showWarningToast("Voice dictation will be connected next.")}
           className={COMPOSER_ACTIONS_STYLES.micBtn}
         >
           <Mic className={COMPOSER_ACTIONS_STYLES.micIcon} />
@@ -355,8 +346,6 @@ export function PromptComposer({
           </Button>
         ) : null}
       </div>
-
-      {notice ? <div className={s.notice}>{notice}</div> : null}
     </div>
   );
 }

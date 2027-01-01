@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const DEFAULT_AUTH_REDIRECT = "/dashboard";
+export const DEFAULT_AUTH_REDIRECT = "/app";
 export const NO_STORE_CACHE_CONTROL = "private, no-store, max-age=0";
 
 const SESSION_COOKIE_NAMES = ["__Secure-authjs.session-token", "authjs.session-token"];

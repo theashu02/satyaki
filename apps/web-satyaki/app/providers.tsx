@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { TooltipProvider } from "@repo/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
+import { SatyakiToaster } from "@/components/satyaki/shared/satyakiToaster";
 import { getQueryClient } from "@/lib/queryClient";
 
 const ReactQueryDevtools =
@@ -22,6 +23,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delay={250}>{children}</TooltipProvider>
+        <SatyakiToaster />
         {ReactQueryDevtools ? <ReactQueryDevtools initialIsOpen={false} /> : null}
       </QueryClientProvider>
     </ThemeProvider>

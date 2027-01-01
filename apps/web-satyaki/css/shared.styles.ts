@@ -11,7 +11,6 @@ export const INLINE_RENAME_FORM_STYLES = {
 } as const;
 
 export const SETTINGS_POPOVER_BODY_STYLES = {
-  separator: "my-1 bg-gemini-border/70",
   itemStart:
     "h-auto w-full justify-start rounded-xl px-3 py-2 text-left text-[13px] font-normal text-gemini-text hover:bg-gemini-surface-hover",
   itemStartGap:
