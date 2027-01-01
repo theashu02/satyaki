@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui/tooltip";
 import { cn } from "@repo/ui/utils";
 import { SIDEBAR_FOOTER_STYLES } from "@/css/sidebar.styles";
+import { useCurrentUserQuery } from "@/hooks/queries/useCurrentUserQuery";
 import { SettingsPopoverBody } from "../shared/settingsPopoverBody";
 import { UserAvatar } from "../shared/userAvatar";
 
@@ -43,6 +44,10 @@ function FooterSettingsPopover({
 }
 
 export function SidebarFooter({ expanded }: { expanded: boolean }) {
+  const { data: user } = useCurrentUserQuery();
+  const accountTitle = user?.name?.trim() || user?.email || "Workspace";
+  const accountSubtitle = user?.name?.trim() ? user.email : "Satyaki AI";
+
   const settingsButton = (
     <FooterSettingsPopover
       expanded={expanded}
@@ -100,8 +105,8 @@ export function SidebarFooter({ expanded }: { expanded: boolean }) {
             />
             {expanded ? (
               <span className={SIDEBAR_FOOTER_STYLES.accountText}>
-                <span className={SIDEBAR_FOOTER_STYLES.accountTitle}>Workspace</span>
-                <span className={SIDEBAR_FOOTER_STYLES.accountSubtitle}>Satyaki AI</span>
+                <span className={SIDEBAR_FOOTER_STYLES.accountTitle}>{accountTitle}</span>
+                <span className={SIDEBAR_FOOTER_STYLES.accountSubtitle}>{accountSubtitle}</span>
               </span>
             ) : null}
           </button>

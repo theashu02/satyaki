@@ -10,10 +10,6 @@ import {
   sanitizeRelativeCallbackUrl,
 } from "@/lib/authSecurity";
 
-/**
- * Request-memoized database session lookup. Reading cookies() first defers the work to
- * request time (required by Cache Components) and skips the database for anonymous visitors.
- */
 export const getCurrentSession = cache(async () => {
   if (!hasSessionCookie(await cookies())) return null;
   await io();

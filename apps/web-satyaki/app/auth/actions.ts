@@ -12,8 +12,9 @@ import {
   mapAuthErrorMessage,
 } from "@/lib/authSecurity";
 import { createRateLimiter } from "@/lib/rateLimit";
+import { getCurrentSession } from "@/lib/authSession";
 
-const RATE_LIMIT_WINDOW_MS = 10 * 1000;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 
 const signInLimiter = createRateLimiter({
   prefix: "auth-signin",
@@ -89,4 +90,22 @@ export async function signInWithMagicLinkAction(
 
 export async function signOutAction() {
   await signOut({ redirectTo: "/auth/login" });
+}
+
+export interface CurrentUserSummary {
+  id: string;
+  name: string | null;
+  email: string;
+  image: string | null;
+}
+
+export async function getCurrentUserAction(): Promise<CurrentUserSummary | null> {
+  const session = await getCurrentSession();
+  if (!session) return null;
+  return {
+    id: session.user.id,
+    name: session.user.name ?? null,
+    email: session.user.email,
+    image: session.user.image ?? null,
+  };
 }
