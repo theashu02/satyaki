@@ -64,7 +64,7 @@ const nextConfig: NextConfig = {
         headers: noStoreHeaders,
       },
       {
-        source: "/dashboard/:path*",
+        source: "/app/:path*",
         headers: noStoreHeaders,
       },
       {

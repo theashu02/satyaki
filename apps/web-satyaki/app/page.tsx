@@ -13,12 +13,12 @@ async function AuthActions() {
     return (
       <div className={HOME_PAGE_STYLES.actionsRow}>
         <Button
-          render={<Link href="/dashboard" />}
+          render={<Link href="/app" />}
           nativeButton={false}
           size="lg"
           className={HOME_PAGE_STYLES.primaryAction}
         >
-          <span>Open dashboard</span>
+          <span>Open app</span>
           <ArrowRight className={HOME_PAGE_STYLES.actionIcon} />
         </Button>
       </div>
